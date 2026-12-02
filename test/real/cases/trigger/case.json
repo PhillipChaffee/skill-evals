@@ -1,0 +1,13 @@
+{
+  "kind": "trigger",
+  "description": "The greet skill is loaded for a request that is its job, and its sentence is in the answer.",
+  "targets": ["greet"],
+  "checks": [
+    { "type": "skill_loaded", "skill": "greet" },
+    {
+      "type": "output_contains",
+      "text": "Good morning, and welcome to the day."
+    }
+  ],
+  "timeoutSeconds": 300
+}

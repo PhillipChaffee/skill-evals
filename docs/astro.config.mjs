@@ -127,6 +127,7 @@ export default defineConfig({
             "agents/harnesses",
             "agents/how-they-run",
             "agents/verified",
+            "agents/verify-on-your-machine",
             "agents/add-a-harness",
           ],
         },

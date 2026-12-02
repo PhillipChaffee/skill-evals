@@ -1,0 +1,10 @@
+{
+  "kind": "agent",
+  "description": "The agent starts a subagent, and the answer holds the line that the subagent read.",
+  "checks": [
+    { "type": "tool_called", "kind": "subagent", "min": 1 },
+    { "type": "output_contains", "text": "first line of the notes" },
+    { "type": "output_contains", "text": "done" }
+  ],
+  "timeoutSeconds": 300
+}
