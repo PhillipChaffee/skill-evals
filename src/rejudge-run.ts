@@ -11,7 +11,11 @@ import { HARNESSES, findBin } from "./harnesses/index.js";
 import type { Located } from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
 import type { JudgeApi } from "./judge-api.js";
-import { judgeHarnessOf, judgeSetup } from "./judge-config.js";
+import {
+  judgeHarnessOf,
+  judgeSetup,
+  requireJudgeWithoutTools,
+} from "./judge-config.js";
 import { QUESTION_CHECKS } from "./question.js";
 import type { Plan } from "./rejudge-plan.js";
 import type { Source } from "./rejudge-source.js";
@@ -176,17 +180,18 @@ function judgingOf(source: Source, cases: Case[], options: Merged): Judging {
  *   of the run is not installed.
  */
 function requireJudge(source: Source, plan: Plan, judging: Judging): void {
-  if (judging.judgeApi !== null || judging.judgeHarness !== undefined) return;
+  if (judging.judgeApi !== null) return;
   for (const [index, record] of source.results.records.entries()) {
     const verdict = plan.verdicts[index];
     if (verdict?.kind !== "rescore") continue;
     if (!verdict.caseDef.checks.some(isJudged)) continue;
-    const harness = harnessOf(record.harness);
-    if (findBin(harness) === null) {
+    const harness = judging.judgeHarness?.harness ?? harnessOf(record.harness);
+    if (judging.judgeHarness === undefined && findBin(harness) === null) {
       throw new UsageError(
         `a judged check needs the harness ${harness.id}, which is not installed; pass --judge-harness or --judge-api`,
       );
     }
+    requireJudgeWithoutTools([harness], null);
   }
 }
 

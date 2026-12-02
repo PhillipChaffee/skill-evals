@@ -21,6 +21,7 @@ import { startsOf } from "./testing/suite.js";
 const CLAUDE = "claude-code";
 const RUBRIC = "It names the fix.";
 const DIFFERS = "the judge differs";
+const JUDGE_HARNESS = "--judge-harness";
 const STORED = "results/results.json";
 
 test("the recorded decision model serves both the cache key and the request, whatever the config says", async () => {
@@ -76,7 +77,7 @@ test("a source scored with --lenient is rejudged with it, cases included", async
 test("a source judged by a named harness is rejudged by it, recorded or parsed", async () => {
   const scored = await scoredWith([judged(RUBRIC)], {
     replies: [PASS],
-    flags: ["--judge-harness", CLAUDE, "--judge-model", "judge-one"],
+    flags: [JUDGE_HARNESS, CLAUDE, "--judge-model", "judge-one"],
   });
   expect(resultsIn(scored.out).meta.judge).toMatchObject({
     via: "harness",
@@ -105,7 +106,7 @@ test("naming the harness under test as the judge is no change, and keeps the rec
     flags: ["--judge-model", "judge-one"],
   });
   const before = startsOf(scored.box);
-  const ran = await scored.rejudge(["--judge-harness", CLAUDE]);
+  const ran = await scored.rejudge([JUDGE_HARNESS, CLAUDE]);
   expect(ran.stderr).not.toContain(DIFFERS);
   expect(startsOf(scored.box)).toBe(before);
   expect(promptsOf(scored.box.root)).toBe(1);
@@ -141,4 +142,17 @@ test("--out inside the directory being re-judged is a usage error", async () => 
   const ran = await scored.rejudge(["--out", path.join(scored.out, "sub")]);
   expect(ran.status).toBe(EXIT.usage);
   expect(ran.stderr).toContain("is inside the directory being re-judged");
+});
+
+test("rejudge refuses a judge harness that keeps its tools, and names --judge-api only", async () => {
+  const scored = await scoredWith([judged(RUBRIC)], { replies: [PASS] });
+  const before = startsOf(scored.box);
+  const ran = await scored.rejudge([JUDGE_HARNESS, "codex"], {
+    SKILL_EVALS_BIN_CODEX: scored.box.pi,
+  });
+  expect(ran.status).toBe(EXIT.usage);
+  expect(ran.stderr).toContain("the judge harness codex");
+  expect(ran.stderr).toContain("--judge-api");
+  expect(ran.stderr).toContain("no --sandbox");
+  expect(startsOf(scored.box)).toBe(before);
 });

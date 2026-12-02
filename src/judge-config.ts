@@ -1,4 +1,5 @@
 import type { Case } from "./cases.js";
+import type { Harness } from "./harnesses/shared.js";
 import type { Located } from "./harnesses/index.js";
 import { selectHarnesses } from "./harnesses/index.js";
 import { judgeModelOf } from "./judge-warning.js";
@@ -97,4 +98,50 @@ export function judgeSetup(
     judgeApi: judgeApiFor(cases, options, judgeModel ?? ""),
     judgeModel,
   };
+}
+
+/**
+ * Refuses a judge that keeps its tools, since it reads text that the agent wrote, unless something else confines it.
+ * @param judges - The harnesses that would judge.
+ * @param sandboxed - Whether the judge process runs in the OS sandbox; null for a command that has no `--sandbox`.
+ * @throws {UsageError} When a judge harness cannot be started with no tools and the judge is not sandboxed. The
+ *   message names the harness and the ways out: `--sandbox` and `--judge-api`.
+ */
+export function requireJudgeWithoutTools(
+  judges: Harness[],
+  sandboxed: boolean | null,
+): void {
+  const keeps = judges.find((harness) => harness.noTools !== true);
+  if (keeps === undefined || sandboxed === true) return;
+  throw new UsageError(
+    `the judge harness ${keeps.id} cannot be started with no tools, so the judge, which reads text the agent wrote, would keep its tools: ${sandboxed === false ? "use --sandbox, or " : "use "}--judge-api to ask the judge over the API${sandboxed === false ? "" : " (this command has no --sandbox)"}`,
+  );
+}
+
+/**
+ * Refuses a command whose judged checks would be answered by a judge harness that keeps its tools, unless the judge is
+ * sandboxed or asked over the API. A suite with no `judge` check is never refused: a `decision` check makes no
+ * harness call.
+ * @param run - What the command settled.
+ * @param run.cases - The selected cases.
+ * @param run.chosen - The harnesses under test, each of which judges for itself when no judge harness is named.
+ * @param run.judgeHarness - The judge harness that was named; undefined when each harness judges for itself.
+ * @param run.judgeApi - The judge API; null when the judge is a harness session, or no case has a judge check.
+ * @param run.sandboxed - Whether `--sandbox` is set.
+ * @throws {UsageError} As `requireJudgeWithoutTools` does.
+ */
+export function requireSafeJudge(run: {
+  cases: Case[];
+  chosen: Located[];
+  judgeHarness: Located | undefined;
+  judgeApi: JudgeApi | null;
+  sandboxed: boolean;
+}): void {
+  if (run.judgeApi !== null) return;
+  if (!run.cases.some((one) => one.checks.some(isJudged))) return;
+  const judges = run.judgeHarness ? [run.judgeHarness] : run.chosen;
+  requireJudgeWithoutTools(
+    judges.map(({ harness }) => harness),
+    run.sandboxed,
+  );
 }

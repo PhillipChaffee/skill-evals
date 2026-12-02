@@ -6,6 +6,7 @@ import { dirtyOf, harnessVersions } from "./meta.js";
 import { caseHash } from "./run-key.js";
 import type { Subject } from "./subject.js";
 import { scoreArgs, scriptedCase } from "./testing/budget.js";
+import { fakeBwrap } from "./testing/os-sandbox.js";
 import { gitRepo, readResults, sandbox } from "./testing/sandbox.js";
 
 const RESULTS = "results";
@@ -53,13 +54,15 @@ test("the judge harness's version is read only when a judged check is selected",
     Object.keys(readResults(path.join(box.root, RESULTS)).meta.harnessVersions),
   ).toEqual([HARNESS]);
 
+  // A judge on pi keeps its tools, so the judged run needs --sandbox.
+  fakeBwrap(box);
   box.write("suite/graded/prompt.md", "do graded\n");
   box.write("suite/graded/case.json", {
     checks: [{ type: "judge", rubric: "Is it fine?" }],
   });
   fs.rmSync(path.join(box.root, RESULTS), { recursive: true });
   const judged = await box.cli(
-    scoreArgs(box, RESULTS, ...flags, "--max-invalid", "1"),
+    scoreArgs(box, RESULTS, ...flags, "--max-invalid", "1", "--sandbox"),
     env,
   );
   expect(judged.stderr).not.toContain("internal error");

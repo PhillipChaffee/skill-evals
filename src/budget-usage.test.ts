@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { priced, scoreArgs } from "./testing/budget.js";
+import { fakeBwrap } from "./testing/os-sandbox.js";
 import { writeCase } from "./testing/runs.js";
 import { fakeHarness, readResults, sandbox } from "./testing/sandbox.js";
 import { plantSuite, SUMMARY, startsOf } from "./testing/suite.js";
@@ -59,8 +60,10 @@ test("--max-cost is a usage error when the judge or a decision check cannot repo
   );
   expect(api.status).toBe(USAGE);
   expect(api.stderr).toContain("maxCost cannot count the judge API");
+  // Cursor's judge keeps its tools, so the run needs --sandbox to get as far as the cost.
+  fakeBwrap(box);
   const harness = await box.cli(
-    scoreArgs(box, RESULTS, ...cost, "--judge-harness", "cursor"),
+    scoreArgs(box, RESULTS, ...cost, "--judge-harness", "cursor", "--sandbox"),
     { SKILL_EVALS_BIN_CURSOR: fakeHarness },
   );
   expect(harness.status).toBe(USAGE);
