@@ -270,3 +270,16 @@ test("plan names the project as the default subject, and main as the baseline of
   ]);
   expect(pair.stdout).toContain("Subjects (2): a = main, b = none");
 });
+
+test("with no --reps, a plan and the help text say five reps", async () => {
+  const box = sandbox();
+  const cases = plantSuite(box, ids);
+  const ran = await box.cli(["plan", "--subject", "none", "--cases", cases]);
+  expect(ran.status, ran.stderr).toBe(0);
+  expect(ran.stdout).toContain("5 reps each unless a case says its own");
+  expect(ran.stdout).toContain(
+    "- claude-code: 3 cases x 1 subjects x 5 reps = 15 runs",
+  );
+  const help = await box.cli(["plan", "--help"]);
+  expect(help.stdout).toMatch(/--reps <n>[^\n]*\n\s+default: 5\n/);
+});

@@ -20,7 +20,7 @@ import { isUnitScore } from "./score.js";
 import { MS_PER_SECOND, requireSeconds } from "./seconds.js";
 import { UsageError } from "./scope.js";
 
-const DEFAULT_REPS = 3;
+const DEFAULT_REPS = 5;
 // A comparison has at least two subjects.
 const COMPARED = 2;
 /**
