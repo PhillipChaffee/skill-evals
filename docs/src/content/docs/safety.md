@@ -26,7 +26,7 @@ A held-out `grader/` folder is copied out only after the agent has exited, into 
 
 ### The judge
 
-A `judge` check sends a prompt to a harness, which then reads text that the agent wrote: its final answer, and the files and transcript the check lists. That text can hold instructions for the judge. The judge session is started with no tools and one turn, so it can only answer: Claude Code gets `--tools ""` and `--max-turns 1`. A harness whose adapter has no switch for its tools keeps them, and the command warns once; use `--sandbox`, Claude Code or `judgeApi` for the judge. Under `--sandbox` the judge's harness process runs in the same sandbox as the agent's, with the network open so that it can reach its model. A judge through `judgeApi` starts no process.
+A `judge` check sends a prompt to a harness, which then reads text that the agent wrote: its final answer, and the files and transcript the check lists. That text can hold instructions for the judge. The judge session is started with no tools and one turn, so it can only answer: Claude Code gets `--tools ""` and `--max-turns 1`. A harness whose adapter has no switch for its tools keeps them, so a judged check on it is a usage error (exit 2, before any run) that names the harness, unless `--sandbox` is set or the judge is asked over the API (`--judge-api`). Claude Code as the judge needs neither. A `decision` check makes no harness call and is not affected. `rejudge` has no `--sandbox`, so there only `--judge-api` or Claude Code lifts it. Under `--sandbox` the judge's harness process runs in the same sandbox as the agent's, with the network open so that it can reach its model. A judge through `judgeApi` starts no process.
 
 ### Setup scripts
 

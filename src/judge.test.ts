@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { parseVerdict } from "./judge.js";
 import { CONFIG_FILE } from "./project.js";
 import { decisionServer, yesNo } from "./testing/decision-server.js";
+import { fakeBwrap } from "./testing/os-sandbox.js";
 import { plantCase, plugin } from "./testing/plant.js";
 import { readResults, sandbox, tableRow } from "./testing/sandbox.js";
 import { EXIT } from "./exit-codes.js";
@@ -32,6 +33,8 @@ interface Asked {
  */
 async function judgedRun(replies: string[], ...extra: string[]) {
   const box = sandbox();
+  // A judge that keeps its tools needs --sandbox; the fake bwrap confines nothing and logs its starts.
+  fakeBwrap(box);
   const pluginA = plugin(box, "plugin-alpha", {
     costUsd: 0.01,
     answer: ANSWER,
@@ -145,8 +148,7 @@ test("the judge runs on the harness and the model that the judge flags name", as
   const otherHarness = await judgedRun(
     Array<string>(4).fill(YES),
     ...flags,
-    "--judge-harness",
-    "codex",
+    ...["--judge-harness", "codex", "--sandbox"],
   );
   expect(otherHarness.result.status).toBe(EXIT.invalid);
   expect(otherHarness.asked, "two runs, each asked twice").toHaveLength(4);

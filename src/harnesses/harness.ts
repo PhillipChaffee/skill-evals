@@ -48,7 +48,7 @@ export interface Harness extends HistoryAdapter {
   /**
    * True when `invocation` starts the harness with no tools at all when it is given `noTools`, which the judge session
    * asks for, since the judge reads text that the agent wrote. Absent: the harness has no such switch, and a judge on it
-   * keeps its tools; the command warns.
+   * keeps its tools, so a command refuses it as judge unless `--sandbox` or `--judge-api` is used.
    */
   noTools?: boolean;
   /**
