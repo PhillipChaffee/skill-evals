@@ -332,7 +332,7 @@ New and extended checks:
 
 ### 11. Run mechanics: concurrency, budget, resume, retries
 
-**Problem.** Runs are strictly sequential. The core tier at three reps is about 17 hours. `results.json` is written only at the end, so a crash or interrupt loses the aggregate. There is no budget cap and no resume.
+**Problem.** Runs are strictly sequential. The core tier at three reps is about 17 hours (about 28 hours at the new default of five). `results.json` is written only at the end, so a crash or interrupt loses the aggregate. There is no budget cap and no resume.
 
 **Proposed design.**
 

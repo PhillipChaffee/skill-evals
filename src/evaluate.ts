@@ -57,7 +57,7 @@ export interface EvaluateOptions extends SelectionOptions {
   rules?: string | undefined;
   /** A file of the subject that the harness reads as its instructions. Default: `instructionFile` of the config file. */
   instructionFile?: string | undefined;
-  /** Runs for each subject and case. A case's own `reps` wins. Default: 3. */
+  /** Runs for each subject and case. A case's own `reps` wins. Default: 5. */
   reps?: number | undefined;
   /** Passed to the harness. A case's own `model` wins. Default: the harness's own default. */
   model?: string | undefined;

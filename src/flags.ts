@@ -68,7 +68,7 @@ export const FLAGS = {
     read: readDecimal,
     value: "n",
     description: "Runs for each subject and case.",
-    default: "3",
+    default: "5",
   },
   jobs: {
     read: readDecimal,
