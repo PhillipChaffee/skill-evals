@@ -20,6 +20,7 @@ import { list } from "./commands/list.js";
 import { rejudge } from "./commands/rejudge.js";
 import { show } from "./commands/show.js";
 import { plan } from "./commands/plan.js";
+import { prune } from "./commands/prune.js";
 import { subjectsOf } from "./commands/subjects.js";
 import { suite } from "./commands/suite.js";
 import { validate } from "./commands/validate.js";
@@ -147,6 +148,12 @@ export const COMMANDS: Record<string, Command> = {
     handler: show,
     positionals: ["out dir", "case"],
     flags: ["subject", "rep"],
+  },
+  prune: {
+    description:
+      "Delete the default run directories under <state dir>/runs: the ones that a command made when --out was not given. Without --older-than it deletes every one. It never follows a symbolic link, never touches a path outside that directory, skips a directory that a live command holds and a name that is not a run directory, and prints a line for each directory deleted and a total. --dry-run lists them and deletes nothing.",
+    handler: prune,
+    flags: ["older-than", "dry-run"],
   },
   list: {
     description:

@@ -2,6 +2,7 @@
 
 ## 0.1.0
 
+- New command `prune` deletes the default run directories under `<state dir>/runs` (the ones a command makes when `--out` is not given): one line for each directory deleted, then a total, or `nothing to prune` when there are none. `--older-than <days>` (a positive number) keeps the directories that started less than that long ago, by the time in their names; `--dry-run` lists what it would delete and deletes nothing. It never follows a symbolic link, never touches a path outside `<state dir>/runs` (an `--out` directory elsewhere is safe), skips a directory whose `.lock` a live command holds, and skips with a note any entry whose name is not `<ISO time>-<hex>`. `--dry-run` now also means this for `prune`.
 - The `--reps` default (and the config `reps` default) is now 5, not 3, so a default comparison reaches `MIN_RUNS_FOR_VERDICT` (5) and shows `helped`, `hurt` or `within noise` verdicts without `--reps`. Changed on purpose: a default run now costs about 67% more (5 runs where there were 3) and takes as much longer. Set `--reps 3` (or `reps: 3` in the config) for the old cost; a verdict then reads `too few runs`.
 - A matcher of kind `other` fits an `AskUserQuestion` call whatever its `name` says, so a 0.0.1 check such as `{ "kind": "other", "name": "^AskUserQuestion$" }` scores as it did.
 - Without `--out`, a state directory that cannot be written is a usage error (exit 2) that names `--out` and `SKILL_EVALS_STATE_DIR`, not an internal error.

@@ -21,6 +21,7 @@ export type Options = Omit<
     strict?: boolean;
     kind?: string;
     rep?: number;
+    olderThan?: number;
   };
 
 /** What the help text and the docs say about a command. */

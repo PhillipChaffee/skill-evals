@@ -274,8 +274,16 @@ export const FLAGS = {
     kind: "switch",
     value: "",
     description:
-      "Print what the command would run, as plan does, and exit 0. It starts no harness and writes nothing.",
+      "Print what the command would do and exit 0: for run and score, what plan prints, and for prune, the run directories it would delete. It starts no harness, writes nothing and deletes nothing.",
     default: "off",
+  },
+  "older-than": {
+    as: "olderThan",
+    read: readDecimal,
+    value: "days",
+    description:
+      "Delete only the run directories that started more than this many days ago, by the time in their names. A positive number; fractions are allowed.",
+    default: "none: every run directory",
   },
 } satisfies Record<string, FlagSpec>;
 /** The name of a flag, without its dashes. */

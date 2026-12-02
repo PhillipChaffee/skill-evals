@@ -27,7 +27,7 @@ These do not need a change in most suites. The [changelog](../project/changelog.
 - `run`, `score` and `calibrate` ask before they run a cases directory they have not seen, and exit 2 without a terminal unless you pass `--yes`.
 - Blinding lint: a word that hints at a test is a warning in `validate`, and a hard error in a few places. A missing `why` in `x-unblinded` is a load error, and `run` and `score` exit 2 when the temp directory or an environment variable name holds such a word.
 - `--sandbox` runs each harness process in `bwrap` or `sandbox-exec`.
-- With no `--out`, results go to `runs/<time>-<random>` in the state directory, not to a new directory in the system's temp directory.
+- With no `--out`, results go to `runs/<time>-<random>` in the state directory, not to a new directory in the system's temp directory. `skill-evals prune` deletes them.
 
 ## Not yet confirmed on real harnesses
 
