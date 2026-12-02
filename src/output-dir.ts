@@ -6,6 +6,15 @@ import { messageOf, UsageError } from "./scope.js";
 
 // Bytes of randomness after the time in a default output directory's name, so two commands in one second differ.
 const RANDOM_BYTES = 4;
+const HEX_PER_BYTE = 2;
+
+/**
+ * The name of a default output directory: the ISO time with its colons and point written as hyphens (captured as the
+ * first group), a hyphen, and the random bytes in hex.
+ */
+export const RUN_DIR_NAME = new RegExp(
+  `^(\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z)-[0-9a-f]{${String(RANDOM_BYTES * HEX_PER_BYTE)}}$`,
+);
 
 /**
  * Where a command's results go.
