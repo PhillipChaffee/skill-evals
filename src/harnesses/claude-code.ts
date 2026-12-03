@@ -162,7 +162,10 @@ const claudeCode: Harness = {
   questionText: claudeQuestionText,
   authFiles: [".claude/.credentials.json"],
   canaries: claudeCanaries,
-  authEnv: ANTHROPIC_ENV,
+  // `CLAUDE_CODE_OAUTH_TOKEN` (made by `claude setup-token`; the name is in the binary) carries a subscription login in
+  // the environment, for a machine whose login is not a file the run copies, such as CI. Only Claude Code reads it, so
+  // it is not in `ANTHROPIC_ENV`, which Pi and OpenCode also take.
+  authEnv: [...ANTHROPIC_ENV, "CLAUDE_CODE_OAUTH_TOKEN"],
   capabilities: new Set([
     "subagents",
     "turnGrouping",

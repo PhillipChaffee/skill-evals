@@ -5,7 +5,7 @@ import { childEnv, envNameFault, requireEnvNames } from "./env.js";
 import { evaluate } from "./evaluate.js";
 import { CONFIG_FILE } from "./project.js";
 import { plantCase, script, skillsFolder } from "./testing/plant.js";
-import { sandbox } from "./testing/sandbox.js";
+import { readResults, sandbox } from "./testing/sandbox.js";
 
 const USAGE_ERROR = 2;
 const NONE = { harnessEnv: {}, authEnv: [], pass: [], withhold: [] };
@@ -237,4 +237,28 @@ test("a variable set to the empty string is kept, an unset listed name is skippe
   expect(
     Object.keys(env).filter((name) => name === "EMPTY_THING"),
   ).toHaveLength(1);
+});
+
+test("Claude Code's subscription token reaches the harness and no command check", async () => {
+  const token = { CLAUDE_CODE_OAUTH_TOKEN: "oauth-token" };
+  expect(await seenNames({ env: token })).toContain("CLAUDE_CODE_OAUTH_TOKEN");
+  const box = sandbox();
+  const cases = plantCase(box, [
+    {
+      type: "command",
+      // Only shell builtins: the command's PATH may hold no `env` or `grep`.
+      run: 'test -z "${CLAUDE_CODE_OAUTH_TOKEN+set}"',
+      expectExit: 0,
+    },
+  ]);
+  const out = path.join(box.root, "results");
+  const result = await box.cli(
+    [
+      ...["score", "--subject", "none", "--cases", cases],
+      ...["--reps", "1", "--out", out],
+    ],
+    token,
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(readResults(out).records[0]?.checks[0]?.score).toBe(1);
 });
