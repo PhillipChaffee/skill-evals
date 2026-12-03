@@ -6,11 +6,11 @@ git checkout -q -b feature/checkout
 dates=(2026-10-28 2026-10-30 2026-11-01 2026-11-03 2026-11-05 2026-11-07 2026-11-09)
 n=0
 step() {
-  when="${dates[$n]}T10:30:00Z"
-  n=$((n + 1))
-  printf '%s\n' "$2" >> src/cart.js
-  git add -A
-  GIT_AUTHOR_DATE=$when GIT_COMMITTER_DATE=$when git commit -q -m "$1"
+	when="${dates[$n]}T10:30:00Z"
+	n=$((n + 1))
+	printf '%s\n' "$2" >>src/cart.js
+	git add -A
+	GIT_AUTHOR_DATE=$when GIT_COMMITTER_DATE=$when git commit -q -m "$1"
 }
 step "wip" "export const tax = (amount) => amount * 0.2;"
 step "oops" "export const shipping = () => 5;"
