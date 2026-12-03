@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test } from "vitest";
 import claudeCode from "./harnesses/claude-code.js";
 import type { Loaded, LoadedSubject } from "./harnesses/shared.js";
@@ -80,4 +82,20 @@ test("claude-code finds a plugin an account synced into the config directory by 
     ],
   };
   expect(foreignOf(claudeCode, loaded, copy("plugin"))).toEqual([synced]);
+});
+
+test("claude-code 2.1.335 lists its built-in plugins in the init event, and they are not foreign", () => {
+  const text = fs.readFileSync(
+    path.resolve(
+      import.meta.dirname,
+      "../test/fixtures/claude-code-2.1.335.stream.jsonl",
+    ),
+    "utf8",
+  );
+  const { loaded } = claudeCode.parse(text);
+  expect(loaded.plugins?.map(({ name }) => name)).not.toContain(
+    "cc-plugin-verbs",
+  );
+  expect(loaded.paths).not.toContain("builtin");
+  expect(foreignOf(claudeCode, loaded, copy("skills"))).toEqual([]);
 });

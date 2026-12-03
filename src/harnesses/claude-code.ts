@@ -61,7 +61,7 @@ type Event =
   | {
       type: "system";
       subtype: string;
-      plugins?: { name: string; path: string }[];
+      plugins?: { name: string; path: string; source?: string }[];
       skills?: string[];
       agents?: string[];
       mcp_servers?: { name: string; status?: string }[];
@@ -277,6 +277,12 @@ const claudeCode: Harness = {
     const init = events
       .filter((e) => e.type === "system")
       .find((e) => e.subtype === "init");
+    // Seen in 2.1.335: the CLI ships plugins of its own, listed with `path: "builtin"` and a `@builtin` source. They
+    // are part of the harness, as built-in skills are, so they are neither the subject nor foreign.
+    const plugins = init?.plugins?.filter(
+      (plugin) =>
+        !(plugin.path === "builtin" && plugin.source?.endsWith("@builtin")),
+    );
     const result = events.filter((e) => e.type === "result").at(-1);
     const usage = result?.usage;
     // The CLI's own turn limit is a stop the case asked for, not a failure.
@@ -308,12 +314,12 @@ const claudeCode: Harness = {
         : null,
       costUsd: result?.total_cost_usd ?? null,
       loaded: {
-        paths: init?.plugins ? init.plugins.map((plugin) => plugin.path) : null,
+        paths: plugins ? plugins.map((plugin) => plugin.path) : null,
         // A plugin's skill is listed as `plugin:skill`.
         skills: init?.skills ? init.skills.map(lastSegment) : null,
         rawSkills: init?.skills ?? null,
-        plugins: init?.plugins
-          ? init.plugins.map(({ name, path: dir }) => ({ name, path: dir }))
+        plugins: plugins
+          ? plugins.map(({ name, path: dir }) => ({ name, path: dir }))
           : null,
         agents: init?.agents ?? null,
         rules: null,
