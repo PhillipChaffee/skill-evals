@@ -1,13 +1,18 @@
+import { nameWith } from "../usage.js";
 import path from "node:path";
 import { format } from "prettier";
 import { expect, test } from "vitest";
-import { CHECKS, FIELD_MEANINGS } from "../checks.js";
+import { CASE_KEYS } from "../cases.js";
+import { FIELDS } from "../checks/fields.js";
+import { CHECKS } from "../checks/index.js";
 import { COMMANDS } from "../cli.js";
 import { HARNESSES } from "../harnesses/index.js";
 import { CONFIG_KEYS } from "../project.js";
 import { sandbox } from "../testing/sandbox.js";
-import { FLAGS } from "../usage.js";
-import { EXAMPLE_CONFIG, referencePages } from "./reference.js";
+import { FLAGS } from "../flags.js";
+import { EXAMPLE_CONFIG } from "./example-config.js";
+import { referencePages } from "./reference.js";
+import { schemaFiles } from "./schema.js";
 
 const contentDir = path.resolve(
   import.meta.dirname,
@@ -27,32 +32,48 @@ test.each(referencePages())(
   },
 );
 
+// The schemas ship in the package, so they are committed. "npm run docs:reference" writes them too.
+test.each(schemaFiles())(
+  "the committed $file is what the code says",
+  async ({ file, schema }) => {
+    const formatted = await format(JSON.stringify(schema), { parser: "json" });
+    await expect(formatted).toMatchFileSnapshot(
+      path.resolve(import.meta.dirname, "../..", file),
+    );
+  },
+);
+
 test("the checks page has every check type and every field", () => {
   const checks = page("reference/checks.md");
   for (const type of Object.keys(CHECKS))
     expect(checks).toContain(`\`${type}\``);
-  for (const field of Object.keys(FIELD_MEANINGS))
+  for (const field of Object.keys(FIELDS))
     expect(checks).toContain(`| \`${field}\` |`);
+  for (const key of Object.keys(CASE_KEYS))
+    expect(checks).toContain(`| \`${key}\` | \``);
   expect(checks).toMatch(
-    /`tool_called` \| at least one of `kind`, `name`, optional `inputMatches`, optional `flags` \|/,
+    /`tool_called` \| at least one of `kind`, `name`, `by`, `dispatches`, optional `inputMatches`, optional `flags`, optional `inputLinesMax`, optional `inputLinesMin`, optional `minDurationMs`, optional `maxDurationMs`, optional `min`, optional `max`, optional `sameTurn`, optional `first`\./,
   );
   expect(checks).toMatch(
-    /`file_matches` \| `path`, `pattern`, optional `flags`/,
+    /`file_matches` \| `path`, `pattern`, optional `flags`, optional `quantifier`, optional `root`/,
   );
 });
 
 test("the commands page and the help text have every command, flag, and default", async () => {
   const commands = page("reference/commands.md");
-  const help = (await sandbox().cli(["help"])).stderr;
+  const help = (await sandbox().cli(["help"])).stdout;
   for (const [name, command] of Object.entries(COMMANDS)) {
-    expect(commands).toContain(`| \`${name}\` | ${command.description} |`);
+    expect(commands).toContain(
+      `| \`${nameWith(name, command)}\` | ${command.description} |`,
+    );
     expect(help).toContain(command.description);
   }
   for (const [flag, spec] of Object.entries(FLAGS)) {
-    expect(commands).toContain(`--${flag} <`);
+    const value = "kind" in spec && spec.kind === "switch" ? "" : " <";
+    expect(commands).toContain(`--${flag}${value}`);
     expect(commands).toContain(spec.description);
     expect(help).toMatch(
-      new RegExp(`^  --${flag} <.*\\n      default: .*\\(.*\\)$`, "m"),
+      new RegExp(`^  --${flag}${value}.*\\n      default: .*\\(.*\\)$`, "m"),
     );
     expect(help).toContain(spec.default);
   }
@@ -69,17 +90,23 @@ test("the config page has every key with its flag, and its example file is accep
   expect(config).toContain("| `reps` | number | `--reps <n>` |");
   expect(Object.keys(EXAMPLE_CONFIG)).toEqual(Object.keys(CONFIG_KEYS));
   for (const [key, type] of Object.entries(CONFIG_KEYS))
-    expect(typeof EXAMPLE_CONFIG[key]).toBe(type);
+    expect(type.split(" | ")).toContain(
+      Array.isArray(EXAMPLE_CONFIG[key])
+        ? "string[]"
+        : typeof EXAMPLE_CONFIG[key],
+    );
 
   const box = sandbox();
   box.write("skill-evals.config.json", EXAMPLE_CONFIG);
+  box.write("evals/heldout/_notes.md", "no cases yet\n");
   box.write("evals/cases/hello/prompt.md", "say hello\n");
   box.write("evals/cases/hello/case.json", {
     checks: [{ type: "output_contains", text: "hello" }],
   });
   const listed = await box.cli(["list"]);
   expect(listed.status, listed.stderr).toBe(0);
-  expect(listed.stdout).toContain("- hello: 1 checks");
+  // The example config names two roots, so the ids start with the name of their directory.
+  expect(listed.stdout).toContain("- cases/hello: 1 checks");
 
   box.write("skill-evals.config.json", { ...EXAMPLE_CONFIG, colour: "red" });
   expect((await box.cli(["list"])).status).toBe(USAGE_ERROR);
@@ -115,4 +142,16 @@ test("the harnesses page lists the registry in its order of preference", () => {
   );
   for (const row of rows) expect(harnesses).toContain(row);
   expect(harnesses).toContain("`SKILL_EVALS_BIN_CLAUDE_CODE`");
+});
+
+test("the harnesses page shows every isolation switch and variable of every adapter", () => {
+  const harnesses = page("agents/harnesses.md");
+  for (const { isolation } of HARNESSES) {
+    if (!isolation) continue;
+    for (const arg of isolation.args) expect(harnesses).toContain(arg);
+    for (const name of Object.keys(isolation.env)) {
+      expect(harnesses).toContain(name);
+    }
+    expect(harnesses).toContain(isolation.notes.split("\n")[0] ?? "x");
+  }
 });

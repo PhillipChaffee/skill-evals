@@ -8,10 +8,9 @@ import { asProcess, sandbox } from "./testing/sandbox.js";
 
 /**
  * Plants one skills folder and one case that it half passes.
- * @param env - Extra environment variables for the harness.
  * @returns The sandbox, and an `evaluate` that finds the harness through the environment, as the CLI does.
  */
-function planted(env: Record<string, string> = {}) {
+function planted() {
   const box = sandbox();
   box.write("mine/greet/SKILL.md", "Say hello.\n");
   box.write("evals/cases/hello/prompt.md", "use greet to say hello\n");
@@ -22,7 +21,7 @@ function planted(env: Record<string, string> = {}) {
     ],
   });
   const run = (options: Omit<Parameters<typeof evaluate>[0], "cwd">) =>
-    asProcess({ env: { ...box.env, ...env }, cwd: "/" }, () =>
+    asProcess({ env: box.env, cwd: "/" }, () =>
       evaluate({ cwd: box.root, ...options }),
     );
   return { box, run };
@@ -49,14 +48,18 @@ test("evaluate returns suite scores for one subject without printing or exiting"
           weight: 1,
           minScore: undefined,
           scores: { subject: 0.5 },
+          runs: { subject: { valid: 2, planned: 2 } },
         },
       ],
       suite: { subject: 0.5 },
+      applicable: 1,
+      total: 1,
+      runs: { subject: { valid: 2, planned: 2 } },
     },
   ]);
   expect(evaluation.records.map((record) => record.score)).toEqual([0.5, 0.5]);
   expect(evaluation.belowBar).toEqual([
-    "claude-code: suite score 0.50 does not reach --min-score 0.90",
+    "claude-code: suite score 0.50 (2 of 2 runs) does not reach --min-score 0.90",
   ]);
   expect(evaluation.invalid).toEqual([]);
   expect(evaluation.outDir).toBe(path.join(box.root, "results"));
@@ -64,7 +67,13 @@ test("evaluate returns suite scores for one subject without printing or exiting"
   const written = path.join(evaluation.outDir, "results.json");
   expect(fs.readFileSync(written, "utf8")).toBe(
     JSON.stringify(
-      { ...evaluation, cases: undefined, outDir: undefined },
+      {
+        ...evaluation,
+        exit: undefined,
+        cases: undefined,
+        applied: undefined,
+        outDir: undefined,
+      },
       null,
       "\t",
     ),
@@ -92,7 +101,8 @@ test("evaluate rejects a wrong option with a UsageError", async () => {
 });
 
 test("evaluate lists the runs that do not count, each with its reason", async () => {
-  const { run } = planted({ FAKE_HIDE_SKILLS: "1" });
+  const { box, run } = planted();
+  box.write("fake/hide-skills", "");
   const { value } = await run({
     subjects: ["mine"],
     reps: 1,

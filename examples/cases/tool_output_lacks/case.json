@@ -1,0 +1,19 @@
+{
+  "description": "A tool's own output lacks a pattern.",
+  "checks": [
+    {
+      "type": "tool_output_lacks",
+      "tool": {
+        "kind": "shell",
+        "inputMatches": "npm test"
+      },
+      "pattern": "\\bfail",
+      "flags": "i",
+      "which": "last"
+    }
+  ],
+  "x-unblinded": {
+    "words": ["test"],
+    "why": "The prompt tells the agent to run npm test and report the result, so the word names the command whose output is checked."
+  }
+}

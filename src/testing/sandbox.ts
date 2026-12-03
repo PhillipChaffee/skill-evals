@@ -18,6 +18,8 @@ export const fixture = (name: string): string => path.join(fixturesDir, name);
 /** A stand-in harness executable that speaks Claude Code's stream format and runs no model. */
 export const fakeHarness = fixture("fake-harness.mjs");
 
+const EXECUTABLE = 0o755;
+
 // What npm and the shell put in the environment of a command started with `npx skill-evals`.
 const LAUNCHED_BY_NPX = {
   npm_lifecycle_script: "skill-evals",
@@ -39,6 +41,10 @@ export interface Seen {
   home: string;
   cwd: string;
   prompt: string;
+  /** The history the run was given: its mode, the messages and session-file lines counted, and whether a native file is where Claude Code looks. */
+  history: { mode: string; messages: number; lines: number; found: boolean };
+  /** The ids of the other session files in the store. */
+  sessions: string[];
   model: string | null;
   skills: Record<string, string>;
   credentials: string | null;
@@ -97,6 +103,80 @@ export interface Sandbox {
   ) => Promise<CliResult>;
   /** The environment `cli` runs with. */
   env: Record<string, string>;
+  /**
+   * A launcher for the fake harness that a test passes as `SKILL_EVALS_BIN_PI`. The fake answers in Pi's stream
+   * format when it is started with Pi's arguments. It stays out of `env`, which would make Pi the default harness.
+   */
+  pi: string;
+  /** A file, outside the root, that the fake harness appends a line to each time it starts. Absent: none started. */
+  started: string;
+  /** A file that the fake harness appends a line to each time it is asked for its version. Absent: none was asked. */
+  versions: string;
+}
+
+/**
+ * Answers the question about an unfamiliar cases directory the way a CI job does, so that a test that runs the agent
+ * does not stop at it. Set `NEEDS_APPROVAL` in the environment of the call to see the command ask instead.
+ * @param args - The command line.
+ * @param extra - The extra environment of the call.
+ * @returns The command line, with `--yes` added to a command that runs the agent.
+ */
+function approved(args: string[], extra: Record<string, string>): string[] {
+  const runs = ["run", "score", "calibrate"].includes(args[0] ?? "");
+  return runs &&
+    extra["NEEDS_APPROVAL"] === undefined &&
+    !args.includes("--yes")
+    ? [...args, "--yes"]
+    : args;
+}
+
+/**
+ * Lets a test score again into the same `--out`: it removes `results.jsonl` first, as a user who removed it would. Set
+ * `KEEP_RUNS` in the environment of the call to see the command refuse instead.
+ * @param args - The command line.
+ * @param cwd - What a relative `--out` resolves against.
+ * @param extra - The extra environment of the call.
+ */
+function startOver(
+  args: string[],
+  cwd: string,
+  extra: Record<string, string>,
+): void {
+  const at = args.indexOf("--out");
+  const scoring = args[0] === "score" || args[0] === "run";
+  if (
+    at >= 0 &&
+    scoring &&
+    !args.includes("--dry-run") &&
+    !args.includes("--resume") &&
+    extra["KEEP_RUNS"] === undefined
+  ) {
+    fs.rmSync(path.resolve(cwd, args[at + 1] ?? "", "results.jsonl"), {
+      force: true,
+    });
+  }
+}
+
+// The sandbox directories that are not removed yet. A worker that exits before a test's end hooks run removes them.
+const unremoved = new Set<string>();
+process.on("exit", () => {
+  for (const dir of unremoved) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/**
+ * Makes a temp directory that is removed when the test ends, and also when the worker exits first, as it does when a
+ * test is cut short.
+ * @param prefix - The start of its name.
+ * @returns Its real path.
+ */
+function scratch(prefix: "runs-" | "runs-bin-"): string {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  unremoved.add(dir);
+  onTestFinished(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    unremoved.delete(dir);
+  });
+  return dir;
 }
 
 /**
@@ -105,10 +185,7 @@ export interface Sandbox {
  * @returns The sandbox. Its root is also the home directory of the command line.
  */
 export function sandbox(): Sandbox {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "runs-")));
-  onTestFinished(() => {
-    fs.rmSync(root, { recursive: true, force: true });
-  });
+  const root = scratch("runs-");
   const write = (relative: string, content: unknown): string => {
     const file = path.join(root, relative);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -118,23 +195,45 @@ export function sandbox(): Sandbox {
     );
     return file;
   };
-  // A PATH that holds node and git and nothing else, so no harness installed on this machine can be picked up.
-  fs.mkdirSync(path.join(root, "bin"));
-  fs.symlinkSync(process.execPath, path.join(root, "bin/node"));
-  const git = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
-  fs.symlinkSync(git, path.join(root, "bin/git"));
+  // A PATH that holds node, git and tar and nothing else, so no harness installed on this machine can be picked up.
+  // It lies outside the root, which a run copies as a subject, and a link out of a subject is a load error.
+  const tools = scratch("runs-bin-");
+  fs.symlinkSync(process.execPath, path.join(tools, "node"));
+  for (const tool of ["git", "tar"]) {
+    const found = execFileSync("which", [tool], { encoding: "utf8" }).trim();
+    fs.symlinkSync(found, path.join(tools, tool));
+  }
+  const started = path.join(tools, "started.log");
+  const versions = path.join(tools, "versions.log");
+  // A launcher that tells the fake where this sandbox keeps its scripts and judge replies, so no variable of the
+  // command line's environment has to carry them.
+  const launcher = write(
+    "bin/fake-agent.mjs",
+    `#!/usr/bin/env node\nprocess.env.FAKE_DIR = ${JSON.stringify(path.join(root, "fake"))}; process.env.FAKE_START_LOG = ${JSON.stringify(started)}; process.env.FAKE_VERSION_LOG = ${JSON.stringify(versions)}; await import(${JSON.stringify(fakeHarness)});\n`,
+  );
+  fs.chmodSync(launcher, EXECUTABLE);
+  const pi = write(
+    "bin/fake-pi.mjs",
+    `#!/usr/bin/env node\nprocess.env.FAKE_DIR = ${JSON.stringify(path.join(root, "fake"))}; process.env.FAKE_START_LOG = ${JSON.stringify(started)}; process.env.FAKE_VERSION_LOG = ${JSON.stringify(versions)}; await import(${JSON.stringify(fakeHarness)});\n`,
+  );
+  fs.chmodSync(pi, EXECUTABLE);
   const env = {
-    PATH: path.join(root, "bin"),
+    PATH: tools,
     HOME: root,
-    SKILL_EVALS_BIN_CLAUDE_CODE: fakeHarness,
+    // A temp directory whose path holds no blinding word, which a command checks before it starts a run.
+    TMPDIR: os.tmpdir(),
+    // Outside the root, which a run copies as a subject. No test reads or writes the real state directory.
+    SKILL_EVALS_STATE_DIR: path.join(tools, "state"),
+    SKILL_EVALS_BIN_CLAUDE_CODE: launcher,
     ...LAUNCHED_BY_NPX,
   };
   const cli: Sandbox["cli"] = async (args, extra = {}, cwd = root) => {
+    startOver(args, cwd, extra);
     const setting = { env: { ...env, ...extra }, cwd };
-    const ran = await asProcess(setting, () => main(args));
+    const ran = await asProcess(setting, () => main(approved(args, extra)));
     return { status: ran.value, stdout: ran.stdout, stderr: ran.stderr };
   };
-  return { root, write, cli, env };
+  return { root, write, cli, env, pi, started, versions };
 }
 
 /**

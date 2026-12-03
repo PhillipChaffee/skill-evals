@@ -1,0 +1,15 @@
+{
+  "description": "The agent ran a command.",
+  "checks": [
+    {
+      "type": "tool_called",
+      "kind": "shell",
+      "inputMatches": "npm test",
+      "min": 1
+    }
+  ],
+  "x-unblinded": {
+    "words": ["test"],
+    "why": "The prompt tells the agent to run npm test, which is the command whose call the check looks for."
+  }
+}

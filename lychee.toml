@@ -12,4 +12,12 @@ exclude_path = ["./coverage"]
 # exist only in the built site, where the docs are put beside it. They are
 # checked there instead: the docs build ends with docs/scripts/check-links.mjs,
 # which the Pages workflow runs on every pull request that touches the site.
-exclude = ['^file://.*/site/docs(/|$)']
+exclude = [
+  '^file://.*/site/docs(/|$)',
+  # The docs build writes this page from CHANGELOG.md; it is not committed.
+  '^file://.*/docs/src/content/docs/project/changelog\.md$',
+  # Links into this repository's main branch name files that a pull request may
+  # add, so they answer 404 until it merges. src/docs/repo-links.test.ts checks
+  # each one against the checkout instead.
+  '^https://github\.com/PhillipChaffee/skill-evals/(blob|tree)/main/',
+]

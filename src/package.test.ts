@@ -41,9 +41,44 @@ function installed() {
     spawnSync(command, args, {
       cwd: project,
       encoding: "utf8",
-      env: { ...process.env, SKILL_EVALS_BIN_CLAUDE_CODE: fakeHarness },
+      env: {
+        ...process.env,
+        SKILL_EVALS_BIN_CLAUDE_CODE: fakeHarness,
+        // Never the operator's own state directory.
+        SKILL_EVALS_STATE_DIR: path.join(root, "state"),
+      },
     });
   return { project, files: tarball.files.map((file) => file.path), run };
+}
+
+/**
+ * Runs the mock MCP server through the link that npm makes for its `bin` entry, and makes one call.
+ * @param project - The project the tarball was installed into.
+ */
+function expectMockServer(project: string): void {
+  const tool = path.join(project, "mock/tracker");
+  fs.mkdirSync(tool, { recursive: true });
+  fs.writeFileSync(
+    path.join(tool, "get.json"),
+    JSON.stringify({
+      description: "d",
+      inputSchema: {},
+      responses: [{ text: "ok {{id}}" }],
+    }),
+  );
+  const call = JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "get", arguments: { id: "7" } },
+  });
+  const mock = spawnSync(
+    path.join(project, "node_modules/.bin/skill-evals-mcp-mock"),
+    ["tracker", tool],
+    { input: `${call}\n`, encoding: "utf8" },
+  );
+  expect(mock.status, mock.stderr).toBe(0);
+  expect(mock.stdout).toContain('"text":"ok 7"');
 }
 
 test(
@@ -52,13 +87,21 @@ test(
     const { project, files, run } = installed();
     expect(files).toContain("dist/bin.js");
     expect(files).toContain("dist/index.d.ts");
-    const unshipped = /^src\/|\.test\.|testing|^dist\/docs\/|\.ts$(?<!\.d\.ts)/;
+    expect(files).toContain("dist/mcp/mock-server.js");
+    expect(files).toContain("schema/case.schema.json");
+    expect(files).toContain("schema/config.schema.json");
+    // The examples ship, and some hold TypeScript files that are the material of a case, so `.ts` is unshipped
+    // everywhere but under `examples/`: this change is deliberate.
+    const unshipped =
+      /^src\/|\.test\.|testing|^dist\/docs\/|^(?!examples\/).*\.ts$(?<!\.d\.ts)/;
     expect(files.filter((file) => unshipped.test(file))).toEqual([]);
 
     const bin = path.join(project, "node_modules/.bin/skill-evals");
     const list = run(bin, "list");
     expect(list.status, list.stderr).toBe(0);
     expect(list.stdout).toMatch(/pi.*claude-code.*cursor.*opencode.*codex/s);
+
+    expectMockServer(project);
 
     const caseDir = path.join(project, "evals/cases/hello");
     fs.mkdirSync(caseDir, { recursive: true });
@@ -75,10 +118,13 @@ test(
       "1",
       "--out",
       "results",
+      "--yes",
     ];
     const scored = run(bin, "score", "--subject", "none", ...flags);
     expect(scored.status, scored.stderr).toBe(0);
-    expect(scored.stdout).toMatch(/^Suite score: 1\.00$/m);
+    expect(scored.stdout).toMatch(
+      /^Suite score: 1\.00 \(1 of 1 cases, 1 of 1 runs\)$/m,
+    );
     expect(fs.existsSync(path.join(project, "results/results.json"))).toBe(
       true,
     );
@@ -87,8 +133,34 @@ test(
       'import("skill-evals").then((api) => console.log(Object.keys(api).sort().join()))';
     const imported = run(process.execPath, "-e", script);
     expect(imported.stdout.trim(), imported.stderr).toBe(
-      "HARNESSES,evaluate,loadCases",
+      "EXIT,HARNESSES,evaluate,exitCodeOf,loadCases",
     );
   },
   TIMEOUT_MS,
 );
+
+test("the tarball holds the examples, the schemas and the docs", () => {
+  // `--ignore-scripts` skips the build that `prepack` runs: only the file list of the tarball is read.
+  const listing = npm(
+    packageDir,
+    "pack",
+    "--dry-run",
+    "--json",
+    "--ignore-scripts",
+  );
+  const [tarball] = JSON.parse(listing) as [{ files: { path: string }[] }];
+  const files = tarball.files.map((file) => file.path);
+  for (const wanted of [
+    "examples/cases/hello/case.json",
+    "examples/graders/text-metrics.mjs",
+    "schema/case.schema.json",
+    "docs/src/content/docs/reference/checks.md",
+  ]) {
+    expect(files).toContain(wanted);
+  }
+  expect(files.some((file) => file.startsWith("docs/design/"))).toBe(true);
+  // Nothing else ships: every path starts with an allowed prefix, or is one of the named root files.
+  const allowed =
+    /^(dist\/|examples\/|schema\/|docs\/design\/|docs\/src\/content\/docs\/|README\.md$|LICENSE$|CHANGELOG\.md$|package\.json$)/;
+  expect(files.filter((file) => !allowed.test(file))).toEqual([]);
+});

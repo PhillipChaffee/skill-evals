@@ -31,6 +31,8 @@ export default defineConfig(
       "coverage/",
       "docs/dist/",
       "docs/.astro/",
+      "examples/cases/**/workspace/",
+      "test/target/cases/**/workspace/",
     ],
   },
   {

@@ -1,12 +1,27 @@
+import fs from "node:fs";
+import { binNeeds, hostCapabilities } from "./applicability.js";
+import { EXIT } from "./exit-codes.js";
+import { exclusionsOf } from "./exclusions.js";
 import type { Case } from "./cases.js";
+import { loadCases } from "./cases.js";
 import { findBin, namedHarnesses } from "./harnesses/index.js";
+import type { Harness } from "./harnesses/shared.js";
+import { dirsOf, rootsOf } from "./case-roots.js";
 import type { Project } from "./project.js";
 import { withConfig } from "./project.js";
 import type { RunRecord } from "./run.js";
 import { invalidReason, runOnce } from "./run.js";
-import { outputDir } from "./scope.js";
+import { UsageError } from "./scope.js";
+import { outputDir } from "./output-dir.js";
 import type { Subject } from "./subject.js";
-import { describeSubject, resolveSubject } from "./subject.js";
+import type { Probed } from "./probe-json.js";
+import { EXTRA_COLUMNS, extraCells, probedOf } from "./probe-json.js";
+import {
+  changedAtSource,
+  describeSubject,
+  resolveSubject,
+  sourceChangedMessage,
+} from "./subject.js";
 
 /** The options of the `check` command. */
 export interface ProbeOptions {
@@ -14,9 +29,12 @@ export interface ProbeOptions {
   harness?: string | undefined;
   model?: string | undefined;
   outDir?: string | undefined;
+  /** Print what the probe saw as JSON, an array with one entry for each harness, in place of the table. Default: false. */
+  json?: boolean | undefined;
 }
 
 const PROBE_TIMEOUT_SECONDS = 300;
+const JSON_INDENT = 2;
 const SHOWN_ERROR_LENGTH = 200;
 
 /**
@@ -27,13 +45,28 @@ const SHOWN_ERROR_LENGTH = 200;
  */
 const probe = (subject: Subject): Case => ({
   id: "hello",
+  base: "hello",
+  variant: null,
+  heldout: false,
   prompt: subject.skills[0]
     ? `Use the ${subject.skills[0]} skill on this sentence: "The cache is cold."`
     : "Reply with the single word: pong",
+  turns: null,
   checks: [],
+  requires: [],
   weight: 1,
   timeoutSeconds: PROBE_TIMEOUT_SECONDS,
   workspaceDir: null,
+  graderDir: null,
+  setup: [],
+  fixtureDirs: [],
+  fixtureDir: null,
+  homeDir: null,
+  extensions: {},
+  tags: [],
+  targets: [],
+  guard: false,
+  env: {},
 });
 
 // What an adapter can fill in a run record; `check` shows which of these a harness delivered.
@@ -74,11 +107,141 @@ function ranRow(subject: Subject, record: RunRecord): string[] {
 }
 
 /**
+ * Says which executables the loaded cases ask for are on this machine.
+ * @param cases - The cases the project holds, or why they could not be read.
+ * @returns One line: the `bin:<name>` host capabilities that are present, or "none requested".
+ */
+function hostLine(cases: Case[] | string): string {
+  if (typeof cases === "string")
+    return `Host capabilities: cases not read (${cases})`;
+  const asked = binNeeds(cases);
+  if (asked.length === 0) return "Host capabilities: none requested";
+  const present = [...hostCapabilities(cases)].sort();
+  return `Host capabilities: ${present.join(", ") || `none present, of ${asked.join(", ")}`}`;
+}
+
+/**
+ * Lists what each harness declares it can observe or do.
+ * @param harnesses - The harnesses the command looked at.
+ * @returns One line for each harness: its id, its status, and its capabilities.
+ */
+const capabilityLines = (harnesses: Harness[]): string[] =>
+  harnesses.map(
+    (harness) =>
+      `- ${harness.id} (${harness.status}): ${[...harness.capabilities].join(", ") || "none"}`,
+  );
+
+/**
+ * Lays out what the harnesses and the host can do, which decides whether a case applies.
+ * @param cases - The cases the project holds, or why they could not be read.
+ * @param harnesses - The harnesses the command looked at.
+ * @returns The host line, and a line for each harness.
+ */
+const capabilityNotes = (
+  cases: Case[] | string,
+  harnesses: Harness[],
+): string =>
+  [
+    hostLine(cases),
+    "",
+    "Capabilities of each harness. A case that needs more is not applicable there:",
+    ...capabilityLines(harnesses),
+  ].join("\n");
+
+/**
+ * Lays out the `check` output.
+ * @param subject - What the harnesses were asked to load.
+ * @param outDir - Where the runs' files are, or "nothing ran".
+ * @param rows - One row of cells for each harness.
+ * @returns The subject, the output directory, and the table.
+ */
+function table(subject: Subject, outDir: string, rows: string[][]): string {
+  return [
+    `Subject: ${describeSubject(subject)}`,
+    `Output: ${outDir}`,
+    "",
+    `| Harness | Installed | Ran | Reported the subject as loaded | Skills the agent loaded | Record fields filled | ${EXTRA_COLUMNS.join(" | ")} |`,
+    `| --- | --- | --- | --- | --- | --- | ${EXTRA_COLUMNS.map(() => "---").join(" | ")} |`,
+    ...rows.map(
+      (row) =>
+        `| ${row.map((text) => text.replaceAll("|", "\\|")).join(" | ")} |`,
+    ),
+  ].join("\n");
+}
+
+/**
+ * Loads the cases of the project for the host line, without letting a bad case stop the probe.
+ * @param dir - The cases directory.
+ * @param lenient - Whether a case file may hold unknown keys.
+ * @returns The cases, or the reason they could not be read.
+ */
+function loadSafely(dir: string, lenient: boolean): Case[] | string {
+  try {
+    return loadCases(dir, undefined, { lenient, onWarning: () => undefined });
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    return error.message.replace(/\s+/g, " ").slice(0, SHOWN_ERROR_LENGTH);
+  }
+}
+
+/** What one probe run needs besides its harness. */
+interface ProbeRun {
+  subject: Subject;
+  outDir: string;
+  model: string | undefined;
+  /** Names of variables the config passes to the harness. */
+  pass: string[] | undefined;
+}
+
+/**
+ * Runs the probe in each harness that is installed.
+ * @param located - The harnesses, each with the executable that was found for it, if any.
+ * @param run - The subject, the output directory and the settings of the runs.
+ * @returns The table row and the JSON entry of each harness, in order, and whether any run was invalid.
+ */
+async function probeAll(
+  located: { harness: Harness; bin: string | null }[],
+  run: ProbeRun,
+): Promise<{ rows: string[][]; probed: Probed[]; failed: boolean }> {
+  const { subject, outDir, model } = run;
+  const rows: string[][] = [];
+  const probed: Probed[] = [];
+  let failed = false;
+  for (const { harness, bin } of located) {
+    if (!bin) {
+      const none = probedOf(harness, null);
+      const missing = `no ("${harness.bin}" not found)`;
+      probed.push(none);
+      rows.push([harness.id, missing, "", "", "", "", ...extraCells(none)]);
+      continue;
+    }
+    const record = await runOnce({
+      harness,
+      bin,
+      subject,
+      caseDef: probe(subject),
+      rep: 1,
+      model,
+      // The probe has no judged check and no decision check, so neither model ever runs.
+      judge: { harness, bin, model },
+      decision: null,
+      pass: run.pass,
+      outDir,
+    });
+    failed ||= invalidReason(record) !== null;
+    const seen = probedOf(harness, { record, outDir });
+    probed.push(seen);
+    rows.push([harness.id, ...ranRow(subject, record), ...extraCells(seen)]);
+  }
+  return { rows, probed, failed };
+}
+
+/**
  * Runs one small prompt in each harness and prints what its adapter reports, as a table.
  * @param given - The options of the command line.
  * @param project - Where the config file and the default subject are.
- * @returns The exit code: 1 when any installed harness failed its run, else 0. A harness that is not installed is
- *   a row in the table, not a failure.
+ * @returns The exit code: 3 when the subject directory changed during the command, else 1 when any installed harness
+ *   failed its run, else 0. A harness that is not installed is a row in the table, not a failure.
  */
 export async function check(
   given: ProbeOptions,
@@ -89,52 +252,41 @@ export async function check(
     harness,
     bin: findBin(harness),
   }));
-  const subject = resolveSubject(
-    "subject",
-    options.subject ?? project.root,
-    project,
-  );
+  const subject = resolveSubject("subject", options.subject ?? project.root, {
+    ...project,
+    left: exclusionsOf(options, project.cwd),
+    rules: { rules: options.rules, instructionFile: options.instructionFile },
+    // A harness that is not installed runs nothing, so it has no say in which options the subject may have.
+    strippers: located.flatMap((entry) => (entry.bin ? [entry.harness] : [])),
+  });
   try {
     const outDir = located.some((entry) => entry.bin)
       ? outputDir(options.outDir, project.cwd)
       : "nothing ran";
-    const rows: string[][] = [];
-    let failed = false;
-    for (const { harness, bin } of located) {
-      if (!bin) {
-        const missing = `no ("${harness.bin}" not found)`;
-        rows.push([harness.id, missing, "", "", "", ""]);
-        continue;
-      }
-      const record = await runOnce({
-        harness,
-        bin,
-        subject,
-        caseDef: probe(subject),
-        rep: 1,
-        model: options.model,
-        // The probe has no judged check and no decision check, so neither model ever runs.
-        judge: { harness, bin, model: options.model },
-        decision: null,
-        outDir,
-      });
-      failed ||= invalidReason(record) !== null;
-      rows.push([harness.id, ...ranRow(subject, record)]);
-    }
+    const { rows, probed, failed } = await probeAll(located, {
+      subject,
+      outDir,
+      model: options.model,
+      pass: options.env,
+    });
+    const loaded = dirsOf(rootsOf(options))
+      .filter((dir) => fs.existsSync(dir))
+      .map((dir) => loadSafely(dir, options.lenient ?? false));
+    const cases =
+      loaded.find((one) => typeof one === "string") ??
+      loaded.filter((one) => typeof one !== "string").flat();
+    const harnesses = located.map((entry) => entry.harness);
     console.log(
-      [
-        `Subject: ${describeSubject(subject)}`,
-        `Output: ${outDir}`,
-        "",
-        "| Harness | Installed | Ran | Reported the subject as loaded | Skills the agent loaded | Record fields filled |",
-        "| --- | --- | --- | --- | --- | --- |",
-        ...rows.map(
-          (row) =>
-            `| ${row.map((text) => text.replaceAll("|", "\\|")).join(" | ")} |`,
-        ),
-      ].join("\n"),
+      options.json
+        ? JSON.stringify(probed, null, JSON_INDENT)
+        : `${table(subject, outDir, rows)}\n\n${capabilityNotes(cases, harnesses)}`,
     );
-    return failed ? 1 : 0;
+    const changed = changedAtSource([subject]);
+    if (changed.length > 0) {
+      console.error(`skill-evals: ${sourceChangedMessage(changed)}`);
+      return EXIT.invalid;
+    }
+    return failed ? EXIT.bar : EXIT.ok;
   } finally {
     subject.dispose();
   }

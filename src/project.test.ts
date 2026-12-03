@@ -66,7 +66,13 @@ test("score with no flags uses <root>/evals/cases and the working tree", async (
   expect(records.map((r) => `${r.caseId} ${String(r.score)}`)).toEqual([
     "hello 1",
   ]);
-  expect(path.basename(outDir)).toMatch(/^runs-/);
+  // The default output directory is in the state directory, never in the temp directory that the agent's tools list.
+  expect(path.dirname(outDir)).toBe(
+    path.join(String(box.env["SKILL_EVALS_STATE_DIR"]), "runs"),
+  );
+  expect(path.basename(outDir)).toMatch(
+    /^\d{4}-\d\d-\d\dT[\d-]+Z-[0-9a-f]{8}$/,
+  );
 });
 
 test("list shows the harnesses in preference order, the default one, and the cases", async () => {
@@ -76,7 +82,7 @@ test("list shows the harnesses in preference order, the default one, and the cas
   expect(empty.stdout).toMatch(/pi.*claude-code.*cursor.*opencode.*codex/s);
   expect(empty.stdout).toMatch(/^- pi: not installed \("pi" not found\)$/m);
   expect(empty.stdout).toMatch(
-    /^- claude-code: installed \(.*fake-harness\.mjs\)$/m,
+    /^- claude-code: installed \(.*fake-agent\.mjs\)$/m,
   );
   expect(empty.stdout).toMatch(/^Default harness: claude-code$/m);
   expect(empty.stdout).toMatch(/^- none: the directory does not exist$/m);
@@ -141,7 +147,7 @@ test("config values become defaults and flags override them", async () => {
     "the harness under test, model config-judge",
   );
   expect(fromConfig.result.stdout).toMatch(
-    /suite score 0\.00 does not reach --min-score 0\.50/,
+    /suite score 0\.00 \(2 of 2 runs\) does not reach --min-score 0\.50/,
   );
 
   const flags = ["--reps", "1", "--model", "flag-model"];

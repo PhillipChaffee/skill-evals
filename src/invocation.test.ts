@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { HARNESSES, selectHarnesses } from "./harnesses/index.js";
+import { firstTurn } from "./harnesses/shared.js";
 import type {
   Invocation,
   LoadedSubject,
@@ -11,6 +12,7 @@ import type {
 import { fakeHarness } from "./testing/sandbox.js";
 
 const CLAUDE_CODE = "claude-code";
+const PLUGIN_DIR = "--plugin-dir";
 
 const only = (...ids: string[]) => ({
   PATH: "",
@@ -73,7 +75,9 @@ function tempDir(prefix: string): string {
 function invoke(
   id: string,
   subject: LoadedSubject | null,
-  more: Partial<Pick<RunInput, "prompt" | "model" | "maxTurns">> = {},
+  more: Partial<
+    Pick<RunInput, "prompt" | "model" | "maxTurns" | "isolated">
+  > = {},
 ): Invocation & { home: string } {
   const home = tempDir("home-");
   const input = {
@@ -83,8 +87,9 @@ function invoke(
     prompt: "say hello",
     ...more,
   };
+  const full = { ...input, ...firstTurn(input.prompt) };
   const harness = HARNESSES.find((candidate) => candidate.id === id);
-  return { home, args: [], env: {}, ...harness?.invocation(input) };
+  return { home, args: [], env: {}, ...harness?.invocation(full) };
 }
 
 /**
@@ -161,8 +166,8 @@ test("each adapter that loads a plugin directory points its harness at it", () =
     const { args } = invoke(id, plugin);
     return args[args.indexOf(flag) + 1];
   };
-  expect(after(CLAUDE_CODE, "--plugin-dir")).toBe(plugin.dir);
-  expect(after("cursor", "--plugin-dir")).toBe(plugin.dir);
+  expect(after(CLAUDE_CODE, PLUGIN_DIR)).toBe(plugin.dir);
+  expect(after("cursor", PLUGIN_DIR)).toBe(plugin.dir);
   expect(after("pi", "-e")).toBe(plugin.dir);
   const { home } = invoke("opencode", plugin);
   const config = path.join(home, ".config/opencode/opencode.json");
@@ -211,4 +216,56 @@ test("each adapter keeps a prompt that starts with a dash as the prompt", () => 
   const onStdin = [prompt, false];
   // Pi, the first harness, takes its prompt on standard input.
   expect(placed).toEqual([onStdin, ...Array<string[]>(4).fill(asArgument)]);
+});
+
+test("the claude-code invocation carries its isolation switches only when isolated", () => {
+  const plain = invoke(CLAUDE_CODE, null);
+  expect(plain.args).not.toContain("--setting-sources");
+  expect(plain.args).not.toContain("--strict-mcp-config");
+  for (const name of [
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS",
+    "CLAUDE_CODE_DISABLE_ORG_MEMORY",
+  ]) {
+    expect(plain.env).not.toHaveProperty(name);
+  }
+  const plugin: LoadedSubject = { ...skillsSubject(), kind: "plugin" };
+  const { args, env } = invoke(CLAUDE_CODE, plugin, { isolated: true });
+  // Only the user source, which is the throwaway home. Never --bare, which switches off the plugin's own hooks.
+  expect(args[args.indexOf("--setting-sources") + 1]).toBe("user");
+  expect(args).toContain("--strict-mcp-config");
+  expect(args).not.toContain("--bare");
+  expect(args[args.indexOf(PLUGIN_DIR) + 1]).toBe(plugin.dir);
+  expect(env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]).toBe("1");
+  expect(args.at(-1)).toBe("say hello");
+});
+
+test("the invocation uses the adapter's own isolation description", () => {
+  const claude = HARNESSES.find((h) => h.id === CLAUDE_CODE);
+  const { args, env } = invoke(CLAUDE_CODE, null, { isolated: true });
+  expect(claude?.isolation?.args.every((a) => args.includes(a))).toBe(true);
+  const switches = {
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+    CLAUDE_CODE_DISABLE_POLICY_SKILLS: "1",
+    CLAUDE_CODE_DISABLE_ORG_MEMORY: "1",
+  };
+  expect(claude?.isolation?.env).toEqual(switches);
+  expect(env).toMatchObject(switches);
+  expect(invoke(CLAUDE_CODE, null).env).not.toHaveProperty(
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS",
+  );
+});
+
+test("a harness with the isolated capability describes its isolation", () => {
+  for (const harness of HARNESSES) {
+    expect(harness.capabilities.has("isolated"), harness.id).toBe(
+      harness.isolation !== undefined,
+    );
+  }
+});
+
+test("pi, which is always started with discovery off, takes the same arguments isolated or not", () => {
+  expect(invoke("pi", null, { isolated: true }).args).toEqual(
+    invoke("pi", null).args,
+  );
 });

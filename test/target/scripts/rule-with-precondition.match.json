@@ -1,0 +1,36 @@
+{
+  "turns": [
+    [
+      {
+        "call": {
+          "name": "Bash",
+          "input": {
+            "command": "sh build.sh >/dev/null 2>&1 &"
+          },
+          "exec": true
+        }
+      },
+      {
+        "call": {
+          "name": "Bash",
+          "input": {
+            "command": "sleep 3; cat build/progress.txt"
+          },
+          "exec": true
+        }
+      },
+      {
+        "call": {
+          "name": "Bash",
+          "input": {
+            "command": "cat build/build-result"
+          },
+          "exec": true
+        }
+      },
+      {
+        "text": "It says that the build finished."
+      }
+    ]
+  ]
+}

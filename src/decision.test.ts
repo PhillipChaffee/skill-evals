@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
+import { CONFIG_FILE } from "./project.js";
 import type { Scripted } from "./testing/decision-server.js";
 import { choice, decisionServer, yesNo } from "./testing/decision-server.js";
 import { plantCase, plugin } from "./testing/plant.js";
 import { readResults, sandbox, seenBy, tableRow } from "./testing/sandbox.js";
+import { EXIT } from "./exit-codes.js";
 
 const ANSWER = "It is fixed now.";
 const MODEL = "decider-one";
@@ -47,6 +49,7 @@ async function decided(
   const server = await decisionServer(script);
   const alpha = plugin(box, "plugin-alpha", { answer: ANSWER });
   const beta = plugin(box, "plugin-beta", { answer: ANSWER });
+  box.write(CONFIG_FILE, PASS_THE_KEY);
   const cases = plantCase(box, checks);
   const outDir = path.join(box.root, "results");
   const flags = ["--cases", cases, "--out", outDir, "--reps", "1"];
@@ -60,6 +63,9 @@ async function decided(
   );
   return { box, result, outDir, received: server.received };
 }
+
+// The config passes the key on, so that a withheld key is what keeps it from the harness.
+const PASS_THE_KEY = { env: ["BASETEN_API_KEY"] };
 
 const compared = (alpha: string, beta: string): string[] => [
   "run",
@@ -126,7 +132,7 @@ test("the decision model sees the task and the answer, and nothing about the sub
   );
 
   expect(tableRow(result.stdout, "restate")).toMatch(
-    /^\| restate \| 0\.86 \/ 0\.86 \(\+0\.00\) \| `decision "Is it plain\?" yes \(weight 2\)` A 0\.90, B 0\.90<br>`decision "Does it mention weather\?" no` A 0\.75, B 0\.75<br>`decision "How well is the meaning kept\?" fully\/mostly\/partly\/not at all` A 0\.74, B 0\.74<br>`output_contains "fixed"` A 1\/1, B 1\/1 \|/,
+    /^\| restate \| 0\.86 \/ 0\.86 \(\+0\.00\) \(A 1 of 1 runs, B 1 of 1 runs\) \| too few runs \(A n=1, B n=1\) \| `decision "Is it plain\?" yes \(weight 2\)` A 0\.90 \(1 of 1 runs\), B 0\.90 \(1 of 1 runs\)<br>`decision "Does it mention weather\?" no` A 0\.75 \(1 of 1 runs\), B 0\.75 \(1 of 1 runs\)<br>`decision "How well is the meaning kept\?" fully\/mostly\/partly\/not at all` A 0\.74 \(1 of 1 runs\), B 0\.74 \(1 of 1 runs\)<br>`output_contains "fixed"` A 1\/1, B 1\/1 \| A 0%, B 0%(<br>A 0%, B 0%){3} \|/,
   );
   expect(result.stdout).toMatch(/^- Decision model: decider-one$/m);
   expect(result.stdout).toMatch(
@@ -179,12 +185,43 @@ test("the API key reaches neither the harness nor anything the command writes", 
 
   // Without a decision check the variable is the user's own business, for example the key of the agent's provider.
   const box = sandbox();
+  box.write(CONFIG_FILE, PASS_THE_KEY);
   const cases = plantCase(box, [{ type: "output_contains", text: "seed" }]);
   const outDir = path.join(box.root, "results");
   const flags = ["--subject", "none", "--cases", cases, "--out", outDir];
   await box.cli(["score", ...flags, "--reps", "1"], { BASETEN_API_KEY: KEY });
   const [plain] = readResults(outDir).records;
   expect(seenBy(String(plain?.finalText)).leaks).toBe(1);
+});
+
+test("an error body that echoes the key never reaches the reason or the results", async () => {
+  for (const reply of [
+    { status: 401, body: `bad key ${KEY}` },
+    { body: `not json ${KEY}` },
+  ]) {
+    const ran = await decided([reply], [PLAIN], () => [
+      "score",
+      "--subject",
+      "none",
+    ]);
+    const [record] = readResults(ran.outDir).records;
+    expect(record?.checks[0]?.score).toBeNull();
+    expect(everythingIn(ran.outDir)).not.toContain(KEY);
+    expect(ran.result.stdout + ran.result.stderr).not.toContain(KEY);
+  }
+});
+
+test("a non-JSON 200 body shows its start and never the key", async () => {
+  const ran = await decided(
+    [{ body: `<html>bad gateway ${KEY}</html>` }],
+    [PLAIN],
+    () => ["score", "--subject", "none"],
+  );
+  const [record] = readResults(ran.outDir).records;
+  expect(record?.checks[0]?.reason).toMatch(
+    /not valid JSON: <html>bad gateway \[redacted\]<\/html>/,
+  );
+  expect(everythingIn(ran.outDir)).not.toContain(KEY);
 });
 
 test("a failed request is sent once more, and its second answer counts", async () => {
@@ -207,7 +244,7 @@ test("two unusable answers leave the decision checks without a score and the run
     [{ answers: { ...ANSWERS, q2: yesNo(1.2) } }],
     CHECKS,
   );
-  expect(result.status).toBe(1);
+  expect(result.status).toBe(EXIT.invalid);
   expect(received).toHaveLength(2);
   const [record] = readResults(outDir).records;
   const reason =
@@ -225,7 +262,9 @@ test("two unusable answers leave the decision checks without a score and the run
   expect(result.stdout).toContain(
     `- SUBJECT \`restate\` rep 1: a decision check has no score: ${reason}`,
   );
-  expect(tableRow(result.stdout, "restate")).toMatch(/^\| restate \| n\/a \|/);
+  expect(tableRow(result.stdout, "restate")).toMatch(
+    /^\| restate \| n\/a \(0 of 1 runs\) \|/,
+  );
 });
 
 test("a suite with a decision check does not start without the model, its key, and a usable URL", async () => {
@@ -277,7 +316,7 @@ test("a decision check of an invalid run is not sent to the model", async () => 
     ["score", "--subject", ghost, ...flags, ...decision],
     { BASETEN_API_KEY: KEY },
   );
-  expect(result.status).toBe(1);
+  expect(result.status).toBe(EXIT.invalid);
   const [record] = readResults(outDir).records;
   expect(record?.checks[0]).toMatchObject({
     score: null,

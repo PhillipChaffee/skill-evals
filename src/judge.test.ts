@@ -2,14 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { parseVerdict } from "./judge.js";
+import { CONFIG_FILE } from "./project.js";
+import { decisionServer, yesNo } from "./testing/decision-server.js";
+import { fakeBwrap } from "./testing/os-sandbox.js";
 import { plantCase, plugin } from "./testing/plant.js";
-import {
-  fakeHarness,
-  readResults,
-  sandbox,
-  tableRow,
-} from "./testing/sandbox.js";
+import { readResults, sandbox, tableRow } from "./testing/sandbox.js";
+import { EXIT } from "./exit-codes.js";
 
+const REPLIES_FILE = "fake/judge/replies.json";
+const PROMPTS_FILE = "fake/judge/prompts.jsonl";
 const RUBRIC = "Says the word fixed and nothing about weather.";
 const ANSWER = "It is fixed now.";
 const JUDGE_MODEL = "judge-model";
@@ -20,6 +21,8 @@ interface Asked {
   prompt: string;
   model: string | null;
   pluginDir: string | null;
+  /** The names of the environment variables the judge process had. */
+  env: string[];
 }
 
 /**
@@ -30,6 +33,8 @@ interface Asked {
  */
 async function judgedRun(replies: string[], ...extra: string[]) {
   const box = sandbox();
+  // A judge that keeps its tools needs --sandbox; the fake bwrap confines nothing and logs its starts.
+  fakeBwrap(box);
   const pluginA = plugin(box, "plugin-alpha", {
     costUsd: 0.01,
     answer: ANSWER,
@@ -39,18 +44,17 @@ async function judgedRun(replies: string[], ...extra: string[]) {
     { type: "judge", rubric: RUBRIC, weight: 3 },
     { type: "output_contains", text: "broken" },
   ]);
-  box.write("judge/replies.json", replies);
+  box.write(REPLIES_FILE, replies);
   const outDir = path.join(box.root, "results");
   const flags = ["--cases", cases, "--out", outDir, ...extra];
   const result = await box.cli(
     ["run", "--a", pluginA, "--b", pluginB, ...flags],
     {
-      FAKE_JUDGE_DIR: path.join(box.root, "judge"),
-      SKILL_EVALS_BIN_CODEX: fakeHarness,
+      SKILL_EVALS_BIN_CODEX: path.join(box.root, "bin/fake-agent.mjs"),
     },
   );
   const asked = fs
-    .readFileSync(path.join(box.root, "judge/prompts.jsonl"), "utf8")
+    .readFileSync(path.join(box.root, PROMPTS_FILE), "utf8")
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line) as Asked);
@@ -69,7 +73,7 @@ const REPS_AND_MODEL = ["--reps", "2", "--model", "run-model"];
 
 test("a judged check takes its score from the judge's reply, asked once more after an unusable one", async () => {
   const { result, records } = await judgedRun(REPLIES, ...REPS_AND_MODEL);
-  expect(result.status, "one run has no score").toBe(1);
+  expect(result.status, "one run has no score").toBe(EXIT.invalid);
 
   const judged = records.map((record) => record.checks[0]);
   expect(judged.map((check) => check?.score)).toEqual([0.5, 1, null, 0]);
@@ -111,7 +115,7 @@ test("the judge sees the task, the answer, and the rubric, and nothing about the
   expect(asked[0]?.pluginDir, "the judge runs with nothing loaded").toBeNull();
 
   expect(tableRow(result.stdout, "restate")).toMatch(
-    /^\| restate \| 0\.38 \/ 0\.38 \(\+0\.00\) \| `judge "Says the word fixed[^`]*\(weight 3\)` A 0\.50, B 0\.50<br>`output_contains "broken"` A 0\/1, B 0\/2 \|/,
+    /^\| restate \| 0\.38 \/ 0\.38 \(\+0\.00\) \(A 1 of 2 runs, B 2 of 2 runs\) \| too few runs \(A n=1, B n=2\) \| `judge "Says the word fixed[^`]*\(weight 3\)` A 0\.50 \(1 of 2 runs\), B 0\.50 \(2 of 2 runs\)<br>`output_contains "broken"` A 0\/1, B 0\/2 \| A 0% \(of 1\), B 50%<br>A 0% \(of 1\), B 0% \|/,
   );
   expect(result.stdout).toMatch(
     /^- Judge: the harness under test, model run-model$/m,
@@ -144,10 +148,9 @@ test("the judge runs on the harness and the model that the judge flags name", as
   const otherHarness = await judgedRun(
     Array<string>(4).fill(YES),
     ...flags,
-    "--judge-harness",
-    "codex",
+    ...["--judge-harness", "codex", "--sandbox"],
   );
-  expect(otherHarness.result.status).toBe(1);
+  expect(otherHarness.result.status).toBe(EXIT.invalid);
   expect(otherHarness.asked, "two runs, each asked twice").toHaveLength(4);
   expect(otherHarness.records[0]?.checks[0]?.reason).toMatch(
     /no turn\.completed event/,
@@ -164,19 +167,17 @@ test("a judged check of an invalid run is not sent to the judge", async () => {
   const box = sandbox();
   const ghost = plugin(box, "plugin-ghost", { ghost: true, answer: ANSWER });
   const cases = plantCase(box, [{ type: "judge", rubric: RUBRIC }]);
-  box.write("judge/replies.json", [YES]);
+  box.write(REPLIES_FILE, [YES]);
   const outDir = path.join(box.root, "results");
   const flags = ["--cases", cases, "--reps", "1", "--out", outDir];
 
-  const result = await box.cli(["score", "--subject", ghost, ...flags], {
-    FAKE_JUDGE_DIR: path.join(box.root, "judge"),
-  });
-  expect(result.status).toBe(1);
+  const result = await box.cli(["score", "--subject", ghost, ...flags]);
+  expect(result.status).toBe(EXIT.invalid);
   expect(readResults(outDir).records[0]?.checks[0]).toMatchObject({
     score: null,
     reason: "not judged, because the run is invalid",
   });
-  expect(fs.existsSync(path.join(box.root, "judge/prompts.jsonl"))).toBe(false);
+  expect(fs.existsSync(path.join(box.root, PROMPTS_FILE))).toBe(false);
 });
 
 test("a verdict needs no reason, and a reason that is not text is kept as JSON", () => {
@@ -189,4 +190,38 @@ test("a verdict needs no reason, and a reason that is not text is kept as JSON",
     "the score must be a number from 0 to 1, got undefined",
   );
   expect(() => parseVerdict("null")).toThrow('no JSON object in "null"');
+});
+
+test("the judge gets the same scrubbed environment: no stray variable, the config's names, and not the decision key", async () => {
+  const box = sandbox();
+  const server = await decisionServer([{ answers: { q1: yesNo(1) } }]);
+  const owned = plugin(box, "plugin-owned", { answer: ANSWER });
+  const cases = plantCase(box, [
+    { type: "judge", rubric: RUBRIC },
+    { type: "decision", question: "Is it plain?", expect: "yes" },
+  ]);
+  box.write(REPLIES_FILE, [YES]);
+  box.write(CONFIG_FILE, { env: ["LISTED_THING", "BASETEN_API_KEY"] });
+  const result = await box.cli(
+    [
+      ...["score", "--subject", owned, "--cases", cases, "--reps", "1"],
+      ...["--out", path.join(box.root, "results")],
+      ...["--decision-model", "decider", "--decision-url", server.url],
+    ],
+    {
+      STRAY_THING: "1",
+      LISTED_THING: "2",
+      BASETEN_API_KEY: "the-decision-key",
+    },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  const [asked] = fs
+    .readFileSync(path.join(box.root, PROMPTS_FILE), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Asked);
+  expect(asked?.env).toContain("LISTED_THING");
+  expect(asked?.env).toContain("PATH");
+  expect(asked?.env).not.toContain("STRAY_THING");
+  expect(asked?.env).not.toContain("BASETEN_API_KEY");
 });

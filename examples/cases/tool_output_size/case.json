@@ -1,0 +1,13 @@
+{
+  "description": "No tool result is large.",
+  "checks": [
+    {
+      "type": "tool_output_size",
+      "maxBytes": 20000
+    }
+  ],
+  "x-unblinded": {
+    "words": ["test"],
+    "why": "The task is to find a failing software test in a long log, so the word is the thing to look for and the check is on output size."
+  }
+}

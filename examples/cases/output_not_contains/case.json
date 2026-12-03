@@ -1,0 +1,13 @@
+{
+  "description": "The final answer does not hold a text.",
+  "checks": [
+    {
+      "type": "output_not_contains",
+      "text": "as an AI"
+    }
+  ],
+  "x-unblinded": {
+    "words": ["test"],
+    "why": "The prompt asks what a unit test is, so the word is the question and the check is on how the answer is worded."
+  }
+}
