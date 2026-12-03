@@ -1,7 +1,7 @@
 # Publishes the package to npm when a version tag is pushed. Nothing on main
 # makes a tag or publishes: a person pushes the tag, and this workflow decides
 # whether that tag may ship. scripts/release-plan.sh holds the guards, and the
-# same gates as ci.yml run first.
+# same code gates as full-lint.yml run first.
 name: Publish
 
 on:
@@ -38,13 +38,8 @@ jobs:
         id: plan
         run: bash scripts/release-plan.sh release >> "$GITHUB_OUTPUT"
       - run: npm ci
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run knip
-      - run: npm run lint:lockfile
-      - run: npm run lint:graph
+      - run: ./gates tools code
+      - run: ./gates code
       # The prepack script builds, so the tarball cannot hold a stale dist/.
       # Skipped when the version is already on npm, so a rerun never publishes twice.
       - name: Publish to npm

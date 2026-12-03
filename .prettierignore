@@ -3,12 +3,12 @@
 # the fence is visible but there is one list of fences, not two.
 node_modules/
 coverage/
-# Deviation from the full-lint template, which stops at the two lines above.
-# Both entries exist because prettier and another gate disagree about a file:
+# This file replaces full-lint's .prettierignore, which stops at the two
+# lines above. Both entries below exist because prettier and another gate
+# disagree about a file:
 # - The workflows are gated by yamllint, whose default asks for two spaces
-#   before a comment where prettier writes one. ci.yml is also a byte-for-byte
-#   copy of full-lint's template, and stays one.
-# - .markdownlint-cli2.jsonc is a byte-for-byte copy of full-lint's template
-#   too. Prettier would add trailing commas to it.
+#   before a comment where prettier writes one.
+# - .markdownlint-cli2.jsonc keeps the layout of full-lint's copy, which it
+#   extends. Prettier would add trailing commas to it.
 .github/workflows/
 .markdownlint-cli2.jsonc

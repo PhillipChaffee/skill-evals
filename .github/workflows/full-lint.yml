@@ -1,0 +1,18 @@
+permissions:
+  contents: read  # least privilege: no job writes to the repo
+name: full-lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The called workflow sets no concurrency of its own (its github.workflow
+# would be this file's name), so the caller owns it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-lint:
+    uses: PhillipChaffee/full-lint/.github/workflows/typescript.yml@3cd360d558300f5b7443bd7714dc6f65eb2338b8
