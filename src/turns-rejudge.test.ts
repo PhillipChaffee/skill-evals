@@ -5,6 +5,7 @@ import { exec } from "./testing/runs.js";
 import { onlyRecord, REJUDGED, resultsIn } from "./testing/rejudge.js";
 import type { RunRecord } from "./run.js";
 import { sandbox } from "./testing/sandbox.js";
+import { installAsking } from "./testing/lacking.js";
 
 const EDIT = {
   call: {
@@ -86,6 +87,7 @@ test("rejudge scores the checks of each turn again, from the stored slices and c
 });
 
 test("rejudge keeps a reply turn that was not asked out of the score, and reads the adapter's stop for input", async () => {
+  installAsking();
   const box = sandbox();
   box.write("cases/talk/one.md", FIRST);
   box.write("cases/talk/answer.md", "use postgres\n");
@@ -137,6 +139,7 @@ test("rejudge keeps a reply turn that was not asked out of the score, and reads 
 });
 
 test("rejudge does not score the question checks of a run recorded before the question kind", async () => {
+  installAsking();
   const box = sandbox();
   box.write("cases/talk/prompt.md", "do talk\n");
   box.write(CASE_FILE, {

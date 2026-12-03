@@ -65,11 +65,11 @@ test("Claude Code's AskUserQuestion is a question call, and the result's denial 
   expect(parseText(CLAUDE, lines(init, assistant)).askedUser).toBeNull();
 });
 
-test("only Claude Code declares askUser, and no other adapter maps a question tool", () => {
+test("no adapter declares askUser: Claude Code 2.1.335 offers no question tool in print mode", () => {
   const declared = HARNESSES.filter(({ capabilities }) =>
     capabilities.has("askUser"),
   ).map(({ id }) => id);
-  expect(declared).toEqual([CLAUDE]);
+  expect(declared).toEqual([]);
 });
 
 test("the question text is what the adapter read, else the input as JSON", () => {

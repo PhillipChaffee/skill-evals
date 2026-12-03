@@ -37,3 +37,22 @@ export function installLacking(...missing: Capability[]): void {
     HARNESSES[place] = before;
   });
 }
+
+/**
+ * Claude Code as a version that offers `AskUserQuestion` in print mode would be. 2.1.335 does not, so the real adapter
+ * does not declare `askUser`; the question and reply machinery is tested through this one.
+ */
+const asking: Harness = {
+  ...claudeCode,
+  capabilities: new Set([...claudeCode.capabilities, "askUser"]),
+};
+
+/** Puts {@link asking} in place of Claude Code in `HARNESSES` until the test ends. */
+export function installAsking(): void {
+  const place = HARNESSES.findIndex(({ id }) => id === claudeCode.id);
+  const before = HARNESSES[place] as Harness;
+  HARNESSES[place] = asking;
+  onTestFinished(() => {
+    HARNESSES[place] = before;
+  });
+}

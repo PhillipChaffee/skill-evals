@@ -2,6 +2,10 @@
 
 ## 0.1.0
 
+- `--isolated` runs on Claude Code 2.1.335 were all invalid: the CLI lists five plugins of its own (`path: "builtin"`) in its init event, and the isolation check counted them as foreign. Built-in plugins are now part of the harness.
+- The `claude-code` adapter no longer declares `askUser`. Claude Code 2.1.335 offers no `AskUserQuestion` tool in print mode, so `asked_user`, `ended_awaiting_user` and `reply` turns are not applicable there.
+- A `sessions/sessions.json` id that is not a UUID is planted for Claude Code under a stable UUID made from it, because `--resume` accepts only a UUID or a session title.
+- `scripts/capture-streams.sh` no longer renames JSON keys that look random, and replaces a thinking signature whole.
 - The `claude-code` harness now receives `CLAUDE_CODE_OAUTH_TOKEN` (a subscription token from `claude setup-token`) from your environment, as it receives `ANTHROPIC_API_KEY`. Other adapters do not get it, and command checks never do.
 - The `claude-code` adapter now declares `userInvoke`, `compact`, `historyNative` and `sessionStore`, each confirmed with a real model on Claude Code 2.1.335: an `invoke` turn sends `/skill` or `/skill args`, a `compact` turn sends `/compact` in the resumed session, and `--history-mode native` and `sessions/sessions.json` plant sessions that `--resume` continues. The default history mode is still `preamble`.
 - A judged check whose judge harness cannot be started with no tools (every adapter but Claude Code's: `Harness.noTools` is not true) is now a usage error, exit 2 before any run, that names the harness and the two ways out: `--sandbox`, or `--judge-api`. It applies when a selected case has a `judge` check; `decision` checks make no harness call and are not affected, and Claude Code as the judge needs neither. `rejudge` has no `--sandbox`, so it names `--judge-api` only. Changed on purpose: setups that ran with the one-line warning (`the judge harness X cannot be started with no tools`) now stop; the warning is gone.

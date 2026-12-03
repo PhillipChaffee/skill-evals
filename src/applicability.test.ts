@@ -148,7 +148,6 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "toolOutputs",
         "assistantText",
         "history",
-        "askUser",
         "multiTurn",
         "resume",
         "clear",

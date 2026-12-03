@@ -90,7 +90,7 @@ The repository has both in `test/target/cases/user-only-skill` and `user-only-sk
 
 ## Ask the user and reply
 
-Some harnesses have a tool that asks the user a question and waits (Claude Code's `AskUserQuestion`). Its adapter maps the tool to the tool kind `question` and declares the capability `askUser`. Only a question tool counts as asking: a final message that ends with a question mark never does, in any harness.
+Some harnesses have a tool that asks the user a question and waits (Claude Code's `AskUserQuestion`). An adapter maps such a tool to the tool kind `question`, and declares the capability `askUser` only when the tool is offered in the mode the runner uses. Only a question tool counts as asking: a final message that ends with a question mark never does, in any harness.
 
 - `asked_user` counts the question calls: `min` (default 1), `max`, `pattern` (a regular expression for the question text) and `by`. The question text is the `questions[].question` texts of the call joined with newlines in Claude Code, and the call's whole input as JSON in a harness whose question tool has another shape.
 - `ended_awaiting_user` passes when the last event of the main agent is a question call. A question that a subagent asked, or that the agent went on after, does not count; the adapter's report that the harness refused the question (`Parsed.askedUser`) is set only for the very call the run ended on. In a turn's `checks` it looks at that turn; at case level, at the whole run. The results of question calls are left out, because a print-mode process answers a question with a refusal.
@@ -110,7 +110,7 @@ Some harnesses have a tool that asks the user a question and waits (Claude Code'
 }
 ```
 
-`examples/cases/asked_user` and `examples/cases/ended_awaiting_user` show the two checks on one prompt. Only Claude Code declares `askUser`, from the tool's name in the CLI binary. The signal that the process stopped for input is read from the result's `permission_denials`, and is unconfirmed against a real run until Task 29, which will also decide `askUser` for Pi, OpenCode, Codex and Cursor. A harness without it makes `asked_user`, `ended_awaiting_user` and a `reply` turn not applicable.
+`examples/cases/asked_user` and `examples/cases/ended_awaiting_user` show the two checks on one prompt. No adapter declares `askUser` today. In a real run of Claude Code 2.1.335, print mode did not offer `AskUserQuestion`: the model asked its question in plain text instead, which no parser can tell from an answer. The adapter still maps the tool, and reads the stop for input from the result's `permission_denials`, for a version that offers it. Pi, OpenCode, Codex and Cursor are undecided until someone runs them; see [Verify on your machine](../agents/verify-on-your-machine.md). A harness without it makes `asked_user`, `ended_awaiting_user` and a `reply` turn not applicable.
 
 ## Start from a conversation that already happened
 
