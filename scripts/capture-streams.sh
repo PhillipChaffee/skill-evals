@@ -194,12 +194,20 @@ function sanitize(input) {
     text = text.replace(new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`, "g"), placeholder);
   }
 
-  // Anything else that looks like a key: a long string that mixes cases and digits, or a long hex string.
+  // A thinking block's signature is one opaque blob: replaced whole, never in pieces.
   swap(
     "secrets",
-    /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])/g,
-    (hit) =>
-      (/[A-Z]/.test(hit) && /[a-z]/.test(hit) && /\d/.test(hit)) || /^[0-9a-f]{32,}$/.test(hit)
+    /(?<key>"signature"\s*:\s*")(?<value>(?:[^"\\]|\\.)+)(?=")/g,
+    (hit, { key, value }) => (value === "REDACTED" ? hit : `${key}REDACTED`),
+  );
+  // Anything else that looks like a key: a long string that mixes cases and digits, or a long hex string. A JSON key
+  // is a name, not a secret, and stays.
+  swap(
+    "secrets",
+    /(?<![A-Za-z0-9_-])(?<word>[A-Za-z0-9_-]{32,})(?![A-Za-z0-9_-])/g,
+    (hit, groups, offset, whole) =>
+      !/^"\s*:/.test(whole.slice(offset + hit.length)) &&
+      ((/[A-Z]/.test(hit) && /[a-z]/.test(hit) && /\d/.test(hit)) || /^[0-9a-f]{32,}$/.test(hit))
         ? "REDACTED"
         : hit,
   );
