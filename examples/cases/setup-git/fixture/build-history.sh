@@ -3,7 +3,7 @@
 set -euo pipefail
 git checkout -q -b feature/prices
 for n in 1 2 3 4 5 6; do
-  echo "export const step$n = $n;" >> src/prices.js
-  git add -A
-  git commit -q -m "wip $n"
+	echo "export const step$n = $n;" >>src/prices.js
+	git add -A
+	git commit -q -m "wip $n"
 done
