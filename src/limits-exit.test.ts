@@ -49,8 +49,8 @@ test(
 test(
   "a child that writes the crossing chunk and then crashes with its own signal was not stopped",
   async () => {
-    const crash = 'console.log("{}"); process.kill(process.pid, "SIGSEGV")';
-    const run = await exec(process.execPath, ["-e", crash], {
+    // A shell, not node: node 24 installs its own SIGSEGV handler, so a node child may outlive a SIGSEGV it sends itself.
+    const run = await exec("/bin/sh", ["-c", 'echo "{}"; kill -SEGV $$'], {
       cwd: process.cwd(),
       env: ENV,
       timeoutSeconds: 20,
@@ -94,8 +94,8 @@ test(
 );
 
 test.each([
-  ["exit 1", "process.exit(1)"],
-  ["a crash by its own signal", 'process.kill(process.pid, "SIGSEGV")'],
+  ["exit 1", "exit 1"],
+  ["a crash by its own signal", "kill -SEGV $$"],
 ])(
   "a stream with three turns and no result, then %s, is a failed run even with maxTurns 2",
   async (_ending, end) => {
@@ -108,9 +108,10 @@ test.each([
           content: [{ type: "text", text: `t${String(id)}` }],
         },
       });
+    // A shell script, for the reason the SIGSEGV test above gives.
     const crash = box.write(
-      "bin/crash.mjs",
-      `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify([1, 2, 3].map(turn).join("\n") + "\n")});\n${end};\n`,
+      "bin/crash.sh",
+      `#!/bin/sh\ncat <<'EOF'\n${[1, 2, 3].map(turn).join("\n")}\nEOF\n${end}\n`,
     );
     fs.chmodSync(crash, 0o755);
     // The counter blocks as the runner would when it is behind, so the process has exited before the stop is asked for.

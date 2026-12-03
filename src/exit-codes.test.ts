@@ -9,7 +9,7 @@ import { UsageError } from "./scope.js";
 import { priced, scoreArgs, scriptedCase } from "./testing/budget.js";
 import { plugin } from "./testing/plant.js";
 import { exec, play, scoreSubject, writeCase } from "./testing/runs.js";
-import { readResults, sandbox } from "./testing/sandbox.js";
+import { asProcess, readResults, sandbox } from "./testing/sandbox.js";
 import type { Summary } from "./summary.js";
 
 const RESULTS = "results";
@@ -137,16 +137,18 @@ test("a run that throws leaves results.json and summary.json saying error, and e
   scriptedCase(box, ALPHA);
   const out = path.join(box.root, RESULTS);
   await expect(
-    evaluate({
-      cwd: box.root,
-      subjects: ["none"],
-      cases: "suite",
-      reps: 1,
-      outDir: out,
-      onRun: () => {
-        throw new Error("boom");
-      },
-    }),
+    asProcess({ env: box.env, cwd: box.root }, () =>
+      evaluate({
+        cwd: box.root,
+        subjects: ["none"],
+        cases: "suite",
+        reps: 1,
+        outDir: out,
+        onRun: () => {
+          throw new Error("boom");
+        },
+      }),
+    ),
   ).rejects.toThrow("boom");
   expect(readResults(out).partial).toEqual({ reason: "error" });
   expect(summaryOf(out)).toMatchObject({ exit: EXIT.error, partial: "error" });

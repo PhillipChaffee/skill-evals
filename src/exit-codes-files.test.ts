@@ -8,7 +8,7 @@ import { EXIT } from "./exit-codes.js";
 import { onFatal } from "./fatal.js";
 import type { Summary } from "./summary.js";
 import { resumeArgs, scoreArgs, scriptedCase } from "./testing/budget.js";
-import { fixture, readResults, sandbox } from "./testing/sandbox.js";
+import { asProcess, fixture, readResults, sandbox } from "./testing/sandbox.js";
 
 const RESULTS = "results";
 const ALPHA = "alpha";
@@ -45,16 +45,18 @@ test("a report that cannot be written is an error, and results.json and summary.
   scriptedCase(box, ALPHA);
   const out = path.join(box.root, RESULTS);
   await expect(
-    evaluate({
-      cwd: box.root,
-      subjects: ["none"],
-      cases: "suite",
-      reps: 1,
-      outDir: out,
-      onFinal: () => {
-        throw new Error("disk full");
-      },
-    }),
+    asProcess({ env: box.env, cwd: box.root }, () =>
+      evaluate({
+        cwd: box.root,
+        subjects: ["none"],
+        cases: "suite",
+        reps: 1,
+        outDir: out,
+        onFinal: () => {
+          throw new Error("disk full");
+        },
+      }),
+    ),
   ).rejects.toThrow("disk full");
   expect(readResults(out).partial).toEqual({ reason: "error" });
   expect(summaryOf(out)).toMatchObject({ exit: EXIT.error, partial: "error" });
@@ -65,16 +67,18 @@ test("the summary is written after the reports", async () => {
   scriptedCase(box, ALPHA);
   const out = path.join(box.root, RESULTS);
   let seen: boolean | null = null;
-  await evaluate({
-    cwd: box.root,
-    subjects: ["none"],
-    cases: "suite",
-    reps: 1,
-    outDir: out,
-    onFinal: () => {
-      seen = fs.existsSync(path.join(out, SUMMARY_FILE));
-    },
-  });
+  await asProcess({ env: box.env, cwd: box.root }, () =>
+    evaluate({
+      cwd: box.root,
+      subjects: ["none"],
+      cases: "suite",
+      reps: 1,
+      outDir: out,
+      onFinal: () => {
+        seen = fs.existsSync(path.join(out, SUMMARY_FILE));
+      },
+    }),
+  );
   expect(seen).toBe(false);
   expect(fs.existsSync(path.join(out, SUMMARY_FILE))).toBe(true);
 });

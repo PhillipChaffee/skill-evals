@@ -70,13 +70,16 @@ test("a case env sets the git identity and dates for setup, and the agent sees t
     },
     files: APP,
     agent: [
-      agentRuns("git log --format='%an|%ae|%aI'"),
+      // Not `%aI`: git 2.56 writes UTC as `Z`, older versions as `+00:00`.
+      agentRuns(
+        "git log --date=format:%Y-%m-%dT%H:%M:%S%z --format='%an|%ae|%ad'",
+      ),
       agentRuns('echo "$GIT_AUTHOR_NAME"'),
     ],
   });
   expect(got.results?.invalid).toEqual([]);
   const [log, name] = printed(got.out);
-  expect(log?.trim()).toBe("Sam|sam@example.com|2026-10-01T09:00:00+00:00");
+  expect(log?.trim()).toBe("Sam|sam@example.com|2026-10-01T09:00:00+0000");
   expect(name?.trim()).toBe("Sam");
 });
 
