@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { childEnv } from "./env.js";
+import claudeCode from "./harnesses/claude-code.js";
 import { HARNESSES } from "./harnesses/index.js";
 import {
   installClaudeHistory,
@@ -17,7 +18,7 @@ import {
   scoreSeeded,
   twelveMessages,
 } from "./testing/history-case.js";
-import { nativeHistory } from "./testing/native-history.js";
+import { installLacking } from "./testing/lacking.js";
 import { sandbox } from "./testing/sandbox.js";
 
 const PROJECTS = ".claude/projects";
@@ -67,6 +68,8 @@ test("a prompt that starts with a slash is not applicable under preamble, as a f
 });
 
 test("validate and explain honour the config historyMode", async () => {
+  // On an adapter without native history, a native mode leaves a seeded case without a run.
+  installLacking("historyNative");
   const box = sandbox();
   plantSeeded(box, "seeded", { history: twelveMessages() });
   box.write("skill-evals.config.json", { historyMode: "native" });
@@ -95,7 +98,7 @@ test("the active session is dated after the latest earlier session, and its ids 
     const history = twelveMessages();
     const planted = plantHistory(
       {
-        harness: nativeHistory,
+        harness: claudeCode,
         layers: { history, sessions: [SESSION] },
         historyMode: "native",
       },

@@ -13,7 +13,7 @@ import {
   seededLoad,
   twelveMessages,
 } from "./testing/history-case.js";
-import { nativeHistory } from "./testing/native-history.js";
+import { lacking } from "./testing/lacking.js";
 import { sandbox } from "./testing/sandbox.js";
 
 const RUN = { harness: "claude-code", model: undefined };
@@ -56,22 +56,23 @@ test("planting says why it failed, and keeps the adapter's own default mode", ()
     workspace: "/nonexistent-workspace",
   };
   const history = twelveMessages();
-  const run = { harness: claudeCode, layers: { history } };
+  const preambleOnly = lacking(claudeCode, "historyNative", "sessionStore");
+  const run = { harness: preambleOnly, layers: { history } };
   expect(plantHistory({ ...run, historyMode: "native" }, where).failure).toBe(
     "could not plant the history: claude-code has no native history store",
   );
   expect(
-    plantHistory({ harness: claudeCode, layers: { sessions: [] } }, where)
+    plantHistory({ harness: preambleOnly, layers: { sessions: [] } }, where)
       .failure,
   ).toMatch(/claude-code has no prior-session store/);
   const broken = plantHistory(
-    { harness: nativeHistory, layers: { history }, historyMode: "native" },
+    { harness: claudeCode, layers: { history }, historyMode: "native" },
     where,
   );
   expect(broken.failure).toMatch(/^could not plant the history: ENOENT/);
   // An adapter that names native as its own default is planted natively without the flag.
   const native: Harness = {
-    ...nativeHistory,
+    ...claudeCode,
     historyMode: "native",
     installHistory: () => ({ session: "abc" }),
   };

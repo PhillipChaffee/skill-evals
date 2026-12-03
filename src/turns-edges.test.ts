@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Check, Outcome } from "./checks/index.js";
 import claudeCode from "./harnesses/claude-code.js";
 import { session } from "./session.js";
+import { lacking } from "./testing/lacking.js";
 import { sandbox } from "./testing/sandbox.js";
 import { emptyParse, mergeTurns } from "./turn-merge.js";
 import { slicesOf, storedSlices, viewFor } from "./turn-outcome.js";
@@ -35,7 +36,8 @@ function played(more: {
   ];
   return session(
     {
-      harness: claudeCode,
+      // Without a user syntax, an invocation has no text to send.
+      harness: more.invoke ? lacking(claudeCode, "userInvoke") : claudeCode,
       bin: String(box.env["SKILL_EVALS_BIN_CLAUDE_CODE"]),
       subject: null,
       prompt: "unused",

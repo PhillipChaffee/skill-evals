@@ -10,8 +10,8 @@ import type { Harness } from "./harnesses/shared.js";
 import { UsageError } from "./scope.js";
 import { sandbox } from "./testing/sandbox.js";
 
-// A capability that no harness of the suite declares, such as `compact`: Claude Code has no way to ask for a compaction.
-const UNDECLARED = "compact";
+// A capability that no harness of the suite declares, such as `rulesReport`: no adapter reports the rules it loaded.
+const UNDECLARED = "rulesReport";
 
 const harness = (capabilities: Harness["capabilities"]): Harness => ({
   ...(HARNESSES[0] as Harness),
@@ -59,7 +59,7 @@ test("applicability combines the case, the checks and their types, and the host"
   ).toEqual({
     applicable: false,
     missing: [UNDECLARED, "bin:x"],
-    reason: "needs compact, bin:x",
+    reason: "needs rulesReport, bin:x",
   });
   const spec = CHECKS["output_contains"];
   const before = spec?.needs;
@@ -155,6 +155,10 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "hooks",
         "rules",
         "mcp",
+        "userInvoke",
+        "compact",
+        "historyNative",
+        "sessionStore",
       ],
     ],
     cursor: ["unverified", ["subagents", "history"]],

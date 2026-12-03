@@ -8,9 +8,8 @@ import {
   scoreSeeded,
   twelveMessages,
 } from "./testing/history-case.js";
-import { installNativeHistory } from "./testing/native-history.js";
+import { installLacking } from "./testing/lacking.js";
 import { sandbox } from "./testing/sandbox.js";
-import { installUserInvoking } from "./testing/user-invoke.js";
 
 const NATIVE = ["--history-mode", "native"];
 const SESSIONS_CASE = "with-sessions";
@@ -32,7 +31,6 @@ const NEWER: PriorSession = {
 
 test("sessionStore plants files where the adapter says", async () => {
   // The harness's store holds both sessions, and the history is not one of them.
-  installNativeHistory();
   const box = sandbox();
   plantSeeded(box, SESSIONS_CASE, {
     sessions: [OLDER, NEWER],
@@ -58,7 +56,6 @@ test("sessionStore plants files where the adapter says", async () => {
 });
 
 test("planted session files are not reported as agent changes", async () => {
-  installNativeHistory();
   const box = sandbox();
   plantSeeded(box, "seeded", {
     history: twelveMessages(),
@@ -85,6 +82,7 @@ test("planted session files are not reported as agent changes", async () => {
 });
 
 test("a case with sessions on a harness without a store is not applicable", async () => {
+  installLacking("sessionStore");
   const box = sandbox();
   plantSeeded(box, SESSIONS_CASE, { sessions: [OLDER] });
   plantSeeded(box, "plain");
@@ -100,20 +98,32 @@ test("a case with sessions on a harness without a store is not applicable", asyn
   ]);
 });
 
-test("a case requiring historyNative is not applicable on a preamble adapter", async () => {
+/**
+ * Plants a case that requires native history, and a plain case.
+ * @returns The sandbox.
+ */
+function plantNeedsNative() {
   const box = sandbox();
   plantSeeded(box, NATIVE_CASE, {
     history: twelveMessages(),
     caseFile: { requires: ["historyNative"] },
   });
   plantSeeded(box, "plain");
-  const preamble = await scoreSeeded(box);
+  return box;
+}
+
+test("a case requiring historyNative is not applicable on a preamble adapter", async () => {
+  installLacking("historyNative");
+  const preamble = await scoreSeeded(plantNeedsNative());
   expect(preamble.results?.notApplicable[0]).toMatchObject({
     caseId: NATIVE_CASE,
     missing: ["historyNative"],
   });
+});
+
+test("a case requiring historyNative runs on Claude Code only in native mode", async () => {
+  const box = plantNeedsNative();
   // An adapter that can write natively still runs a preamble by default, which cannot meet the need.
-  installNativeHistory();
   const defaulted = await scoreSeeded(box);
   expect(defaulted.results?.notApplicable.map(({ caseId }) => caseId)).toEqual([
     NATIVE_CASE,
@@ -132,6 +142,7 @@ test("a case requiring historyNative is not applicable on a preamble adapter", a
 });
 
 test("forced --history-mode native on a preamble adapter is not applicable", async () => {
+  installLacking("historyNative");
   const box = sandbox();
   plantSeeded(box, "seeded", { history: twelveMessages() });
   plantSeeded(box, "plain");
@@ -151,7 +162,6 @@ test("forced --history-mode native on a preamble adapter is not applicable", asy
 
 test("a history before a slash command is not applicable under preamble", async () => {
   // The harness can take a user invocation, so only the block in front of the command is in the way.
-  installUserInvoking();
   const box = sandbox();
   plantSeeded(box, "invoking", {
     history: twelveMessages(),

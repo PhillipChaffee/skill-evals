@@ -31,11 +31,11 @@ These do not need a change in most suites. The [changelog](../project/changelog.
 
 ## Not yet confirmed on real harnesses
 
-An adapter declares a capability only when a test proves it on a stream. A case that needs a capability the harness does not declare is reported "not applicable", never a pass and never a zero. These capabilities stay undeclared until a real model has shown them. [Capabilities](../concepts/capabilities.md) has the table.
+An adapter declares a capability only when a test proves it on a stream. A case that needs a capability the harness does not declare is reported "not applicable", never a pass and never a zero. These capabilities stay undeclared on a harness until a real model has shown them there. [Capabilities](../concepts/capabilities.md) has the table.
 
-- `userInvoke` (a slash command that starts a skill): no harness declares it.
-- `compact` (compacting the conversation between turns): no harness declares it.
-- `historyNative` (a conversation written into the harness's own session store and resumed from it): no harness declares it.
-- `sessionStore` (sessions in files that a run can read after it ends): no harness declares it.
+- `userInvoke` (a slash command that starts a skill): only Claude Code declares it, confirmed with a real model.
+- `compact` (compacting the conversation between turns): only Claude Code declares it, confirmed with a real model.
+- `historyNative` (a conversation written into the harness's own session store and resumed from it): only Claude Code declares it, confirmed with a real model.
+- `sessionStore` (sessions in files that a run can read after it ends): only Claude Code declares it, confirmed with a real model.
 - `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, so a case that needs it does not apply on Claude Code today.
 - Codex, Cursor, OpenCode and Pi: every capability beyond what a fixture shows. Codex, OpenCode and Pi ran through a scripted endpoint and no real model. Cursor stopped at its login check. [What was verified](../agents/verified.md) says how each adapter was proven.

@@ -6,7 +6,6 @@ import type { Evaluation } from "./evaluate.js";
 import { installInPlaceOfClaude, reportingRules } from "./testing/rules.js";
 import { sandbox } from "./testing/sandbox.js";
 import { CASES, TARGET, play, quickCases, scores } from "./testing/target.js";
-import { installUserInvoking } from "./testing/user-invoke.js";
 
 // The index of the twelve target cases of the design. Each has a directory under test/target/cases, one matching script
 // that scores 1, and for every check family it uses (the check's type) at least one non-matching script that fails a
@@ -19,8 +18,8 @@ type Miss = readonly [name: string, scores: readonly Score[], why: string];
 interface Target {
   n: number;
   id: string;
-  /** What the run needs before it plays: a harness that confirms user invocation, or one that reports rules. */
-  needs?: "invoke" | "rules";
+  /** What the run needs before it plays: a harness that reports rules. */
+  needs?: "rules";
   match: readonly Score[];
   misses: readonly Miss[];
 }
@@ -127,7 +126,6 @@ const TARGETS: readonly Target[] = [
   {
     n: 8,
     id: "user-only-skill",
-    needs: "invoke",
     match: ones(3),
     misses: [
       ["self-invokes", [1, 1, 0], "the model starts the skill itself"],
@@ -182,7 +180,6 @@ const KIT = path.join(TARGET, "ablation-kit");
  */
 function playTarget(target: Target, name: string) {
   const script = `${target.id}.${name}`;
-  if (target.needs === "invoke") installUserInvoking();
   if (target.needs === "rules") {
     // Claude Code reports no rule text, so the case runs on a harness that does, with a quick build.
     installInPlaceOfClaude(reportingRules);

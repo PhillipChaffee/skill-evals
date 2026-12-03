@@ -4,11 +4,11 @@ import { play } from "./testing/runs.js";
 import { readResults, sandbox, tableRow } from "./testing/sandbox.js";
 
 const CLAUDE_CODE = "claude-code";
-const NEEDS_COMPACT = "needs-compact";
+const NEEDS_REPORT = "needs-rules-report";
 const SUBJECT_FLAGS = ["score", "--subject", "none", "--reps", "1"];
 const MISSING_BIN = "bin:definitely-missing";
-// A capability that no harness of the suite declares, such as `compact`: Claude Code has no way to ask for a compaction.
-const UNDECLARED = "compact";
+// A capability that no harness of the suite declares, such as `rulesReport`: no adapter reports the rules it loaded.
+const UNDECLARED = "rulesReport";
 const PROMPT_SEEN = { type: "output_contains", text: "prompt" };
 const NEVER_SEEN = { type: "output_contains", text: "no such text" };
 const SKIPPABLE = {
@@ -51,17 +51,17 @@ async function scored(
 test("a case that requires a missing capability has no run and no score", async () => {
   const { ran, results } = await scored({
     plain: { checks: [PROMPT_SEEN, NEVER_SEEN] },
-    [NEEDS_COMPACT]: { requires: [UNDECLARED], checks: [PROMPT_SEEN] },
+    [NEEDS_REPORT]: { requires: [UNDECLARED], checks: [PROMPT_SEEN] },
   });
   expect(ran.status, ran.stderr).toBe(0);
   expect(results?.records.map((record) => record.caseId)).toEqual(["plain"]);
   expect(results?.notApplicable).toHaveLength(1);
   expect(results?.notApplicable[0]?.missing).toEqual([UNDECLARED]);
-  expect(results?.notApplicable[0]?.caseId).toBe(NEEDS_COMPACT);
+  expect(results?.notApplicable[0]?.caseId).toBe(NEEDS_REPORT);
   expect(results?.suites[0]?.suite["subject"]).toBe(0.5);
   expect(results?.suites[0]?.cases.map((c) => c.id)).toEqual(["plain"]);
   expect(ran.stdout).toMatch(
-    /## Not applicable[\s\S]*needs-compact[\s\S]*compact/,
+    /## Not applicable[\s\S]*needs-rules-report[\s\S]*rulesReport/,
   );
 });
 
@@ -171,7 +171,7 @@ test("harnesses without a note is a load error, and the note is the reason elsew
 test("the suite line shows the applicable count, and a bar of a not applicable case does not apply", async () => {
   const { ran, results } = await scored({
     plain: { checks: [PROMPT_SEEN] },
-    [NEEDS_COMPACT]: {
+    [NEEDS_REPORT]: {
       requires: [UNDECLARED],
       minScore: BAR,
       checks: [NEVER_SEEN],
@@ -187,7 +187,7 @@ test("the suite line shows the applicable count, and a bar of a not applicable c
 
 test("no case applying to any chosen harness is a usage error", async () => {
   const { ran } = await scored({
-    [NEEDS_COMPACT]: { requires: [UNDECLARED], checks: [PROMPT_SEEN] },
+    [NEEDS_REPORT]: { requires: [UNDECLARED], checks: [PROMPT_SEEN] },
   });
   expect(ran.status).toBe(2);
   expect(ran.stderr).toMatch(/no case applies to claude-code/);

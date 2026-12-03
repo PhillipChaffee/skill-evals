@@ -9,9 +9,9 @@ import type { XmlElement } from "./testing/xml.js";
 import type { JsonReport } from "./report/json.js";
 import type { Summary } from "./summary.js";
 
-// A capability that no harness of the suite declares: Claude Code has no way to ask for a compaction.
-const COMPACT = "compact";
-const NEEDS = "needs-compact";
+// A capability that no harness of the suite declares: no adapter reports the rules it loaded.
+const UNDECLARED = "rulesReport";
+const NEEDS = "needs-rules-report";
 
 const RESULTS = "results";
 const NEVER = { type: "output_contains", text: "never said" };
@@ -27,9 +27,9 @@ function plantKinds(box: Sandbox): void {
   scriptedCase(box, "fine");
   scriptedCase(box, "weak", { checks: [NEVER], more: { minScore: 0.9 } });
   scriptedCase(box, "broken", { before: CRASH_ONCE });
-  box.write("suite/needs-compact/prompt.md", `do ${NEEDS}\n`);
-  box.write("suite/needs-compact/case.json", {
-    requires: [COMPACT],
+  box.write(`suite/${NEEDS}/prompt.md`, `do ${NEEDS}\n`);
+  box.write(`suite/${NEEDS}/case.json`, {
+    requires: [UNDECLARED],
     checks: [NEVER],
   });
 }
@@ -73,7 +73,7 @@ test("junit marks a not-applicable case skipped", async () => {
   expect(kind("broken")).toEqual(["error"]);
   expect(kind(NEEDS)).toEqual(["skipped"]);
   const skipped = testNamed(root, NEEDS)?.children[0];
-  expect(skipped?.attributes["message"]).toContain(COMPACT);
+  expect(skipped?.attributes["message"]).toContain(UNDECLARED);
   expect(testNamed(root, "weak")?.children[0]?.attributes["message"]).toContain(
     "0.9",
   );

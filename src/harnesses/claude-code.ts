@@ -7,21 +7,13 @@ import {
   countTurns,
   transcriptParts,
 } from "./claude-code-stream.js";
-import type {
-  Harness,
-  Loaded,
-  LoadedSubject,
-  ToolKind,
-  TranscriptEvent,
-} from "./shared.js";
+import type { Harness, ToolKind, TranscriptEvent } from "./shared.js";
 import {
   ANTHROPIC_ENV,
-  foreignPaths,
   jsonLines,
   opt,
   placeSkills,
   pluginDir,
-  samePath,
   stringArg,
 } from "./shared.js";
 import {
@@ -31,6 +23,11 @@ import {
   statusOfServers,
   writeMcpConfig,
 } from "./claude-code-mcp.js";
+import {
+  installClaudeHistory,
+  installClaudeSessions,
+} from "./claude-code-history.js";
+import { foreignOfClaude, lastSegment } from "./claude-code-foreign.js";
 import { claudeCanaries } from "./claude-code-canaries.js";
 import { claudeQuestionText } from "./claude-code-question.js";
 import { strayskills } from "./claude-code-strays.js";
@@ -199,13 +196,18 @@ const claudeCode: Harness = {
     // and a tool of a server is named `mcp__<server>__<tool>`, which the parser maps to the kind `mcp`
     // (`docs/design/mcp-mocks.md`). Task 29 confirms it with a real model.
     "mcp",
-    // Not declared: `userInvoke`. `claude --help` says "Skills still resolve via /skill-name" (`--bare`), but whether a
-    // `/skill args` prompt in a `-p` process loads the skill is unconfirmed without a real model; Task 29 confirms it.
-    // Not declared: `historyNative` and `sessionStore`. `claude-code-history.ts` writes a session as the binary's strings
-    // show it, and `--resume` would continue it, but whether Claude Code accepts a planted session needs a real model;
-    // Task 29 confirms it. Tests use a test-only harness that declares both (`docs/design/multi-turn-and-history.md`).
-    // Not declared: `compact`. `claude --help` shows only `--autocompact` (the automatic window), no way to ask for a
-    // compaction in a `-p` process. The stream's `compact_boundary` event is parsed, so a harness that reports one shows it.
+    // Confirmed with a real model on 2.1.335: a `/greet` prompt in a `-p` process expanded the skill, and `/notes v2.1`
+    // on a skill with `disable-model-invocation: true` expanded with `$ARGUMENTS` set to `v2.1`. The stream shows no
+    // `Skill` call for it; the expansion is only in the session file.
+    "userInvoke",
+    // Confirmed with a real model on 2.1.335: `/compact` sent to a resumed session gives a `compact_boundary` system
+    // event (`trigger: "manual"`) and a result with `num_turns: 0` and `local_command: "compact"`.
+    "compact",
+    // Confirmed with a real model on 2.1.335: a history written by `installClaudeHistory`, with a tool call and its
+    // output, resumed with `--resume <id>`, and the model knew both the user text and the tool output.
+    "historyNative",
+    // Confirmed with a real model on 2.1.335: a session written by `installClaudeSessions` resumes by its id.
+    "sessionStore",
   ]),
   argvRevision: ARGV_REVISION,
   status: "real-model",
@@ -226,6 +228,7 @@ const claudeCode: Harness = {
     session,
     mcpDir,
     noTools,
+    turn,
   }) {
     const configDir = path.join(home, ".claude");
     const placed = placeSkills(subject, path.join(configDir, "skills"));
@@ -249,7 +252,8 @@ const claudeCode: Harness = {
         // `--mcp-config` takes a list, so it comes before another flag and never last before `--`.
         ...mcpArgs(mcpDir),
         "--",
-        prompt,
+        // A compact turn is the `/compact` command, which a resumed `-p` session answers with a `compact_boundary` event.
+        turn.event === "compact" ? "/compact" : prompt,
       ],
       env: {
         CLAUDE_CONFIG_DIR: configDir,
@@ -260,6 +264,12 @@ const claudeCode: Harness = {
       },
     };
   },
+
+  // The syntax a real model expanded on 2.1.335: `/skill` or `/skill args`.
+  userInvocation: ({ skill, args }) =>
+    args === undefined || args === "" ? `/${skill}` : `/${skill} ${args}`,
+  installHistory: installClaudeHistory,
+  installSessions: installClaudeSessions,
 
   registerMcp: writeMcpConfig,
   mcpToolName,
@@ -340,48 +350,5 @@ const claudeCode: Harness = {
   strays: strayskills,
   isolation: ISOLATION,
 };
-
-/**
- * Names what Claude Code loaded that is not the subject's.
- * @param loaded - What the init event reported.
- * @param subject - What the run loaded.
- * @returns The plugin paths other than the subject's copy, and the skills of any plugin but the subject's.
- */
-function foreignOfClaude(
-  loaded: Loaded,
-  subject: LoadedSubject | null,
-): string[] {
-  const own = (loaded.plugins ?? [])
-    .filter(
-      (plugin) =>
-        subject?.kind === "plugin" && samePath(plugin.path, subject.dir),
-    )
-    .map((plugin) => plugin.name);
-  // `plugin:name` and `plugin:skill` carry the plugin's name before the last colon.
-  const ofOther = (name: string): boolean => {
-    const colon = name.lastIndexOf(":");
-    return colon >= 0 && !own.includes(name.slice(0, colon));
-  };
-  // A plugin's MCP server is `plugin:<plugin>:<server>`; every other server comes from somewhere else.
-  const serverIsOwn = (name: string): boolean =>
-    own.some((plugin) => name.startsWith(`plugin:${plugin}:`));
-  return [
-    ...foreignPaths(loaded, subject),
-    ...(loaded.rawSkills ?? []).filter(ofOther).map((n) => `skill ${n}`),
-    ...(loaded.agents ?? []).filter(ofOther).map((n) => `agent ${n}`),
-    ...(loaded.mcpServers ?? [])
-      .filter((name) => !serverIsOwn(name))
-      .map((n) => `MCP server ${n}`),
-  ];
-}
-
-/**
- * Drops the plugin prefix of a skill name.
- * @param name - A skill as Claude Code lists it, `skill` or `plugin:skill`.
- * @returns The part after the last colon.
- */
-function lastSegment(name: string): string {
-  return name.slice(name.lastIndexOf(":") + 1);
-}
 
 export default claudeCode;

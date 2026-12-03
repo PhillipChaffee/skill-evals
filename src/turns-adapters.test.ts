@@ -50,10 +50,12 @@ test("only an adapter with a confirmed syntax declares userInvoke, and only Clau
       ({ id }) => id,
     ),
   ).toEqual([CLAUDE_CODE]);
-  // Compaction is unconfirmed for every adapter, so no adapter declares it.
+  // Compaction is confirmed with a real model for Claude Code only.
   expect(
-    HARNESSES.filter(({ capabilities }) => capabilities.has("compact")),
-  ).toEqual([]);
+    HARNESSES.filter(({ capabilities }) => capabilities.has("compact")).map(
+      ({ id }) => id,
+    ),
+  ).toEqual([CLAUDE_CODE]);
 });
 
 test("a compact_boundary event of Claude Code's stream is a lifecycle event, and the session id is read", () => {

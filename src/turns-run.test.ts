@@ -8,20 +8,13 @@ import claudeCode from "./harnesses/claude-code.js";
 import type { Harness } from "./harnesses/shared.js";
 import { script } from "./testing/plant.js";
 import { exec } from "./testing/runs.js";
-import { installUserInvoking, userInvoking } from "./testing/user-invoke.js";
+import { lacking } from "./testing/lacking.js";
 import type { Sandbox } from "./testing/sandbox.js";
 import { sandbox } from "./testing/sandbox.js";
-import {
-  compacting,
-  planted,
-  played,
-  say,
-  scored,
-} from "./testing/turns-run.js";
+import { planted, played, say, scored } from "./testing/turns-run.js";
 import type { Turn } from "./turn-spec.js";
 
 test("an invoke turn reaches the harness in its user syntax", async () => {
-  installUserInvoking();
   const box = sandbox();
   planted(box, [
     { prompt: "one.md" },
@@ -40,10 +33,10 @@ test("an invoke turn reaches the harness in its user syntax", async () => {
     "invoke",
     "invoke",
   ]);
-  expect(userInvoking.userInvocation?.({ skill: "a", args: "b c" })).toBe(
+  expect(claudeCode.userInvocation?.({ skill: "a", args: "b c" })).toBe(
     "/a b c",
   );
-  expect(userInvoking.userInvocation?.({ skill: "a", args: "" })).toBe("/a");
+  expect(claudeCode.userInvocation?.({ skill: "a", args: "" })).toBe("/a");
 });
 
 test("a multi-turn case on a harness without multiTurn is not applicable", async () => {
@@ -73,20 +66,22 @@ function loaded(box: Sandbox): Case {
 }
 
 test("what a case's turns need is multiTurn, userInvoke and the events", () => {
-  const needs = (turns: unknown[]) => {
+  const needs = (turns: unknown[], harness = claudeCode) => {
     const box = sandbox();
     planted(box, turns);
-    const verdict = applicability(claudeCode, loaded(box));
+    const verdict = applicability(harness, loaded(box));
     return verdict.applicable ? [] : verdict.missing;
   };
   expect(needs([{ prompt: "one.md" }])).toEqual([]);
   expect(needs([{ prompt: "one.md" }, { event: "clear" }])).toEqual([]);
+  const compactThenInvoke = [
+    { prompt: "one.md" },
+    { event: "compact" },
+    { invoke: { skill: "x" } },
+  ];
+  expect(needs(compactThenInvoke)).toEqual([]);
   expect(
-    needs([
-      { prompt: "one.md" },
-      { event: "compact" },
-      { invoke: { skill: "x" } },
-    ]),
+    needs(compactThenInvoke, lacking(claudeCode, "userInvoke", "compact")),
   ).toEqual(["userInvoke", "compact"]);
   const pi = (turns: unknown[]) => {
     const box = sandbox();
@@ -113,7 +108,7 @@ test("a compact event between turns", async () => {
     { event: "compact", checks: [] },
     say("b.md", "second"),
   ];
-  const ran = await played(box, compacting, turns);
+  const ran = await played(box, claudeCode, turns);
   expect(ran.error).toBeNull();
   const lifecycle = ran.parsed.transcript.filter(
     ({ type }) => type === "lifecycle",
@@ -127,25 +122,31 @@ test("a compact event between turns", async () => {
     ["event", null],
     ["prompt", null],
   ]);
-  // Claude Code itself does not declare it, so the case is not applicable there.
+  // A harness that does not declare it cannot run the case.
   const box2 = sandbox();
   planted(box2, [{ prompt: "one.md" }, { event: "compact" }]);
-  expect(applicability(claudeCode, loaded(box2))).toMatchObject({
+  expect(
+    applicability(lacking(claudeCode, "compact"), loaded(box2)),
+  ).toMatchObject({
     applicable: false,
     missing: ["compact"],
   });
-  expect(applicability(compacting, loaded(box2)).applicable).toBe(true);
+  expect(applicability(claudeCode, loaded(box2)).applicable).toBe(true);
 });
 
 test("a compaction that the stream does not show fails the run", async () => {
   const box = sandbox();
   const quiet: Harness = {
-    ...compacting,
+    ...claudeCode,
+    // The compact turn sends a prompt that is not the command, so the fake answers it as a plain message.
     invocation: (input) =>
-      claudeCode.invocation({
-        ...input,
-        prompt: input.turn.event === "compact" ? "not a command" : input.prompt,
-      }),
+      input.turn.event === "compact"
+        ? claudeCode.invocation({
+            ...input,
+            prompt: "not a command",
+            turn: { ...input.turn, event: null },
+          })
+        : claudeCode.invocation(input),
   };
   const ran = await played(box, quiet, [
     say("a.md", "first"),

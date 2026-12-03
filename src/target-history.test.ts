@@ -3,10 +3,6 @@ import { loadCases } from "./cases.js";
 import { applicability, applicabilityUnder } from "./applicability.js";
 import claudeCode from "./harnesses/claude-code.js";
 import { BLINDING, CASES, play, scores } from "./testing/target.js";
-import {
-  installNativeHistory,
-  nativeHistory,
-} from "./testing/native-history.js";
 
 test("catch-up from history: twelve messages, two open decisions, and a prompt that tells the agent nothing about being graded", () => {
   const [found] = loadCases(CASES, "catch-up-from-history");
@@ -18,7 +14,7 @@ test("catch-up from history: twelve messages, two open decisions, and a prompt t
   expect(found && applicability(claudeCode, found).applicable).toBe(true);
   expect(
     found &&
-      applicabilityUnder(nativeHistory, found, {
+      applicabilityUnder(claudeCode, found, {
         host: new Set(),
         forced: "native",
       }).applicable,
@@ -29,7 +25,6 @@ test("catch-up from history: an answer that writes nothing, opens with what is w
   const preamble = await play("catch-up-from-history.match");
   expect(scores(preamble)).toEqual([1, 1, 1, 1, 1, 1]);
   expect(preamble.historyMode).toBe("preamble");
-  installNativeHistory();
   const native = await play("catch-up-from-history.match", [
     "--history-mode",
     "native",

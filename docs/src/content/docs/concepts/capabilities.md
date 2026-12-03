@@ -88,7 +88,7 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | --------------- | ---- | ------------- | -------- | ---------- | ------- |
 | `subagents`     | no   | yes           | yes      | yes        | yes     |
 | `multiTurn`     | no   | yes           | no       | no         | no      |
-| `userInvoke`    | no   | no            | no       | no         | no      |
+| `userInvoke`    | no   | yes           | no       | no         | no      |
 | `toolOutputs`   | yes  | yes           | no       | yes        | yes     |
 | `assistantText` | yes  | yes           | no       | yes        | yes     |
 | `turnGrouping`  | yes  | yes           | no       | yes        | no      |
@@ -98,11 +98,11 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | `rulesReport`   | no   | no            | no       | no         | no      |
 | `hooks`         | no   | yes           | no       | no         | no      |
 | `history`       | yes  | yes           | yes      | yes        | yes     |
-| `historyNative` | no   | no            | no       | no         | no      |
+| `historyNative` | no   | yes           | no       | no         | no      |
 | `askUser`       | no   | yes           | no       | no         | no      |
 | `toolDurations` | no   | no            | no       | yes        | no      |
-| `sessionStore`  | no   | no            | no       | no         | no      |
-| `compact`       | no   | no            | no       | no         | no      |
+| `sessionStore`  | no   | yes           | no       | no         | no      |
+| `compact`       | no   | yes           | no       | no         | no      |
 | `clear`         | no   | yes           | no       | no         | no      |
 | `resume`        | no   | yes           | no       | no         | no      |
 | `mcp`           | no   | yes           | no       | no         | no      |
