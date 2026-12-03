@@ -178,8 +178,8 @@ const claudeCode: Harness = {
     "assistantText",
     // The runner writes the history as a block in front of the first prompt, so every adapter has it.
     "history",
-    // Confirmed from the CLI binary's strings, not from a stream: `AskUserQuestion` is the question tool.
-    "askUser",
+    // Not declared: `askUser`. In a real 2.1.335 `-p` run, `AskUserQuestion` was not among the init event's tools and
+    // `ToolSearch` did not find it; asked to use it, the model asked in plain text, which no parser tells from an answer.
     // Confirmed from `claude --help` (2.1.330): `-r, --resume [value]` "Resume a conversation by session ID or name"
     // continues a session in a new `-p` process, and a `-p` process without it starts a new conversation.
     "multiTurn",

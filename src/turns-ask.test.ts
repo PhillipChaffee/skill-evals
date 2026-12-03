@@ -8,6 +8,7 @@ import type { Sandbox } from "./testing/sandbox.js";
 import { sandbox } from "./testing/sandbox.js";
 import { failure } from "./testing/turns-case.js";
 import { scored } from "./testing/turns-run.js";
+import { installAsking } from "./testing/lacking.js";
 
 // A `-p` process refuses the question tool, and lists the refusal among the result's `permission_denials`.
 const ask = (question: string, denied = false) => ({
@@ -83,6 +84,7 @@ function plantAsking(box: Sandbox) {
 }
 
 test("a reply turn is sent only when the agent asked", async () => {
+  installAsking();
   const box = sandbox();
   plantAsking(box);
   const { status, stderr, records } = await score(box);
@@ -126,6 +128,7 @@ test("a reply turn is sent only when the agent asked", async () => {
 });
 
 test("the report says a reply turn that was not asked is not scored", async () => {
+  installAsking();
   const box = sandbox();
   plant(box, "silent", {
     turns: [
@@ -145,6 +148,7 @@ test("the report says a reply turn that was not asked is not scored", async () =
 });
 
 test("ended_awaiting_user passes when the run stops on a question", async () => {
+  installAsking();
   const box = sandbox();
   const checks = [{ type: "ended_awaiting_user" }];
   const cases: Record<string, Parameters<typeof play>[1]["steps"]> = {
@@ -201,6 +205,7 @@ test("ended_awaiting_user passes when the run stops on a question", async () => 
 });
 
 test("a final message that ends with a question mark is not asking", async () => {
+  installAsking();
   const box = sandbox();
   box.write("cases/chat/prompt.md", "do chat\n");
   box.write("cases/chat/case.json", {
@@ -221,6 +226,7 @@ test("a final message that ends with a question mark is not asking", async () =>
 });
 
 test("a shell command is not a question", async () => {
+  installAsking();
   const box = sandbox();
   box.write("cases/sh/prompt.md", "do sh\n");
   box.write("cases/sh/case.json", { checks: [{ type: "asked_user" }] });
@@ -236,6 +242,7 @@ test("a shell command is not a question", async () => {
 });
 
 test("a harness without askUser makes asked_user, ended_awaiting_user and a reply not applicable", async () => {
+  installAsking();
   const box = sandbox();
   box.write("cases/q/prompt.md", "do q\n");
   box.write("cases/q/case.json", {

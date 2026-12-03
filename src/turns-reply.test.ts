@@ -10,6 +10,7 @@ import { record, results } from "./testing/diff.js";
 import { scoreSubject } from "./testing/runs.js";
 import { sandbox } from "./testing/sandbox.js";
 import type { Sandbox } from "./testing/sandbox.js";
+import { installAsking } from "./testing/lacking.js";
 
 const WHICH = "Which database";
 const askCall = (question: string) => ({
@@ -52,6 +53,7 @@ const score = (box: Sandbox) =>
 const PLAIN = [{ final: "thanks" }];
 
 test("a run whose only checks are on an unasked reply is invalid, with its reason", async () => {
+  installAsking();
   const box = sandbox();
   plant(
     box,
@@ -72,6 +74,7 @@ test("a run whose only checks are on an unasked reply is invalid, with its reaso
 });
 
 test("a reply after a clear is not sent: the question was asked in another session", async () => {
+  installAsking();
   const box = sandbox();
   plant(
     box,
@@ -98,6 +101,7 @@ test("a reply after a clear is not sent: the question was asked in another sessi
 });
 
 test("a reply answers the question the turn ended on, not an earlier one", async () => {
+  installAsking();
   const box = sandbox();
   const turns = [
     { prompt: "one.md" },
@@ -117,6 +121,7 @@ test("a reply answers the question the turn ended on, not an earlier one", async
 });
 
 test("every question of the message the turn ended on counts", async () => {
+  installAsking();
   const box = sandbox();
   const turns = [
     { prompt: "one.md" },

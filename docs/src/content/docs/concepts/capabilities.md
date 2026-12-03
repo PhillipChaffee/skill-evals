@@ -99,7 +99,7 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | `hooks`         | no   | yes           | no       | no         | no      |
 | `history`       | yes  | yes           | yes      | yes        | yes     |
 | `historyNative` | no   | yes           | no       | no         | no      |
-| `askUser`       | no   | yes           | no       | no         | no      |
+| `askUser`       | no   | no            | no       | no         | no      |
 | `toolDurations` | no   | no            | no       | yes        | no      |
 | `sessionStore`  | no   | yes           | no       | no         | no      |
 | `compact`       | no   | yes           | no       | no         | no      |
