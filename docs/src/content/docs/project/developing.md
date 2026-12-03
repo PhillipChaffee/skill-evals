@@ -3,20 +3,20 @@ title: Developing
 description: The gates every change passes, and how the website and these docs are built.
 ---
 
-The sources are TypeScript in `src/`, with each test beside the code it covers. The lint, type, documentation, format, coverage, and hygiene gates come from the `typescript/` folder of [full-lint](https://github.com/PhillipChaffee/full-lint), whose README gives the reason for every rule.
+The sources are TypeScript in `src/`, with each test beside the code it covers. The lint, type, documentation, format, coverage, and hygiene gates come from the `typescript/` folder of [full-lint](https://github.com/PhillipChaffee/full-lint), whose README gives the reason for every rule. This repository copies none of them. The `./gates` script fetches the full-lint commit that `.github/workflows/full-lint.yml` pins and runs its gates, so a workstation and CI run the same commands.
 
 ```sh
 npm ci
-npm run format:check   # prettier
-npm run typecheck      # tsc, strict and eight more flags
-npm run lint           # eslint: typed rules, doc comments, size and complexity limits
-npm test               # vitest; fails under 95% coverage of lines, functions, branches, or statements
-npm run knip           # unused files, exports, and dependencies
-npm run lint:lockfile  # every package comes from the npm registry over HTTPS
-npm run lint:graph     # no import cycles, no orphan modules
+./gates tools          # once: installs full-lint's pinned tools (Linux x86_64)
+./gates                # every gate, in parallel
+./gates code           # format, types, lint, tests and coverage, unused code, lockfile, import graph
+./gates lint coverage  # or only the gates you name; ./gates list prints them all
+./gates fix            # applies the formatters
+npm test               # vitest alone
 npm run build          # compiles src/ to dist/, which is what the package ships
-./run-gates.sh         # all of the above but the build, and the hygiene tools that CI installs
 ```
+
+The coverage gate fails under 95% of lines, functions, branches, or statements. `eslint.config.mjs` extends full-lint's rules; a rule turned off there fails the `lint-floor` gate unless its line gives a reason.
 
 The tests run this package's code in the test process and start a stand-in harness from `test/fixtures/` as a real child process. One test packs the package, installs the tarball into an empty project, and runs it there.
 
