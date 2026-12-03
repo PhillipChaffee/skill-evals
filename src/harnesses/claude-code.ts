@@ -105,7 +105,7 @@ const ISOLATION: NonNullable<Harness["isolation"]> = {
     "- `--strict-mcp-config`: only the servers of `--mcp-config`. The CLI has a check that refuses it with the message \"You cannot use --strict-mcp-config when an enterprise MCP config is present\". Where it exits the process was not confirmed, so the foreign-server rule covers the case where the run starts anyway. A plugin's own MCP server is named `plugin:<plugin>:<server>` in the init event; every other server is outside the subject. Whether the flag also drops a plugin's own servers was not confirmed.",
     "- `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, `CLAUDE_CODE_DISABLE_POLICY_SKILLS=1` and `CLAUDE_CODE_DISABLE_ORG_MEMORY=1` switch off auto memory, the organization's managed policy skills, and the sync of organization memory. All three names are read by the compiled CLI.",
     "- Never `--bare`: it also switches off the subject plugin's own hooks.",
-    "- A bare skill name that is not one of the subject's own counts as a Claude Code built-in, which is not outside the subject. Policy skills are switched off, so no managed skill appears as one. The built-in names were not confirmed against a real capture. A bare agent name is not judged, because the init event does not tell a built-in agent from a managed one. A plugin directory, a `plugin:`-prefixed skill or agent of another plugin, and an MCP server that is not the subject's are outside the subject.",
+    "- A bare skill name that is not one of the subject's own counts as a Claude Code built-in, which is not outside the subject. Policy skills are switched off, so no managed skill appears as one. A real 2.1.335 capture lists the built-in skills as bare names (`test/fixtures/claude-code-2.1.335.stream.jsonl`). A bare agent name is not judged, because the init event does not tell a built-in agent from a managed one. A plugin directory, a `plugin:`-prefixed skill or agent of another plugin, and an MCP server that is not the subject's are outside the subject.",
     "- Organization-managed plugins load under every flag. The init event lists them, so the run is invalid.",
     "- Not proven by the record: managed policy settings (hooks, environment, permissions), a managed `CLAUDE.md` file, rules, hooks, and managed agents. The report does not list them.",
   ].join("\n"),
@@ -194,10 +194,9 @@ const claudeCode: Harness = {
     // keeps. The project's `.claude/rules` is read only under the `project` source, which `--isolated` turns off. The
     // stream reports no loaded rule, so `reportedLoaded` is always null for this adapter.
     "rules",
-    // Confirmed from `claude --help` (2.1.330) and the binary's strings, not from a real run: `--mcp-config <configs...>`
-    // "Load MCP servers from JSON files or strings", whose file is `{ "mcpServers": { <name>: { command, args, env } } }`,
-    // and a tool of a server is named `mcp__<server>__<tool>`, which the parser maps to the kind `mcp`
-    // (`docs/design/mcp-mocks.md`). Task 29 confirms it with a real model.
+    // Confirmed with a real model on 2.1.335: `--mcp-config` with the mock server's `{ "mcpServers": { <name>: { command,
+    // args, env } } }` file; the init event lists each server as `connected`, and the call `mcp__<server>__<tool>`
+    // parses as the kind `mcp` (`docs/design/mcp-mocks.md`).
     "mcp",
     // Confirmed with a real model on 2.1.335: a `/greet` prompt in a `-p` process expanded the skill, and `/notes v2.1`
     // on a skill with `disable-model-invocation: true` expanded with `$ARGUMENTS` set to `v2.1`. The stream shows no
