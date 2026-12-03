@@ -244,35 +244,60 @@
       </section>
 
       <section id="checks" class="section">
-        <h2>Three kinds of check</h2>
+        <h2>What you can check</h2>
         <div class="checks">
           <article class="check">
-            <h3>Deterministic</h3>
+            <h3>Did the skill load?</h3>
             <p>
-              Did the skill load? Was a tool called? Does the file exist, and
-              does it match? Scores 0 or 1, the same every time.
+              Leave the skill out of the prompt and see whether the agent
+              reaches for it, or stays out when it should.
             </p>
             <pre><code>{ "type": "skill_loaded",
   "skill": "commit-message" }</code></pre>
           </article>
           <article class="check">
-            <h3>Decision model</h3>
-            <p>
-              You define the answers and what each is worth. The model returns a
-              probability for each, and the score is computed from them.
-            </p>
-            <pre><code>{ "type": "decision",
-  "question": "Avoids jargon?",
-  "expect": "yes" }</code></pre>
+            <h3>What did it say?</h3>
+            <p>Look for text or a pattern in the final answer.</p>
+            <pre><code>{ "type": "output_lacks",
+  "pattern": "as an AI",
+  "flags": "i" }</code></pre>
           </article>
           <article class="check">
-            <h3>Judged</h3>
+            <h3>What files did it leave?</h3>
             <p>
-              A model grades the answer against a rubric you write in plain
-              text, for what a pattern cannot see.
+              Check that a file exists, matches a pattern, or was left alone.
+            </p>
+            <pre><code>{ "type": "files_changed_only",
+  "allow": ["src/**"] }</code></pre>
+          </article>
+          <article class="check">
+            <h3>Does the result pass?</h3>
+            <p>
+              Run a command after the agent exits, such as your tests or a
+              script the agent never saw.
+            </p>
+            <pre><code>{ "type": "command",
+  "run": "npm test" }</code></pre>
+          </article>
+          <article class="check">
+            <h3>How did it work?</h3>
+            <p>
+              Check which tools it called, how often, in what order, and which
+              subagents it started.
+            </p>
+            <pre><code>{ "type": "tool_order",
+  "before": { "kind": "edit" },
+  "after": { "kind": "shell",
+    "inputMatches": "npm test" } }</code></pre>
+          </article>
+          <article class="check">
+            <h3>Is the answer good?</h3>
+            <p>
+              A model scores the answer against a rubric you write, for what a
+              pattern cannot see.
             </p>
             <pre><code>{ "type": "judge",
-  "rubric": "Keeps the meaning." }</code></pre>
+  "rubric": "Says why." }</code></pre>
           </article>
         </div>
       </section>

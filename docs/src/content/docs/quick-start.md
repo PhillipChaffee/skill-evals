@@ -7,30 +7,35 @@ Read [Safety](safety.md) first: every run is unattended and has full permissions
 
 ## Install
 
+You need Node 22 or later, on macOS or Linux, and at least one of the five supported harnesses: Pi, Claude Code, Cursor, OpenCode or Codex.
+
 ```sh
-npm install --save-dev skill-evals   # or run it without installing: npx skill-evals <command>
+npm install --save-dev skill-evals
+```
+
+Check which harnesses work on this machine:
+
+```sh
+npx skill-evals check
 ```
 
 ## Run a first case
 
-Run this in the folder that holds your skills. It writes two cases, one for each question. Replace `greet` with the name of one of your skills, the prompts with requests of your own, and `Good morning` with text that a good answer from your skill holds.
+A case is a folder with a prompt and the checks to score it with. Run this in the folder that holds your skills, and replace `greet` with the name of one of your skills:
 
 ```sh
-mkdir -p evals/cases/greeting-invoked evals/cases/greeting-unprompted
-
-# What does the skill do? The prompt invokes it, and the check is about the answer.
-echo 'Use the greet skill to give me a greeting to start my day.' > evals/cases/greeting-invoked/prompt.md
-echo '{ "checks": [{ "type": "output_contains", "text": "Good morning" }] }' > evals/cases/greeting-invoked/case.json
-
-# Does the skill load? The prompt does not name it, and the check is the load.
-echo 'Give me a greeting to start my day.' > evals/cases/greeting-unprompted/prompt.md
-echo '{ "checks": [{ "type": "skill_loaded", "skill": "greet" }] }' > evals/cases/greeting-unprompted/case.json
-
-npx skill-evals check                              # which harnesses work on this machine
-npx skill-evals run --a none --model <model-id>    # A = no skills, B = your skills
+mkdir -p evals/cases/greeting
+echo 'Give me a greeting to start my day.' > evals/cases/greeting/prompt.md
+echo '{ "checks": [{ "type": "skill_loaded", "skill": "greet" }] }' > evals/cases/greeting/case.json
 ```
 
-The report shows each case's score without your skills and with them: for the first case how often the answer held the text, and for the second how often the agent loaded the skill. [`examples/cases/hello`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/cases/hello) in the repository is one more case you can copy.
+The prompt doesn't name the skill, so the case asks whether the agent picks the skill up on its own. Run it without your skills (A) and with them (B):
+
+```sh
+npx skill-evals run --a none --model <model-id>
+```
+
+The report shows how often the skill loaded on each side. [`examples/cases/`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/cases) in the repository has a case for every check type that you can copy.
 
 Each run starts in a new, empty home directory, so your own settings and default model are not there. Pass `--model`, or set `model` in the [config file](reference/config.md). Without it each harness uses its built-in default, which may be a provider you have no key for.
 
