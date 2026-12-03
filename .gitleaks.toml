@@ -1,5 +1,14 @@
 # gitleaks configuration. The default ruleset runs as-is; this repository has
-# no allowlist entries. Add one only with a reason (for example, a test
+# one allowlist entry, at the end. Add one only with a reason (for example, a test
 # fixture that carries a fake credential on purpose).
 [extend]
 useDefault = true
+
+# src/case-hash.test.ts pins the hex digests of a case hash and a run key so
+# that results of earlier versions stay readable; a digest is not a secret,
+# but the generic-api-key rule reads the long hex string after "KEY =" as one.
+[[allowlists]]
+description = "pinned hex digests in the case-hash test"
+condition = "AND"
+paths = ['''^src/case-hash\.test\.ts$''']
+regexes = ['''^[0-9a-f]{64}$''']
