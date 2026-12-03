@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
+import { sessionIdOf } from "./harnesses/claude-code-history.js";
 import type { PriorSession } from "./history-types.js";
 import {
   plantSeeded,
@@ -37,15 +38,17 @@ test("sessionStore plants files where the adapter says", async () => {
     sessions: [OLDER, NEWER],
     caseFile: {
       checks: [
-        { type: "output_contains", text: "older-one" },
-        { type: "output_contains", text: "newer-one" },
+        { type: "output_contains", text: sessionIdOf("older-one") },
+        { type: "output_contains", text: sessionIdOf("newer-one") },
         { type: "files_changed_only", root: "home", allow: ["nothing/**"] },
       ],
     },
   });
   const { ran, results, seen } = await scoreSeeded(box);
   expect(ran.status, ran.stderr).toBe(0);
-  expect(seen[0]?.sessions).toEqual(["newer-one", "older-one"]);
+  expect(seen[0]?.sessions).toEqual(
+    [sessionIdOf("newer-one"), sessionIdOf("older-one")].sort(),
+  );
   expect(seen[0]?.history.mode).toBe("none");
   // Planted files are in the seed of the home, so they are not the agent's changes.
   expect(results?.records[0]?.checks.map(({ score }) => score)).toEqual([
@@ -77,7 +80,7 @@ test("planted session files are not reported as agent changes", async () => {
   const [record] = results?.records ?? [];
   // Nothing created or modified in the home, and the file check cannot call a planted file the agent's creation.
   expect(record?.checks.map(({ score }) => score)).toEqual([1, 0]);
-  expect(seen[0]?.sessions).toEqual(["older-one"]);
+  expect(seen[0]?.sessions).toEqual([sessionIdOf("older-one")]);
   expect(seen[0]?.history.messages).toBe(12);
 });
 

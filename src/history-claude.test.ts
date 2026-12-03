@@ -6,6 +6,7 @@ import {
   installClaudeHistory,
   installClaudeSessions,
   projectName,
+  sessionIdOf,
 } from "./harnesses/claude-code-history.js";
 import type { PriorSession } from "./history-types.js";
 import { twelveMessages } from "./testing/history-case.js";
@@ -74,14 +75,14 @@ test("sessions are written as Claude Code's project files, one JSON object per l
     const own = path.join(
       projects,
       projectName(where.workspace),
-      "older-one.jsonl",
+      `${sessionIdOf("older-one")}.jsonl`,
     );
     const [first, second] = linesOf(own);
     expect(first).toMatchObject({
       parentUuid: null,
       type: "user",
       cwd: where.workspace,
-      sessionId: "older-one",
+      sessionId: sessionIdOf("older-one"),
       message: { role: "user", content: "start the migration" },
     });
     expect(second).toMatchObject({
@@ -95,12 +96,21 @@ test("sessions are written as Claude Code's project files, one JSON object per l
     const nested = path.join(where.workspace, "other project");
     expect(
       fs.existsSync(
-        path.join(projects, projectName(nested), "newer-one.jsonl"),
+        path.join(
+          projects,
+          projectName(nested),
+          `${sessionIdOf("newer-one")}.jsonl`,
+        ),
       ),
     ).toBe(true);
     expect(
-      linesOf(path.join(projects, projectName(nested), "newer-one.jsonl"))[0]
-        ?.cwd,
+      linesOf(
+        path.join(
+          projects,
+          projectName(nested),
+          `${sessionIdOf("newer-one")}.jsonl`,
+        ),
+      )[0]?.cwd,
     ).toBe(nested);
   });
   // A name past 200 characters is cut and gets the hash of the whole path, as the binary does.
@@ -179,4 +189,14 @@ test("a call with no output gets an empty result, and an assistant message may b
       { type: "tool_result", content: "" },
     ]);
   });
+});
+
+test("a session id that is not a UUID gets a stable UUID, because Claude Code 2.1.335 resumes only a UUID or a title", () => {
+  const uuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/;
+  expect(sessionIdOf("older-one")).toMatch(uuid);
+  expect(sessionIdOf("older-one")).toBe(sessionIdOf("older-one"));
+  expect(sessionIdOf("older-two")).not.toBe(sessionIdOf("older-one"));
+  const given = "6f1c2d3e-0000-4000-8000-00000000a001";
+  expect(sessionIdOf(given)).toBe(given);
 });
