@@ -181,3 +181,26 @@ test("-i rewrites the files, standard input is read when there is no file, and a
   expect(missing.stderr).toContain("cannot read");
   expect(capture(["--help"]).stderr).toContain("What it changes");
 });
+
+test("a JSON key is never redacted, however random it looks, and a thinking signature is replaced whole", () => {
+  const key = "cacheCreationEphemeral5mInputTokens";
+  const other = "cacheCreationEphemeral1hInputTokens";
+  const signature = made(
+    "EpQCCkYICxgCKkB",
+    "+RoMHTAD0s9/aB3cD4eF5gH6",
+    "/iJ7kL8mN9==",
+  );
+  const text = lines(
+    { modelUsage: { haiku: { [key]: 0, [other]: 18761 } } },
+    { message: { content: [{ type: "thinking", thinking: "", signature }] } },
+  );
+  const out = parsed(capture([], text).stdout);
+  expect(out[0]).toEqual({
+    modelUsage: { haiku: { [key]: 0, [other]: 18761 } },
+  });
+  expect(out[1]).toEqual({
+    message: {
+      content: [{ type: "thinking", thinking: "", signature: REDACTED }],
+    },
+  });
+});

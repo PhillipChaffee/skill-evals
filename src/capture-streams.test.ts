@@ -89,7 +89,10 @@ test.each(STREAMS)(
     const again = capture([file]);
     expect(again.stdout).toBe(once);
     expect(capture(["--check", file]).status).toBe(0);
-    expect(capture(["--check", fixture(name)]).status).toBe(1);
+    // A captured fixture is committed already sanitized; a hand-built one still has ids and paths to change.
+    expect(capture(["--check", fixture(name)]).status).toBe(
+      once === textOf(name) ? 0 : 1,
+    );
   },
 );
 
