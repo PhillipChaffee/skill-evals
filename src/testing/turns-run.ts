@@ -1,5 +1,4 @@
 import path from "node:path";
-import claudeCode from "../harnesses/claude-code.js";
 import type { Harness } from "../harnesses/shared.js";
 import { session } from "../session.js";
 import type { Turn } from "../turn-spec.js";
@@ -47,18 +46,6 @@ export async function scored(box: Sandbox, harnesses = "claude-code") {
   );
   return { ran, results: readResults(out) };
 }
-
-// Claude Code has no confirmed way to compact in `-p`, so it does not declare `compact`. This harness does, by sending
-// `/compact` in a resumed session, which the fake answers with a compact_boundary event.
-export const compacting: Harness = {
-  ...claudeCode,
-  capabilities: new Set([...claudeCode.capabilities, "compact"]),
-  invocation: (input) =>
-    claudeCode.invocation({
-      ...input,
-      prompt: input.turn.event === "compact" ? "/compact" : input.prompt,
-    }),
-};
 
 /**
  * Runs turns through the session runner with the fake harness behind `harness`.

@@ -8,7 +8,6 @@ import {
   scoreSeeded,
   twelveMessages,
 } from "./testing/history-case.js";
-import { installNativeHistory } from "./testing/native-history.js";
 import { sandbox } from "./testing/sandbox.js";
 
 const BASH = "Bash";
@@ -30,7 +29,6 @@ test("a twelve-message history reaches the agent before turn 1", async () => {
   expect(seen[0]?.prompt.endsWith("\n\ndo catch-up")).toBe(true);
   expect(results?.records[0]?.score).toBe(1);
 
-  installNativeHistory();
   const native = await scoreSeeded(box, NATIVE);
   expect(native.ran.status, native.ran.stderr).toBe(0);
   // The same twelve messages are in the harness's own session file, where it looks for its working directory's sessions.
@@ -120,7 +118,6 @@ test("--history-mode preamble puts the block in the prompt and records the mode"
   const box = sandbox();
   plantSeeded(box, "catch-up", { history: twelveMessages() });
   // The adapter that can do both modes still takes the common one when it is asked to.
-  installNativeHistory();
   const forced = await scoreSeeded(box, PREAMBLE);
   expect(forced.ran.status, forced.ran.stderr).toBe(0);
   expect(forced.results?.records[0]?.historyMode).toBe("preamble");

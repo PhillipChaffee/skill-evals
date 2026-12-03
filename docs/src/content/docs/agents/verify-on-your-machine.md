@@ -7,7 +7,7 @@ Only Claude Code was run with a real model. [What was verified](verified.md) lis
 
 You run each harness on three small cases at one rep each, so the cost is a handful of short model calls for each harness. Nothing on this page needs more than that. You do not need to understand the parsers. You collect files and fill in tables.
 
-What you send back becomes parser fixtures and decides which capabilities each adapter may declare. A capability stays undeclared until a real run confirms it. This holds for `userInvoke`, `compact`, `historyNative`, `sessionStore` and `rulesReport` in particular.
+What you send back becomes parser fixtures and decides which capabilities each adapter may declare. A capability stays undeclared until a real run confirms it. This holds for `userInvoke`, `compact`, `historyNative`, `sessionStore` and `rulesReport` in particular; Claude Code was confirmed for the first four on 2.1.335.
 
 ## Before you start
 

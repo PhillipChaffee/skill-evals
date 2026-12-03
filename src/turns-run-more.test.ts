@@ -3,13 +3,8 @@ import { expect, test } from "vitest";
 import { script } from "./testing/plant.js";
 import { exec } from "./testing/runs.js";
 import { sandbox } from "./testing/sandbox.js";
-import {
-  compacting,
-  planted,
-  played,
-  say,
-  scored,
-} from "./testing/turns-run.js";
+import claudeCode from "./harnesses/claude-code.js";
+import { planted, played, say, scored } from "./testing/turns-run.js";
 
 test("a session id that differs from the one the turn was given invalidates the run", async () => {
   const box = sandbox();
@@ -55,7 +50,7 @@ test("a compaction after the last message does not replace the final text", asyn
     match: { prompt: "first" },
     turns: [[{ final: "the answer" }]],
   });
-  const ran = await played(box, compacting, [
+  const ran = await played(box, claudeCode, [
     say("a.md", "first"),
     { event: "compact", checks: [] },
   ]);

@@ -179,7 +179,11 @@ test("check --json parses and names every capability", async () => {
     rules: true,
     subagents: true,
     sandbox: false,
-    compact: false,
+    rulesReport: false,
+    userInvoke: true,
+    compact: true,
+    historyNative: true,
+    sessionStore: true,
   });
 });
 
