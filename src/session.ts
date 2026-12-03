@@ -1,72 +1,34 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { ExecOptions } from "./exec.js";
-import { exec } from "./exec.js";
-import type { Harness, Parsed, RunInput } from "./harnesses/shared.js";
-import { messageOf, tempDir } from "./scope.js";
+import type { CanaryReport } from "./canaries.js";
+import { watchCanaries } from "./canaries.js";
+import { tempDir } from "./scope.js";
+import type { RunEnd } from "./session-end.js";
+import { endOf } from "./session-end.js";
+import {
+  attempt,
+  inputOf,
+  notStarted,
+  parseStream,
+} from "./session-attempt.js";
+import type { Dirs, SessionInput, SessionResult } from "./session-attempt.js";
+import type { Seeded } from "./history-plant.js";
+import { UNSEEDED, plantHistory } from "./history-plant.js";
+import type { RulesInstalled } from "./rules-install.js";
+import { installRulesFor } from "./rules-install.js";
+import type { McpStarted, MockLogRead } from "./mcp/stage.js";
+import { startMcp, withMockLog } from "./mcp/stage.js";
+import type { Snapshot } from "./snapshot.js";
+import { snapshot } from "./snapshot.js";
+import { runTurns } from "./turns.js";
+import type { PreparedRun } from "./workspace.js";
+import { prepareRun } from "./workspace.js";
 
-/** One prompt for one harness. */
-export interface SessionInput {
-  harness: Harness;
-  /** The harness's executable. */
-  bin: string;
-  /** What the harness loads; null loads nothing. */
-  subject: RunInput["subject"];
-  prompt: string;
-  model?: string | undefined;
-  maxTurns?: number | undefined;
-  timeoutSeconds: number;
-  /** Copied into the workspace before the harness starts. */
-  workspaceDir?: string | null;
-  /** Environment variables the harness must not get, such as the key of the model that scores its answer. */
-  withhold?: string[] | undefined;
-}
+export type { SessionInput, SessionResult } from "./session-attempt.js";
 
-/** What a session produced, seen while its workspace still exists. */
-export interface SessionResult {
-  stdout: string;
-  parsed: Parsed;
-  /** The harness's own message when it produced a stream, else why the process failed. */
-  error: string | null;
-  durationMs: number;
-  workspace: string;
-}
-
-// This tool's own variables, and the ones npm and the shell set that name the command that is running.
-const NAMES_THIS_TOOL = /^(SKILL_EVALS_|npm_|_$)/;
 // Login files hold secrets, so only the owner may read the copies.
 const OWNER_READ_WRITE = 0o600;
-const SHOWN_SETUP_WORDS = 2;
-
-/**
- * Builds the environment of the harness process.
- * @param home - The throwaway home.
- * @param extra - What the adapter adds.
- * @param withhold - Variables of this process that the harness must not get.
- * @returns This process's environment, with the home and the XDG directories moved under `home`, and without the
- *   withheld variables or any variable that names this tool.
- */
-function childEnv(
-  home: string,
-  extra: Record<string, string>,
-  withhold: string[],
-): ExecOptions["env"] {
-  const inherited = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) => !NAMES_THIS_TOOL.test(key) && !withhold.includes(key),
-    ),
-  );
-  return {
-    ...inherited,
-    HOME: home,
-    XDG_CONFIG_HOME: path.join(home, ".config"),
-    XDG_DATA_HOME: path.join(home, ".local", "share"),
-    XDG_STATE_HOME: path.join(home, ".local", "state"),
-    XDG_CACHE_HOME: path.join(home, ".cache"),
-    ...extra,
-  };
-}
 
 /**
  * Gives the harness its login in the throwaway home.
@@ -85,107 +47,225 @@ function copyAuthFiles(authFiles: string[], home: string): void {
 }
 
 /**
- * Prepares the harness and runs the prompt.
- * @param session - Which harness, and how long it may take.
- * @param input - What the adapter builds the command line from.
- * @returns The harness's output, why it failed if it did, and how long the prompt itself took; setup is not timed.
+ * Builds the workspace the case describes. Setup runs before the login files are in the home, so no step can read them.
+ * @param run - The case's layers, and whether the run is kept.
+ * @param dirs - The run's empty workspace and throwaway home.
+ * @param dirs.workspace - The directory that the case's files are copied into.
+ * @param dirs.home - The throwaway home that the setup steps get as `HOME`.
+ * @returns The prepared run; null when the session has no case.
  */
-async function attempt(
-  session: SessionInput,
-  input: RunInput,
-): Promise<{ stdout: string; failure: string | null; durationMs: number }> {
-  const { harness, bin, timeoutSeconds } = session;
-  let invocation;
-  try {
-    invocation = harness.invocation(input);
-  } catch (error) {
-    const failure = `could not prepare the run: ${messageOf(error)}`;
-    return { stdout: "", failure, durationMs: 0 };
-  }
-  const options = {
-    cwd: input.workspace,
-    env: childEnv(input.home, invocation.env, session.withhold ?? []),
-    timeoutSeconds,
-  };
-  for (const step of invocation.setup ?? []) {
-    const { failure } = await exec(bin, step, options);
-    if (failure) {
-      const command = step.slice(0, SHOWN_SETUP_WORDS).join(" ");
-      return {
-        stdout: "",
-        failure: `setup "${command}": ${failure}`,
-        durationMs: 0,
-      };
-    }
-  }
-  const started = Date.now();
-  const result = await exec(bin, invocation.args, {
-    ...options,
-    stdin: invocation.stdin,
-  });
-  return { ...result, durationMs: Date.now() - started };
-}
+const prepareOf = (
+  run: SessionInput,
+  dirs: { workspace: string; home: string },
+): Promise<PreparedRun | null> =>
+  run.layers
+    ? prepareRun(run.layers, dirs, { keepSeed: run.keepSeed ?? false })
+    : Promise.resolve(null);
+
+/** What a session made of its prompt or its turns, before the workspace is read. */
+type Done = Pick<
+  SessionResult,
+  | "stdout"
+  | "durationMs"
+  | "placedChanges"
+  | "placed"
+  | "homeSeed"
+  | "turns"
+  | "firstOutputMs"
+  | "ending"
+  | "userTurns"
+  | "turnChanges"
+> & { end: RunEnd };
 
 /**
- * Normalizes a harness's output.
- * @param harness - The adapter that reads the stream.
- * @param stdout - What the harness wrote.
- * @returns What the adapter read, with an error in place of an exception for a stream the adapter cannot read.
- */
-function parseStream(harness: Harness, stdout: string): Parsed {
-  try {
-    return harness.parse(stdout);
-  } catch (error) {
-    return {
-      finalText: "",
-      toolCalls: [],
-      tokens: null,
-      costUsd: null,
-      loaded: { paths: null, skills: null },
-      error: `the ${harness.id} adapter could not read the stream: ${messageOf(error)}`,
-    };
-  }
-}
-
-/**
- * Runs one prompt in one harness, in a fresh home and workspace that are removed afterwards.
+ * Runs the harness once for the case's single prompt.
  * @param run - The harness, the prompt, and what to load.
+ * @param where - The run's directories, a failed setup step if one stopped the case, and what was planted.
+ * @param where.dirs - Where the run is.
+ * @param where.failure - Why the harness never starts; null when it does.
+ * @param where.seeded - What planting the case's history left.
+ * @returns What the process left, and how it ended.
+ */
+async function single(
+  run: SessionInput,
+  where: { dirs: Dirs; failure: string | null; seeded: Seeded },
+): Promise<Done> {
+  const { home } = where.dirs;
+  const ran =
+    where.failure === null
+      ? await attempt(run, inputOf(run, where))
+      : notStarted(where.failure, home);
+  const end = endOf({
+    ...ran,
+    parsed: parseStream(run.harness, ran.stdout),
+    onTimeout: run.onTimeout,
+  });
+  return {
+    ...ran,
+    placed: ran.placed,
+    end,
+    ending: {
+      error: end.error,
+      stoppedBy: end.stoppedBy,
+      agentEvents: end.parsed.transcript.length,
+      unfinished: end.parsed.unfinished === true,
+      fault: ran.fault,
+      exec: ran.exec,
+    },
+    userTurns: null,
+    turnChanges: null,
+  };
+}
+
+/** What `resultOf` makes a session result from. */
+interface Made {
+  seeded: Seeded;
+  done: Done;
+  /** The run's stream, and what the mock log said of it. */
+  read: MockLogRead;
+  dirs: Dirs;
+  seed: Snapshot;
+  prepared: PreparedRun | null;
+  graderDir: string | null;
+  rules: RulesInstalled | null;
+  canaryChanges: CanaryReport | null;
+}
+
+/**
+ * Gathers what a finished session produced.
+ * @param run - The session's input.
+ * @param made - The parts the session made.
+ * @returns The result, which `session` hands to its callback while the directories still exist.
+ */
+function resultOf(run: SessionInput, made: Made): SessionResult {
+  const { done, dirs, prepared } = made;
+  return {
+    seeded: made.seeded.history,
+    stdout: done.stdout,
+    parsed: made.read.parsed,
+    error: done.end.error,
+    durationMs: done.durationMs,
+    stoppedBy: done.end.stoppedBy,
+    turns: done.turns,
+    firstOutputMs: done.firstOutputMs,
+    ending: done.ending,
+    userTurns: done.userTurns,
+    turnChanges: done.turnChanges,
+    workspace: dirs.workspace,
+    seed: made.seed,
+    placedChanges: done.placedChanges,
+    home: dirs.home,
+    homeSeed: done.homeSeed,
+    placed: done.placed,
+    seedDir: prepared?.seedDir ?? null,
+    remoteDir: prepared?.remoteDir ?? null,
+    graderDir: made.graderDir,
+    rulesInstalled: run.rules ? (made.rules?.installed ?? []) : null,
+    mcpServers: run.mcp?.servers ?? [],
+    mcpLog: made.read.mcpLog,
+    mcpProblems: made.read.mcpProblems,
+    canaryChanges: made.canaryChanges,
+  };
+}
+
+/**
+ * Gives a session the directories that only it knows: its own temp directory, which the harness gets as `TMPDIR`, and,
+ * under the sandbox, the run's fixture remotes and the mock log, which are writable although the directories around
+ * them are not.
+ * @param input - The session's input.
+ * @param made - What the session made.
+ * @param made.tmp - The run's temp directory.
+ * @param made.remote - The run's directory of bare remotes.
+ * @param made.log - The mock servers' log file.
+ * @returns The input with its `tmp`, and with the sandbox filled in when there is one.
+ */
+function confined(
+  input: SessionInput,
+  made: {
+    tmp: string;
+    remote: string | undefined;
+    log: string | undefined;
+  },
+): SessionInput {
+  const { sandbox } = input;
+  if (!sandbox) return { ...input, tmp: made.tmp };
+  return {
+    ...input,
+    tmp: made.tmp,
+    sandbox: {
+      ...sandbox,
+      tmp: made.tmp,
+      writable: made.remote ? [made.remote] : [],
+      appendable: made.log ? [made.log] : [],
+    },
+  };
+}
+
+/**
+ * Runs one prompt, or the turns of a case, in one harness, in a fresh home and workspace that are removed afterwards.
+ * @param input - The harness, the prompt or turns, and what to load.
  * @param use - Reads the result while the workspace still exists.
  * @returns What `use` returns.
  */
 export async function session<T>(
-  run: SessionInput,
+  input: SessionInput,
   use: (result: SessionResult) => T | Promise<T>,
 ): Promise<T> {
-  const { harness, subject, prompt, model, maxTurns, workspaceDir } = run;
+  const { harness } = input;
   const home = tempDir("home-");
   const workspace = tempDir("proj-");
+  // Every run gets a temp directory of its own as TMPDIR, sandboxed or not, so that the agent finds no other run's files
+  // and none of this tool's there. Under the sandbox it is the only one it may write to besides the two above.
+  const tmp = tempDir("tmp-");
+  let prepared: PreparedRun | null = null;
+  let mcp: McpStarted | null = null;
   try {
-    if (workspaceDir) {
-      fs.cpSync(workspaceDir, workspace.dir, { recursive: true });
-    }
-    copyAuthFiles(harness.authFiles, home.dir);
-    const input = {
-      subject,
+    prepared = await prepareOf(input, {
+      workspace: workspace.dir,
       home: home.dir,
-      workspace: workspace.dir,
-      prompt,
-      model,
-      maxTurns,
-    };
-    const { stdout, failure, durationMs } = await attempt(run, input);
-    const parsed = parseStream(harness, stdout);
-    // The harness's own message is the most specific one, but only when it produced a stream at all.
-    const error =
-      (stdout.trim() && parsed.error) || failure || parsed.error || null;
-    return await use({
-      stdout,
-      parsed,
-      error,
-      durationMs,
-      workspace: workspace.dir,
     });
+    const seed = prepared?.seed ?? snapshot(workspace.dir);
+    copyAuthFiles(harness.authFiles, home.dir);
+    // The order is: setup steps, login files, mock servers, history and sessions, then the harness. A failed step means it never starts.
+    const setupFailure = prepared?.failure ?? null;
+    const place = { home: home.dir, workspace: workspace.dir };
+    mcp =
+      setupFailure === null && input.mcp
+        ? startMcp(harness, input.mcp, place)
+        : null;
+    const dirs = { ...place, ...(mcp && { mcp: mcp.staged.dir }) };
+    const run = confined(input, {
+      tmp: tmp.dir,
+      remote: prepared?.remoteDir,
+      log: mcp?.staged.log,
+    });
+    const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
+    // The rules go in once, before the first process, so that every turn of the case reads them.
+    const rules =
+      setupFailure === null && seeded.failure === null && run.rules
+        ? installRulesFor(harness, run.rules, dirs)
+        : null;
+    const failure =
+      setupFailure ?? seeded.failure ?? rules?.failure ?? mcp?.failure ?? null;
+    const watched = run.canaries ? watchCanaries(run.canaries) : null;
+    const done = run.turns
+      ? await runTurns(run, { dirs, seed, failure, seeded })
+      : await single(run, { dirs, failure, seeded });
+    const canaryChanges = watched?.() ?? null;
+    // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
+    // run's own temp directory, never in the shared one that a sibling run's agent can list.
+    const graderDir = prepared?.copies?.copyGrader(tmp.dir) ?? null;
+    const read = withMockLog(harness, done.end.parsed, mcp);
+    return await use(
+      resultOf(run, {
+        ...{ seeded, done, read, dirs, seed },
+        ...{ prepared, graderDir, rules, canaryChanges },
+      }),
+    );
   } finally {
+    mcp?.staged.dispose();
+    tmp.dispose();
+    prepared?.dispose();
     home.dispose();
     workspace.dispose();
   }

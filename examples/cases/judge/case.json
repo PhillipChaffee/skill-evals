@@ -1,0 +1,18 @@
+{
+  "description": "A model scores the answer against a rubric.",
+  "checks": [
+    {
+      "type": "judge",
+      "rubric": "The answer says that a test that has never failed may not test anything.",
+      "scale": "binary"
+    },
+    {
+      "type": "output_matches",
+      "pattern": "\\w"
+    }
+  ],
+  "x-unblinded": {
+    "words": ["test"],
+    "why": "The prompt asks for an explanation of why a software test should fail before it passes, so the word is the topic the rubric is about."
+  }
+}

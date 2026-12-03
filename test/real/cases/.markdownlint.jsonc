@@ -1,0 +1,9 @@
+{
+  // A case's prompt.md is sent to the agent byte for byte, so it is a prompt
+  // and not a document: it has no heading to open with, and it is one line,
+  // which the agent reads as written. Every other rule still applies to it.
+  // This file replaces the root config for this folder, so it repeats the
+  // root's MD013 setting too.
+  "MD013": false,
+  "MD041": false,
+}

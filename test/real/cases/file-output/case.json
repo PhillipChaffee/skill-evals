@@ -1,0 +1,13 @@
+{
+  "kind": "outcome",
+  "description": "The agent writes a file with the text that was asked for.",
+  "checks": [
+    { "type": "file_exists", "path": "greeting.txt", "created": true },
+    {
+      "type": "file_matches",
+      "path": "greeting.txt",
+      "pattern": "^hello from the harness\\s*$"
+    }
+  ],
+  "timeoutSeconds": 300
+}

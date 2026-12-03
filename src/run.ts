@@ -1,122 +1,86 @@
-import fs from "node:fs";
-import path from "node:path";
-import type { Case } from "./cases.js";
-import type { Check, Outcome } from "./checks.js";
-import { checkScore, isDecision, isJudged } from "./checks.js";
-import type { DecisionService } from "./decision.js";
-import { decide } from "./decision.js";
-import type {
-  Harness,
-  LoadedSubject,
-  Parsed,
-  Tokens,
-  ToolCall,
-} from "./harnesses/shared.js";
+import { commandContext } from "./command.js";
+import type { Check } from "./checks/index.js";
+import { describeCheck, isDecision, isJudged } from "./checks/index.js";
+import type { Harness } from "./harnesses/shared.js";
 import { sumTokens } from "./harnesses/shared.js";
-import { judge } from "./judge.js";
+import { skillEvents, skillsLoaded } from "./skill-events.js";
+import type { SkillEvent } from "./skill-events.js";
+import type { Spend } from "./gate.js";
+import { spendOf } from "./gate.js";
+import type { CheckResult, RunRecord } from "./run-plan.js";
+import type { RetryKind } from "./retry.js";
+import { retryKind } from "./retry.js";
+import type { RunPlan, Usage } from "./run-plan.js";
+import { withheld } from "./run-plan.js";
+import { failedRecord } from "./run-failed.js";
+import { limitFields } from "./run-limits.js";
+import { messageOf } from "./scope.js";
 import { weightedMean } from "./score.js";
 import type { SessionResult } from "./session.js";
 import { session } from "./session.js";
-import type { Subject } from "./subject.js";
-import { hasContent } from "./subject.js";
+import { scoreChecks } from "./score-checks.js";
+import { startupRecord } from "./startup.js";
+import { allChanged } from "./snapshot.js";
+import type { Copy } from "./run-copy.js";
+import { copyOf, observe } from "./run-copy.js";
+import { warnSeed } from "./blinding-seed.js";
+import { fileState } from "./run-files.js";
+import { keptArchive, stageKept } from "./run-archive.js";
+import { seenFields } from "./run-seen.js";
+import { flattened } from "./case-checks.js";
+import { slicesOf } from "./turn-outcome.js";
+import { failedCalls } from "./transcript.js";
+import { writeStreams } from "./run-streams.js";
+import { confinementOf, extrasOf } from "./run-confine.js";
 
-/** What a session cost. A number the harness does not report is null. */
-export interface Usage {
-  durationMs: number;
-  tokens: Tokens | null;
-  costUsd: number | null;
-}
-
-/** A check with what it gave one run. */
-export type CheckResult = Check & {
-  /** Null when a judged check or a decision check got no usable answer. */
-  score: number | null;
-  /** The judge's reason, or why there is no score. */
-  reason?: string;
-  /** For a decision check, the probability the model gave each allowed answer. */
-  probabilities?: Record<string, number>;
-};
-
-/** Everything kept about one run. */
-export interface RunRecord extends Usage {
-  harness: string;
-  /** The subject's label. */
-  subject: string;
-  caseId: string;
-  rep: number;
-  ok: boolean;
-  error: string | null;
-  finalText: string;
-  toolCalls: ToolCall[];
-  skillsLoaded: string[];
-  /** Whether the harness reported the subject as loaded at startup; null when it reports nothing, or when there is nothing to load. */
-  subjectLoaded: boolean | null;
-  checks: CheckResult[];
-  /** The run score, null when the run is invalid. */
-  score: number | null;
-  /** What the judged checks cost, kept apart from the run's own numbers; null when no judge ran. */
-  judge: (Usage & { calls: number }) | null;
-  /** What the decision checks cost, kept apart in the same way; null when no request was sent. */
-  decision: (Usage & { calls: number }) | null;
-}
-
-/** The harness and model that score judged checks. */
-export interface Judge {
-  harness: Harness;
-  bin: string;
-  model?: string | undefined;
-}
-
-/** One run to make: one case, one harness, one subject. */
-export interface RunPlan {
-  harness: Harness;
-  bin: string;
-  subject: Subject;
-  caseDef: Case;
-  rep: number;
-  model?: string | undefined;
-  judge: Judge;
-  /** The model that scores decision checks; null when no case has one. */
-  decision: DecisionService | null;
-  /** Where the run's stream and final text are written. */
-  outDir: string;
-}
-
-// A judge answers in one message. The second turn is room for one stray tool call before the answer.
-const JUDGE_LIMITS = { maxTurns: 2, timeoutSeconds: 300 };
-// A decision check that no request was sent for: only a valid run is decided, and a suite with decision checks
-// does not start without a decision model.
-const NOT_DECIDED = {
-  score: null,
-  reason: "not decided, because the run is invalid",
-};
-// The key of the decision model stays out of every harness process, the agent's and the judge's.
-const withheld = (plan: RunPlan): string[] =>
-  plan.decision ? [plan.decision.secret] : [];
-const SKILL_FILE = /skills[\\/]+([\w-]+)[\\/]+skill\.md/gi;
+export type { CheckResult, Judge, RunPlan, Usage } from "./run-plan.js";
+export type { RunRecord } from "./run-plan.js";
 
 /**
- * Applies the one rule for "the agent loaded a skill", shared by every harness.
- * @param toolCalls - Every tool call of a run.
- * @returns The sorted names of the skills the agent loaded: through a call of the harness's skill tool that names it
- *   (any `plugin:` prefix dropped), or through any tool call whose input points at `skills/<name>/SKILL.md`.
+ * Reads the two switches that change how a run is made and scored.
+ * @param options - Options that may set either.
+ * @param options.isolated - Start the harness with nothing loaded but the subject.
+ * @param options.lenient - Keep the 0.0.1 rule for skill loads.
+ * @param options.useCache - Serve judge answers from the cache.
+ * @returns `isolated`, `lenient` and `useCache`, each false when not set.
  */
-export function skillsLoaded(toolCalls: ToolCall[]): string[] {
-  const names = new Set<string>();
-  for (const { kind, input } of toolCalls) {
-    if (kind === "skill") {
-      // Object() turns an input that is no object into one with none of the three keys.
-      const given = Object(input) as Record<string, unknown>;
-      const named = [given["skill"], given["name"], given["id"]].find(
-        (value) => typeof value === "string",
-      );
-      if (named) names.add(named.slice(named.lastIndexOf(":") + 1));
-    }
-    for (const match of JSON.stringify(input ?? null).matchAll(SKILL_FILE)) {
-      names.add(String(match[1]));
-    }
+export const modesOf = (options: {
+  isolated?: boolean | undefined;
+  lenient?: boolean | undefined;
+  useCache?: boolean | undefined;
+}): { isolated: boolean; lenient: boolean; useCache: boolean } => ({
+  isolated: options.isolated ?? false,
+  lenient: options.lenient ?? false,
+  useCache: options.useCache ?? false,
+});
+
+/**
+ * Names the kind of a check for the reason that it has no score.
+ * @param check - A check without a score.
+ * @returns "decision" or "judged" for a model's check, "command" for a command, else "file".
+ */
+function checkKind(check: Check): string {
+  if (isDecision(check)) return "decision";
+  if (isJudged(check)) return "judged";
+  return check.type === "command" ? "command" : "file";
+}
+
+/**
+ * Tells whether a run has no check left to score.
+ * @param checks - The run's check results.
+ * @returns The reason when there are checks and every one is on a reply turn that was not asked, naming those turns;
+ *   null otherwise.
+ */
+function nothingScored(checks: CheckResult[]): string | null {
+  if (checks.length === 0 || checks.some((check) => !check.notScored)) {
+    return null;
   }
-  return [...names].sort();
+  const turns = checks.flatMap((check) => check.turn ?? []);
+  if (turns.length < checks.length) {
+    return `nothing was scored: ${String(checks[0]?.reason)}`;
+  }
+  const named = [...new Set(turns)].join(", ");
+  return `nothing was scored: every check is on a reply turn that was not asked (turn ${named})`;
 }
 
 /**
@@ -125,46 +89,45 @@ export function skillsLoaded(toolCalls: ToolCall[]): string[] {
  * @returns Why the record must not be counted, or null when it is a valid run.
  */
 export function invalidReason(
-  record: Pick<RunRecord, "error" | "subjectLoaded" | "checks">,
+  record: Pick<
+    RunRecord,
+    | "error"
+    | "subjectLoaded"
+    | "isolated"
+    | "reportMissing"
+    | "unexpected"
+    | "mcpProblems"
+    | "strippedLoaded"
+    | "judgeProblem"
+    | "checks"
+    | "preconditions"
+  >,
 ): string | null {
   if (record.error) return `run failed: ${record.error}`;
+  if (record.mcpProblems?.length) return record.mcpProblems.join("; ");
   if (record.subjectLoaded === false) {
     return "the harness did not load the subject: it is not among the plugins and skills it reported";
   }
-  const unscored = record.checks.find((check) => check.score === null);
-  if (unscored) {
-    const kind = isDecision(unscored) ? "decision" : "judged";
-    return `a ${kind} check has no score: ${String(unscored.reason)}`;
+  if (record.strippedLoaded?.length) {
+    return `stripped but still loaded: ${record.strippedLoaded.join(", ")}`;
   }
-  return null;
+  if (record.isolated && record.reportMissing) {
+    return "the harness did not report what it loaded";
+  }
+  if (record.isolated && record.unexpected.length > 0) {
+    return `loaded outside the subject: ${record.unexpected.join(", ")}`;
+  }
+  if (record.isolated && record.judgeProblem) return record.judgeProblem;
+  const unmet = record.preconditions?.find((check) => !check.score);
+  if (unmet) return `precondition not met: ${describeCheck(unmet)}`;
+  const unscored = record.checks.find(
+    (check) => check.score === null && check.notScored === undefined,
+  );
+  if (unscored) {
+    return `a ${checkKind(unscored)} check has no score: ${String(unscored.reason)}`;
+  }
+  return nothingScored(record.checks);
 }
-
-/**
- * Compares two paths that may reach one directory through different symlinks.
- * @param x - A path, which need not exist.
- * @param y - Another path.
- * @returns True when both resolve to the same real path.
- */
-function samePath(x: string, y: string): boolean {
-  const real = (p: string): string => {
-    try {
-      return fs.realpathSync(p);
-    } catch {
-      return path.resolve(p);
-    }
-  };
-  return real(x) === real(y);
-}
-
-type Loaded = Parsed["loaded"];
-// Subject kind -> whether the harness reported the subject as loaded, or null when it does not report that.
-// A plugin is found by its directory and a skills folder by the name of every skill in it.
-const REPORTED_LOADED = {
-  plugin: (subject: LoadedSubject, { paths }: Loaded) =>
-    paths && paths.some((loadedPath) => samePath(loadedPath, subject.dir)),
-  skills: (subject: LoadedSubject, { skills }: Loaded) =>
-    skills && subject.skills.every((name) => skills.includes(name)),
-};
 
 /**
  * Adds up what the calls of a scoring model cost.
@@ -185,92 +148,127 @@ function totalUsage(replies: Usage[]): Usage & { calls: number } {
 }
 
 /**
- * Scores every check of a case for one run.
- * @param plan - The run; its judge scores the judged checks, with nothing loaded and a prompt that carries nothing
- *   about the subject.
- * @param outcome - What the deterministic checks observe.
- * @param judgeable - False when the run is already invalid, which leaves the judged checks without a score.
- * @returns The check results in case order, every reply of the judge, and every request to the decision model.
+ * Sums what the judge cost for one run.
+ * @param replies - Every reply of the judge.
+ * @param hits - How many answers came from the cache.
+ * @returns The totals, with `cacheHits` when there were any; null when the judge was never asked.
  */
-async function scoreChecks(
-  plan: RunPlan,
-  outcome: Outcome,
-  judgeable: boolean,
-): Promise<{ checks: CheckResult[]; replies: Usage[]; requests: Usage[] }> {
-  const { prompt: task, checks: asked } = plan.caseDef;
-  const withhold = withheld(plan);
-  const ask = (judgePrompt: string) =>
-    session(
-      {
-        ...plan.judge,
-        subject: null,
-        prompt: judgePrompt,
-        ...JUDGE_LIMITS,
-        withhold,
-      },
-      ({ parsed, error, durationMs }) => ({
-        finalText: parsed.finalText,
-        error,
-        durationMs,
-        tokens: parsed.tokens,
-        costUsd: parsed.costUsd,
-      }),
-    );
-  // One request carries every decision check of the case.
-  const decisions = asked.filter(isDecision);
-  const decided =
-    judgeable && plan.decision && decisions.length
-      ? await decide(plan.decision.model, {
-          task,
-          answer: outcome.finalText,
-          checks: decisions,
-        })
-      : null;
-  const checks: CheckResult[] = [];
-  const replies: Usage[] = [];
-  for (const check of asked) {
-    if (isDecision(check)) {
-      const result = decided?.results[decisions.indexOf(check)];
-      checks.push({ ...check, ...(result ?? NOT_DECIDED) });
-    } else if (!isJudged(check)) {
-      checks.push({ ...check, score: checkScore(check, outcome) });
-    } else if (!judgeable) {
-      const reason = "not judged, because the run is invalid";
-      checks.push({ ...check, score: null, reason });
-    } else {
-      const verdict = await judge(ask, {
-        task,
-        answer: outcome.finalText,
-        rubric: check.rubric,
-      });
-      replies.push(...verdict.replies);
-      checks.push({ ...check, score: verdict.score, reason: verdict.reason });
-    }
-  }
-  return { checks, replies, requests: decided?.calls ?? [] };
+const judgeUsage = (replies: Usage[], hits: number): RunRecord["judge"] =>
+  replies.length || hits
+    ? { ...totalUsage(replies), ...(hits ? { cacheHits: hits } : {}) }
+    : null;
+
+/**
+ * Finds the skill events of a finished session.
+ * @param harness - The adapter, which says what path a read call targets.
+ * @param ran - What the session produced.
+ * @param copy - The run's copy of the subject; null for "none".
+ * @returns The events of the run's tool calls, against the copy and the skill copies the adapter placed.
+ */
+const skillEventsOf = (
+  harness: Harness,
+  ran: SessionResult,
+  copy: Copy | null,
+): SkillEvent[] =>
+  skillEvents(
+    ran.parsed.toolCalls,
+    {
+      skillDirs: copy?.loaded.skillDirs ?? {},
+      placed: ran.placed,
+      pluginName: copy?.loaded.pluginName,
+    },
+    {
+      failed: failedCalls(ran.parsed.transcript),
+      home: ran.home,
+      workspace: ran.workspace,
+      pathOf: harness.pathOf,
+      skillOf: harness.skillOf,
+    },
+  );
+
+/**
+ * Makes the plan that this run's own judges see: the gate does not have the run's agent cost yet, but the judges must
+ * not push the budget over it.
+ * @param plan - The run.
+ * @param agentCost - What the agent cost; null when the harness stated none.
+ * @returns The plan, with `breached` counting the agent's cost as spent.
+ */
+function guardedBy(plan: RunPlan, agentCost: number | null): RunPlan {
+  const { breached } = plan;
+  return breached
+    ? { ...plan, breached: () => breached(agentCost ?? 0) }
+    : plan;
 }
+
+/**
+ * Puts the scored checks into the run's record, and adds up what the attempt cost.
+ * @param base - What the record says before its checks.
+ * @param scored - What `scoreChecks` returned.
+ * @param agentCost - What the agent cost; null when the harness stated none.
+ * @returns The record, with a score unless the run is invalid, and the spend.
+ */
+export function assemble(
+  base: Omit<
+    RunRecord,
+    "judgeProblem" | "checks" | "preconditions" | "score" | "judge" | "decision"
+  >,
+  scored: Awaited<ReturnType<typeof scoreChecks>>,
+  agentCost: number | null,
+): { record: RunRecord; spend: Spend } {
+  const { checks, replies, requests, hits, skippedGraders } = scored;
+  const { preconditions } = scored;
+  const judged = {
+    ...base,
+    judgeProblem: scored.judgeProblem,
+    checks,
+    ...(preconditions.length > 0 ? { preconditions } : {}),
+  };
+  return {
+    record: {
+      ...judged,
+      score: invalidReason(judged)
+        ? null
+        : weightedMean(checks.filter((check) => check.notScored === undefined)),
+      judge: judgeUsage(replies, hits),
+      decision: requests.length ? totalUsage(requests) : null,
+      ...(skippedGraders ? { skippedGraders } : {}),
+    },
+    spend: spendOf(agentCost, [...replies, ...requests]),
+  };
+}
+
+/**
+ * Takes what a session knows of the turns of its case.
+ * @param ran - What the session produced.
+ * @returns Each turn's record and workspace changes; null for a case with one prompt.
+ */
+const turnsOf = (
+  ran: SessionResult,
+): Required<Pick<RunRecord, "userTurns" | "turnChanges">> | null =>
+  ran.userTurns && {
+    userTurns: ran.userTurns,
+    turnChanges: ran.turnChanges ?? [],
+  };
 
 /**
  * Turns a finished session into a run record: writes the run's files, then scores every check.
  * @param plan - The run that was made.
  * @param ran - What the session produced; its workspace still exists.
+ * @param copy - The run's copy of the subject; null for "none".
  * @returns The record, with a score unless the run is invalid.
  */
-async function record(plan: RunPlan, ran: SessionResult): Promise<RunRecord> {
+async function record(
+  plan: RunPlan,
+  ran: SessionResult,
+  copy: Copy | null,
+): Promise<{ record: RunRecord; spend: Spend }> {
   const { harness, subject, caseDef, rep } = plan;
-  const { stdout, parsed, error, durationMs } = ran;
-  const loaded = skillsLoaded(parsed.toolCalls);
-
-  const stem = path.join(
-    plan.outDir,
-    harness.id,
-    caseDef.id,
-    `${subject.label}${String(rep)}`,
-  );
-  fs.mkdirSync(path.dirname(stem), { recursive: true });
-  fs.writeFileSync(`${stem}.stream.jsonl`, stdout);
-  fs.writeFileSync(`${stem}.final.md`, parsed.finalText);
-
+  const { parsed, error, durationMs } = ran;
+  const { changes, observed } = observe(copy, ran);
+  const events = skillEventsOf(harness, ran, copy);
+  const transcript = writeStreams(plan, ran);
+  const files = fileState(ran);
+  const turned = turnsOf(ran);
   const base = {
     harness: harness.id,
     subject: subject.label,
@@ -280,50 +278,117 @@ async function record(plan: RunPlan, ran: SessionResult): Promise<RunRecord> {
     error,
     finalText: parsed.finalText,
     toolCalls: parsed.toolCalls,
-    skillsLoaded: loaded,
-    subjectLoaded: hasContent(subject)
-      ? REPORTED_LOADED[subject.kind](subject, parsed.loaded)
-      : null,
+    skillsLoaded: skillsLoaded(events),
+    skillEvents: events,
+    transcriptFile: transcript.relative,
+    ...seenFields(plan),
+    ...turned,
+    ...extrasOf(ran),
+    askedUser: parsed.askedUser ?? null,
+    ...startupRecord(plan, ran, copy),
+    ...limitFields(harness, caseDef, ran),
+    subjectMutated: changes !== null && allChanged(changes).length > 0,
+    subjectChanges: changes,
+    changedFiles: files.changed,
     durationMs,
     tokens: parsed.tokens,
+    agentTokens: parsed.agentTokens ?? null,
     costUsd: parsed.costUsd,
   };
-  const { checks, replies, requests } = await scoreChecks(
-    plan,
-    { ...parsed, skillsLoaded: loaded, workspace: ran.workspace },
-    invalidReason({ ...base, checks: [] }) === null,
+  const staged = stageKept(plan, ran);
+  const scored = await scoreChecks(
+    { ...guardedBy(plan, parsed.costUsd), caseDef: flattened(caseDef) },
+    {
+      ...parsed,
+      ...(turned && { turns: slicesOf({ parsed, events, ...turned }) }),
+      skillEvents: events,
+      legacySkillLoads: plan.lenient ?? false,
+      ...files,
+      command: commandContext(ran, caseDef.env, transcript.files),
+      subject: {
+        dir: copy?.loaded.dir ?? null,
+        mutated: changes ? allChanged(changes) : [],
+        observed,
+      },
+    },
+    invalidReason({ ...base, judgeProblem: null, checks: [] }) === null,
   );
-  return {
-    ...base,
-    checks,
-    score: invalidReason({ ...base, checks }) ? null : weightedMean(checks),
-    judge: replies.length ? totalUsage(replies) : null,
-    decision: requests.length ? totalUsage(requests) : null,
-  };
+  const kept = keptArchive(plan, staged, transcript.stem);
+  const archived = kept === null ? {} : { workspaceArchive: kept };
+  return assemble({ ...base, ...archived }, scored, parsed.costUsd);
+}
+
+/** One attempt at a run: its record, and whether the failure that it shows is worth another attempt. */
+export interface Attempted {
+  record: RunRecord;
+  /** Why the run may be tried again; null for a run that passed, failed for the agent's reasons, or never got going. */
+  retry: RetryKind | null;
+  /** What the attempt cost, reply by reply. */
+  spend: Spend;
 }
 
 /**
- * Makes one run: one prompt, one harness, one subject. It runs the prompt, normalizes the output, scores every
- * check, and cleans up.
+ * Makes one attempt at a run: the case's prompt or its turns, in one harness, with one subject. It runs them,
+ * normalizes the output, scores every check, and cleans up.
  * @param plan - What to run and where to write its files.
- * @returns The record of the run. A failed run is a record with an error, never a rejection.
+ * @returns The record of the attempt, and whether to try again. A failed run is a record with an error, never a
+ *   rejection.
+ */
+export async function runAttempt(plan: RunPlan): Promise<Attempted> {
+  const { harness, bin, subject, caseDef } = plan;
+  const { prompt, turns, maxTurns, timeoutSeconds } = caseDef;
+  const copy = copyOf(subject);
+  try {
+    return await session(
+      {
+        harness,
+        bin,
+        // To a harness, no skills and the judge's "nothing loaded" are the same thing.
+        subject: copy?.loaded ?? null,
+        prompt,
+        turns,
+        totalTimeoutSeconds: caseDef.totalTimeoutSeconds,
+        model: caseDef.model ?? plan.model,
+        env: caseDef.env,
+        maxTurns,
+        onTimeout: caseDef.onTimeout,
+        isolated: plan.isolated,
+        rules: copy?.rules ?? null,
+        mcp: caseDef.mcp,
+        historyMode: plan.historyMode,
+        timeoutSeconds,
+        layers: caseDef,
+        withhold: withheld(plan),
+        pass: plan.pass,
+        keepSeed: plan.keepWorkspaces,
+        ...confinementOf(plan, copy?.loaded.dir),
+      },
+      async (ran) => {
+        warnSeed(caseDef, ran.seed, plan.blinding);
+        const made = await record(plan, ran, copy);
+        return {
+          ...made,
+          retry: retryKind(harness, ran.ending, made.record),
+        };
+      },
+    );
+  } catch (error) {
+    // Anything unexpected while the run was made or scored is this run's problem, never the suite's.
+    // A run that broke while it was scored may have been paid for; nothing says how much.
+    const spend = { costUsd: 0, reported: false, unreported: 1 };
+    return { record: failedRecord(plan, messageOf(error)), retry: null, spend };
+  } finally {
+    copy?.dispose();
+  }
+}
+
+/**
+ * Makes one attempt at a run and keeps its record, for a caller with no retry loop (the probe): the case's prompt or
+ * its turns, in one harness, with one subject, scored. It never retries, whatever `--retries` says, and drops what
+ * `runAttempt` says of retrying and of the spend.
+ * @param plan - What to run and where to write its files.
+ * @returns The record of the attempt. A failed run is a record with an error, never a rejection.
  */
 export async function runOnce(plan: RunPlan): Promise<RunRecord> {
-  const { harness, bin, subject, caseDef, model } = plan;
-  const { prompt, maxTurns, timeoutSeconds, workspaceDir } = caseDef;
-  return session(
-    {
-      harness,
-      bin,
-      // To a harness, no skills and the judge's "nothing loaded" are the same thing.
-      subject: hasContent(subject) ? subject : null,
-      prompt,
-      model,
-      maxTurns,
-      timeoutSeconds,
-      workspaceDir,
-      withhold: withheld(plan),
-    },
-    (ran) => record(plan, ran),
-  );
+  return (await runAttempt(plan)).record;
 }

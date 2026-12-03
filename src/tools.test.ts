@@ -1,13 +1,14 @@
 import { expect, test } from "vitest";
-import type { RuledCheck } from "./checks.js";
-import { checkScore } from "./checks.js";
-import { skillsLoaded } from "./run.js";
-import { lines, parse, parseText } from "./testing/streams.js";
+import type { RuledCheck } from "./checks/index.js";
+import { NOT_REPORTED } from "./harnesses/shared.js";
+import { legacySkillLoads } from "./skill-events.js";
+import { lines, parse, parseText, withoutAgent } from "./testing/streams.js";
+import { NO_FILES, scoredNow } from "./testing/outcome.js";
 
 const CODEX_STREAM = "codex.stream.jsonl";
 
-test("a skill counts as loaded through the harness's skill tool or a read of its SKILL.md, and through nothing else", () => {
-  const loaded = skillsLoaded([
+test("the 0.0.1 rule counts a skill through the harness's skill tool or any input that mentions its SKILL.md, and through nothing else", () => {
+  const loaded = legacySkillLoads([
     { name: "Skill", kind: "skill", input: { skill: "magic:bro" } },
     { name: "skill", kind: "skill", input: { id: "how" } },
     { name: "skill", kind: "skill", input: null },
@@ -32,7 +33,11 @@ test("a skill counts as loaded through the harness's skill tool or a read of its
       input: { path: "skill.md", name: "sharpen" },
     },
   ]);
-  expect(loaded).toEqual(["bro", "how", "why"]);
+  expect([...new Set(loaded.map(({ skill }) => skill))].sort()).toEqual([
+    "bro",
+    "how",
+    "why",
+  ]);
 });
 
 const TOOL_STREAMS: [string, string][] = [
@@ -41,15 +46,18 @@ const TOOL_STREAMS: [string, string][] = [
   ["cursor", "cursor.stream.jsonl"],
 ];
 const score = (id: string, name: string, check: Omit<RuledCheck, "weight">) =>
-  checkScore(
+  scoredNow(
     { ...check, weight: 1 },
     {
       toolCalls: parse(id, name).toolCalls,
       finalText: "",
-      skillsLoaded: [],
+      skillEvents: [],
+      loaded: NOT_REPORTED,
       workspace: "",
+      ...NO_FILES,
+      subject: { dir: null, mutated: [] },
     },
-  );
+  ).score;
 // The Claude Code stream is a captured run that used every tool below; the kinds it lacks are false in all three.
 const CALLED = [
   { kind: "shell", found: [1, 1, 0] },
@@ -118,7 +126,7 @@ test("codex reads every kind of tool item, and no other item, as a tool call", (
       item({ type: "toString" }),
     ),
   );
-  expect(toolCalls).toEqual([
+  expect(withoutAgent(toolCalls)).toEqual([
     { name: "file_change", kind: "edit", input: { changes: ["a.txt"] } },
     {
       name: "mcp_tool_call",
@@ -129,6 +137,7 @@ test("codex reads every kind of tool item, and no other item, as a tool call", (
       name: "collab_tool_call",
       kind: "subagent",
       input: { tool: "spawn", prompt: "go" },
+      dispatch: { type: null, model: null, effort: null },
     },
     { name: "web_search", kind: "web", input: { query: "q" } },
   ]);
@@ -151,7 +160,7 @@ test("cursor reads an MCP tool call, whose arguments are JSON text when they par
       { type: "result", subtype: "success", result: "all of it" },
     ),
   );
-  expect(parsed.toolCalls).toEqual([
+  expect(withoutAgent(parsed.toolCalls)).toEqual([
     { name: "lookup", kind: "other", input: { q: 1 } },
     { name: "lookup", kind: "other", input: "not json" },
   ]);

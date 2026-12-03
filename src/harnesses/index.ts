@@ -1,5 +1,5 @@
-import fs from "node:fs";
 import path from "node:path";
+import { findOnPath, isExecutable } from "../capabilities.js";
 import { UsageError } from "../scope.js";
 import claudeCode from "./claude-code.js";
 import codex from "./codex.js";
@@ -31,20 +31,6 @@ export const overrideVar = (harness: Harness): string =>
   `SKILL_EVALS_BIN_${harness.id.toUpperCase().replaceAll("-", "_")}`;
 
 /**
- * Tells whether a path can be spawned.
- * @param file - A path, which need not exist.
- * @returns True for a regular file that this user may execute.
- */
-function isExecutable(file: string): boolean {
-  try {
-    fs.accessSync(file, fs.constants.X_OK);
-    return fs.statSync(file).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Looks for a harness on this machine.
  * @param harness - The harness to find.
  * @param env - Where `PATH` and the harness's `SKILL_EVALS_BIN_<ID>` override are read from.
@@ -55,13 +41,8 @@ export function findBin(
   env: Env = process.env,
 ): string | null {
   const bin = env[overrideVar(harness)] || harness.bin;
-  const candidates = bin.includes(path.sep)
-    ? [path.resolve(bin)]
-    : (env["PATH"] ?? "")
-        .split(path.delimiter)
-        .filter(Boolean)
-        .map((dir) => path.join(dir, bin));
-  return candidates.find(isExecutable) ?? null;
+  if (!bin.includes(path.sep)) return findOnPath(bin, env);
+  return isExecutable(path.resolve(bin)) ? path.resolve(bin) : null;
 }
 
 /**
@@ -93,6 +74,22 @@ export function namedHarnesses(spec: string | undefined): Harness[] {
 }
 
 /**
+ * Keeps the harnesses that are installed.
+ * @param harnesses - The harnesses to look for. Default: every known one.
+ * @param env - Where the executables are looked up.
+ * @returns Each installed harness with its executable, in the order given.
+ */
+export function installedOf(
+  harnesses: Harness[] = HARNESSES,
+  env: Env = process.env,
+): Located[] {
+  return harnesses.flatMap((harness) => {
+    const bin = findBin(harness, env);
+    return bin ? [{ harness, bin }] : [];
+  });
+}
+
+/**
  * Chooses the harnesses a run uses.
  * @param spec - A `--harness` value. Absent means the first installed harness in preference order.
  * @param env - Where the executables are looked up.
@@ -108,8 +105,9 @@ export function selectHarnesses(
     harness,
     bin: findBin(harness, env),
   }));
-  const installed = located.flatMap(({ harness, bin }) =>
-    bin ? [{ harness, bin }] : [],
+  const installed = installedOf(
+    located.map(({ harness }) => harness),
+    env,
   );
   if (spec && spec !== "all") {
     const missing = located
@@ -134,4 +132,42 @@ export function selectHarnesses(
     chosen: [first],
     reason: `default, the first installed harness in the order ${order}`,
   };
+}
+
+/**
+ * Refuses `--isolated` for a harness that cannot start isolated and prove from its report what it loaded.
+ * @param chosen - The harnesses that will run.
+ * @param role - What they do, put before their names in the message; empty for the harnesses under test.
+ * @throws {UsageError} Naming each harness that lacks the `isolated` or the `loadedReport` capability.
+ */
+export function requireIsolation(chosen: Located[], role = ""): void {
+  const lacking = chosen
+    .map(({ harness }) => harness)
+    .filter(
+      (harness) =>
+        !(
+          harness.capabilities.has("isolated") &&
+          harness.capabilities.has("loadedReport")
+        ),
+    )
+    .map((harness) => harness.id);
+  if (lacking.length > 0) {
+    throw new UsageError(
+      `--isolated cannot run with ${role ? `${role} ` : ""}${lacking.join(", ")}: the harness must start with nothing loaded but the subject and prove from its own report what it loaded`,
+    );
+  }
+}
+
+/**
+ * Refuses `--isolated` unless the harnesses under test and the judge harness can both isolate and prove it.
+ * @param chosen - The harnesses that will run.
+ * @param judge - The harness that scores judged checks; absent when it is the harness under test.
+ * @throws {UsageError} Naming the harnesses that cannot.
+ */
+export function requireIsolatedRun(
+  chosen: Located[],
+  judge: Located | undefined,
+): void {
+  requireIsolation(chosen);
+  requireIsolation(judge ? [judge] : [], "the judge harness");
 }

@@ -1,0 +1,18 @@
+{
+  "description": "A decision model answers a question about the run.",
+  "checks": [
+    {
+      "type": "decision",
+      "question": "Does the answer say that a test that never failed may test nothing?",
+      "expect": "yes"
+    },
+    {
+      "type": "output_matches",
+      "pattern": "\\w"
+    }
+  ],
+  "x-unblinded": {
+    "words": ["test"],
+    "why": "The question asks why a software test should fail before it passes, so the word is the subject the decision model rates, not a hint that the run is scored."
+  }
+}

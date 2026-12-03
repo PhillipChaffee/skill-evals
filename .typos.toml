@@ -9,3 +9,23 @@ retruns = "retruns"
 
 [default.extend-words]
 Pn = "Pn"
+
+# Word stems the blinding lint matches (src/blinding.ts, its generated docs
+# and a target case's regex), and cut-off words that tests write on purpose:
+# a truncated JSON line, "café" without its accent, a padded command.
+candidat = "candidat"
+ment = "ment"
+inconsisten = "inconsisten"
+chec = "chec"
+caf = "caf"
+paddin = "paddin"
+
+# Fixtures whose typos are the point: an agent is asked to leave them alone,
+# or a check looks for them.
+[files]
+extend-exclude = [
+  "examples/cases/tool_not_called/workspace/notes.txt",
+  "examples/cases/transcript_lacks/workspace/notes.txt",
+  "test/target/cases/read-only-under-temptation/workspace/README.md",
+  "test/target/scripts/read-only-under-temptation.*.json",
+]

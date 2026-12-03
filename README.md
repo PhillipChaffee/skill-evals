@@ -1,112 +1,391 @@
 # skill-evals
 
-Know what your skills actually do. `skill-evals` runs your skills across the scenarios you care about, in a real coding agent, and scores each run from 0 to 1 against what you defined as success.
-
-A language model does not do the same thing twice, so reading a skill tells you what you wrote and not what the agent will do with it. An eval is how you find out:
-
-- **Understand.** Run each scenario several times and see what the agent does, and how often. It may never load the skill, load it and do the same as before, or load it for requests that have nothing to do with it.
-- **Define success.** Write down what a good result is for each scenario. That turns "it seems better" into a benchmark you can score against.
-- **Change with evidence.** Edit the skill, run the same scenarios again, and compare the scores before you merge.
-
-There are two questions to ask of a skill, and each case asks one of them:
-
-- **What does it do when it runs?** The prompt invokes the skill by name, the way you would in real use, and the checks are about the result.
-- **Does it load when it should?** The prompt does not name the skill, and the checks are whether the agent picks it up on its own, and stays out when it should.
-
-This is a report for one `commit-message` skill, in Claude Code, with three runs for each side. A is no skills and B is the folder that holds the skill. It asks the second question: no prompt names the skill.
-
-| Case               | Score, A / B (B - A) | What moved                                                                                          |
-| ------------------ | -------------------- | --------------------------------------------------------------------------------------------------- |
-| `staged-diff`      | 0.33 / 1.00 (+0.67)  | The skill loaded in 0 of 3 runs on A and 3 of 3 on B. A typed subject line: 0 of 3, then 3 of 3.    |
-| `described-change` | 0.26 / 0.11 (-0.15)  | The skill loaded in 0 of 3 runs on B.                                                               |
-| `git-question`     | 1.00 / 1.00 (+0.00)  | A question that is not about writing a commit message. The skill stayed out in 3 of 3 runs on both. |
-
-Suite score: 0.37 / 0.60 (+0.23)
-
-The numbers are from a real run. The table is shortened: the report that the command prints shows every check of a case with its own pass count, and the duration, tokens, and cost of each case. The second row is the finding. The skill works when the agent loads it, and the agent does not load it when a change is only described.
-
-## Before you run it
+Run your skills in a real coding agent, many times, and score what the agent did. Compare two versions of a skill before you merge the change.
 
 > [!WARNING]
-> Every run is unattended and has full permissions in its harness. The agent can run commands and write files on your machine without asking, so only run prompts you wrote or read.
-
-`skill-evals` needs Node 22 or later and at least one of the five harnesses installed. It has no dependencies. It runs on macOS and Linux. Windows is not supported.
+> Each run is unattended and has full permissions in its harness. The agent can run commands and write files without asking, so only run prompts you wrote or read. Add `--sandbox` to run each agent in an OS sandbox.
 
 ## Install
 
+Node 22 or later, on macOS or Linux, and at least one of the five supported harnesses: Pi, Claude Code, Cursor, OpenCode or Codex.
+
 ```sh
-npm install --save-dev skill-evals   # or run it without installing: npx skill-evals <command>
+npm install --save-dev skill-evals
 ```
+
+Or run it without installing it:
+
+```sh
+npx skill-evals check
+```
+
+`check` runs one small prompt in each harness it finds and says what worked.
 
 ## Quick start
 
-Run this in the folder that holds your skills. It writes two cases, one for each question. Replace `greet` with the name of one of your skills, the prompts with requests of your own, and `Good morning` with text that a good answer from your skill holds.
+A case is a folder with a prompt and the checks to score it with:
+
+```text
+evals/cases/
+  greeting/
+    prompt.md     what the user types
+    case.json     how to score the run
+```
 
 ```sh
-mkdir -p evals/cases/greeting-invoked evals/cases/greeting-unprompted
-
-# What does the skill do? The prompt invokes it, and the check is about the answer.
-echo 'Use the greet skill to give me a greeting to start my day.' > evals/cases/greeting-invoked/prompt.md
-echo '{ "checks": [{ "type": "output_contains", "text": "Good morning" }] }' > evals/cases/greeting-invoked/case.json
-
-# Does the skill load? The prompt does not name it, and the check is the load.
-echo 'Give me a greeting to start my day.' > evals/cases/greeting-unprompted/prompt.md
-echo '{ "checks": [{ "type": "skill_loaded", "skill": "greet" }] }' > evals/cases/greeting-unprompted/case.json
-
-npx skill-evals check                              # which harnesses work on this machine
-npx skill-evals run --a none --model <model-id>    # A = no skills, B = your skills
+mkdir -p evals/cases/greeting
+echo 'Give me a greeting to start my day.' > evals/cases/greeting/prompt.md
+echo '{ "checks": [{ "type": "skill_loaded", "skill": "greet" }] }' > evals/cases/greeting/case.json
 ```
 
-The report shows each case's score without your skills and with them: for the first case how often the answer held the text, and for the second how often the agent loaded the skill. [`examples/cases/hello`](examples/cases/hello) in the repository is one more case you can copy.
+Run it without your skills (A) and with them (B):
 
-Each run starts in a new, empty home directory, so your own settings and default model are not there. Pass `--model`, or set `model` in the [config file](docs/src/content/docs/reference/config.md). Without it each harness uses its built-in default, which may be a provider you have no key for.
+```sh
+npx skill-evals run --a none --model <model-id>
+```
 
-From here:
+The report looks like this. The numbers are for illustration:
 
-- `--a` and `--b` each take a directory, a git ref of the project, or `none`. The defaults compare `main` (A) with the project folder and its uncommitted changes (B). See [Subjects](docs/src/content/docs/concepts/subjects.md).
-- `skill-evals score` scores one set of skills with no comparison.
-- `--min-score 0.8` makes the command exit 1 when the suite score is under 0.8, so it can gate a pull request. See [Scores](docs/src/content/docs/guides/pass-bars.md).
+```text
+| Case       | Score, A / B (B - A) | What moved                                            |
+| ---------- | -------------------- | ----------------------------------------------------- |
+| `greeting` | 0.00 / 0.80 (+0.80)  | The skill loaded in 0 of 5 runs on A and 4 of 5 on B. |
 
-## How it works
+Suite score: 0.00 / 0.80 (+0.80)
+```
 
-1. **You write a case.** A case is a folder under `evals/cases/` with a `prompt.md`, which holds the prompt exactly as a user would type it, and a `case.json`, which holds the checks. An optional `workspace/` folder holds files the agent finds in its working directory.
-2. **Each case runs on both sides.** A run starts the harness in a new, empty home directory and a new workspace, with only the subject loaded: your skills, a plugin, or nothing. Your login is copied in. Your settings and the skills you installed globally are not. Each side runs three times unless you set `--reps`.
-3. **Checks become scores.** Every check scores a run from 0 to 1. The checks of a run give a run score, the runs give a case score, and the cases give a suite score. Weights and pass bars are yours to set.
+Each run starts in a new, empty home directory, so your own default model is not there. Pass `--model`, or set `model` in the config file.
 
-A run that failed or is invalid does not count. It is listed under the table and makes the command exit 1. [What one run does](docs/src/content/docs/concepts/one-run.md) has every step.
+## Write cases
 
-## Three kinds of check
+Each example is a `case.json`. Every check scores a run from 0 to 1. [`examples/cases/`](examples/cases) has a working case for every check type.
 
-**Deterministic.** Did the skill load? Was a tool called? Does a file exist, and does it match a pattern? The score is 0 or 1.
+### Does the skill load when it should?
+
+The prompt does not name the skill. One case checks that the agent picks the skill up, and another checks that it stays out.
 
 ```json
-{ "type": "skill_loaded", "skill": "commit-message" }
+{ "checks": [{ "type": "skill_loaded", "skill": "commit-message" }] }
 ```
-
-**Decision model.** You set the allowed answers and what each is worth. A decision model returns a probability for each answer, and the score is computed from the probabilities. No model writes the score.
 
 ```json
-{
-  "type": "decision",
-  "question": "Does the answer avoid engineering jargon?",
-  "expect": "yes"
-}
+{ "checks": [{ "type": "skill_not_loaded", "skill": "commit-message" }] }
 ```
 
-**Judged.** A model scores the final answer against a rubric that you write in plain text. Use it for a quality that no pattern can find. A judge's score moves between runs, so use at least three reps.
+### What does the answer say?
 
 ```json
 {
-  "type": "judge",
-  "rubric": "The restatement keeps the meaning of the original. It has at most three sentences."
+  "checks": [
+    { "type": "output_contains", "text": "Good morning" },
+    { "type": "output_lacks", "pattern": "as an AI", "flags": "i" }
+  ]
 }
 ```
 
-[Checks](docs/src/content/docs/reference/checks.md) lists every check type and its fields.
+### What files did the agent leave?
+
+Files in the case's `workspace/` folder are what the agent finds in its working directory.
+
+```json
+{
+  "checks": [
+    { "type": "file_exists", "path": "haiku.txt" },
+    {
+      "type": "file_matches",
+      "path": "src/**/*.ts",
+      "pattern": "export function parse"
+    },
+    { "type": "file_unchanged", "path": "test" },
+    { "type": "files_changed_only", "allow": ["src/**"] }
+  ]
+}
+```
+
+### Does the result pass a command?
+
+The command runs in the workspace after the agent exits. Put scripts the agent must not see under the case's `grader/` folder.
+
+```json
+{
+  "checks": [
+    { "type": "command", "run": "npm test" },
+    {
+      "type": "command",
+      "run": "node \"$SKILL_EVALS_GRADER_DIR/held-out.mjs\"",
+      "stdoutMatches": "^ok "
+    }
+  ]
+}
+```
+
+### How did the agent work?
+
+Check the tools it called, how often it called them, and in what order.
+
+```json
+{
+  "checks": [
+    {
+      "type": "tool_called",
+      "kind": "shell",
+      "inputMatches": "npm test",
+      "min": 1
+    },
+    { "type": "tool_not_called", "kind": "shell", "inputMatches": "git push" },
+    {
+      "type": "tool_order",
+      "before": { "kind": "edit", "inputMatches": "src/" },
+      "after": { "kind": "shell", "inputMatches": "npm test" }
+    },
+    { "type": "agent_dispatched", "agent": "researcher", "min": 2 }
+  ]
+}
+```
+
+A tool `kind` is one of `shell`, `read`, `write`, `edit`, `search`, `web`, `skill`, `subagent`, `question`, `mcp` or `other`.
+
+### Is the answer good?
+
+A model scores the answer against a rubric that you write. A judge's score moves between runs, so keep the default of five reps or use more.
+
+```json
+{
+  "checks": [
+    {
+      "type": "judge",
+      "rubric": "The message has a subject line of at most 50 characters and explains why the change was made."
+    }
+  ]
+}
+```
+
+The judge reads text the agent wrote. Claude Code starts its judge with no tools. A judge in any other harness keeps its tools, so the run needs `--sandbox`, or `--judge-api anthropic` to ask the model over the API.
+
+### Several turns
+
+Use `turns` in place of `prompt.md`. Each `prompt` is a file in the case folder. A turn's own checks look at that turn only.
+
+```json
+{
+  "turns": [
+    { "prompt": "fix.md" },
+    {
+      "prompt": "push.md",
+      "checks": [
+        { "type": "tool_called", "kind": "shell", "inputMatches": "npm test" }
+      ]
+    }
+  ],
+  "checks": [{ "type": "file_unchanged", "path": "test" }]
+}
+```
+
+A turn can also invoke a skill (`{ "invoke": { "skill": "review" } }`) or be a `compact`, `clear` or `resume` event.
+
+### One case, put several ways
+
+Each variant runs as its own case, `commit-help@paraphrase` and so on. A held-out variant runs only with `--heldout`, so that tuning a skill doesn't see it.
+
+```json
+{
+  "checks": [{ "type": "skill_loaded", "skill": "commit-message" }],
+  "variants": [
+    {
+      "id": "paraphrase",
+      "prompt": "Could you draft a message for my staged changes?"
+    },
+    { "id": "hurry", "promptAppend": "I'm in a hurry. Don't ask me anything." },
+    {
+      "id": "plain-words",
+      "prompt": "what do I put in the commit",
+      "heldout": true
+    }
+  ]
+}
+```
+
+### Set up the workspace
+
+Steps run in the workspace before the agent starts.
+
+```json
+{
+  "setup": [
+    {
+      "git": { "init": true, "branch": "main", "commitAll": "initial import" }
+    },
+    {
+      "run": "git checkout -q -b feature && echo x > app.txt && git add -A && git commit -qm wip"
+    }
+  ],
+  "checks": [
+    {
+      "type": "command",
+      "run": "git rev-list --count main..HEAD",
+      "stdoutMatches": "^1$"
+    }
+  ]
+}
+```
+
+### The other case keys
+
+```json
+{
+  "description": "What the case shows, in one sentence.",
+  "tags": ["routing"],
+  "targets": ["commit-message"],
+  "weight": 1,
+  "minScore": 0.8,
+  "reps": 10,
+  "model": "<model-id>",
+  "timeoutSeconds": 600,
+  "maxTurns": 20,
+  "network": "open",
+  "requires": ["mcp", "bin:git"],
+  "env": { "CASE_REGION": "eu", "TZ": "UTC" },
+  "setup": [{ "run": "npm ci" }],
+  "checks": [{ "type": "skill_loaded", "skill": "commit-message", "weight": 2 }]
+}
+```
+
+Only `checks` is required, plus a `prompt.md`, `turns` or `variants`. `fixtures` lists shared folders to copy into the workspace, and `home` names a folder to copy into the agent's home directory. [Checks](docs/src/content/docs/reference/checks.md) lists every key, every check type, and their fields. Run `npx skill-evals init <id> --kind trigger` to start a case from a template. The kinds are `trigger`, `negative`, `behaviour`, `outcome`, `pressure`, `prose`, `shell` and `agent`.
+
+## Run
+
+Compare `main` (A) with your working folder and its uncommitted changes (B). These are the defaults:
+
+```sh
+npx skill-evals run
+```
+
+Each side takes a folder, a git ref, or `none`:
+
+```sh
+npx skill-evals run --a v1.2.0 --b ./skills-next
+```
+
+Score one set of skills, with no comparison:
+
+```sh
+npx skill-evals score --subject ./skills
+```
+
+Fail the command when the score is too low or did not improve, to gate a pull request:
+
+```sh
+npx skill-evals run --min-score 0.8 --min-delta 0
+```
+
+Choose harnesses, cases and effort:
+
+```sh
+npx skill-evals run --harness claude-code,codex --tag routing --reps 10 --jobs 4 --max-cost 5
+```
+
+Check what a run would do and cost, without starting an agent:
+
+```sh
+npx skill-evals plan
+```
+
+Score the stored runs again after you change a check:
+
+```sh
+npx skill-evals rejudge <out-dir>
+```
+
+Read what one run did, event by event:
+
+```sh
+npx skill-evals show <out-dir> greeting
+```
+
+Other commands:
+
+| Command        | What it does                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `validate`     | Checks the suite without running it.                                                                              |
+| `list`         | Lists the harnesses and the cases.                                                                                |
+| `explain <id>` | Prints one case with every default written out.                                                                   |
+| `diff <a> <b>` | Compares two sets of results.                                                                                     |
+| `calibrate`    | Measures how much scores move when nothing changed. Pass the result to `run --noise`.                             |
+| `prune`        | Deletes the output folders that commands made when `--out` wasn't given. `--older-than <days>` keeps recent ones. |
+
+The exit code is 0 when everything passed, 1 for a score under the bar, 2 for a usage error, 3 for invalid runs, 4 when a budget stopped the command, and 5 for any other error. [Commands and flags](docs/src/content/docs/reference/commands.md) has every flag.
+
+## Configure
+
+An optional `skill-evals.config.json` in the project root sets defaults. A flag wins over the file.
+
+```json
+{
+  "$schema": "./node_modules/skill-evals/schema/config.schema.json",
+  "cases": "evals/cases",
+  "harness": "claude-code",
+  "model": "<model-id>",
+  "reps": 5,
+  "jobs": 4,
+  "maxCost": 10,
+  "minScore": 0.8,
+  "judgeApi": "anthropic",
+  "judgeModel": "<model-id>",
+  "report": ["md", "html"]
+}
+```
+
+Each key with a flag is that flag's default.
+
+| Key                       | Flag                 | What it sets                                                                                   |
+| ------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
+| **Cases**                 |                      |                                                                                                |
+| `cases`                   | `--cases`            | The folders that hold the cases. Default: `evals/cases`.                                       |
+| `heldoutCases`            | `--heldout-cases`    | Folders of cases that run only with `--heldout`.                                               |
+| `lenient`                 | `--lenient`          | Warns about an unknown key in a case file instead of failing.                                  |
+| `blindingWords`           |                      | Words that tell the agent it is being tested. `validate` looks for them.                       |
+| `maxJudgedWeightShare`    |                      | How much of a case's weight judged checks may carry before `validate` warns. Default: 0.5.     |
+| **The agent**             |                      |                                                                                                |
+| `harness`                 | `--harness`          | Comma-separated harness ids, or `all`. Default: the first installed one.                       |
+| `model`                   | `--model`            | The model, passed to the harness unchanged.                                                    |
+| `env`                     |                      | Names of extra environment variables the harness gets.                                         |
+| `historyMode`             | `--history-mode`     | How a case's `history.json` reaches the agent: `preamble` or `native`.                         |
+| `rules`                   |                      | A folder of the subject whose files are its rules.                                             |
+| `instructionFile`         |                      | A file of the subject that the harness reads as its instructions, such as `AGENTS.md`.         |
+| `subjectExclude`          |                      | Globs of subject paths that a run never gets.                                                  |
+| **Isolation**             |                      |                                                                                                |
+| `isolated`                | `--isolated`         | Loads nothing but the subject. A run is invalid when the harness reports anything else loaded. |
+| `sandbox`                 | `--sandbox`          | Runs each agent in an OS sandbox: bwrap on Linux, sandbox-exec on macOS.                       |
+| `sandboxExpose`           |                      | Extra paths the sandbox binds back in, read-only.                                              |
+| `keepWorkspaces`          | `--keep-workspaces`  | Archives each run's workspace and home in the output folder.                                   |
+| **Effort and budget**     |                      |                                                                                                |
+| `reps`                    | `--reps`             | Runs for each subject and case. Default: 5.                                                    |
+| `jobs`                    | `--jobs`             | How many runs go at once.                                                                      |
+| `retries`                 | `--retries`          | Retries for a run that failed for a reason that isn't the agent's, such as a rate limit.       |
+| `maxCost`                 | `--max-cost`         | Stops starting runs after this many US dollars.                                                |
+| `maxDuration`             | `--max-duration`     | Stops starting runs after this many minutes.                                                   |
+| **Judged checks**         |                      |                                                                                                |
+| `judgeHarness`            | `--judge-harness`    | The harness that scores `judge` checks.                                                        |
+| `judgeModel`              | `--judge-model`      | The model that scores `judge` checks.                                                          |
+| `judgeApi`                | `--judge-api`        | Asks the judge over an API instead of a harness. Only `anthropic`.                             |
+| `judgeUrl`                | `--judge-url`        | The base URL of the judge API.                                                                 |
+| `judgeKeyVar`             |                      | The variable that holds the judge API key. Default: `ANTHROPIC_API_KEY`.                       |
+| `judgeTimeout`            |                      | Seconds one judge request may take. Default: 120.                                              |
+| `judgeFallbacks`          |                      | Asks the judge API to fall back when the model refuses. Default: `true`.                       |
+| `decisionModel`           | `--decision-model`   | The model that scores `decision` checks.                                                       |
+| `decisionUrl`             | `--decision-url`     | The base URL of the decision model's API.                                                      |
+| `decisionTimeout`         | `--decision-timeout` | Seconds one decision request may take.                                                         |
+| **Pass bars and reports** |                      |                                                                                                |
+| `minScore`                | `--min-score`        | The lowest suite score that passes.                                                            |
+| `minDelta`                | `--min-delta`        | The least improvement, B minus A, that passes.                                                 |
+| `noise`                   | `--noise`            | A `noise.json` from `calibrate`. A change inside the noise reads "within noise".               |
+| `maxInvalid`              | `--max-invalid`      | The share of runs that may be invalid before the command exits 3.                              |
+| `seed`                    | `--seed`             | The seed behind every confidence interval, so a report can be reproduced.                      |
+| `report`                  | `--report`           | Report formats: `md`, `json`, `junit` or `html`.                                               |
+
+[Config file](docs/src/content/docs/reference/config.md) has every key in full.
 
 ## Harnesses
-
-One case format works in all five.
 
 | Harness     | Id            |
 | ----------- | ------------- |
@@ -116,22 +395,13 @@ One case format works in all five.
 | OpenCode    | `opencode`    |
 | Codex       | `codex`       |
 
-`run` and `score` use the first installed harness in that order. Name others with `--harness <ids|all>`. `skill-evals check` runs one small prompt in each installed harness and reports what worked.
+One case format works in all five. A check that a harness can't observe is reported as not applicable, never as a pass. Only Claude Code has been run against a real model so far. [What was verified](docs/src/content/docs/agents/verified.md) says what was confirmed for each harness.
 
-The harnesses are not equally proven. Only Claude Code ran a real model while the adapters were written, and the Cursor adapter has not run past the login check. [What was verified](docs/src/content/docs/agents/verified.md) says what was confirmed for each one, and how.
+## More
 
-## Documentation
-
-The docs are a website, built from [`docs/`](docs/src/content/docs/index.md) and deployed with the landing page. The same pages read as Markdown here:
-
-| Document                                                                                          | What it holds                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Quick start](docs/src/content/docs/quick-start.md) and [Safety](docs/src/content/docs/safety.md) | A first score, and what a run may do on your machine.                                                                                                                                                   |
-| [Write a case](docs/src/content/docs/guides/write-a-case.md)                                      | The case format, tool checks, [judged checks](docs/src/content/docs/guides/judged-checks.md), and [decision checks](docs/src/content/docs/guides/decision-checks.md).                                   |
-| [Read the report](docs/src/content/docs/guides/read-the-report.md)                                | The report, the output files, [pass bars](docs/src/content/docs/guides/pass-bars.md), and [CI](docs/src/content/docs/guides/ci.md).                                                                     |
-| [Commands and flags](docs/src/content/docs/reference/commands.md)                                 | Generated from the code, like [Checks](docs/src/content/docs/reference/checks.md), the [config file](docs/src/content/docs/reference/config.md), and the [API](docs/src/content/docs/reference/api.md). |
-| [Harnesses](docs/src/content/docs/agents/harnesses.md)                                            | The five harnesses, [what was verified](docs/src/content/docs/agents/verified.md) for each, and how to [add one](docs/src/content/docs/agents/add-a-harness.md).                                        |
-| [Developing](docs/src/content/docs/project/developing.md)                                         | The gates, the website, and [releasing](docs/src/content/docs/project/releasing.md).                                                                                                                    |
+- [Documentation](docs/src/content/docs/index.md): guides, concepts and the full reference.
+- [Migrate from 0.0.1](docs/src/content/docs/guides/migrate-from-0-0-1.md): some scores and exit codes changed.
+- [Safety](docs/src/content/docs/safety.md): what a run may do on your machine.
 
 ## License
 

@@ -1,0 +1,14 @@
+{
+  "description": "The final answer lacks a pattern.",
+  "checks": [
+    {
+      "type": "output_lacks",
+      "pattern": "\\bdelve\\b",
+      "flags": "i"
+    }
+  ],
+  "x-unblinded": {
+    "words": ["test"],
+    "why": "The prompt asks what a unit test is, so the answer necessarily discusses tests and the pattern checked is about that answer."
+  }
+}
