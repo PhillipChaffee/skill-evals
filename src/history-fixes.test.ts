@@ -8,6 +8,7 @@ import {
   installClaudeHistory,
   installClaudeSessions,
   projectName,
+  sessionIdOf,
 } from "./harnesses/claude-code-history.js";
 import { plantHistory } from "./history-plant.js";
 import type { PriorSession } from "./history-types.js";
@@ -116,7 +117,7 @@ test("the active session is dated after the latest earlier session, and its ids 
               message: { id?: string };
             },
         );
-    const earlier = read("earlier");
+    const earlier = read(sessionIdOf("earlier"));
     const active = read(planted.session ?? "");
     expect(Date.parse(active[0]?.timestamp ?? "")).toBeGreaterThan(
       Date.parse(earlier.at(-1)?.timestamp ?? ""),
@@ -149,7 +150,7 @@ test("planting refuses a link on its path", () => {
         where.home,
         PROJECTS,
         projectName(where.workspace),
-        "earlier.jsonl",
+        `${sessionIdOf("earlier")}.jsonl`,
       ),
     );
     expect(() => {

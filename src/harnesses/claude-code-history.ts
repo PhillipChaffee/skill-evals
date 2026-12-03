@@ -28,6 +28,8 @@ const HISTORY_START = "2026-01-01T00:00:00.000Z";
 // 8, 4, 1 (dropped), 3, 1 (dropped), 3 and 12 characters of a hash, which make a version 4 UUID with variant 8.
 const UUID_LENGTH = 36;
 const UUID_SHAPE = /^(.{8})(.{4}).(.{3}).(.{3})(.{12})/;
+const SESSION_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The hash the binary adds to a long project name: Java's string hash, `(h << 5) - h + code`, as a 32-bit integer.
@@ -63,6 +65,16 @@ export function projectName(cwd: string): string {
 function uuidOf(text: string): string {
   const hex = createHash("sha256").update(text).digest("hex");
   return hex.replace(UUID_SHAPE, "$1-$2-4$3-8$4-$5").slice(0, UUID_LENGTH);
+}
+
+/**
+ * Names a planted session the way Claude Code can resume it. A real run of 2.1.335 refused `--resume older-one` with
+ * "is not a UUID and does not match any session title", so a case's own label becomes a UUID that depends only on it.
+ * @param id - The session's `id` in `sessions.json`.
+ * @returns The id itself when it is a UUID; otherwise a UUID made from it.
+ */
+export function sessionIdOf(id: string): string {
+  return SESSION_UUID.test(id) ? id : uuidOf(`session:${id}`);
 }
 
 /**
@@ -283,7 +295,7 @@ export function installClaudeSessions(
     writeSession(
       path.join(where.home, ".claude"),
       {
-        sessionId: session.id,
+        sessionId: sessionIdOf(session.id),
         cwd: path.resolve(workspace, session.cwd ?? "."),
         start: Date.parse(session.startedAt),
       },
