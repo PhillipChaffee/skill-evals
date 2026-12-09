@@ -3,9 +3,16 @@ import path from "node:path";
 import type { Harness, Parsed } from "../harnesses/shared.js";
 import { messageOf, tempDir } from "../scope.js";
 import { snapshot } from "../snapshot.js";
+import { resultsByCall } from "../transcript.js";
 import { canonical, sha256 } from "../tree-hash.js";
+import { finishJournal } from "./journal.js";
 import { mergeMockLog } from "./merge.js";
-import type { McpCall, McpServerEntry, McpSource } from "./types.js";
+import type {
+  McpCall,
+  McpCatalog,
+  McpResponse,
+  McpServerEntry,
+} from "./types.js";
 
 /** The name of the log file inside a run's mock directory. */
 const LOG_NAME = "calls.log";
@@ -30,8 +37,7 @@ export interface StagedMcp {
  * @returns The hash. A change to any file, an added file included, changes it.
  */
 function seal(dir: string): string {
-  const files = new Map(snapshot(dir));
-  files.delete(LOG_NAME);
+  const files = snapshot(dir, (relative) => relative === LOG_NAME);
   return sha256(canonical(Object.fromEntries(files)));
 }
 
@@ -52,7 +58,7 @@ const neutral = (source: string): string =>
  * Writes the mock server's script into the run's directory under a neutral name, so that the command the agent can read
  * names neither this package nor its sources. The script imports nothing of the package at run time.
  * @param dir - The run's mock directory.
- * @returns The executable and its leading arguments; the server's name and directory follow.
+ * @returns The executable and its leading arguments; the server's name, directory and replies file follow.
  */
 function stageCommand(dir: string): { command: string; args: string[] } {
   // `.mts` and `.mjs` are always ES modules, wherever the copy lies.
@@ -65,65 +71,51 @@ function stageCommand(dir: string): { command: string; args: string[] } {
 }
 
 /**
- * Copies a case's mock servers into a directory of the run's own, and builds the commands that start them. Nothing the
- * agent can see names the case's directory: the servers read the copy.
- * @param source - The case's `mcp/` directory and the servers in it.
+ * Materializes the selected contracts and replies without exposing their source paths.
+ * @param source - The case's resolved catalog.
  * @returns The staged servers.
  */
-export function stageMcp(source: McpSource): StagedMcp {
+export function stageMcp(source: McpCatalog): StagedMcp {
   const temp = tempDir("svc-");
   const log = path.join(temp.dir, LOG_NAME);
-  // Made now, so that a sandbox can bind this one file writable inside the read-only directory.
-  fs.writeFileSync(log, "");
-  const { command, args } = stageCommand(temp.dir);
-  const servers = source.servers.map((name): McpServerEntry => {
-    const copy = path.join(temp.dir, "servers", name);
-    fs.cpSync(path.join(source.dir, name), copy, { recursive: true });
-    return {
-      name,
-      command,
-      args: [...args, name, copy],
-      env: { CALLS_LOG: log },
-    };
-  });
-  return { dir: temp.dir, log, servers, sealed: "", dispose: temp.dispose };
-}
-
-/**
- * Reads what the mock servers logged.
- * @param log - The log file's path.
- * @returns The text of the file, empty when no server wrote one.
- */
-export function readLogText(log: string): string {
+  const repliesFile = path.join(temp.dir, "replies.json");
   try {
-    return fs.readFileSync(log, "utf8");
-  } catch {
-    return "";
-  }
-}
-
-/**
- * Parses the mock log.
- * @param text - The log's text, one JSON object per line.
- * @returns The calls, ordered by time. A line that is not whole, such as a last line cut off, is skipped.
- */
-export function parseLog(text: string): McpCall[] {
-  return text
-    .split("\n")
-    .flatMap((line): McpCall[] => {
-      try {
-        return line === "" ? [] : [JSON.parse(line) as McpCall];
-      } catch {
-        return [];
+    // The sandbox binds this one file writable inside the read-only directory.
+    fs.writeFileSync(log, "");
+    const { command, args } = stageCommand(temp.dir);
+    const replies = new Map<string, readonly McpResponse[]>();
+    const servers: McpServerEntry[] = [];
+    for (const [name, tools] of Object.entries(source.tools)) {
+      const dir = path.join(temp.dir, "servers", name);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const [tool, { sequence, ...contract }] of Object.entries(tools)) {
+        fs.writeFileSync(path.join(dir, `${tool}.json`), canonical(contract));
+        replies.set(`${name}.${tool}`, sequence);
       }
-    })
-    .sort((x, y) => x.at.localeCompare(y.at));
+      servers.push({
+        name,
+        command,
+        args: [...args, name, dir, repliesFile],
+        env: { CALLS_LOG: log },
+      });
+    }
+    fs.writeFileSync(
+      repliesFile,
+      canonical({ mcpResponses: Object.fromEntries(replies) }),
+    );
+    return { dir: temp.dir, log, servers, sealed: "", dispose: temp.dispose };
+  } catch (error) {
+    temp.dispose();
+    throw error;
+  }
 }
 
 /** What starting a run's mock servers came to. */
 export interface McpStarted {
-  /** The staged servers; null when the harness cannot register them. */
+  /** The staged servers. */
   staged: StagedMcp;
+  /** What every call should have answered, independent of the writable journal. */
+  source: McpCatalog;
   /** Why the run cannot start, which makes it invalid; null when the servers are registered. */
   failure: string | null;
 }
@@ -139,13 +131,14 @@ export interface McpStarted {
  */
 export function startMcp(
   harness: Pick<Harness, "id" | "registerMcp">,
-  source: McpSource,
+  source: McpCatalog,
   dirs: { home: string; workspace: string },
 ): McpStarted {
   const staged = stageMcp(source);
   if (harness.registerMcp === undefined) {
     return {
       staged,
+      source,
       failure: `${harness.id} cannot register MCP servers`,
     };
   }
@@ -153,10 +146,11 @@ export function startMcp(
     harness.registerMcp(staged.servers, { dir: staged.dir, ...dirs });
     // Sealed once everything the servers read is in place, so that an edit made while the agent runs is seen.
     staged.sealed = seal(staged.dir);
-    return { staged, failure: null };
+    return { staged, source, failure: null };
   } catch (error) {
     return {
       staged,
+      source,
       failure: `could not register the MCP servers for ${harness.id}: ${messageOf(error)}`,
     };
   }
@@ -177,23 +171,20 @@ function tally(names: string[]): Map<string, number> {
  * Compares the calls the stream shows with the calls the mock servers logged.
  * @param parsed - What the adapter read from the stream.
  * @param calls - What the mock servers logged.
- * @param servers - The names of the registered mock servers; the stream's calls to any other server are not compared.
- * @returns One line for each `<server>.<tool>` whose count differs, or one `the mock log and the stream disagree: ...`
- *   line that lists them; empty when they agree. A line in the log that no call of the stream explains is a forged
- *   one, or a call the stream lost; either way the run cannot be trusted.
+ * @param servers - The names of the registered servers; the stream's other calls are not compared.
+ * @returns The count or content discrepancies, independent of concurrent completion order.
  */
 function disagreement(
   parsed: Parsed,
   calls: McpCall[],
-  servers: string[],
+  servers: readonly string[],
 ): string[] {
-  const own = (name: string): boolean =>
-    servers.some((server) => name.startsWith(`${server}.`));
-  const seen = tally(
-    parsed.toolCalls.flatMap((call) =>
-      call.kind === "mcp" && own(call.name) ? [call.name] : [],
-    ),
+  const observed = parsed.toolCalls.flatMap((call, index) =>
+    call.kind === "mcp" && servers.some((s) => call.name.startsWith(`${s}.`))
+      ? [{ ...call, index }]
+      : [],
   );
+  const seen = tally(observed.map((call) => call.name));
   const logged = tally(calls.map((call) => `${call.server}.${call.tool}`));
   const names = [...new Set([...seen.keys(), ...logged.keys()])].sort();
   const differing = names
@@ -202,9 +193,57 @@ function disagreement(
       (name) =>
         `${name}: the stream shows ${String(seen.get(name) ?? 0)}, the log ${String(logged.get(name) ?? 0)}`,
     );
+  if (differing.length === 0) {
+    differing.push(...answerDifferences(parsed, calls, observed));
+  }
   return differing.length === 0
     ? []
     : [`the mock log and the stream disagree: ${differing.join("; ")}`];
+}
+
+/**
+ * Compares input and answer multisets at each level the stream can observe.
+ * @param parsed - The parsed harness events.
+ * @param calls - The journal's verified calls.
+ * @param observed - The stream's calls to registered servers and their transcript call positions.
+ * @returns The qualified names whose observed inputs or replies cannot be accounted for.
+ */
+function answerDifferences(
+  parsed: Parsed,
+  calls: McpCall[],
+  observed: { name: string; input: unknown; index: number }[],
+): string[] {
+  const available = tally(
+    calls.flatMap(({ server, tool, input, response }) => {
+      const key = [`${server}.${tool}`, input];
+      return [
+        key,
+        [...key, response.text],
+        [...key, response.text, response.isError],
+      ].map(canonical);
+    }),
+  );
+  const results = resultsByCall(parsed.transcript);
+  const differing = new Set<string>();
+  for (const { name, input, index } of observed) {
+    const key = [name, input ?? {}];
+    const result = results.get(index);
+    const observedKeys = [key];
+    if (result?.output !== undefined && !result.truncated) {
+      observedKeys.push([...key, result.output]);
+      if (result.isError !== undefined)
+        observedKeys.push([...key, result.output, result.isError]);
+    }
+    for (const row of observedKeys) {
+      const signature = canonical(row);
+      const left = available.get(signature) ?? 0;
+      if (left === 0) differing.add(name);
+      else available.set(signature, left - 1);
+    }
+  }
+  return [...differing]
+    .sort()
+    .map((name) => `${name}: inputs or replies differ`);
 }
 
 /** What reading the mock log after a run came to. */
@@ -232,24 +271,51 @@ export function withMockLog(
   started: McpStarted | null,
 ): MockLogRead {
   if (started === null) return { parsed, mcpLog: null, mcpProblems: [] };
-  const mcpLog = readLogText(started.staged.log);
-  const calls = parseLog(mcpLog);
-  // An agent that edits the servers' files can make them answer anything and still log correctly.
-  const changed =
-    seal(started.staged.dir) === started.staged.sealed
-      ? []
-      : ["the mock servers' files were changed during the run"];
+  const { calls, problems } = checkedJournal(started);
+  const mcpLog = calls.map((call) => `${JSON.stringify(call)}\n`).join("");
+  if (
+    started.failure === null &&
+    seal(started.staged.dir) !== started.staged.sealed
+  ) {
+    problems.push("the mock servers' files were changed during the run");
+  }
   if (!harness.capabilities.has("mcp")) {
-    return { parsed, mcpLog, mcpProblems: changed };
+    return { parsed, mcpLog, mcpProblems: problems };
   }
   if (harness.mcpCalls === "log") {
     const merged = mergeMockLog(parsed, calls, harness.mcpToolName);
-    return { parsed: merged, mcpLog, mcpProblems: changed };
+    return { parsed: merged, mcpLog, mcpProblems: problems };
   }
-  const servers = started.staged.servers.map((server) => server.name);
   return {
     parsed,
     mcpLog,
-    mcpProblems: [...changed, ...disagreement(parsed, calls, servers)],
+    mcpProblems: [
+      ...problems,
+      ...disagreement(parsed, calls, started.source.servers),
+    ],
   };
+}
+
+/**
+ * Reads attempt state from the private journal, which must exist even with no calls.
+ * @param started - The journal to read and the original playback snapshot.
+ * @returns The publicly exportable call rows and any reason the journal cannot be trusted.
+ */
+function checkedJournal(started: McpStarted): ReturnType<typeof finishJournal> {
+  let raw: string;
+  try {
+    if (!fs.lstatSync(started.staged.log).isFile()) {
+      return {
+        calls: [],
+        problems: ["the mock journal is not a regular file"],
+      };
+    }
+    raw = fs.readFileSync(started.staged.log, "utf8");
+  } catch (error) {
+    return {
+      calls: [],
+      problems: [`could not read the mock journal: ${messageOf(error)}`],
+    };
+  }
+  return finishJournal(raw, started.source);
 }

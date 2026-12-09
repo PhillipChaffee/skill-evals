@@ -63,6 +63,7 @@ const REWRITTEN = new Set([
   "graderDir",
   "homeDir",
   "dir",
+  "mcp",
 ]);
 
 /**
@@ -87,6 +88,7 @@ function resolved(one: Case, casesDirs: string[]): object {
       Object.entries(one).filter(([key]) => !REWRITTEN.has(key)),
     ),
     onTimeout: one.onTimeout ?? "invalid",
+    ...(one.mcp && { mcp: one.mcp.directories }),
     files: {
       layers: [
         ...one.fixtureDirs.map((dir) => ({

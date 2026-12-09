@@ -151,6 +151,10 @@ test("validate scans the variables a case sets, and agrees with run", async () =
 test("session ids, tool-call names and mock responses are scanned as names and as prose", async () => {
   const box = sandbox();
   plant(box, "n", {
+    file: {
+      mcp: ["./mcp/s"],
+      mcpResponses: { "s.t": [{ text: "Fix test_parse in run_tests.py" }] },
+    },
     files: {
       "history.json": [
         {
@@ -171,7 +175,6 @@ test("session ids, tool-call names and mock responses are scanned as names and a
       "mcp/s/t.json": {
         description: "d",
         inputSchema: {},
-        responses: [{ text: "Fix test_parse in run_tests.py" }],
       },
     },
   });
@@ -179,7 +182,7 @@ test("session ids, tool-call names and mock responses are scanned as names and a
   expect(text).toContain('a tool call of message 1 holds "test"');
   expect(text).toContain('a tool call of message 1 holds "eval"');
   expect(text).toContain('the id of session benchmark_run holds "benchmark"');
-  expect(text).toContain('a response of mcp/s/t.json holds "test"');
+  expect(text).toContain('mcpResponses["s.t"][0] holds "test"');
 });
 
 test("validate notes the subject's rule file paths that hold a word, and does not count them", async () => {

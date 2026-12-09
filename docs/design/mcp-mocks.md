@@ -1,6 +1,6 @@
 # Mock MCP servers
 
-The [proposed design](#proposed-reuse-a-tool-definition-script-the-replies-in-each-case) replaces the current mock format for **all** cases. Local and shared are locations, not kinds of mock.
+All cases use the same mock format. Local and shared are locations, not kinds of mock. Each case selects the servers it needs and scripts their replies in order.
 
 <details>
 <summary>How mock servers work in the released version, before this migration</summary>
@@ -22,7 +22,9 @@ The [proposed design](#proposed-reuse-a-tool-definition-script-the-replies-in-ea
 
 </details>
 
-## Proposed: reuse a tool definition, script the replies in each case
+<a id="proposed-reuse-a-tool-definition-script-the-replies-in-each-case"></a>
+
+## Reuse a tool definition, script the replies in each case
 
 Fifty cases that call `gitlab-user.get_pipeline` can share **one definition**. A tool used in just one case can live beside that case. Either way, whether pipeline `9201` is running, successful or failed is a fact of the case, not of the tool.
 
@@ -70,15 +72,16 @@ For a **local** version, put the identical definition at `cases/poll-pipeline/mc
 - Each `server.tool` has its own queue for **one run attempt**. Each matching `tools/call` takes the next reply once; calls to other tools, initialization, listing, notifications and unknown tools do not advance it. The order is not per argument, per turn or global across servers.
 - A reply has `text`, optional `isError` and optional `when` using the existing argument regex rules. `when` checks **only the next reply**: a mismatch returns the tool error `no response matches`, leaves that reply in place and never searches ahead. A matched reply is consumed even if `isError` is true or `{{argument}}` interpolation reports a missing argument. No `times`, `once`, `after` or repeat-last setting.
 - An omitted queue, `[]`, or an exhausted queue returns `no response matches` with `isError: true` on every subsequent call. There is no success fallback. Unused replies do not fail a run: use checks to assert that a tool was called or that polling continued.
-- Progress survives fresh stdio processes and turns within the same attempt. Two simultaneous calls get distinct successive slots (admission order, not client request IDs); another case, variant run, repetition, parallel job or retry starts from the first reply.
+- Progress survives fresh stdio processes and turns within the same attempt. Concurrent calls check the head in admission order, not client request ID order; if both calls match, they take distinct successive replies. Another case, variant run, repetition, parallel job or retry starts from the first reply.
 
 ### Loading, compatibility and observability
 
-- Resolve paths inside the **individual cases root**, using the same lexical, realpath and held-out-file guards as shared workspace fixtures (`src/case-dirs.ts:138-174`). Accept only real server directories with valid names and nonempty sets of regular `<tool>.json` files, as in `src/mcp/mocks.ts:130-190`; reject absolute paths, links along the referenced path below the root, and linked tools. A diagnostic names the case, reference and offending tool or reply index.
+- Paths resolve inside the **individual cases root**, using the same lexical, realpath and held-out-file guards as shared workspace fixtures. The loader accepts only real server directories with valid names and at least one regular `<tool>.json` file. It rejects absolute paths, links along the referenced path below the root, and linked tools. A diagnostic names the case, reference and offending tool or reply index.
 - Read all referenced directories with **one** contract reader. `mcpResponses` is an optional object keyed by exact `server.tool` in those directories; it requires `mcp`. Reject undeclared targets, unknown fields, invalid patterns and wrong types. All variants inherit the case declarations.
 - Join contracts and case replies into one immutable `Case.mcp` catalog. Use the same snapshot to register and stage the servers, scan visible names, descriptions, schemas and reply texts for blinding, derive the `mcp` capability and hash effective inputs **including reply order**. Paths are provenance for `explain`, not dispatch instructions. Moving an unchanged contract between local and shared keeps `inputHash` equal; `caseHash` still includes the case's own files, so editing `case.json` or moving files out of the case can change it.
 - The standalone command uses the same files: `skill-evals-mcp-mock <server> <directory> [case-json]`. Pass the schema-only server directory and the case whose `mcpResponses` it should play; omit the case to advertise tools with no replies. For an eval, the runner stages only the selected schemas and `mcpResponses`, not the original case file or its checks.
 - Keep the staged definitions, server script and config sealed; keep `calls.log` the only writable file inside the staged directory. The run log is a cross-check, not a trusted counter. A read-count-then-append race can issue the same reply twice. Serialize admission across processes, detect interrupted or inconsistent reservations, and retain the existing stream cross-check and exported `.mock-log.jsonl` shape. No wider sandbox mount, network service or new runtime dependency is needed.
+- The stream cross-check compares call inputs and any full replies it exposes. When [Claude Code saves a large reply to disk](https://code.claude.com/docs/en/agent-sdk/mcp#tool-output-exceeds-maximum-allowed-tokens), the stream shows a notice instead of the full text. The runner still checks the call and replays the journal against the script.
 
 ### Migrating existing mocks
 
@@ -90,7 +93,7 @@ This is a breaking change for mock authors, not an opt-in playback mode. For an 
 
 An old case with an `mcp/` directory but no `mcp` references gets a migration error, not a run with its servers silently missing. A referenced tool that still embeds `responses` gets an error naming the file and its destination key. Neither error becomes a warning under `--lenient`.
 
-Migrate the shipped `examples/cases/mcp-mocks` case, the two external-source target cases and the mocks generated by tests (including the packaged stdio executable test). The target cases can share the same nine `chat`, `tracker` and `wiki` tool contracts while keeping their own success or authentication-error replies. No first-match dispatcher, legacy loader or second catalog survives the cutover.
+The shipped `examples/cases/mcp-mocks` case keeps its local definitions. The two external-source target cases share nine `chat`, `tracker` and `wiki` tool contracts while keeping their own success or authentication-error replies. Both use the same loader and playback as the packaged stdio executable.
 
 Old reports and exported call logs remain readable. A versioned ordered-playback fingerprint prevents `--resume` or `rejudge` from treating a prior first-match run as the same input; rerun those MCP cases instead. Cases without mocks keep their existing hash inputs.
 
@@ -123,4 +126,4 @@ Read from the installed binary, `claude` 2.1.330 (`/opt/claude-code/bin/claude`)
 
 ### Other harnesses
 
-None declares `mcp`. Codex, Cursor, OpenCode and Pi were not looked at for a registration mechanism in this task; a case with an `mcp/` directory is not applicable to them.
+None declares `mcp`. Codex, Cursor, OpenCode and Pi were not looked at for a registration mechanism in this task; a case that selects mock servers with `mcp` is not applicable to them.

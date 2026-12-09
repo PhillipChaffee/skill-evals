@@ -200,6 +200,37 @@
       "minItems": 1,
       "items": { "type": "string", "minLength": 1 }
     },
+    "mcp": {
+      "title": "mcp",
+      "description": "Mock server directories relative to this case, inside the cases root. The directory names the server; each tool file contains only its description and input schema.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "mcpResponses": {
+      "title": "mcpResponses",
+      "description": "Ordered replies keyed by server.tool for the selected mock servers. Each reply has text and may have when (argument regexes) or isError. Omitted or exhausted replies return a tool error.",
+      "type": "object",
+      "patternProperties": {
+        "^(?![^.]*__)[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text"],
+            "properties": {
+              "text": { "type": "string" },
+              "isError": { "type": "boolean" },
+              "when": {
+                "type": "object",
+                "additionalProperties": { "type": "string" }
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "turns": {
       "title": "turns",
       "description": "A non-empty list of turns, in place of `prompt.md`: each is a user message (`prompt`, a file of the case), a user invocation of a skill (`invoke`) or a lifecycle event (`event`), with optional `checks` that look at that turn only. One harness process runs each turn, and each continues the session of the one before. A case has `prompt.md` or `turns`, not both. See the turn keys below.",
@@ -281,7 +312,7 @@
     { "required": ["turns"] },
     { "required": ["variants"] }
   ],
-  "dependentRequired": { "harnesses": ["note"] },
+  "dependentRequired": { "harnesses": ["note"], "mcpResponses": ["mcp"] },
   "patternProperties": { "^x-": {} },
   "additionalProperties": false,
   "$defs": {

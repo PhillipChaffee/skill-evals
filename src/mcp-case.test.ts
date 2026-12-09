@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { applicability } from "./applicability.js";
@@ -6,7 +7,6 @@ import type { Harness } from "./harnesses/shared.js";
 import { HARNESSES } from "./harnesses/index.js";
 import { inputHash } from "./input-hash.js";
 import { mergeMockLog } from "./mcp/merge.js";
-import { parseLog, readLogText } from "./mcp/stage.js";
 import type { McpCall } from "./mcp/types.js";
 import { caseHash } from "./run-key.js";
 import { mockLogVerdict } from "./checks/mock-log.js";
@@ -20,16 +20,16 @@ const CASE_FILE = "cases/c/case.json";
 const PROMPT_FILE = "cases/c/prompt.md";
 const TOOL_PATH = "cases/c/mcp/s/t.json";
 const CHECKS = { checks: [{ type: "output_contains", text: "x" }] };
-const TOOL = {
-  description: "d",
-  inputSchema: {},
-  responses: [{ text: "one" }],
+const TOOL = { description: "d", inputSchema: {} };
+const MOCK_CASE = {
+  ...CHECKS,
+  mcp: ["./mcp/s"],
+  mcpResponses: { "s.t": [{ text: "one" }, { text: "two" }] },
 };
 const CLAUDE = "claude-code";
 const CALLS_LOG = "mock-log";
 const QUALIFIED = "tracker.get_issue";
 const GO = "go\n";
-const LATER = "2026-01-02T00:00:00Z";
 const LATE_TIME = "2026-01-01T00:00:09Z";
 const TIME = "2026-01-01T00:00:01Z";
 
@@ -58,7 +58,7 @@ function loadOnly(root: string) {
 test("an mcp case on a harness without mcp is not applicable", () => {
   const box = sandbox();
   box.write(PROMPT_FILE, GO);
-  box.write(CASE_FILE, CHECKS);
+  box.write(CASE_FILE, MOCK_CASE);
   box.write(TOOL_PATH, TOOL);
   const mcpCase = loadOnly(box.root);
   expect(applicability(harness(CLAUDE), mcpCase)).toEqual({
@@ -77,27 +77,98 @@ test("an mcp case on a harness without mcp is not applicable", () => {
   expect(applicability(harness("pi"), plain).applicable).toBe(true);
 });
 
-test("the mcp directory counts in the case hash and the input hash, and the hashes do not name where it was loaded from", () => {
+test("the selected contracts and reply order affect both hashes, but only the case hash depends on the authored layout", () => {
   const box = sandbox();
   box.write(PROMPT_FILE, GO);
-  box.write(CASE_FILE, CHECKS);
+  box.write(CASE_FILE, MOCK_CASE);
   box.write(TOOL_PATH, TOOL);
   const run = { harness: CLAUDE, model: undefined };
-  const before = loadOnly(box.root);
-  const was = { case: caseHash(before), input: inputHash(before, run) };
-  const changed = { ...TOOL, responses: [{ text: "two" }] };
-  box.write(TOOL_PATH, changed);
-  const after = loadOnly(box.root);
-  expect(caseHash(after)).not.toBe(was.case);
-  expect(inputHash(after, run)).not.toBe(was.input);
+  const hashes = (root: string) => {
+    const one = loadOnly(root);
+    return { case: caseHash(one), input: inputHash(one, run) };
+  };
+  const local = hashes(box.root);
   const copy = sandbox();
   copy.write(PROMPT_FILE, GO);
-  copy.write(CASE_FILE, CHECKS);
-  copy.write(TOOL_PATH, changed);
-  const moved = loadOnly(copy.root);
-  expect(caseHash(moved)).toBe(caseHash(after));
-  expect(inputHash(moved, run)).toBe(inputHash(after, run));
+  copy.write(CASE_FILE, MOCK_CASE);
+  copy.write(TOOL_PATH, TOOL);
+  expect(hashes(copy.root)).toEqual(local);
+
+  const sharedFile = "cases/_shared/s/t.json";
+  const sharedCase = { ...MOCK_CASE, mcp: ["../_shared/s"] };
+  box.write(CASE_FILE, sharedCase);
+  box.write(sharedFile, TOOL);
+  fs.unlinkSync(path.join(box.root, TOOL_PATH));
+  const shared = hashes(box.root);
+  expect(shared.input).toBe(local.input);
+  expect(shared.case).not.toBe(local.case);
+  box.write("cases/_shared/unused/u.json", { ...TOOL, description: "new" });
+  expect(hashes(box.root)).toEqual(shared);
+  box.write(sharedFile, { ...TOOL, description: "new" });
+  const edited = hashes(box.root);
+  expect(edited.case).not.toBe(shared.case);
+  expect(edited.input).not.toBe(shared.input);
+  box.write(CASE_FILE, {
+    ...sharedCase,
+    mcpResponses: { "s.t": [...MOCK_CASE.mcpResponses["s.t"]].reverse() },
+  });
+  const reordered = hashes(box.root);
+  expect(reordered.case).not.toBe(edited.case);
+  expect(reordered.input).not.toBe(edited.input);
 });
+
+test("the shipped MCP case does not reuse the hashes of its first-match version", () => {
+  const [one] = loadCases(
+    path.resolve(import.meta.dirname, "../examples/cases"),
+    "mcp-mocks",
+  );
+  if (!one) throw new Error("could not load the MCP example");
+  expect(caseHash(one)).not.toBe(
+    "bb527b4a46715b037939da0f3bf8a2fc2d0af996cc33e039c7bd097913620af0",
+  );
+  expect(inputHash(one, { harness: CLAUDE, model: undefined })).not.toBe(
+    "a9ecac8bf1044ef8bb2fa7306393fc315b32584cd1e4f23005b04e6885473b96",
+  );
+});
+
+test("variants inherit the same selected servers and replies", () => {
+  const box = sandbox();
+  box.write(PROMPT_FILE, GO);
+  box.write(TOOL_PATH, TOOL);
+  box.write("cases/_shared/other/u.json", TOOL);
+  box.write(CASE_FILE, {
+    ...MOCK_CASE,
+    mcp: ["./mcp/s", "../_shared/other"],
+    variants: [
+      { id: "one", promptAppend: "one" },
+      { id: "two", promptAppend: "two", heldout: true },
+    ],
+  });
+  const variants = loadCases(path.join(box.root, "cases"));
+  expect(variants.map(({ mcp }) => mcp?.servers)).toEqual([
+    ["other", "s"],
+    ["other", "s"],
+  ]);
+  expect(variants.map(({ mcp }) => mcp?.tools["s"]?.["t"]?.sequence)).toEqual(
+    variants.map(() => MOCK_CASE.mcpResponses["s.t"]),
+  );
+});
+
+test.each(["./mcp/s", "../_shared/s"])(
+  "lenient loading still rejects embedded replies in %s",
+  (ref) => {
+    const box = sandbox();
+    box.write(PROMPT_FILE, GO);
+    box.write(CASE_FILE, { ...CHECKS, mcp: [ref] });
+    box.write(ref.startsWith("..") ? "cases/_shared/s/t.json" : TOOL_PATH, {
+      ...TOOL,
+      responses: [{ text: "legacy" }],
+    });
+    expect(() =>
+      loadCases(path.join(box.root, "cases"), undefined, { lenient: true }),
+    ).toThrow(/t\.json.*mcpResponses.*s\.t/);
+  },
+);
 
 /**
  * Makes a call as the mock log holds it.
@@ -166,19 +237,6 @@ test("the mock log is merged by time when events state one, and last when none d
   // Nothing to merge, or a stream that shows its MCP calls already: the run is as it was.
   expect(mergeMockLog(parsed, [])).toBe(parsed);
   expect(mergeMockLog(last, [logged("2026-01-01T00:00:05Z")])).toBe(last);
-});
-
-test("the mock log is read whole lines at a time, in time order", () => {
-  const box = sandbox();
-  const lateFirst = [logged(LATER), logged(TIME)];
-  const text = lateFirst.map((call) => JSON.stringify(call)).join("\n");
-  const log = box.write("mock.log", `${text}\n{"cut`);
-  expect(readLogText(log)).toContain('{"cut');
-  expect(parseLog(readLogText(log)).map((call) => call.at)).toEqual([
-    TIME,
-    LATER,
-  ]);
-  expect(readLogText(path.join(box.root, "none.log"))).toBe("");
 });
 
 test("a call that only the mock log showed has no agent that a main or subagent check can count", () => {

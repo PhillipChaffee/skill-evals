@@ -2,21 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { mcpDirectoryOf } from "../case-dirs.js";
 import { UsageError, isObject, messageOf } from "../scope.js";
+import { parseResponse, readContracts } from "./mock-server.js";
 import type {
   McpCatalog,
   McpContract,
   McpResponse,
-  McpSource,
   QueuedTool,
 } from "./types.js";
 import { MCP_NAME } from "./types.js";
 
-const JSON_FILE = ".json";
-const CONTRACT_KEYS = ["description", "inputSchema"];
-const TOOL_KEYS = [...CONTRACT_KEYS, "responses"];
-const RESPONSE_KEYS = ["when", "text", "isError"];
-
-type Obj = Record<string, unknown>;
 type Contracts = Map<string, Map<string, McpContract>>;
 type Where = { dir: string; file: string; root: string };
 
@@ -48,133 +42,16 @@ function deepFreeze<T>(value: T): T {
 }
 
 /**
- * Checks that an object has no key besides the known ones.
- * @param given - The parsed object.
- * @param known - The keys it may have.
- * @param where - Names the file and the place in it, for the message.
- * @throws {UsageError} Naming the first unknown key and the keys that are allowed.
+ * Reports an error from the standalone readers as a case input error.
+ * @param read - The shared contract or reply reader to call.
+ * @returns The validated input.
+ * @throws {UsageError} With the reader's diagnostic if it rejects the input.
  */
-function requireKnownKeys(given: Obj, known: string[], where: string): void {
-  const unknown = Object.keys(given).find((key) => !known.includes(key));
-  if (unknown !== undefined)
-    fail(`${where}: unknown key "${unknown}"; allowed: ${known.join(", ")}`);
-}
-
-/**
- * Reads the `when` of a response: argument names with patterns that must compile.
- * @param value - The parsed value.
- * @param where - Names the file and the response, for the message.
- * @returns The map.
- * @throws {UsageError} When it is no object of strings, or a pattern is not a regular expression.
- */
-function readWhen(value: unknown, where: string): Record<string, string> {
-  if (!isObject(value))
-    fail(
-      `${where}: "when" must be an object of argument names to regular expressions`,
-    );
-  return Object.fromEntries(
-    Object.entries(value).map(([name, pattern]) => {
-      if (typeof pattern !== "string")
-        fail(
-          `${where}: when.${name} must be a regular expression, as a string`,
-        );
-      try {
-        new RegExp(pattern);
-      } catch (error) {
-        fail(
-          `${where}: when.${name} is not a regular expression: ${messageOf(error)}`,
-        );
-      }
-      return [name, pattern];
-    }),
-  );
-}
-
-/**
- * Reads one response of a tool.
- * @param value - The parsed value.
- * @param where - Names the file and the response, for the message.
- * @returns The response as the mock server will use it, with `isError` left out when the file does.
- * @throws {UsageError} For an unknown key, a missing or non-string `text`, a non-boolean `isError`, or a bad `when`.
- */
-function readResponse(value: unknown, where: string): McpResponse {
-  if (!isObject(value)) fail(`${where}: a response must be an object`);
-  requireKnownKeys(value, RESPONSE_KEYS, where);
-  const { when, text, isError } = value;
-  if (typeof text !== "string") fail(`${where}: "text" must be a string`);
-  if (isError !== undefined && typeof isError !== "boolean")
-    fail(`${where}: "isError" must be true or false`);
-  return {
-    ...(when !== undefined && { when: readWhen(when, where) }),
-    text,
-    ...(isError !== undefined && { isError }),
-  };
-}
-
-/**
- * Parses a JSON file and requires a plain object at the top level.
- * @param text - The file's UTF-8 text.
- * @param where - Names the file, for error messages.
- * @returns The parsed object.
- * @throws {UsageError} When the text is not valid JSON or not an object.
- */
-function parseJsonObject(text: string, where: string): Obj {
-  let given: unknown;
+function readCaseInput<T>(read: () => T): T {
   try {
-    given = JSON.parse(text);
+    return read();
   } catch (error) {
-    fail(`${where}: ${messageOf(error)}`);
-  }
-  if (!isObject(given)) fail(`${where}: must be an object`);
-  return given;
-}
-
-/**
- * Validates `description` and `inputSchema` on a parsed tool object.
- * @param given - The parsed object.
- * @param where - Names the file, for error messages.
- * @returns The validated contract.
- * @throws {UsageError} When `description` is not a string or `inputSchema` is not an object.
- */
-function readContractFields(given: Obj, where: string): McpContract {
-  const { description, inputSchema } = given;
-  if (typeof description !== "string")
-    fail(`${where}: "description" must be a string`);
-  if (!isObject(inputSchema)) fail(`${where}: "inputSchema" must be an object`);
-  return { description, inputSchema };
-}
-
-/**
- * Iterates validated regular `<tool>.json` files in one server directory.
- * @param dir - The server directory's absolute path.
- * @param prefix - Diagnostic prefix naming the server directory.
- * @param onFile - Called for each valid regular tool file with its name, text, and diagnostic path.
- * @throws {UsageError} When the directory is empty or holds any non-regular or invalidly named entry.
- */
-function visitToolFiles(
-  dir: string,
-  prefix: string,
-  onFile: (tool: string, text: string, where: string) => void,
-): void {
-  const entries = fs
-    .readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => byCodeUnit(a.name, b.name));
-  if (entries.length === 0) fail(`${prefix}: holds no tool files`);
-  for (const entry of entries) {
-    const tool = entry.name.endsWith(JSON_FILE)
-      ? entry.name.slice(0, -JSON_FILE.length)
-      : "";
-    const filePath = path.join(dir, entry.name);
-    const where = `${prefix}/${entry.name}`;
-    if (
-      !entry.isFile() ||
-      !fs.lstatSync(filePath).isFile() ||
-      !MCP_NAME.test(tool)
-    )
-      fail(
-        `${where}: only regular files named <tool>.json are allowed, with a tool name that matches ${String(MCP_NAME)}; links are not followed`,
-      );
-    onFile(tool, fs.readFileSync(filePath, "utf8"), where);
+    fail(messageOf(error));
   }
 }
 
@@ -240,7 +117,7 @@ function readReplies(
     queues.set(
       `${server}.${tool}`,
       queue.map((one: unknown, i) =>
-        readResponse(one, `${label}[${String(i)}]`),
+        readCaseInput(() => parseResponse(one, `${label}[${String(i)}]`)),
       ),
     );
   }
@@ -304,22 +181,14 @@ function readServers(
       fail(
         `${where.file}: mcp: duplicate server name "${server}" from ${ref} (already selected from ${prev})`,
       );
-    const map = new Map<string, McpContract>();
-    visitToolFiles(
-      dir,
-      `${where.file}: mcp (${ref}): ${relative}`,
-      (t, txt, w) => {
-        const given = parseJsonObject(txt, w);
-        if (Object.hasOwn(given, "responses"))
-          fail(
-            `${w}: tool definitions may not embed "responses"; move scripted replies to mcpResponses["${server}.${t}"] in case.json`,
-          );
-        requireKnownKeys(given, CONTRACT_KEYS, w);
-        map.set(t, readContractFields(given, w));
-      },
+    const found = readCaseInput(() =>
+      readContracts(dir, {
+        server,
+        where: `${where.file}: mcp (${ref}): ${relative}`,
+      }),
     );
     dirs.set(server, relative);
-    contracts.set(server, map);
+    contracts.set(server, new Map(Object.entries(found)));
   }
   return { dirs, contracts };
 }
@@ -367,47 +236,4 @@ export function loadCatalog(
     directories: Object.fromEntries(sortedEntries(dirs)),
     tools,
   });
-}
-
-/**
- * Loads the mock MCP servers of a case: `mcp/<server>/<tool>.json`.
- * @param caseDir - The case's directory.
- * @param file - The case file, for an error message.
- * @returns The servers, or null when the case has no `mcp/` directory.
- * @throws {UsageError} When `mcp` is invalid or any server or tool file is invalid.
- */
-export function loadMcp(caseDir: string, file: string): McpSource | null {
-  const dir = path.join(caseDir, "mcp");
-  let found: fs.Stats;
-  try {
-    found = fs.lstatSync(dir);
-  } catch {
-    return null;
-  }
-  if (!found.isDirectory())
-    fail(`${file}: mcp must be a directory, not a link or file`);
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  if (entries.length === 0) fail(`${file}: mcp/ holds no server`);
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !isServerName(entry.name))
-      fail(
-        `${file}: mcp/${entry.name} must be a directory named like ${String(MCP_NAME)}, without "__"`,
-      );
-    visitToolFiles(
-      path.join(dir, entry.name),
-      `${file}: mcp/${entry.name}`,
-      (_t, txt, w) => {
-        const given = parseJsonObject(txt, w);
-        requireKnownKeys(given, TOOL_KEYS, w);
-        readContractFields(given, w);
-        const { responses } = given;
-        if (!Array.isArray(responses) || responses.length === 0)
-          fail(`${w}: "responses" must be a non-empty list`);
-        responses.forEach((one: unknown, i) =>
-          readResponse(one, `${w} responses[${String(i)}]`),
-        );
-      },
-    );
-  }
-  return { dir, servers: entries.map((entry) => entry.name).sort() };
 }

@@ -26,32 +26,51 @@ test("turn files and replies are scanned, and the skill name of an invocation is
   expect(text).not.toContain('"benchmark"');
 });
 
-test("a hit in a mock MCP description, schema, response or name warns", async () => {
-  const box = sandbox();
-  const tool = {
-    description: "Runs the benchmark",
-    inputSchema: {
-      type: "object",
-      properties: { candidate_id: { description: "which judge" } },
-    },
-    responses: [{ text: "the arena is open" }],
-  };
-  plant(box, "m", { files: { "mcp/tracker/run_test.json": tool } });
-  const text = (await validated(box)).lines.join("\n");
-  expect(text).toContain(
-    'the description of mcp/tracker/run_test.json holds "benchmark"',
-  );
-  expect(text).toContain(
-    'the input schema of mcp/tracker/run_test.json holds "candidat"',
-  );
-  expect(text).toContain(
-    'the input schema of mcp/tracker/run_test.json holds "judg"',
-  );
-  expect(text).toContain(
-    'a response of mcp/tracker/run_test.json holds "arena"',
-  );
-  expect(text).toContain('the name of mcp/tracker/run_test.json holds "test"');
-});
+test.each(["local", "shared"])(
+  "a hit in a %s MCP description, schema, response or name warns",
+  async (location) => {
+    const box = sandbox();
+    const dir = location === "local" ? "m/mcp/tracker" : "_shared/tracker";
+    const tool = {
+      description: "Runs the benchmark",
+      inputSchema: {
+        type: "object",
+        properties: { candidate_id: { description: "which judge" } },
+      },
+    };
+    box.write(`cases/${dir}/run_test.json`, tool);
+    box.write(`cases/${dir}/status.json`, {
+      description: "Return the evaluation",
+      inputSchema: {},
+    });
+    box.write("cases/_shared/unselected/read.json", {
+      description: "unselected benchmark",
+      inputSchema: {},
+    });
+    plant(box, "m", {
+      file: {
+        mcp: [location === "local" ? "./mcp/tracker" : "../_shared/tracker"],
+        mcpResponses: { "tracker.run_test": [{ text: "the arena is open" }] },
+      },
+    });
+    const text = (await validated(box)).lines.join("\n");
+    expect(text).toContain(
+      `the description of ${dir}/run_test.json holds "benchmark"`,
+    );
+    expect(text).toContain(
+      `the input schema of ${dir}/run_test.json holds "candidat"`,
+    );
+    expect(text).toContain(
+      `the input schema of ${dir}/run_test.json holds "judg"`,
+    );
+    expect(text).toContain('mcpResponses["tracker.run_test"][0] holds "arena"');
+    expect(text).toContain(`the name of ${dir}/run_test.json holds "test"`);
+    expect(text).toContain(
+      `the description of ${dir}/status.json holds "evaluat"`,
+    );
+    expect(text).not.toContain("_shared/unselected");
+  },
+);
 
 test("a hit in history text, a tool call of it or a prior session warns", async () => {
   const box = sandbox();

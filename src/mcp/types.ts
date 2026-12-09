@@ -1,7 +1,7 @@
 /** What a server's or a tool's name looks like. A server's name may not hold `__`, which Claude Code splits tool names at. */
 export const MCP_NAME = /^[a-z][a-z0-9_-]*$/;
 
-/** One response a mock tool can give; the first whose `when` fits the call's arguments wins. */
+/** One entry in a mock tool's ordered reply queue. */
 export interface McpResponse {
   /** Argument name to a regular expression its value must match. Absent: the response fits every call. */
   readonly when?: Readonly<Record<string, string>>;
@@ -9,14 +9,6 @@ export interface McpResponse {
   readonly text: string;
   /** True for a result that the tool marks as failed. */
   readonly isError?: boolean;
-}
-
-/** The content of one `<server>/<tool>.json` file. */
-export interface McpTool {
-  description: string;
-  /** The JSON Schema of the tool's arguments, as `tools/list` states it. */
-  inputSchema: Record<string, unknown>;
-  responses: McpResponse[];
 }
 
 /** The schema-only contract of one `<server>/<tool>.json` file. */
@@ -56,16 +48,8 @@ export interface McpCall {
   tool: string;
   input: unknown;
   response: McpAnswer;
-  /** When the server answered, as an ISO 8601 time. */
+  /** When the server admitted the call, as an ISO 8601 time. */
   at: string;
-}
-
-/** The mock servers of a case: the case's `mcp/` directory, and the names of the servers in it. */
-export interface McpSource {
-  /** The absolute path of the case's `mcp/` directory. */
-  dir: string;
-  /** The server names, sorted. */
-  servers: string[];
 }
 
 /** One server as a harness is told to start it. */

@@ -76,7 +76,7 @@ const hashNow = (
  * @param given - The cases now, which of them the user selected, and the harnesses.
  * @returns A verdict for each run. A run is kept as it was when its case is not in the cases directory, was not
  *   selected, does not apply to the harness now, or changed beyond its checks: its `inputHash` differs from the case's.
- *   A run with no `inputHash` is re-scored.
+ *   A run with no `inputHash` is re-scored only when its input has no mock servers to verify.
  */
 export function planRejudge(source: Results, given: Given): Plan {
   const byId = new Map(given.all.map((one) => [one.id, one]));
@@ -105,8 +105,11 @@ export function planRejudge(source: Results, given: Given): Plan {
         note: `kept unchanged: the case does not apply to ${record.harness} now`,
       };
     }
-    const now = hashNow(record, caseDef, source.model);
-    if (record.inputHash !== undefined && record.inputHash !== now) {
+    const sameInput =
+      record.inputHash === undefined
+        ? caseDef.mcp === undefined
+        : record.inputHash === hashNow(record, caseDef, source.model);
+    if (!sameInput) {
       changed.add(record.caseId);
       return { kind: "keep", note: CHANGED_BEYOND_CHECKS };
     }

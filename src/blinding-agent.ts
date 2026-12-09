@@ -1,7 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { Case } from "./cases.js";
 import type { History } from "./history-types.js";
+import type { McpCatalog } from "./mcp/types.js";
 
 /** A piece of what the agent reads, with the place to name it by. */
 export interface Source {
@@ -69,44 +68,24 @@ function promptSources(caseDef: Case): Source[] {
 
 /**
  * Lists the texts of the case's mock MCP servers: the names, tool descriptions, input schemas and response texts.
- * @param dir - The case's `mcp/` directory.
- * @returns The texts. A file that cannot be read is left out; loading checked it.
+ * @param catalog - The same catalog the runner stages.
+ * @returns The visible strings and where the case author can find them.
  */
-function mcpSources(dir: string): Source[] {
-  return fs.readdirSync(dir).flatMap((server) =>
-    fs.readdirSync(path.join(dir, server)).flatMap((file): Source[] => {
-      const where = `mcp/${server}/${file}`;
-      let tool: {
-        description?: unknown;
-        inputSchema?: unknown;
-        responses?: { text?: unknown }[];
-      };
-      try {
-        tool = JSON.parse(
-          fs.readFileSync(path.join(dir, server, file), "utf8"),
-        ) as typeof tool;
-      } catch {
-        return [];
-      }
+function mcpSources(catalog: McpCatalog): Source[] {
+  return Object.entries(catalog.tools).flatMap(([server, tools]) =>
+    Object.entries(tools).flatMap(([name, tool]): Source[] => {
+      const file = `${catalog.directories[server] ?? server}/${name}.json`;
       return [
-        {
-          where: `the name of ${where}`,
-          text: `${server}/${file}`,
-        },
-        ...stringsOf(tool.description).map((text) => ({
-          where: `the description of ${where}`,
-          text,
-        })),
+        { where: `the name of ${file}`, text: `${server}/${name}.json` },
+        { where: `the description of ${file}`, text: tool.description },
         ...stringsOf(tool.inputSchema).map((text) => ({
-          where: `the input schema of ${where}`,
+          where: `the input schema of ${file}`,
           text,
         })),
-        ...(tool.responses ?? []).flatMap((response) =>
-          stringsOf(response.text).map((text) => ({
-            where: `a response of ${where}`,
-            text,
-          })),
-        ),
+        ...tool.sequence.map(({ text }, i) => ({
+          where: `mcpResponses["${server}.${name}"][${String(i)}]`,
+          text,
+        })),
       ];
     }),
   );
@@ -130,7 +109,7 @@ export function agentSources(caseDef: Case): Source[] {
         : [{ where: `session ${session.id}`, text: session.cwd }]),
       ...historySources(session.messages, `session ${session.id}`),
     ]),
-    ...(caseDef.mcp === undefined ? [] : mcpSources(caseDef.mcp.dir)),
+    ...(caseDef.mcp === undefined ? [] : mcpSources(caseDef.mcp)),
     ...Object.entries(caseDef.env).flatMap(([name, value]) => [
       { where: `the name of the variable ${name}`, text: name },
       { where: `the value of the variable ${name}`, text: value },

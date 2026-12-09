@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, Node.js `>=22` standard library, JSON Schema and Vitest. No new runtime dependencies.
 
-**Spec:** [Mock MCP servers: example, playback rules and migration](../../design/mcp-mocks.md#proposed-reuse-a-tool-definition-script-the-replies-in-each-case).
+**Spec:** [Mock MCP servers: example, playback rules and migration](../../design/mcp-mocks.md#reuse-a-tool-definition-script-the-replies-in-each-case).
 
 ## Global Constraints
 
