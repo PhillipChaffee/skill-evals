@@ -44,7 +44,7 @@ export const MCP_NAME = /^[a-z][a-z0-9_-]*$/;
 
 /**
  * Checks whether a name can identify one server in both a case and the harness.
- * @param name - The server name.
+ * @param name - The basename selected by a case or passed to the executable.
  * @returns True when the name follows MCP syntax and does not contain `__`.
  */
 export const isServerName = (name: string): boolean =>

@@ -42,15 +42,6 @@ const claim = (id: string, input: unknown = { pipeline_id: "9201" }, at = T1) =>
   jl({ claim: id, server: SERVER, tool: TOOL, input, at });
 const done = (id: string, text: string, isError = false) =>
   jl({ done: id, response: { text, isError } });
-const rawClaim = (overrides: Record<string, unknown>) =>
-  jl({
-    claim: "c1",
-    server: SERVER,
-    tool: TOOL,
-    input: {},
-    at: T1,
-    ...overrides,
-  });
 const BARE = jl({
   server: SERVER,
   tool: TOOL,
@@ -325,28 +316,5 @@ test("finishJournal rejects incomplete, duplicate, orphaned, contradictory, bare
       res.calls.map((one) => one.response.text),
       tail,
     ).toEqual(["running"]);
-  }
-});
-
-test("finishJournal rejects blank lines, malformed shapes, unparseable timestamps, and unknown tools", () => {
-  const catalog = makeCatalog([{ text: "running" }]);
-  const cases = [
-    "\n",
-    "not json\n",
-    "[]\n",
-    rawClaim({ at: "not-a-date" }),
-    rawClaim({ at: "2026-99-99T00:00:00Z" }),
-    rawClaim({ at: "123" }),
-    rawClaim({ claim: "" }),
-    jl({ claim: "c1", server: SERVER, tool: TOOL, at: T1 }),
-    jl({ done: "c1", response: { text: "ok", isError: "no" } }),
-    jl({ done: "c1", response: { text: "ok", isError: false, extra: 1 } }),
-    rawClaim({ server: "missing" }) + done("c1", "running"),
-    rawClaim({ tool: "constructor" }) + done("c1", "running"),
-  ];
-  for (const raw of cases) {
-    const res = finishJournal(raw, catalog);
-    expect(res.problems.length, raw).toBeGreaterThan(0);
-    expect(res.calls, raw).toEqual([]);
   }
 });

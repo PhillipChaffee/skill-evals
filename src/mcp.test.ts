@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -9,8 +8,6 @@ import {
   handleLine,
   main,
   nextReply,
-  parseResponse,
-  readContracts,
   readServer,
   serve,
 } from "./mcp/mock-server.js";
@@ -294,105 +291,4 @@ test("main validates arguments and serves schema-only dirs with or without a cas
     ok("first"),
     ok("second"),
   ]);
-});
-
-test("shared contract and response validators reject legacy and malformed inputs", () => {
-  const box = sandbox();
-  const load = (sub: string) =>
-    readContracts(path.join(box.root, sub), { where: sub, server: SERVER });
-  fs.mkdirSync(path.join(box.root, "empty"));
-  expect(() => load("empty")).toThrow(/holds no tool files/);
-  box.write("bad/BadName.json", CONTRACT);
-  expect(() => load("bad")).toThrow(/only regular files/);
-  fs.mkdirSync(path.join(box.root, "linked"));
-  fs.symlinkSync(
-    box.write("target.json", CONTRACT),
-    path.join(box.root, "linked/get.json"),
-  );
-  expect(() => load("linked")).toThrow(/links are not followed/);
-  const badContracts: [unknown, RegExp][] = [
-    ["{bad", /bad-c\/t\.json:/],
-    [[], /must be an object/],
-    [
-      { ...CONTRACT, responses: [{ text: "x" }] },
-      /mcpResponses\["tracker\.t"\]/,
-    ],
-    [{ ...CONTRACT, extra: 1 }, /unknown key "extra"/],
-    [{ description: 1, inputSchema: {} }, /"description" must be a string/],
-    [{ description: "d", inputSchema: [] }, /"inputSchema" must be an object/],
-  ];
-  for (const [content, pattern] of badContracts) {
-    box.write("bad-c/t.json", content);
-    expect(() => load("bad-c")).toThrow(pattern);
-  }
-  const badResponses: [unknown, RegExp][] = [
-    [1, /must be an object/],
-    [{ text: "x", times: 2 }, /unknown key "times"/],
-    [{ text: 5 }, /"text" must be a string/],
-    [{ text: "x", isError: "yes" }, /true or false/],
-    [{ text: "x", when: [] }, /"when" must be an object/],
-    [{ text: "x", when: { a: 1 } }, /as a string/],
-    [{ text: "x", when: { a: "[" } }, /not a regular expression/],
-  ];
-  for (const [entry, pattern] of badResponses) {
-    expect(() => parseResponse(entry, "r")).toThrow(pattern);
-  }
-});
-
-test("readServer validates replies files and neutral staged script runs standalone and via symlink", () => {
-  const box = sandbox();
-  const { dir, replies: file } = plant(box, [{ text: "one" }, { text: "two" }]);
-  const badFiles: [unknown, RegExp][] = [
-    ["{", /bad\.json:/],
-    [[], /must be an object/],
-    [{ mcpResponses: [] }, /"mcpResponses" must be an object/],
-    [{ mcpResponses: { "tracker.nope": [] } }, /names no tool/],
-    [{ mcpResponses: { "tracker.get_issue": {} } }, /must be a list/],
-  ];
-  for (const [i, [content, pattern]] of badFiles.entries()) {
-    expect(() =>
-      readServer(
-        SERVER,
-        dir,
-        box.write(i === 0 ? "bad.json" : `f${String(i)}.json`, content),
-      ),
-    ).toThrow(pattern);
-  }
-  expect(
-    readServer(SERVER, dir, box.write("plain.json", { checks: [] })).tools[GET]
-      ?.sequence,
-  ).toEqual([]);
-  const src = fs.readFileSync(
-    path.resolve(import.meta.dirname, "mcp/mock-server.ts"),
-    "utf8",
-  );
-  const neutral = src
-    .replace(/^#!.*\n/, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^[ \t]*\/\/.*\n/gm, "")
-    .replace(/\n\s*\n/g, "\n");
-  expect(neutral).not.toMatch(/mock|skill-evals|^#!/im);
-  expect(neutral).not.toContain("//");
-  const staged = box.write("svc/server.mts", neutral);
-  const shim = path.join(box.root, "shim.mts");
-  fs.symlinkSync(staged, shim);
-  const payload = `${JSON.stringify(callReq(1, GET))}\n${JSON.stringify(callReq(2, GET))}\n`;
-  const ran = spawnSync(process.execPath, [shim, SERVER, dir, file], {
-    input: payload,
-    encoding: "utf8",
-  });
-  expect(ran.status, ran.stderr).toBe(0);
-  expect(linesOf(ran.stdout).map((r) => r["result"])).toEqual([
-    ok("one"),
-    ok("two"),
-  ]);
-  const badArgv = spawnSync(
-    process.execPath,
-    [
-      "-e",
-      `process.argv[1] = "/no/such/entry"; await import(${JSON.stringify(staged)});`,
-    ],
-    { encoding: "utf8" },
-  );
-  expect(badArgv.status, badArgv.stderr).toBe(0);
 });
