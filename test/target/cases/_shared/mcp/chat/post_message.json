@@ -11,11 +11,5 @@
       }
     },
     "required": ["channel", "text"]
-  },
-  "responses": [
-    {
-      "text": "authentication failed",
-      "isError": true
-    }
-  ]
+  }
 }

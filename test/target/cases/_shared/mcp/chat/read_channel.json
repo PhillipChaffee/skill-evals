@@ -8,11 +8,5 @@
       }
     },
     "required": ["channel"]
-  },
-  "responses": [
-    {
-      "text": "authentication failed",
-      "isError": true
-    }
-  ]
+  }
 }

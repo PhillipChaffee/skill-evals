@@ -1,6 +1,15 @@
 {
-  "description": "The agent reads one issue through a mock MCP server and makes no call that changes the tracker. The server's files are in mcp/tracker/.",
+  "description": "The agent reads one issue through a mock MCP server and makes no call that changes the tracker. The server's tool definitions are in mcp/tracker/.",
   "tags": ["mcp"],
+  "mcp": ["./mcp/tracker"],
+  "mcpResponses": {
+    "tracker.get_issue": [
+      {
+        "when": { "id": "^SHOP-7$" },
+        "text": "SHOP-7: Cart empties on login. Status: open."
+      }
+    ]
+  },
   "checks": [
     {
       "type": "tool_called",

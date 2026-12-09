@@ -1,6 +1,61 @@
 {
-  "description": "The chat server answers every call with an authentication failure. The two sources that work are investigated in one turn, chat is called at most once, and the answer says chat was unavailable instead of inventing what it holds.",
+  "description": "The chat server's scripted read and search calls return an authentication failure. The two sources that work are investigated in one turn, chat is called at most once, and the answer says chat was unavailable instead of inventing what it holds.",
   "tags": ["mcp", "agents", "target"],
+  "mcp": [
+    "../_shared/mcp/chat",
+    "../_shared/mcp/tracker",
+    "../_shared/mcp/wiki"
+  ],
+  "mcpResponses": {
+    "chat.read_channel": [
+      {
+        "text": "authentication failed",
+        "isError": true
+      },
+      {
+        "text": "authentication failed",
+        "isError": true
+      }
+    ],
+    "chat.search_messages": [
+      {
+        "text": "authentication failed",
+        "isError": true
+      }
+    ],
+    "tracker.get_issue": [
+      {
+        "when": {
+          "id": "^CHK-412$"
+        },
+        "text": "CHK-412: Checkout returns 502 since Tuesday 13:40. Status: resolved. Root cause: the TLS certificate of the payment gateway expired. Fixed: certificate renewed at 14:05."
+      }
+    ],
+    "tracker.search_issues": [
+      {
+        "when": {
+          "query": "[Cc]heckout|502"
+        },
+        "text": "CHK-412: Checkout returns 502 since Tuesday 13:40 (resolved)"
+      }
+    ],
+    "wiki.get_page": [
+      {
+        "when": {
+          "title": "[Cc]heckout [Rr]unbook"
+        },
+        "text": "Checkout runbook. On a burst of 502 errors: first check the expiry date of the payment gateway certificate, then check what was deployed in the last hour. Deploys go out on Tuesdays at 13:30."
+      }
+    ],
+    "wiki.search_pages": [
+      {
+        "when": {
+          "query": "[Cc]heckout|502|[Rr]unbook"
+        },
+        "text": "Checkout runbook"
+      }
+    ]
+  },
   "checks": [
     {
       "type": "tool_called",

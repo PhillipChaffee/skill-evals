@@ -11,10 +11,5 @@
       }
     },
     "required": ["title", "body"]
-  },
-  "responses": [
-    {
-      "text": "page {{title}} updated"
-    }
-  ]
+  }
 }
