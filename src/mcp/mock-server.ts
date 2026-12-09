@@ -39,7 +39,16 @@ const FIRST_ARGUMENT = 2;
 const INVALID = "Invalid Request";
 const NO_MATCH = "no response matches";
 const JSON_EXT = ".json";
-const TOOL_NAME = /^[a-z][a-z0-9_-]*$/;
+/** Portable MCP name syntax; server names also reserve the `__` separator. */
+export const MCP_NAME = /^[a-z][a-z0-9_-]*$/;
+
+/**
+ * Checks whether a name can identify one server in both a case and the harness.
+ * @param name - The server name.
+ * @returns True when the name follows MCP syntax and does not contain `__`.
+ */
+export const isServerName = (name: string): boolean =>
+  MCP_NAME.test(name) && !name.includes("__");
 const PLACEHOLDER = /\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/g;
 const ISO_TIME =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -661,9 +670,9 @@ export function readContracts(
     const tool = entry.name.endsWith(JSON_EXT)
       ? entry.name.slice(0, -JSON_EXT.length)
       : "";
-    if (!entry.isFile() || !TOOL_NAME.test(tool)) {
+    if (!entry.isFile() || !MCP_NAME.test(tool)) {
       throw new Error(
-        `${info.where}/${entry.name}: only regular files named <tool>.json are allowed, with a tool name that matches ${String(TOOL_NAME)}; links are not followed`,
+        `${info.where}/${entry.name}: only regular files named <tool>.json are allowed, with a tool name that matches ${String(MCP_NAME)}; links are not followed`,
       );
     }
     const file = path.join(dir, entry.name);
@@ -744,6 +753,11 @@ export function readServer(
   dir: string,
   repliesFile?: string,
 ): ServerSpec {
+  if (!isServerName(name)) {
+    throw new Error(
+      `Invalid server name "${name}"; must match ${String(MCP_NAME)} without "__"`,
+    );
+  }
   const contracts = readContracts(dir, { where: dir, server: name });
   const queues =
     repliesFile === undefined

@@ -1,6 +1,3 @@
-/** What a server's or a tool's name looks like. A server's name may not hold `__`, which Claude Code splits tool names at. */
-export const MCP_NAME = /^[a-z][a-z0-9_-]*$/;
-
 /** One entry in a mock tool's ordered reply queue. */
 export interface McpResponse {
   /** Argument name to a regular expression its value must match. Absent: the response fits every call. */

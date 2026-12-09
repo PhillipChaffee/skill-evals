@@ -2,14 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { mcpDirectoryOf } from "../case-dirs.js";
 import { UsageError, isObject, messageOf } from "../scope.js";
-import { parseResponse, readContracts } from "./mock-server.js";
+import {
+  MCP_NAME,
+  isServerName,
+  parseResponse,
+  readContracts,
+} from "./mock-server.js";
 import type {
   McpCatalog,
   McpContract,
   McpResponse,
   QueuedTool,
 } from "./types.js";
-import { MCP_NAME } from "./types.js";
 
 type Contracts = Map<string, Map<string, McpContract>>;
 type Where = { dir: string; file: string; root: string };
@@ -18,8 +22,6 @@ const byCodeUnit = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0;
 const sortedEntries = <T>(map: Map<string, T>): [string, T][] =>
   [...map.entries()].sort(([a], [b]) => byCodeUnit(a, b));
-const isServerName = (name: string): boolean =>
-  MCP_NAME.test(name) && !name.includes("__");
 
 /**
  * Throws a `UsageError` with explicit `never` narrowing for TypeScript control flow.
