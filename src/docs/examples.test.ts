@@ -34,12 +34,12 @@ const examples: Example[] = sources.flatMap((file) =>
     }),
   ),
 );
-// A block with a `type` is one check, and a block with `checks` is a whole case file. Any other block is a config file.
 const isCheck = ({ value }: Example): boolean => "type" in value;
 const isCase = ({ value }: Example): boolean => "checks" in value;
+const isTool = ({ value }: Example): boolean => "inputSchema" in value;
 const cases = examples.filter((example) => isCheck(example) || isCase(example));
 const configs = examples.filter(
-  (example) => !isCheck(example) && !isCase(example),
+  (example) => !isCheck(example) && !isCase(example) && !isTool(example),
 );
 
 /**
@@ -87,9 +87,19 @@ function plantMcpRefs(
   }
 }
 
-test("the docs and the README hold examples of both kinds", () => {
+test("the docs and the README hold case and config examples", () => {
   expect(cases.length).toBeGreaterThan(1);
   expect(configs.length).toBeGreaterThan(0);
+});
+
+test("the documented pipeline tool matches the definition shared by both cases", () => {
+  const tool = fs.readFileSync(
+    path.join(root, "examples/cases/_shared/mcp/gitlab-user/get_pipeline.json"),
+    "utf8",
+  );
+  expect(examples.filter(isTool).map(({ value }) => value)).toContainEqual(
+    JSON.parse(tool) as unknown,
+  );
 });
 
 test.each(cases)(

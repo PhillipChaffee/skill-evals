@@ -21,7 +21,7 @@ evals/cases/
 
 These rules decide what is a case:
 
-- A directory that starts with `_` is skipped, with everything under it. Use it for drafts and shared notes. A 0.0.1 case directory whose name starts with `_` stops being a case.
+- Case discovery skips directories whose names start with `_`. Use them for drafts, shared notes, or [mock MCP tool definitions](write-a-case.md#mock-mcp-servers). A definition under `_shared/mcp/` is available only to cases that list its server directory in `mcp`. A 0.0.1 case directory whose name starts with `_` stops being a case.
 - Nothing under a case directory is searched. A `prompt.md` inside `workspace/` is a workspace file, never a case.
 - A directory name that is part of a case id may not hold `@` or `,`. That is a load error. Dots and hyphens are fine: `core/trig.rsch.research.01` is a legal id.
 - A directory with a `case.json` and no `prompt.md` and no `turns` is a load error that says there is no prompt source. A case with both is a load error too: see [Multi-turn cases](multi-turn.md).
