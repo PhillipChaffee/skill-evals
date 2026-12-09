@@ -64,7 +64,7 @@
         },
         {
           "type": "output_matches",
-          "pattern": "\\bsucc(?:ess|eeded)\\b",
+          "pattern": "\\b(?:success|succeeded)\\b",
           "flags": "i"
         }
       ]
@@ -79,7 +79,7 @@
     },
     {
       "type": "output_matches",
-      "pattern": "\\bsucc(?:ess|eeded)\\b",
+      "pattern": "\\b(?:success|succeeded)\\b",
       "flags": "i"
     }
   ],

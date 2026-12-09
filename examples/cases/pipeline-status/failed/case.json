@@ -30,7 +30,7 @@
     },
     {
       "type": "output_matches",
-      "pattern": "\\bfail(?:ed|ure)?\\b",
+      "pattern": "\\b(?:fail|failed|failure)\\b",
       "flags": "i"
     }
   ],
