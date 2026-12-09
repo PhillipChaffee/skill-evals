@@ -494,17 +494,17 @@ A tool file is strict and schema-only: it holds only `description` and `inputSch
 
 Server and tool names match `^[a-z][a-z0-9_-]*$`, and a server name has no `__`. This is [`examples/cases/_shared/mcp/gitlab-user/get_pipeline.json`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/cases/_shared/mcp/gitlab-user/get_pipeline.json):
 
-```jsonc
+```json
 {
   "description": "Get details of a specific GitLab CI pipeline.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "project_id": { "type": "string" },
-      "pipeline_id": { "type": "string" },
+      "pipeline_id": { "type": "string" }
     },
-    "required": ["project_id", "pipeline_id"],
-  },
+    "required": ["project_id", "pipeline_id"]
+  }
 }
 ```
 
