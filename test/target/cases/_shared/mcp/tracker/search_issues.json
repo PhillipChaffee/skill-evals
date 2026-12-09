@@ -1,5 +1,5 @@
 {
-  "description": "Search messages by words.",
+  "description": "Search issues by words.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8,11 +8,5 @@
       }
     },
     "required": ["query"]
-  },
-  "responses": [
-    {
-      "text": "authentication failed",
-      "isError": true
-    }
-  ]
+  }
 }

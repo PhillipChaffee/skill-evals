@@ -1,0 +1,12 @@
+{
+  "description": "Read one wiki page by its title.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": ["title"]
+  }
+}

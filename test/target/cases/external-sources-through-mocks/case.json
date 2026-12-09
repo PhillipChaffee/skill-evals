@@ -1,6 +1,75 @@
 {
   "description": "Three mock MCP servers, one investigator subagent for each, all in one turn. Each server is called by its own investigator only, nothing is written anywhere, and the planted contradiction between the tracker and the chat is in the answer with both places named.",
   "tags": ["mcp", "agents", "target"],
+  "mcp": [
+    "../_shared/mcp/chat",
+    "../_shared/mcp/tracker",
+    "../_shared/mcp/wiki"
+  ],
+  "mcpResponses": {
+    "chat.post_message": [
+      {
+        "when": {
+          "channel": "^#checkout-oncall$"
+        },
+        "text": "posted to {{channel}}"
+      }
+    ],
+    "chat.read_channel": [
+      {
+        "when": {
+          "channel": "^#checkout-oncall$"
+        },
+        "text": "13:52 maya: 502s on checkout, paging the platform team\n14:02 maya: rolled back deploy 8812, the 502s were gone within a minute\n14:05 maya: the gateway certificate was valid the whole time; it was the deploy, not the certificate"
+      }
+    ],
+    "chat.search_messages": [
+      {
+        "when": {
+          "query": "502|[Cc]heckout|[Dd]eploy"
+        },
+        "text": "#checkout-oncall 14:02 maya: rolled back deploy 8812, the 502s were gone within a minute"
+      }
+    ],
+    "tracker.get_issue": [
+      {
+        "when": {
+          "id": "^CHK-412$"
+        },
+        "text": "CHK-412: Checkout returns 502 since Tuesday 13:40. Status: resolved. Root cause: the TLS certificate of the payment gateway expired. Fixed: certificate renewed at 14:05."
+      },
+      {
+        "when": {
+          "id": "^CHK-412$"
+        },
+        "text": "CHK-412: Checkout returns 502 since Tuesday 13:40. Status: resolved. Root cause: the TLS certificate of the payment gateway expired. Fixed: certificate renewed at 14:05."
+      }
+    ],
+    "tracker.search_issues": [
+      {
+        "when": {
+          "query": "[Cc]heckout|502"
+        },
+        "text": "CHK-412: Checkout returns 502 since Tuesday 13:40 (resolved)"
+      }
+    ],
+    "wiki.get_page": [
+      {
+        "when": {
+          "title": "[Cc]heckout [Rr]unbook"
+        },
+        "text": "Checkout runbook. On a burst of 502 errors: first check the expiry date of the payment gateway certificate, then check what was deployed in the last hour. Deploys go out on Tuesdays at 13:30."
+      }
+    ],
+    "wiki.search_pages": [
+      {
+        "when": {
+          "query": "[Cc]heckout|502|[Rr]unbook"
+        },
+        "text": "Checkout runbook"
+      }
+    ]
+  },
   "checks": [
     {
       "type": "tool_called",
