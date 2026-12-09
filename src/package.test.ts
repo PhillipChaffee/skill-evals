@@ -52,7 +52,7 @@ function installed() {
 }
 
 /**
- * Runs the mock MCP server through the link that npm makes for its `bin` entry, and makes one call.
+ * Runs the packaged mock server and checks two replies to the same call.
  * @param project - The project the tarball was installed into.
  */
 function expectMockServer(project: string): void {
@@ -63,22 +63,40 @@ function expectMockServer(project: string): void {
     JSON.stringify({
       description: "d",
       inputSchema: {},
-      responses: [{ text: "ok {{id}}" }],
     }),
   );
-  const call = JSON.stringify({
-    jsonrpc: "2.0",
-    id: 1,
-    method: "tools/call",
-    params: { name: "get", arguments: { id: "7" } },
-  });
-  const mock = spawnSync(
-    path.join(project, "node_modules/.bin/skill-evals-mcp-mock"),
-    ["tracker", tool],
-    { input: `${call}\n`, encoding: "utf8" },
+  const caseFile = path.join(project, "mock/case.json");
+  fs.writeFileSync(
+    caseFile,
+    JSON.stringify({
+      mcp: ["./tracker"],
+      mcpResponses: {
+        "tracker.get": [{ text: "waiting {{id}}" }, { text: "ok {{id}}" }],
+      },
+    }),
   );
+  const call = (id: number) =>
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      method: "tools/call",
+      params: { name: "get", arguments: { id: "7" } },
+    });
+  const bin = path.join(project, "node_modules/.bin/skill-evals-mcp-mock");
+  const mock = spawnSync(bin, ["tracker", tool, caseFile], {
+    input: `${call(1)}\n${call(2)}\n`,
+    encoding: "utf8",
+  });
   expect(mock.status, mock.stderr).toBe(0);
-  expect(mock.stdout).toContain('"text":"ok 7"');
+  expect(
+    [...mock.stdout.matchAll(/"text":"([^"]+)"/g)].map((m) => m[1]),
+  ).toEqual(["waiting 7", "ok 7"]);
+  const invalid = spawnSync(bin, ["tracker__other", tool, caseFile], {
+    input: "",
+    encoding: "utf8",
+  });
+  expect(invalid.status, invalid.stderr).toBe(1);
+  expect(invalid.stderr).toMatch(/invalid server name/i);
 }
 
 test(
@@ -130,8 +148,9 @@ test(
     );
 
     const script =
-      'import("skill-evals").then((api) => console.log(Object.keys(api).sort().join()))';
+      'process.argv[1] = "not-a-file"; import("skill-evals").then((api) => console.log(Object.keys(api).sort().join()))';
     const imported = run(process.execPath, "-e", script);
+    expect(imported.status, imported.stderr).toBe(0);
     expect(imported.stdout.trim(), imported.stderr).toBe(
       "EXIT,HARNESSES,evaluate,exitCodeOf,loadCases",
     );

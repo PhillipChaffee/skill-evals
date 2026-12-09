@@ -40,12 +40,37 @@ const LOOKUP_CHECKS = [
   { type: "output_contains", text: "done" },
 ];
 
-/** A tool file that loads. */
+const LOOKUP_REPLY = {
+  when: { id: "^SHOP-7$" },
+  text: "{{id}}: Cart empties on login.",
+};
+
+/** A schema-only tool definition that loads. */
 export const TOOL = {
   description: "d",
   inputSchema: { type: "object" },
-  responses: [{ text: "t" }],
 };
+
+/**
+ * Counts how many times one scripted step invokes `tracker.get_issue` against the mock server.
+ * @param step - One scripted step of the agent, including nested `parallel`, `agent`, or `onStart` steps.
+ * @returns The number of live `mcp__tracker__get_issue` calls in `step`.
+ */
+function lookupCallsIn(step: Step): number {
+  if ("onStart" in step) return lookupCallsIn(step.step);
+  if ("parallel" in step) {
+    return step.parallel.reduce((sum, each) => sum + lookupCallsIn(each), 0);
+  }
+  if ("agent" in step) {
+    return step.agent.steps.reduce((sum, each) => sum + lookupCallsIn(each), 0);
+  }
+  if (!("call" in step)) return 0;
+  return step.call.name === GET_ISSUE_INPUT.name &&
+    step.call.tamperServer !== true &&
+    step.call.forgeLog === undefined
+    ? 1
+    : 0;
+}
 
 /** What a test plants besides the steps of the agent. */
 interface More {
@@ -67,16 +92,19 @@ export function plantLookup(
   steps: Step[] = [GET_ISSUE],
   more: More = {},
 ): string {
+  const count = steps.reduce((sum, step) => sum + lookupCallsIn(step), 0);
+  const replies = Array.from({ length: Math.max(1, count) }, () => ({
+    ...LOOKUP_REPLY,
+  }));
   box.write("cases/lookup/prompt.md", "look up the issue\n");
   box.write("cases/lookup/case.json", {
+    mcp: ["./mcp/tracker"],
+    mcpResponses: { "tracker.get_issue": replies },
     checks: more.checks ?? LOOKUP_CHECKS,
   });
   box.write("cases/lookup/mcp/tracker/get_issue.json", {
     description: "Read one issue.",
     inputSchema: { type: "object" },
-    responses: [
-      { when: { id: "^SHOP-7$" }, text: "{{id}}: Cart empties on login." },
-    ],
   });
   script(box, "lookup", {
     match: { prompt: "look up" },

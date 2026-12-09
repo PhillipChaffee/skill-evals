@@ -4,7 +4,7 @@ import { foreignOf } from "../harnesses/shared.js";
 /** What `mcpProblems` reads. */
 interface Reading {
   /** The names of the registered mock servers. */
-  mocks: string[];
+  mocks: readonly string[];
   /** What each harness process reported as loaded. */
   reported: Loaded[];
   /** The state each server reported, for a harness that states one. */

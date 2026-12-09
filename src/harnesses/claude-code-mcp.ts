@@ -80,7 +80,7 @@ export function mcpToolOf(
 
 /**
  * Names an MCP tool as Claude Code does, for a call that only the mock log shows.
- * @param server - The MCP server, as the case's `mcp/` directory names it.
+ * @param server - The name of the server directory selected by the case.
  * @param tool - The tool of that server, as its spec file names it.
  * @returns `mcp__<server>__<tool>`.
  */
