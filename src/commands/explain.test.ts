@@ -107,6 +107,29 @@ test("explain says applicable, and which checks a harness skips", async () => {
   );
 });
 
+test("explain shows only selected MCP source paths and the required capability", async () => {
+  const box = sandbox();
+  const schema = { description: "get it", inputSchema: {} };
+  box.write("evals/cases/mixed/mcp/local/read.json", schema);
+  box.write("evals/cases/_shared/shared/read.json", schema);
+  box.write("evals/cases/_shared/unselected/read.json", schema);
+  plant(box, "mixed", {
+    checks: [{ type: "file_exists", path: "a" }],
+    mcp: ["./mcp/local", "../_shared/shared"],
+    mcpResponses: { "shared.read": [{ text: "private reply" }] },
+  });
+  const ran = await box.cli(["explain", "mixed"]);
+  expect(ran.status, ran.stderr).toBe(0);
+  const shown = block(ran.stdout);
+  expect(shown["mcp"]).toEqual({
+    local: "mixed/mcp/local",
+    shared: "_shared/shared",
+  });
+  expect(shown["requiredCapabilities"]).toEqual(["mcp"]);
+  expect(JSON.stringify(shown)).not.toContain(box.root);
+  expect(JSON.stringify(shown)).not.toContain("private reply");
+});
+
 test("explain lists the variants of a case, and takes one by its full id", async () => {
   const box = sandbox();
   plant(box, "vary", {

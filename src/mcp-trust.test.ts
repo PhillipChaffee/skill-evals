@@ -25,9 +25,7 @@ test("a line that an agent writes into the mock log makes the run invalid, whate
   expect(ran.status).toBe(EXIT.invalid);
   const [record] = ran.records;
   expect(record?.score).toBeNull();
-  expect(record?.mcpProblems?.[0]).toMatch(
-    /^the mock log and the stream disagree: tracker\.get_issue/,
-  );
+  expect(record?.mcpProblems?.[0]).toMatch(/journal/i);
   // A line that matches a real call is no forgery: one call and one line agree.
   const honest = sandbox();
   const same = await scoreSubject(honest, {

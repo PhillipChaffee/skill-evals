@@ -65,6 +65,7 @@ export const askedBy = (cases: Case[]): Need[] =>
   cases.flatMap((caseDef) => [
     ...caseDef.requires,
     ...turnNeeds(caseDef),
+    ...(caseDef.mcp ? (["mcp"] as const) : []),
     ...[...allChecks(caseDef), ...(caseDef.preconditions ?? [])].flatMap(
       checkNeeds,
     ),

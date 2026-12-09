@@ -25,7 +25,7 @@ import type { Ending } from "./retry.js";
 import type { OnTimeout, StoppedBy } from "./session-end.js";
 import type { TurnRecord } from "./turn-outcome.js";
 import type { Turn } from "./turn-spec.js";
-import type { McpSource } from "./mcp/types.js";
+import type { McpCatalog } from "./mcp/types.js";
 import type { Layers } from "./workspace.js";
 import { turnWatch } from "./turn-watch.js";
 import { copyHome } from "./workspace.js";
@@ -77,8 +77,8 @@ export interface SessionInput {
   env?: Record<string, string> | undefined;
   /** The subject's rule files and instruction file in the run's copy; null or absent when the subject names none. */
   rules?: RulesFile[] | null | undefined;
-  /** The case's mock MCP servers; absent for a case with no `mcp/`. */
-  mcp?: McpSource | undefined;
+  /** The case's mock MCP catalog, absent when no servers are selected. */
+  mcp?: McpCatalog | undefined;
   /** The run's own temp directory, which the harness gets as `TMPDIR`; set by the session. */
   tmp?: string | undefined;
   /** Run the harness process in the sandbox. The session adds `tmp`. Setup steps and checks run outside it. */
@@ -133,7 +133,7 @@ export interface SessionResult {
   /** Where the adapter put the subject's rules; null when the subject names none, empty when the harness installs none. */
   rulesInstalled: string[] | null;
   /** The names of the mock MCP servers the run registered; empty for a case with none. */
-  mcpServers: string[];
+  mcpServers: readonly string[];
   /** What the mock servers logged, as the log file holds it (one JSON object per line); null for a case with no `mcp/`. */
   mcpLog: string | null;
   /** What changed in the canaries while the harness ran, each path with how it differs; null when none were watched. */

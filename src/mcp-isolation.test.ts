@@ -32,7 +32,7 @@ test("the mock directory is never inside the workspace", async () => {
   const named = [
     seen.configFile,
     server?.env["CALLS_LOG"] ?? "",
-    server?.args.at(-1) ?? "",
+    ...(server?.args.slice(2) ?? []),
   ];
   for (const file of named) {
     expect(file).not.toBe("");
@@ -58,7 +58,7 @@ test("the cases path never appears in what the agent can see", async () => {
   expect(visible).not.toContain(cases);
   expect(visible).not.toContain("lookup");
   // The server reads a copy of its files, which sits in the run's own directory.
-  const copy = configOf(seen).mcpServers[SERVER]?.args.at(-1) ?? "";
+  const copy = configOf(seen).mcpServers[SERVER]?.args[2] ?? "";
   expect(inside(cases, copy)).toBe(false);
 });
 

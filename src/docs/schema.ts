@@ -43,6 +43,27 @@ import {
 /** The folder that the schemas' `$id` values are under: where the docs site is served. */
 const SCHEMA_BASE = "https://phillipchaffee.github.io/skill-evals/schema/";
 const DRAFT = "https://json-schema.org/draft/2020-12/schema";
+const MCP_REPLIES: Schema = {
+  title: "mcpResponses",
+  description: CASE_KEYS["mcpResponses"]?.meaning,
+  type: "object",
+  patternProperties: {
+    [String.raw`^(?![^.]*__)[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$`]: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["text"],
+        properties: {
+          text: { type: "string" },
+          isError: { type: "boolean" },
+          when: { type: "object", additionalProperties: { type: "string" } },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  additionalProperties: false,
+};
 /**
  * Makes the schema of one check type.
  * @param type - The type's key in `CHECKS`.
@@ -225,7 +246,9 @@ export function caseSchema(): Schema {
         "preconditions",
         "variants",
         "turns",
+        "mcpResponses",
       ]),
+      mcpResponses: MCP_REPLIES,
       turns: turnsSchema(CASE_KEYS["turns"]?.meaning),
       checks: checkList("checks", Object.keys(CHECKS)),
       preconditions: checkList("preconditions", preconditionTypes()),
@@ -243,7 +266,7 @@ export function caseSchema(): Schema {
       { required: ["turns"] },
       { required: ["variants"] },
     ],
-    dependentRequired: { harnesses: ["note"] },
+    dependentRequired: { harnesses: ["note"], mcpResponses: ["mcp"] },
     patternProperties: X_KEYS,
     additionalProperties: false,
     $defs: {
