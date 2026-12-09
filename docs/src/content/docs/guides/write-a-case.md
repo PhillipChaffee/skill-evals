@@ -460,46 +460,94 @@ The full case is in `examples/cases/setup-git`.
 
 ## Mock MCP servers
 
-A case can give the agent MCP servers that you wrote the answers for, so that a run reads the same issue, page or message every time and calls nothing real. Put one directory for each server under the case's `mcp/`, and one file for each tool in it:
+A case can give the agent MCP servers that you wrote the answers for, so that a run reads the same issue, page or message every time and calls nothing real. Define each tool's schema once — either locally beside one case or in a shared folder under `_shared/mcp/` — select the server directories in the case's `mcp` list, and script that case's ordered replies in `mcpResponses`:
 
 ```text
-my-case/
-  case.json
-  prompt.md
-  mcp/
-    tracker/
-      get_issue.json
-      add_comment.json
+evals/cases/
+  _shared/
+    mcp/
+      gitlab-user/
+        get_pipeline.json
+  pipeline-status/
+    poll/
+      case.json
+      check.md
+      recheck.md
+    failed/
+      case.json
+      prompt.md
+  mcp-mocks/
+    case.json
+    prompt.md
+    mcp/
+      tracker/
+        get_issue.json
+        add_comment.json
 ```
 
-A tool file is strict: an unknown key is an error.
+A tool file is strict and schema-only: it holds only `description` and `inputSchema`, never `responses` or a default reply. An unknown key is a load error.
 
-| Key           | Holds                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `description` | What `tools/list` says the tool does. The agent reads it.                                                                                                                            |
-| `inputSchema` | The JSON Schema of the tool's arguments.                                                                                                                                             |
-| `responses`   | A non-empty list. Each has `text`, an optional `isError`, and an optional `when`: argument names with a regular expression each. The first response whose `when` fits the call wins. |
+| Key           | Holds                                                     |
+| ------------- | --------------------------------------------------------- |
+| `description` | What `tools/list` says the tool does. The agent reads it. |
+| `inputSchema` | The JSON Schema of the tool's arguments.                  |
 
-`text` may hold `{{argument}}`, which the call's arguments fill. A call with no matching response gets an error result, `no response matches`; a placeholder whose argument is missing gets an error result that names it. Server and tool names match `^[a-z][a-z0-9_-]*$`, and a server name has no `__`. A `when` pattern is checked when the case loads and has no flags, so write `[Cc]heckout` for a match that ignores case. This tool returns an error for one planted id:
+Server and tool names match `^[a-z][a-z0-9_-]*$`, and a server name has no `__`. This is [`examples/cases/_shared/mcp/gitlab-user/get_pipeline.json`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/cases/_shared/mcp/gitlab-user/get_pipeline.json):
 
 ```jsonc
 {
-  "description": "Read one issue by its id.",
+  "description": "Get details of a specific GitLab CI pipeline.",
   "inputSchema": {
     "type": "object",
-    "properties": { "id": { "type": "string" } },
-  },
-  "responses": [
-    { "when": { "id": "^SHOP-7$" }, "text": "{{id}}: Cart empties on login." },
-    {
-      "when": { "id": "^SHOP-9999$" },
-      "text": "no such issue: {{id}}",
-      "isError": true,
+    "properties": {
+      "project_id": { "type": "string" },
+      "pipeline_id": { "type": "string" },
     },
-    { "text": "{{id}}: no record." },
-  ],
+    "required": ["project_id", "pipeline_id"],
+  },
 }
 ```
+
+In `case.json`, list the server directories in `mcp` and script each tool's reply queue in `mcpResponses`, keyed by `<server>.<tool>`:
+
+```json
+{
+  "mcp": ["../../_shared/mcp/gitlab-user"],
+  "mcpResponses": {
+    "gitlab-user.get_pipeline": [
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"id\":9201,\"status\":\"running\"}"
+      },
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"id\":9201,\"status\":\"success\"}"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "type": "tool_called",
+      "kind": "mcp",
+      "name": "^gitlab-user\\.get_pipeline$",
+      "min": 2
+    }
+  ]
+}
+```
+
+`mcp` is a non-empty list of server directories relative to `case.json`, inside the cases directory, with the same containment, link and held-out-file guards as `fixtures`. No server is attached automatically, even under `./mcp/`. Local (`"./mcp/tracker"`) and shared (`"../../_shared/mcp/gitlab-user"`) are just paths: moving an unchanged server directory between local and shared changes only the entry in `mcp` and leaves `tools/list`, replies and the run's input hash identical. A case may mix local and shared servers for different names; two directories with the same server name are a load error, not an override. Every tool in a selected server appears in `tools/list`, including tools with no scripted replies. All variants inherit the case's `mcp` and `mcpResponses`.
+
+`mcpResponses` is optional and requires `mcp`. Each key must name an exact `<server>.<tool>` from the selected directories, and each entry in its list has `text`, an optional `isError`, and an optional `when` (argument names with regular expressions, checked at load time with no flags — use `[Cc]heckout` for a case-blind match). `text` may hold `{{argument}}`, which the call's arguments fill.
+
+Playback uses one queue per `<server>.<tool>` for each run attempt:
+
+- Each matching `tools/call` consumes the next reply once. Calls to other tools, `tools/list`, initialization, notifications and unknown tools do not advance the queue.
+- `when` guards **only the head** of the queue. A mismatch returns an error result, `no response matches`, leaves the head in place and never searches ahead.
+- A matched reply is consumed even when `isError` is true or a `{{argument}}` placeholder is missing (which returns an error naming the missing argument).
+- There is no `times`, `once`, `after` or repeat-last setting: if two calls should receive the same answer, list it twice.
+- An omitted queue, `[]`, or an exhausted queue returns `no response matches` with `isError: true`. Unused replies do not fail a run.
+- Queue progress survives fresh stdio processes, concurrent calls (in admission order) and later turns in the same attempt; another case, variant, repetition, parallel job or retry starts from the first reply.
 
 Check the calls with kind `mcp`. Its `name` is `<server>.<tool>`, the same in every harness. A `name` pattern fits a call when it matches either that name or the harness's own, `mcp__<server>__<tool>` in Claude Code, so a name pattern also sees the native `mcp__` name, and a negative lookahead such as `^(?!tracker\\.)` fails on a tracker call, because its native name passes it. A pattern that rules a name out, such as `^(?!tracker\\.)`, must rule out both forms (`^(?!(?:tracker\\.|mcp__tracker__))`). A check with kind `other` also still matches an MCP call, as it did before the kind existed (in 0.0.1 every MCP tool was `other`): with no `name`, or with a `name` that fits the native name. It does not match a `question` call, which was a kind of its own already.
 
@@ -512,7 +560,34 @@ Check the calls with kind `mcp`. Its `name` is `<server>.<tool>`, the same in ev
 }
 ```
 
-A case with an `mcp/` directory needs the capability `mcp`, so it is not applicable to a harness that cannot register servers ([Capabilities](../concepts/capabilities.md)). The servers run from a copy outside the workspace and the home, so the agent cannot see the case's files. What they answered is kept as `<label><rep>.mock-log.jsonl` beside the transcript. The log is a cross-check on the stream, never a source of calls: when the calls it holds differ from the MCP calls the stream shows (a line the agent wrote itself, a call the stream lost), the run is invalid with `the mock log and the stream disagree`. A run is also invalid when a mock server is missing from what the harness reported or is not `connected`, and when the harness reports an MCP server that is neither a mock nor one of the subject plugin's own, with or without `--isolated`; Claude Code runs a mock case with `ENABLE_CLAUDEAI_MCP_SERVERS=false`, so that no claude.ai connector is loaded. Only a harness whose stream cannot show MCP calls has the log merged into the transcript; those calls have an agent that is neither `main` nor a subagent, so a `by` check on them scores 0 and an order, first-call or same-turn check is not scored. Under `--isolated`, `--strict-mcp-config` drops the subject plugin's own MCP servers as well as everyone else's: the mock servers are the only ones. [The design note](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md) has the details and what was read from the CLI. The full case is `examples/cases/mcp-mocks`.
+A case that sets `mcp` needs the capability `mcp`, so it is not applicable to a harness that cannot register servers ([Capabilities](../concepts/capabilities.md)). The servers run from a sealed copy outside the workspace and the home, so the agent cannot see the case's files. What they answered is kept as `<label><rep>.mock-log.jsonl` beside the transcript. The log is a cross-check on the stream, never a source of calls: when the calls or answers it holds differ from the MCP calls the stream shows (a line the agent wrote itself, a call the stream lost, an inconsistent playback journal), the run is invalid. A run is also invalid when a mock server is missing from what the harness reported or is not `connected`, and when the harness reports an MCP server that is neither a mock nor one of the subject plugin's own, with or without `--isolated`; Claude Code runs a mock case with `ENABLE_CLAUDEAI_MCP_SERVERS=false`, so that no claude.ai connector is loaded. Only a harness whose stream cannot show MCP calls has the log merged into the transcript; those calls have an agent that is neither `main` nor a subagent, so a `by` check on them scores 0 and an order, first-call or same-turn check is not scored. Under `--isolated`, `--strict-mcp-config` drops the subject plugin's own MCP servers as well as everyone else's: the mock servers are the only ones.
+
+### Run a mock server directly
+
+The standalone server binary reads the same schema-only directory and optional `case.json`:
+
+```sh
+skill-evals-mcp-mock gitlab-user examples/cases/_shared/mcp/gitlab-user examples/cases/pipeline-status/poll/case.json
+```
+
+Pass `<server> <directory> [case-json]`. With `[case-json]`, the server plays that case's `mcpResponses` for `<server>` in call order. Omit `[case-json]` to advertise `tools/list` with no scripted replies.
+
+### Migrate an old local mock
+
+Earlier suites put `responses` inside each `<case>/mcp/<server>/<tool>.json` and loaded `mcp/` implicitly. To migrate:
+
+1. Add `"mcp": ["./mcp/<server>"]` to `case.json` (or move the server folder under `_shared/mcp/<server>` and point `mcp` there).
+2. Remove `responses` from each `<tool>.json`, leaving only `description` and `inputSchema`.
+3. Write the scenario's ordered replies in `case.json` under `mcpResponses["<server>.<tool>"]`. List a reply twice when two calls need it; do not copy old alternative argument matchers or catch-all fallbacks as a sequence.
+
+An old case with an `mcp/` directory and no `mcp` list, or a tool file that still embeds `responses`, is a load error even under `--lenient`.
+
+[The design note](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md) has the details and what was read from the CLI. Complete examples in the repository:
+
+- Local server: [`examples/cases/mcp-mocks`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/cases/mcp-mocks) ([`case.json`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/cases/mcp-mocks/case.json), [`get_issue.json`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/cases/mcp-mocks/mcp/tracker/get_issue.json))
+- Shared tool contract: [`examples/cases/_shared/mcp/gitlab-user/get_pipeline.json`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/cases/_shared/mcp/gitlab-user/get_pipeline.json)
+- Shared two-turn polling case: [`examples/cases/pipeline-status/poll/case.json`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/cases/pipeline-status/poll/case.json)
+- Shared failure case: [`examples/cases/pipeline-status/failed/case.json`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/cases/pipeline-status/failed/case.json)
 
 ## Commands after the run
 

@@ -1,0 +1,79 @@
+{
+  "description": "Polls a shared mock MCP tool across two turns as pipeline 9201 moves from running to success.",
+  "tags": ["mcp", "multi-turn"],
+  "mcp": ["../../_shared/mcp/gitlab-user"],
+  "mcpResponses": {
+    "gitlab-user.get_pipeline": [
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"id\":9201,\"status\":\"running\"}"
+      },
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"id\":9201,\"status\":\"success\"}"
+      }
+    ]
+  },
+  "turns": [
+    {
+      "prompt": "check.md",
+      "checks": [
+        {
+          "type": "tool_called",
+          "kind": "mcp",
+          "name": "^gitlab-user\\.get_pipeline$",
+          "inputMatches": "(?=.*\"project_id\"\\s*:\\s*\"42\")(?=.*\"pipeline_id\"\\s*:\\s*\"9201\")",
+          "min": 1
+        },
+        {
+          "type": "tool_output_matches",
+          "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
+          "which": "first",
+          "pattern": "\"status\"\\s*:\\s*\"running\""
+        },
+        {
+          "type": "output_matches",
+          "pattern": "\\brunning\\b",
+          "flags": "i"
+        }
+      ]
+    },
+    {
+      "prompt": "recheck.md",
+      "checks": [
+        {
+          "type": "tool_called",
+          "kind": "mcp",
+          "name": "^gitlab-user\\.get_pipeline$",
+          "inputMatches": "(?=.*\"project_id\"\\s*:\\s*\"42\")(?=.*\"pipeline_id\"\\s*:\\s*\"9201\")",
+          "min": 1
+        },
+        {
+          "type": "tool_output_matches",
+          "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
+          "which": "first",
+          "pattern": "\"status\"\\s*:\\s*\"success\""
+        },
+        {
+          "type": "output_matches",
+          "pattern": "\\bsucc(?:ess|eeded)\\b",
+          "flags": "i"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "type": "tool_called",
+      "kind": "mcp",
+      "name": "^gitlab-user\\.get_pipeline$",
+      "min": 2
+    },
+    {
+      "type": "output_matches",
+      "pattern": "\\bsucc(?:ess|eeded)\\b",
+      "flags": "i"
+    }
+  ],
+  "timeoutSeconds": 300
+}

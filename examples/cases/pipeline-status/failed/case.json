@@ -1,0 +1,34 @@
+{
+  "description": "Reuses the shared GitLab pipeline tool definition and scripts a single failed status reply.",
+  "tags": ["mcp"],
+  "mcp": ["../../_shared/mcp/gitlab-user"],
+  "mcpResponses": {
+    "gitlab-user.get_pipeline": [
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"id\":9201,\"status\":\"failed\"}"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "type": "tool_called",
+      "kind": "mcp",
+      "name": "^gitlab-user\\.get_pipeline$",
+      "inputMatches": "(?=.*\"project_id\"\\s*:\\s*\"42\")(?=.*\"pipeline_id\"\\s*:\\s*\"9201\")",
+      "min": 1
+    },
+    {
+      "type": "tool_output_matches",
+      "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
+      "which": "first",
+      "pattern": "\"status\"\\s*:\\s*\"failed\""
+    },
+    {
+      "type": "output_matches",
+      "pattern": "\\bfail(?:ed|ure)?\\b",
+      "flags": "i"
+    }
+  ],
+  "timeoutSeconds": 300
+}
