@@ -94,14 +94,84 @@ function isRealCase(dir: string, root: string): boolean {
   return isCaseDir(dir) && !above.some(isCaseDir);
 }
 
+const OUTSIDE_CASES = "is outside the cases directory";
+
+/**
+ * Tells whether a path lies strictly below a root directory, without being the root itself.
+ * @param root - The containing directory.
+ * @param target - The path to check.
+ * @returns True when `target` is strictly inside `root`.
+ */
+function isWithin(root: string, target: string): boolean {
+  const relative = path.relative(root, target);
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
+
+/**
+ * Tells whether an existing path is a symbolic link, without following it.
+ * @param file - The path to inspect.
+ * @returns True when `lstatSync` succeeds and reports a symbolic link.
+ */
+function isSymlink(file: string): boolean {
+  try {
+    return fs.lstatSync(file).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Rejects any symbolic link component below the cases root along either the resolved path or the raw path segments.
+ * @param where - The case directory and the cases root.
+ * @param where.dir - The case's directory.
+ * @param where.root - The cases directory.
+ * @param named - The relative path as written in the case file.
+ * @param fail - Builds the error for a rejected path.
+ * @throws {UsageError} When any component below the cases root is a symbolic link.
+ */
+function requireNoSymlinkBelow(
+  where: { dir: string; root: string },
+  named: string,
+  fail: (problem: string) => UsageError,
+): void {
+  const absRoot = path.resolve(where.root);
+  const resolved = path.resolve(where.dir, named);
+  const linkProblem = "uses a symbolic link; links are not followed";
+  if (isWithin(absRoot, resolved)) {
+    let current = absRoot;
+    for (const part of path.relative(absRoot, resolved).split(path.sep)) {
+      current = path.join(current, part);
+      if (isSymlink(current)) throw fail(linkProblem);
+    }
+  }
+  let step = path.resolve(where.dir);
+  for (const segment of named.split(/[\\/]+/)) {
+    if (segment === "" || segment === ".") continue;
+    step = path.resolve(step, segment);
+    if (isWithin(absRoot, step) && isSymlink(step)) throw fail(linkProblem);
+  }
+}
+
 /**
  * Tells whether copying a directory into a run would hand the agent a case's own files: the directory is a case
  * folder, holds one, or is a case's `grader/` or `fixture/` folder or inside one.
  * @param real - The real path of the directory.
  * @param root - The real path of the cases directory.
+ * @param caseDir - The real path of the requesting case directory, if it exists on disk.
  * @returns True when it would.
  */
-function exposesCase(real: string, root: string): boolean {
+function exposesCase(
+  real: string,
+  root: string,
+  caseDir: string | undefined,
+): boolean {
+  const isCase = (dir: string): boolean =>
+    dir === caseDir || isRealCase(dir, root);
   const chain = real
     .split(path.sep)
     .map(
@@ -110,12 +180,12 @@ function exposesCase(real: string, root: string): boolean {
   const inside = chain.some(
     (each) =>
       ["grader", "fixture"].includes(path.basename(each)) &&
-      isRealCase(path.dirname(each), root),
+      isCase(path.dirname(each)),
   );
-  let holds = isRealCase(real, root);
+  let holds = isCase(real);
   walkTree(real, {
     visit: ({ file, dirent }) => {
-      holds ||= dirent.isDirectory() && isRealCase(file, root);
+      holds ||= dirent.isDirectory() && isCase(file);
       return undefined;
     },
   });
@@ -147,24 +217,24 @@ function directoryNamed(
   },
 ): string {
   const resolved = path.resolve(where.from, named);
-  const within = (root: string, target: string): boolean => {
-    const relative = path.relative(root, target);
-    return (
-      relative !== "" &&
-      relative !== ".." &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative)
-    );
-  };
   const fail = (problem: string): UsageError =>
     new UsageError(`${where.file}: ${key}: ${named} ${problem}`);
-  if (!within(where.inside, resolved)) throw fail(where.outside);
+  if (!isWithin(where.inside, resolved)) throw fail(where.outside);
   if (!fs.existsSync(resolved)) throw fail("does not exist");
-  if (!within(fs.realpathSync(where.inside), fs.realpathSync(resolved))) {
+  if (!isWithin(fs.realpathSync(where.inside), fs.realpathSync(resolved))) {
     throw fail(where.outside);
   }
   if (!fs.statSync(resolved).isDirectory()) throw fail("is not a directory");
-  if (exposesCase(fs.realpathSync(resolved), fs.realpathSync(where.root))) {
+  const realFrom = fs.existsSync(where.from)
+    ? fs.realpathSync(where.from)
+    : undefined;
+  if (
+    exposesCase(
+      fs.realpathSync(resolved),
+      fs.realpathSync(where.root),
+      realFrom,
+    )
+  ) {
     throw fail(
       "would copy a case folder, or a grader/ or fixture/ folder, into the run",
     );
@@ -196,9 +266,53 @@ export function fixturesOf(
       from: dir,
       inside: root,
       root,
-      outside: "is outside the cases directory",
+      outside: OUTSIDE_CASES,
     }),
   );
+}
+
+/**
+ * Resolves and validates one server directory referenced by a case's `mcp` list.
+ * @param where - The case's directory, its case file for messages, and the cases directory.
+ * @param where.dir - The case's directory.
+ * @param where.file - The case file.
+ * @param where.root - The cases directory.
+ * @param named - One entry from `mcp`, relative to the case's directory.
+ * @returns The absolute directory path and its root-relative path with `/` separators.
+ * @throws {UsageError} When the path is empty, absolute, outside the cases directory, uses a symbolic link below the
+ *   cases root, does not exist, is not a directory, exposes a case or held-out directory, or holds an escaping link.
+ */
+export function mcpDirectoryOf(
+  where: { dir: string; file: string; root: string },
+  named: string,
+): { dir: string; relative: string } {
+  const { dir, file, root } = where;
+  const fail = (problem: string): UsageError =>
+    new UsageError(`${file}: mcp: ${named} ${problem}`);
+  if (named.trim() === "") {
+    throw new UsageError(
+      `${file}: mcp: server directory path must be a non-empty relative path`,
+    );
+  }
+  if (path.isAbsolute(named)) {
+    throw fail("must be a relative path, not an absolute path");
+  }
+  if (!isWithin(path.resolve(root), path.resolve(dir, named))) {
+    throw fail(OUTSIDE_CASES);
+  }
+  requireNoSymlinkBelow(where, named, fail);
+  const resolved = directoryNamed("mcp", named, {
+    file,
+    from: dir,
+    inside: root,
+    root,
+    outside: OUTSIDE_CASES,
+  });
+  const relative = path
+    .relative(fs.realpathSync(root), fs.realpathSync(resolved))
+    .split(path.sep)
+    .join("/");
+  return { dir: resolved, relative };
 }
 
 /**
