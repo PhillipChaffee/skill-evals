@@ -140,7 +140,7 @@ export function normalizeArgs(value: unknown): Record<string, unknown> {
  * @param value - An argument of a call.
  * @returns A string as it is; a number or boolean as `String` gives it; anything else as JSON.
  */
-export function argumentText(value: unknown): string {
+function argumentText(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
@@ -815,13 +815,34 @@ export async function main(
   return 0;
 }
 
-if (
-  process.argv[1] !== undefined &&
-  fs.realpathSync(process.argv[1]) ===
-    fs.realpathSync(fileURLToPath(import.meta.url))
-) {
-  process.exitCode = await main(
-    process.argv.slice(FIRST_ARGUMENT),
-    process.env,
+/**
+ * Reports whether this module was launched directly rather than imported.
+ * Resolves symlinks on both paths and treats a missing or unresolvable entry path as non-entry.
+ * @param entry - Typically `process.argv[1]`.
+ * @param url - Typically `import.meta.url`.
+ * @returns True when `entry` resolves to the same file as `url`.
+ */
+function isDirectEntry(entry: string | undefined, url: string): boolean {
+  try {
+    return (
+      entry !== undefined &&
+      fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectEntry(process.argv[1], import.meta.url)) {
+  void main(process.argv.slice(FIRST_ARGUMENT), process.env).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      process.stderr.write(
+        `${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      process.exitCode = 1;
+    },
   );
 }
