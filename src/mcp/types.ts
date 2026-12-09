@@ -1,3 +1,12 @@
+/**
+ * Forms the qualified tool name used in case replies and harness transcripts.
+ * @param server - Registered server identifier.
+ * @param tool - Contract filename without the extension.
+ * @returns The key shared by the catalog, staging and stream checks.
+ */
+export const toolKey = (server: string, tool: string): string =>
+  `${server}.${tool}`;
+
 /** One entry in a mock tool's ordered reply queue. */
 export interface McpResponse {
   /** Argument name to a regular expression its value must match. Absent: the response fits every call. */

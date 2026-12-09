@@ -8,11 +8,12 @@ import {
   parseResponse,
   readContracts,
 } from "./mock-server.js";
-import type {
-  McpCatalog,
-  McpContract,
-  McpResponse,
-  QueuedTool,
+import {
+  toolKey,
+  type McpCatalog,
+  type McpContract,
+  type McpResponse,
+  type QueuedTool,
 } from "./types.js";
 
 type Contracts = Map<string, Map<string, McpContract>>;
@@ -117,7 +118,7 @@ function readReplies(
     const label = `${file}: mcpResponses["${target}"]`;
     if (!Array.isArray(queue)) fail(`${label} must be a list of responses`);
     queues.set(
-      `${server}.${tool}`,
+      toolKey(server, tool),
       queue.map((one: unknown, i) =>
         readCaseInput(() => parseResponse(one, `${label}[${String(i)}]`)),
       ),
@@ -228,7 +229,7 @@ export function loadCatalog(
       Object.fromEntries(
         sortedEntries(serverTools).map(([tool, c]): [string, QueuedTool] => [
           tool,
-          { ...c, sequence: queues.get(`${server}.${tool}`) ?? [] },
+          { ...c, sequence: queues.get(toolKey(server, tool)) ?? [] },
         ]),
       ),
     ]),
