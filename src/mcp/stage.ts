@@ -7,11 +7,12 @@ import { resultsByCall } from "../transcript.js";
 import { canonical, sha256 } from "../tree-hash.js";
 import { finishJournal } from "./journal.js";
 import { mergeMockLog } from "./merge.js";
-import type {
-  McpCall,
-  McpCatalog,
-  McpResponse,
-  McpServerEntry,
+import {
+  toolKey,
+  type McpCall,
+  type McpCatalog,
+  type McpResponse,
+  type McpServerEntry,
 } from "./types.js";
 
 /** The name of the log file inside a run's mock directory. */
@@ -90,7 +91,7 @@ export function stageMcp(source: McpCatalog): StagedMcp {
       fs.mkdirSync(dir, { recursive: true });
       for (const [tool, { sequence, ...contract }] of Object.entries(tools)) {
         fs.writeFileSync(path.join(dir, `${tool}.json`), canonical(contract));
-        replies.set(`${name}.${tool}`, sequence);
+        replies.set(toolKey(name, tool), sequence);
       }
       servers.push({
         name,
@@ -185,7 +186,7 @@ function disagreement(
       : [],
   );
   const seen = tally(observed.map((call) => call.name));
-  const logged = tally(calls.map((call) => `${call.server}.${call.tool}`));
+  const logged = tally(calls.map(({ server, tool }) => toolKey(server, tool)));
   const names = [...new Set([...seen.keys(), ...logged.keys()])].sort();
   const differing = names
     .filter((name) => (seen.get(name) ?? 0) !== (logged.get(name) ?? 0))
@@ -215,7 +216,7 @@ function answerDifferences(
 ): string[] {
   const available = tally(
     calls.flatMap(({ server, tool, input, response }) => {
-      const key = [`${server}.${tool}`, input];
+      const key = [toolKey(server, tool), input];
       return [
         key,
         [...key, response.text],
