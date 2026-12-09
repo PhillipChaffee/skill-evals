@@ -142,8 +142,9 @@ test(
     );
 
     const script =
-      'import("skill-evals").then((api) => console.log(Object.keys(api).sort().join()))';
+      'process.argv[1] = "not-a-file"; import("skill-evals").then((api) => console.log(Object.keys(api).sort().join()))';
     const imported = run(process.execPath, "-e", script);
+    expect(imported.status, imported.stderr).toBe(0);
     expect(imported.stdout.trim(), imported.stderr).toBe(
       "EXIT,HARNESSES,evaluate,exitCodeOf,loadCases",
     );
