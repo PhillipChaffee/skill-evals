@@ -27,7 +27,11 @@
         },
         {
           "type": "tool_output_matches",
-          "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
+          "tool": {
+            "kind": "mcp",
+            "name": "^gitlab-user\\.get_pipeline$",
+            "inputMatches": "(?=.*\"project_id\"\\s*:\\s*\"42\")(?=.*\"pipeline_id\"\\s*:\\s*\"9201\")"
+          },
           "which": "first",
           "pattern": "\"status\"\\s*:\\s*\"running\""
         },
@@ -50,7 +54,11 @@
         },
         {
           "type": "tool_output_matches",
-          "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
+          "tool": {
+            "kind": "mcp",
+            "name": "^gitlab-user\\.get_pipeline$",
+            "inputMatches": "(?=.*\"project_id\"\\s*:\\s*\"42\")(?=.*\"pipeline_id\"\\s*:\\s*\"9201\")"
+          },
           "which": "first",
           "pattern": "\"status\"\\s*:\\s*\"success\""
         },
