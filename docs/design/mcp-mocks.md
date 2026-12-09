@@ -1,6 +1,9 @@
 # Mock MCP servers
 
-## Decision
+The [proposed design](#proposed-reuse-a-tool-definition-script-the-replies-in-each-case) replaces the current mock format for **all** cases. Local and shared are locations, not kinds of mock.
+
+<details>
+<summary>How mock servers work in the released version, before this migration</summary>
 
 - **Layout.** A case may have `mcp/<server>/<tool>.json`. Each file is `{ description, inputSchema, responses: [{ when?, text, isError? }] }`. The loader is strict: an unknown key, a file that is not a regular `<tool>.json`, a link, an empty server or an empty `mcp/` is a load error. A server name and a tool name match `^[a-z][a-z0-9_-]*$`, and a server name may not hold `__` (Claude Code splits `mcp__<server>__<tool>` at the first `__` after the server). Every `when` pattern is compiled at load time. The patterns have no flags: use a character class such as `[Cc]heckout` for a case-blind match.
 - **Responses.** The first response whose `when` fits wins. A `when` maps an argument name to a regular expression that the argument's text must match; an absent argument never matches. If none fits, the result is an error with the text `no response matches`. `{{argument}}` in `text` is filled from the call's arguments (numbers and booleans as `String` writes them, objects as JSON). A placeholder whose argument the call did not give makes the result an error that names it: `missing argument "who"`.
@@ -17,13 +20,15 @@
 - **Hashes.** The `mcp/` directory is hashed by content in `caseHash` and in `inputHash`, only for a case that has one, so the hashes of every other case are what they were. The run key does not change: the command line gains a flag only for a case that has `mcp/`.
 - **Scope.** A case has its own `mcp/` directory. A suite-wide `mcp/` shared by every case was not built: it would make every case need `mcp` and change every hash.
 
+</details>
+
 ## Proposed: reuse a tool definition, script the replies in each case
 
-Fifty cases that call `gitlab-user.get_pipeline` should share **one definition**. Whether pipeline `9201` is running, successful or failed is a fact of the case, not of the GitLab tool. This is a proposed second format; the case-local format above continues to work.
+Fifty cases that call `gitlab-user.get_pipeline` can share **one definition**. A tool used in just one case can live beside that case. Either way, whether pipeline `9201` is running, successful or failed is a fact of the case, not of the tool.
 
 ### What the author writes
 
-Define `cases/_shared/mcp/gitlab-user/get_pipeline.json` once. The directory names the server; the filename names the tool. A shared definition has exactly `description` and `inputSchema`, never `responses` or a default outcome.
+Define `cases/_shared/mcp/gitlab-user/get_pipeline.json` once. The directory names the server; the filename names the tool. Every definition has exactly `description` and `inputSchema`, never `responses` or a default outcome.
 
 ```json
 {
@@ -56,7 +61,9 @@ In `cases/poll-pipeline/case.json`, select the server and give the replies in th
 }
 ```
 
-`mcp` is an opt-in, nonempty array of case-relative **server directories**, not a list of running servers or layers to overlay. There is no `gitlab-user/gitlab-user/` wrapper. Every tool in a referenced directory appears in `tools/list`, including those the case doesn't script; the list exposes contracts, not answers.
+For a **local** version, put the identical definition at `cases/poll-pipeline/mcp/gitlab-user/get_pipeline.json` and change only the reference to `"mcp": ["./mcp/gitlab-user"]`. The `mcpResponses` block, tool list and answers are identical. To share it later, move the file and update the reference; don't touch the replies.
+
+`mcp` is a nonempty list of server directories relative to `case.json`. No server is automatically attached, even one next to the case. A case may reference both local and shared directories for **different** servers. A duplicate server name is a load error, not an override. Every tool of a selected server appears in `tools/list`, including those the case doesn't script.
 
 ### How calls consume replies
 
@@ -68,10 +75,24 @@ In `cases/poll-pipeline/case.json`, select the server and give the replies in th
 ### Loading, compatibility and observability
 
 - Resolve paths inside the **individual cases root**, using the same lexical, realpath and held-out-file guards as shared workspace fixtures (`src/case-dirs.ts:138-174`). Accept only real server directories with valid names and nonempty sets of regular `<tool>.json` files, as in `src/mcp/mocks.ts:130-190`; reject absolute paths, links along the referenced path below the root, and linked tools. A diagnostic names the case, reference and offending tool or reply index.
-- `mcpResponses` is an optional object keyed by exact `server.tool`, referring only to tools in the case's `mcp` imports. Reject undeclared targets, unknown fields, invalid patterns, wrong types and duplicate server names. Different legacy and shared servers may coexist; a name collision is a load error, not a merge. All variants inherit the case declarations.
-- Keep legacy `<case>/mcp/<server>/<tool>.json` strict and stateless: nonempty `responses` still means **first matching rule on every call**. Do not silently convert existing conditional mocks into queues or change existing public case objects, hashes, stored records or replay behavior for cases that don't opt in.
-- Load shared contracts and case replies into one resolved, immutable input. Use it to stage the neutral server files, scan all visible tool names, descriptions, schemas and reply texts for blinding, derive the `mcp` capability, and hash the selected content **including reply order** for `--resume` and `rejudge`. Don't hash absolute paths, unused shared servers or runtime progress. `caseHash` still includes the case's own files; `inputHash` does not hash `case.json` wholesale. `explain` should identify the selected servers and root-relative sources.
+- Read all referenced directories with **one** contract reader. `mcpResponses` is an optional object keyed by exact `server.tool` in those directories; it requires `mcp`. Reject undeclared targets, unknown fields, invalid patterns and wrong types. All variants inherit the case declarations.
+- Join contracts and case replies into one immutable `Case.mcp` catalog. Use the same snapshot to register and stage the servers, scan visible names, descriptions, schemas and reply texts for blinding, derive the `mcp` capability and hash effective inputs **including reply order**. Paths are provenance for `explain`, not dispatch instructions. Moving an unchanged contract between local and shared keeps `inputHash` equal; `caseHash` still includes the case's own files, so editing `case.json` or moving files out of the case can change it.
+- The standalone command uses the same files: `skill-evals-mcp-mock <server> <directory> [case-json]`. Pass the schema-only server directory and the case whose `mcpResponses` it should play; omit the case to advertise tools with no replies. For an eval, the runner stages only the selected schemas and `mcpResponses`, not the original case file or its checks.
 - Keep the staged definitions, server script and config sealed; keep `calls.log` the only writable file inside the staged directory. The run log is a cross-check, not a trusted counter. A read-count-then-append race can issue the same reply twice. Serialize admission across processes, detect interrupted or inconsistent reservations, and retain the existing stream cross-check and exported `.mock-log.jsonl` shape. No wider sandbox mount, network service or new runtime dependency is needed.
+
+### Migrating existing mocks
+
+This is a breaking change for mock authors, not an opt-in playback mode. For an existing `mcp/tracker/get_issue.json`:
+
+1. List `"./mcp/tracker"` in the case's `mcp` array. The tool file need not move.
+2. Keep `description` and `inputSchema` in the tool file. Write the case's actual sequence in `case.json` under `mcpResponses["tracker.get_issue"]`.
+3. If two calls should return the same answer, list it twice. An old list of alternative argument matchers is **not** a sequence: choose the replies the scenario needs in call order.
+
+An old case with an `mcp/` directory but no `mcp` references gets a migration error, not a run with its servers silently missing. A referenced tool that still embeds `responses` gets an error naming the file and its destination key. Neither error becomes a warning under `--lenient`.
+
+Migrate the shipped `examples/cases/mcp-mocks` case, the two external-source target cases and the mocks generated by tests (including the packaged stdio executable test). The target cases can share the same nine `chat`, `tracker` and `wiki` tool contracts while keeping their own success or authentication-error replies. No first-match dispatcher, legacy loader or second catalog survives the cutover.
+
+Old reports and exported call logs remain readable. A versioned ordered-playback fingerprint prevents `--resume` or `rejudge` from treating a prior first-match run as the same input; rerun those MCP cases instead. Cases without mocks keep their existing hash inputs.
 
 **Implementation and acceptance tests:** [Reusable MCP mocks implementation plan](../superpowers/plans/2026-12-08-reusable-mcp-mocks.md). The design targets the existing Node.js `>=22` package and its standalone stdio server; it does not add another harness adapter.
 
