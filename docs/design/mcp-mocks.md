@@ -17,6 +17,64 @@
 - **Hashes.** The `mcp/` directory is hashed by content in `caseHash` and in `inputHash`, only for a case that has one, so the hashes of every other case are what they were. The run key does not change: the command line gains a flag only for a case that has `mcp/`.
 - **Scope.** A case has its own `mcp/` directory. A suite-wide `mcp/` shared by every case was not built: it would make every case need `mcp` and change every hash.
 
+## Proposed: reuse a tool definition, script the replies in each case
+
+Fifty cases that call `gitlab-user.get_pipeline` should share **one definition**. Whether pipeline `9201` is running, successful or failed is a fact of the case, not of the GitLab tool. This is a proposed second format; the case-local format above continues to work.
+
+### What the author writes
+
+Define `cases/_shared/mcp/gitlab-user/get_pipeline.json` once. The directory names the server; the filename names the tool. A shared definition has exactly `description` and `inputSchema`, never `responses` or a default outcome.
+
+```json
+{
+  "description": "Get details of a specific GitLab CI pipeline.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "project_id": { "type": "string" },
+      "pipeline_id": { "type": "string" }
+    },
+    "required": ["project_id", "pipeline_id"]
+  }
+}
+```
+
+In `cases/poll-pipeline/case.json`, select the server and give the replies in the order that **this tool** should return them. Two identical calls with `pipeline_id: "9201"` get `running`, then `success`; another case can reference the same directory and script a single failure instead.
+
+```json
+{
+  "mcp": ["../_shared/mcp/gitlab-user"],
+  "mcpResponses": {
+    "gitlab-user.get_pipeline": [
+      { "text": "{\"id\":9201,\"status\":\"running\"}" },
+      { "text": "{\"id\":9201,\"status\":\"success\"}" }
+    ]
+  },
+  "checks": [
+    { "type": "tool_called", "name": "^gitlab-user\\.get_pipeline$", "min": 2 }
+  ]
+}
+```
+
+`mcp` is an opt-in, nonempty array of case-relative **server directories**, not a list of running servers or layers to overlay. There is no `gitlab-user/gitlab-user/` wrapper. Every tool in a referenced directory appears in `tools/list`, including those the case doesn't script; the list exposes contracts, not answers.
+
+### How calls consume replies
+
+- Each `server.tool` has its own queue for **one run attempt**. Each matching `tools/call` takes the next reply once; calls to other tools, initialization, listing, notifications and unknown tools do not advance it. The order is not per argument, per turn or global across servers.
+- A reply has `text`, optional `isError` and optional `when` using the existing argument regex rules. `when` checks **only the next reply**: a mismatch returns the tool error `no response matches`, leaves that reply in place and never searches ahead. A matched reply is consumed even if `isError` is true or `{{argument}}` interpolation reports a missing argument. No `times`, `once`, `after` or repeat-last setting.
+- An omitted queue, `[]`, or an exhausted queue returns `no response matches` with `isError: true` on every subsequent call. There is no success fallback. Unused replies do not fail a run: use checks to assert that a tool was called or that polling continued.
+- Progress survives fresh stdio processes and turns within the same attempt. Two simultaneous calls get distinct successive slots (admission order, not client request IDs); another case, variant run, repetition, parallel job or retry starts from the first reply.
+
+### Loading, compatibility and observability
+
+- Resolve paths inside the **individual cases root**, using the same lexical, realpath and held-out-file guards as shared workspace fixtures (`src/case-dirs.ts:138-174`). Accept only real server directories with valid names and nonempty sets of regular `<tool>.json` files, as in `src/mcp/mocks.ts:130-190`; reject absolute paths, links along the referenced path below the root, and linked tools. A diagnostic names the case, reference and offending tool or reply index.
+- `mcpResponses` is an optional object keyed by exact `server.tool`, referring only to tools in the case's `mcp` imports. Reject undeclared targets, unknown fields, invalid patterns, wrong types and duplicate server names. Different legacy and shared servers may coexist; a name collision is a load error, not a merge. All variants inherit the case declarations.
+- Keep legacy `<case>/mcp/<server>/<tool>.json` strict and stateless: nonempty `responses` still means **first matching rule on every call**. Do not silently convert existing conditional mocks into queues or change existing public case objects, hashes, stored records or replay behavior for cases that don't opt in.
+- Load shared contracts and case replies into one resolved, immutable input. Use it to stage the neutral server files, scan all visible tool names, descriptions, schemas and reply texts for blinding, derive the `mcp` capability, and hash the selected content **including reply order** for `--resume` and `rejudge`. Don't hash absolute paths, unused shared servers or runtime progress. `caseHash` still includes the case's own files; `inputHash` does not hash `case.json` wholesale. `explain` should identify the selected servers and root-relative sources.
+- Keep the staged definitions, server script and config sealed; keep `calls.log` the only writable file inside the staged directory. The run log is a cross-check, not a trusted counter. A read-count-then-append race can issue the same reply twice. Serialize admission across processes, detect interrupted or inconsistent reservations, and retain the existing stream cross-check and exported `.mock-log.jsonl` shape. No wider sandbox mount, network service or new runtime dependency is needed.
+
+**Implementation and acceptance tests:** [Reusable MCP mocks implementation plan](../superpowers/plans/2026-12-08-reusable-mcp-mocks.md). The design targets the existing Node.js `>=22` package and its standalone stdio server; it does not add another harness adapter.
+
 ## Evidence
 
 Read from the installed binary, `claude` 2.1.330 (`/opt/claude-code/bin/claude`), with `--help` and `grep -a`. There is no network here, so the MCP specification was not read: the protocol was taken from the client code inside the binary. No model was run.
