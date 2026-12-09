@@ -11,10 +11,5 @@
       }
     },
     "required": ["id", "text"]
-  },
-  "responses": [
-    {
-      "text": "comment added to {{id}}"
-    }
-  ]
+  }
 }

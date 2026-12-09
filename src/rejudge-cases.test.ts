@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { EXIT } from "./exit-codes.js";
+import { plantLookup } from "./testing/mcp.js";
+import { scoreSubject } from "./testing/runs.js";
+import { sandbox } from "./testing/sandbox.js";
 import {
   FIXED,
   NEVER,
@@ -14,6 +17,32 @@ import {
 } from "./testing/rejudge.js";
 
 const STORED = "results/results.json";
+
+test("rejudge preserves an MCP recording whose playback inputs cannot be verified", async () => {
+  const box = sandbox();
+  const cases = plantLookup(box);
+  const out = path.join(box.root, "results");
+  const scored = await scoreSubject(box, { subject: "none", cases, out });
+  expect(scored.status, scored.stderr).toBe(EXIT.ok);
+  const stored = resultsIn(out);
+  const [record] = stored.records;
+  expect(record?.score).toBe(1);
+  box.write(STORED, {
+    ...stored,
+    records: [{ ...record, inputHash: undefined }],
+  });
+  box.write("cases/lookup/case.json", {
+    mcp: ["./mcp/tracker"],
+    mcpResponses: { "tracker.get_issue": [{ text: "different" }] },
+    checks: [NEVER],
+  });
+  const ran = await box.cli(["rejudge", out, "--cases", cases]);
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  expect(ran.stderr).toContain(
+    "not re-scored: the case changed beyond its checks",
+  );
+  expect(resultsIn(out, REJUDGED).records[0]?.score).toBe(1);
+});
 
 test("a case missing from the cases directory keeps its records and is listed", async () => {
   const scored = await scoredWith([FIXED]);

@@ -164,6 +164,21 @@ function resultText(content: unknown): string {
 }
 
 /**
+ * Recognizes Claude Code's notices that a tool reply was saved to a file.
+ * @param output - The decoded tool result, when reported.
+ * @returns True when the stream carries a reference instead of the full reply.
+ */
+const persistedResult = (output: string | undefined): boolean =>
+  output !== undefined &&
+  /[/\\]tool-results[/\\]/.test(output) &&
+  ((output.startsWith("<persisted-output>") &&
+    output.includes("Full output saved to:") &&
+    output.trimEnd().endsWith("</persisted-output>")) ||
+    /^Error: result(?: \([^)\n]+\))? exceeds maximum allowed tokens\. Output has been saved to /.test(
+      output,
+    ));
+
+/**
  * Reads the tool results of a `user` event.
  * @param blocks - The event's content blocks.
  * @param whose - Finds the agent that made the call a result answers, from the call's id.
@@ -175,16 +190,15 @@ function resultsOf(
 ): EventInput[] {
   return blocks
     .filter((block) => block.type === "tool_result")
-    .map((block) =>
-      resultPart(
-        block.tool_use_id,
-        block.content === undefined ? undefined : resultText(block.content),
-        {
-          agent: whose(block.tool_use_id),
-          ...(block.is_error === undefined ? {} : { isError: block.is_error }),
-        },
-      ),
-    );
+    .map((block) => {
+      const output =
+        block.content === undefined ? undefined : resultText(block.content);
+      return resultPart(block.tool_use_id, output, {
+        agent: whose(block.tool_use_id),
+        ...(block.is_error === undefined ? {} : { isError: block.is_error }),
+        ...(persistedResult(output) && { truncated: true }),
+      });
+    });
 }
 
 /**

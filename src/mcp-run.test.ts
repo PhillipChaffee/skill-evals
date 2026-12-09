@@ -1,13 +1,14 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { EXIT } from "./exit-codes.js";
 import { HARNESSES } from "./harnesses/index.js";
 import { startMcp, stageMcp, withMockLog } from "./mcp/stage.js";
-import type { McpSource } from "./mcp/types.js";
+import { loadCatalog } from "./mcp/mocks.js";
 import { scoreSubject } from "./testing/runs.js";
 import { sandbox } from "./testing/sandbox.js";
-import { parseText } from "./testing/streams.js";
+import { lines, parseText } from "./testing/streams.js";
 import {
   GET_ISSUE,
   HIDDEN_ISSUE,
@@ -19,7 +20,12 @@ import {
 const NONE = "none";
 const SERVER = "tracker";
 const PI = "pi";
+const CLAUDE = "claude-code";
 const TOOL_FILE = "cases/c/mcp/tracker/get.json";
+const CONFIG_FILE = "servers.json";
+const REPLIES_FILE = "replies.json";
+const STREAM_MCP = { capabilities: new Set(["mcp" as const]) };
+const UNUSED_REGISTRATION = { id: PI, registerMcp: () => undefined };
 
 test("a call that only the mock log shows makes the run invalid, and the stream is not changed", async () => {
   const box = sandbox();
@@ -56,15 +62,20 @@ test("under --isolated the registered mock servers are not unexpected, and any o
 
 /**
  * Plants one case with one server.
+ * @param text - What the tool replies.
  * @returns The sandbox, the servers, and the run's home and workspace.
  */
-function planted() {
+function planted(text = "t") {
   const box = sandbox();
   box.write(TOOL_FILE, TOOL);
-  const source: McpSource = {
-    dir: path.join(box.root, "cases/c/mcp"),
-    servers: [SERVER],
-  };
+  const root = path.join(box.root, "cases");
+  const dir = path.join(root, "c");
+  const source = loadCatalog(
+    { dir, root, file: path.join(dir, "case.json") },
+    ["./mcp/tracker"],
+    { "tracker.get": [{ text }] },
+  );
+  if (!source) throw new Error("no test catalog");
   return { box, source, dirs: { home: box.root, workspace: box.root } };
 }
 
@@ -82,8 +93,11 @@ test("the staged servers are a copy, and removing them leaves the case alone", (
   const script = fs.readFileSync(server?.args[0] ?? "", "utf8");
   expect(script).not.toMatch(/mock|skill-evals|^#!/im);
   expect(script).not.toContain("//");
-  expect(server?.args.at(-2)).toBe(SERVER);
-  expect(server?.args.at(-1)).toBe(path.join(staged.dir, "servers/tracker"));
+  expect(server?.args.slice(1)).toEqual([
+    SERVER,
+    path.join(staged.dir, "servers/tracker"),
+    path.join(staged.dir, REPLIES_FILE),
+  ]);
   expect(server?.env).toEqual({ CALLS_LOG: staged.log });
   expect(fs.existsSync(path.join(staged.dir, "servers/tracker/get.json"))).toBe(
     true,
@@ -91,7 +105,7 @@ test("the staged servers are a copy, and removing them leaves the case alone", (
   expect(inside(box.root, staged.dir)).toBe(false);
   staged.dispose();
   expect(fs.existsSync(staged.dir)).toBe(false);
-  expect(fs.existsSync(path.join(source.dir, "tracker/get.json"))).toBe(true);
+  expect(fs.existsSync(path.join(box.root, TOOL_FILE))).toBe(true);
 });
 
 test("a harness that cannot register MCP servers makes the run unable to start, and a registration that throws says why", () => {
@@ -110,44 +124,48 @@ test("a harness that cannot register MCP servers makes the run unable to start, 
     "could not register the MCP servers for pi: disk full",
   );
   throwing.staged.dispose();
-  const claude = HARNESSES.find((harness) => harness.id === "claude-code");
+  const claude = HARNESSES.find((harness) => harness.id === CLAUDE);
   if (!claude) throw new Error("no claude-code");
   const registered = startMcp(claude, source, dirs);
   expect(registered.failure).toBeNull();
-  const config = path.join(registered.staged.dir, "servers.json");
+  const config = path.join(registered.staged.dir, CONFIG_FILE);
   expect(fs.readFileSync(config, "utf8")).toContain('"type": "stdio"');
   registered.staged.dispose();
 });
 
 test("a harness without mcp reads the log and changes nothing, one that shows MCP calls in its stream cross-checks it, and one that cannot merges it", () => {
   const { source, dirs } = planted();
-  const started = startMcp(
-    { id: PI, registerMcp: () => undefined },
-    source,
-    dirs,
-  );
-  const log = JSON.stringify({
+  const started = startMcp(UNUSED_REGISTRATION, source, dirs);
+  const admission = {
+    claim: "ee64ead2-22aa-45b7-8610-400464ef1444",
     server: SERVER,
     tool: "get",
     input: {},
-    response: { text: "t", isError: false },
     at: "2026-01-01T00:00:00Z",
-  });
-  fs.writeFileSync(started.staged.log, `${log}\n`);
-  const parsed = parseText("claude-code", "");
+  };
+  const response = { text: "t", isError: false };
+  const { claim, ...publicPart } = admission;
+  fs.writeFileSync(
+    started.staged.log,
+    `${lines(admission, { done: claim, response })}\n`,
+  );
+  const parsed = parseText(CLAUDE, "");
   const none = { capabilities: new Set<never>() };
   const without = withMockLog(none, parsed, started);
   expect(without.parsed).toBe(parsed);
-  expect(without).toMatchObject({ mcpLog: `${log}\n`, mcpProblems: [] });
+  expect(without.mcpProblems).toEqual([]);
+  expect(JSON.parse(without.mcpLog ?? "null")).toEqual({
+    ...publicPart,
+    response,
+  });
   // The stream shows MCP calls: the log is a cross-check, and its extra line is a problem.
-  const stream = { capabilities: new Set(["mcp" as const]) };
-  const checked = withMockLog(stream, parsed, started);
+  const checked = withMockLog(STREAM_MCP, parsed, started);
   expect(checked.parsed).toBe(parsed);
   expect(checked.mcpProblems).toEqual([
     "the mock log and the stream disagree: tracker.get: the stream shows 0, the log 1",
   ]);
   // The stream cannot show them: the log is merged, and nothing disagrees.
-  const hidden = { ...stream, mcpCalls: "log" as const };
+  const hidden = { ...STREAM_MCP, mcpCalls: "log" as const };
   const merged = withMockLog(hidden, parsed, started);
   expect(merged.parsed.toolCalls.map((call) => call.source)).toEqual([
     "mock-log",
@@ -160,4 +178,98 @@ test("a harness without mcp reads the log and changes nothing, one that shows MC
   });
   started.staged.dispose();
   expect(inside(started.staged.dir, started.staged.dir)).toBe(true);
+});
+
+test.each([
+  {
+    name: "detects a different reply even when call counts and inputs agree",
+    scripted: "t",
+    observed: "a different answer",
+    isError: false,
+    problems: [
+      "the mock log and the stream disagree: tracker.get: inputs or replies differ",
+    ],
+  },
+  {
+    name: "does not compare reply text Claude Code persisted to disk",
+    scripted: "t".repeat(51_000),
+    observed:
+      "Error: result (51,000 characters across 1 line) exceeds maximum allowed tokens. Output has been saved to /tmp/tool-results/one.txt",
+    isError: true,
+    problems: [],
+  },
+  {
+    name: "does not compare the preview Claude Code returned in place of a reply",
+    scripted: "t".repeat(51_000),
+    observed:
+      "<persisted-output>\nOutput too large (51KB). Full output saved to: /tmp/tool-results/one.txt\n\nPreview (first 2KB):\nt…\n</persisted-output>",
+    isError: false,
+    problems: [],
+  },
+])(
+  "the stream cross-check $name",
+  ({ scripted, observed, isError, problems }) => {
+    const { source, dirs } = planted(scripted);
+    const started = startMcp(UNUSED_REGISTRATION, source, dirs);
+    try {
+      const server = started.staged.servers[0];
+      if (!server) throw new Error("no staged server");
+      const request = {
+        id: 1,
+        method: "tools/call",
+        params: { name: "get", arguments: {} },
+      };
+      const child = spawnSync(server.command, server.args, {
+        input: `${JSON.stringify(request)}\n`,
+        env: server.env,
+      });
+      expect(child.status, child.stderr.toString()).toBe(0);
+      const call = {
+        type: "tool_use",
+        id: "one",
+        name: "mcp__tracker__get",
+        input: {},
+      };
+      const reply = {
+        type: "tool_result",
+        tool_use_id: "one",
+        content: observed,
+        is_error: isError,
+      };
+      const parsed = parseText(
+        CLAUDE,
+        lines(
+          { type: "assistant", message: { content: [call] } },
+          { type: "user", message: { content: [reply] } },
+        ),
+      );
+      const result = withMockLog(STREAM_MCP, parsed, started);
+      expect(result.parsed).toBe(parsed);
+      expect(result.mcpProblems).toEqual(problems);
+    } finally {
+      started.staged.dispose();
+    }
+  },
+);
+
+test("a missing journal and an edited reply script each invalidate a run with no calls", () => {
+  const { source, dirs } = planted();
+  const started = startMcp(UNUSED_REGISTRATION, source, dirs);
+  try {
+    const parsed = parseText(CLAUDE, "");
+    fs.appendFileSync(path.join(started.staged.dir, REPLIES_FILE), "\n");
+    expect(withMockLog(STREAM_MCP, parsed, started).mcpProblems).toEqual([
+      "the mock servers' files were changed during the run",
+    ]);
+    fs.unlinkSync(started.staged.log);
+    expect(withMockLog(STREAM_MCP, parsed, started).mcpProblems).toContainEqual(
+      expect.stringContaining("could not read the mock journal"),
+    );
+    fs.mkdirSync(started.staged.log);
+    expect(withMockLog(STREAM_MCP, parsed, started).mcpProblems).toContain(
+      "the mock journal is not a regular file",
+    );
+  } finally {
+    started.staged.dispose();
+  }
 });

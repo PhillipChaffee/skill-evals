@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Case } from "./cases.js";
 import { recordedMode } from "./history.js";
+import { mcpHash } from "./mcp/hash.js";
 import type { RunPlan } from "./run-plan.js";
 import { canonical, hashTree, sha256 } from "./tree-hash.js";
 
@@ -17,7 +18,7 @@ const caseHashes = new WeakMap<Case, string>();
 export function caseHash(caseDef: Case): string {
   const known = caseHashes.get(caseDef);
   if (known !== undefined) return known;
-  // `mcp` holds a path, so it stays out of the loaded case; its directory is hashed by content below, as `dir` is.
+  // Source paths are provenance, not part of the effective MCP input.
   const { dir, workspaceDir, graderDir, fixtureDir, homeDir, mcp, ...loaded } =
     caseDef;
   // A case with one prompt has no `turns` key, so its hash is what it was before turns existed.
@@ -29,7 +30,6 @@ export function caseHash(caseDef: Case): string {
     fixtureDir,
     homeDir,
     ...loaded.fixtureDirs,
-    mcp?.dir,
   ];
   const hash = sha256(
     canonical({
@@ -37,6 +37,7 @@ export function caseHash(caseDef: Case): string {
       files: own.flatMap((each) =>
         each === undefined || each === null ? [] : [hashTree(each)],
       ),
+      ...(mcp && { mcp: mcpHash(mcp) }),
     }),
   );
   caseHashes.set(caseDef, hash);

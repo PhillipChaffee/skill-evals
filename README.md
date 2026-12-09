@@ -145,6 +145,8 @@ Check the tools it called, how often it called them, and in what order.
 
 A tool `kind` is one of `shell`, `read`, `write`, `edit`, `search`, `web`, `skill`, `subagent`, `question`, `mcp` or `other`.
 
+For Claude Code cases, [define a mock MCP tool once](docs/src/content/docs/guides/write-a-case.md#mock-mcp-servers). Each case selects the server directory in `mcp` and lists its own replies in `mcpResponses`. The [polling case](examples/cases/pipeline-status/poll/case.json) gets `running` then `success`; the [failure case](examples/cases/pipeline-status/failed/case.json) uses the same tool and gets `failed`.
+
 ### Is the answer good?
 
 A model scores the answer against a rubric that you write. A judge's score moves between runs, so keep the default of five reps or use more.
