@@ -82,15 +82,21 @@ function expectMockServer(project: string): void {
       method: "tools/call",
       params: { name: "get", arguments: { id: "7" } },
     });
-  const mock = spawnSync(
-    path.join(project, "node_modules/.bin/skill-evals-mcp-mock"),
-    ["tracker", tool, caseFile],
-    { input: `${call(1)}\n${call(2)}\n`, encoding: "utf8" },
-  );
+  const bin = path.join(project, "node_modules/.bin/skill-evals-mcp-mock");
+  const mock = spawnSync(bin, ["tracker", tool, caseFile], {
+    input: `${call(1)}\n${call(2)}\n`,
+    encoding: "utf8",
+  });
   expect(mock.status, mock.stderr).toBe(0);
   expect(
     [...mock.stdout.matchAll(/"text":"([^"]+)"/g)].map((m) => m[1]),
   ).toEqual(["waiting 7", "ok 7"]);
+  const invalid = spawnSync(bin, ["tracker__other", tool, caseFile], {
+    input: "",
+    encoding: "utf8",
+  });
+  expect(invalid.status, invalid.stderr).toBe(1);
+  expect(invalid.stderr).toMatch(/invalid server name/i);
 }
 
 test(
