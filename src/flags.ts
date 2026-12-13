@@ -53,8 +53,8 @@ export const FLAGS = {
     kind: "list",
     value: "dirs",
     description:
-      "The directories that hold the cases. Repeat the flag or separate directories with commas. With more than one, each case id starts with the name of its directory and a slash, and two directories may not have the same name.",
-    default: "evals/cases in the project",
+      "Override automatic discovery. Repeat the flag or separate directories with commas. With multiple explicit directories, use distinct names. Each name prefixes its case IDs.",
+    default: "evals/ beside each SKILL.md",
   },
   "heldout-cases": {
     as: "heldoutCases",

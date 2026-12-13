@@ -6,6 +6,7 @@ import { isCaseDir } from "../discover.js";
 import type { Template } from "../init-templates.js";
 import { TEMPLATES } from "../init-templates.js";
 import type { Project } from "../project.js";
+import { initTarget } from "../skill-cases.js";
 import { withConfig } from "../project.js";
 import { UsageError, messageOf } from "../scope.js";
 import type { Options } from "../usage.js";
@@ -116,7 +117,7 @@ export function init(
   project: Project,
   args: string[],
 ): number {
-  const id = String(args[0]);
+  const requested = String(args[0]);
   const { kind } = options;
   const template =
     kind !== undefined && Object.hasOwn(TEMPLATES, kind)
@@ -127,12 +128,13 @@ export function init(
       `init needs --kind ${KINDS.join("|")}${kind === undefined ? "" : `, not ${JSON.stringify(kind)}`}`,
     );
   }
-  const problem = idProblem(id);
+  const problem = idProblem(requested);
   if (problem !== null) throw new UsageError(problem);
-  const [cases = path.join(project.root, "evals", "cases")] = withConfig(
-    project,
-    options,
-  ).cases;
+  const { cases, id } = initTarget(
+    project.root,
+    withConfig(project, options),
+    requested,
+  );
   const above = caseAbove(cases, id);
   if (above !== null) {
     throw new UsageError(

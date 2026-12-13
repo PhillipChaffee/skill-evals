@@ -365,7 +365,9 @@ export interface LoadOptions {
   onWarning?: (text: string, caseId: string) => void;
   /** Collecting mode: hears of a fault (case id or directory, message), skips that case and goes on. Absent: throws. */
   onError?: (caseId: string, message: string) => void;
-  /** Starts every id with this name and `/`; the root's basename, when more than one root is loaded. Default: none. */
+  /** A separately loaded child of the root. */
+  skip?: string | undefined;
+  /** Starts every id with the skill or directory name and `/`. Default: none. */
   prefix?: string | null | undefined;
   /** Hold out every case of the directory, as a root from `--heldout-cases` does. Default: false. */
   heldout?: boolean | undefined;
@@ -390,11 +392,7 @@ export function loadWhere(
       console.error(`skill-evals: warning: ${text}`);
     });
   const held = options.heldout === true;
-  return discover(
-    casesDir,
-    options.prefix ? [options.prefix] : [],
-    options.onError,
-  )
+  return discover(casesDir, options.prefix ? [options.prefix] : [], options)
     .filter(({ id, dir }) => keep(id, dir))
     .flatMap((found) => {
       const mode: Mode = {

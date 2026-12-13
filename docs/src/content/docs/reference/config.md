@@ -1,6 +1,6 @@
 ---
 title: Config file
-description: Every key of skill-evals.config.json, with the flag it is the default of.
+description: Keys, types, and command-line flags for skill-evals.config.json.
 editUrl: false
 ---
 
@@ -8,11 +8,20 @@ editUrl: false
 
 _This page is generated from src/project.ts, so it says what the tool does._
 
-An optional `skill-evals.config.json` in the project root sets defaults. A flag wins over the file.
+`skill-evals.config.json` sets defaults for a project. A command-line flag overrides the value in the file. This example sets three runs per case and subject.
 
-| Key                    | Type               | Default of                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+```json
+{
+  "$schema": "./node_modules/skill-evals/schema/config.schema.json",
+  "reps": 3
+}
+```
+
+## Configuration keys
+
+| Key                    | Type               | CLI flag                            | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------- | ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `cases`                | string \| string[] | `--cases <dirs>`                    | The directories that hold the cases. Repeat the flag or separate directories with commas. With more than one, each case id starts with the name of its directory and a slash, and two directories may not have the same name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `cases`                | string \| string[] | `--cases <dirs>`                    | Override automatic discovery. Repeat the flag or separate directories with commas. With multiple explicit directories, use distinct names. Each name prefixes its case IDs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `heldoutCases`         | string \| string[] | `--heldout-cases <dirs>`            | Directories whose every case is held out: its cases load only with --heldout, and the agent never sees the directory. Repeat the flag or separate directories with commas. When more than one directory is in use in all, ids are prefixed as for --cases.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `harness`              | string             | `--harness <ids\|all>`              | Comma-separated harness ids.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `reps`                 | number             | `--reps <n>`                        | Runs for each subject and case.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -50,63 +59,12 @@ An optional `skill-evals.config.json` in the project root sets defaults. A flag 
 | `instructionFile`      | string             | none                                | A file of the subject, such as `"AGENTS.md"`, that the harness reads as its instructions. It is installed with the rules, and its text counts as rule text for `context_injected`. The path must stay inside the subject and may not be a link. See [Rules, hooks and preconditions](../guides/rules-hooks-preconditions.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `blindingWords`        | string[]           | none                                | The words that hint to the agent that it is being tested, which `validate` looks for in prompts, turns, history, mock MCP servers, the variables a case sets and the names of files, and which every `run` and `score` looks for in the temp directory, the environment variable names and the workspace paths. Each is a root that matches with an optional ending, as a run of letters: `evaluat` finds evaluate, evaluation and evaluator, and `test` finds test, tests, `test_parse`, `RunTest` and `test2`, but not contest, latest or attestation. The endings are `e`, `es`, `ed`, `ing`, `er`, `ers`, `or`, `ors`, `ion`, `ions`, `ive`, `ment`, `ments`, `al`, `s`, `ation`, `ations`, `ement`, `ements`, `ison`, `isons`. The list replaces the default, so list every word you want. Each entry is lowercase letters, digits and hyphens, starting with a letter; anything else is a usage error. The default words are: `eval`, `evaluat`, `test`, `judg`, `experiment`, `rubric`, `scor`, `compar`, `benchmark`, `candidat`, `arena`. A hit in a case is a warning; a hit in the temp directory or in an environment variable name ends the command with exit 2, and the fix is to set `TMPDIR`, rename the variable or set this key. A case may silence words for itself with `x-unblinded`; a variant's replaces the case's. See [Write a case](../guides/write-a-case.md). |
 
-Every key is optional. `cases` and `heldoutCases` take one path or a list of paths, and resolve against the project root. `harness` narrows `check` too. An unknown key, a value of the wrong type, or invalid JSON is an error with exit code 2.
+By default, each skill keeps its cases in `evals/` beside `SKILL.md`. Setting `cases` replaces automatic discovery. Every key is optional. `cases` and `heldoutCases` accept one path or a list of paths relative to the project root. An unknown key, an incorrect type, or invalid JSON gives exit code 2.
 
-A file that sets every key. It shows each key's type, and is not a file to run with: `maxCost` is a usage error when a selected case has a decision check, which reports no cost, and when the judge is the API (`judgeApi`). The decision model alone is fine: it is only used when a case has a decision check.
-
-```json
-{
-  "cases": "evals/cases",
-  "heldoutCases": ["evals/heldout"],
-  "harness": "claude-code",
-  "reps": 3,
-  "jobs": 4,
-  "retries": 1,
-  "maxCost": 25,
-  "maxDuration": 90,
-  "model": "<model-id>",
-  "judgeHarness": "claude-code",
-  "judgeModel": "<model-id>",
-  "judgeApi": "anthropic",
-  "judgeUrl": "<base-url>",
-  "judgeKeyVar": "ANTHROPIC_API_KEY",
-  "judgeTimeout": 120,
-  "judgeFallbacks": true,
-  "decisionModel": "<decision-model-id>",
-  "decisionUrl": "<base-url>",
-  "decisionTimeout": 60,
-  "minScore": 0.8,
-  "minDelta": 0.05,
-  "noise": "results/noise.json",
-  "seed": 1,
-  "maxInvalid": 0.1,
-  "report": ["md", "json"],
-  "maxJudgedWeightShare": 0.5,
-  "lenient": false,
-  "isolated": false,
-  "sandbox": false,
-  "sandboxExpose": ["/opt/tools/bin"],
-  "historyMode": "preamble",
-  "keepWorkspaces": false,
-  "env": ["AWS_ENDPOINT_URL"],
-  "subjectExclude": ["evals/cases/**", "notes/**"],
-  "rules": "rules",
-  "instructionFile": "AGENTS.md",
-  "blindingWords": ["benchmark", "grader", "rubric"]
-}
-```
+A cost limit needs cost data for the whole run. `maxCost` cannot be used with decision checks, an API judge, or a harness that omits cost.
 
 ## JSON Schemas
 
-The package ships a JSON Schema for the config file and one for `case.json`, so that an editor can check a file as you type and offer its keys. They are JSON Schema 2020-12, and they are written from the same tables as this page and [Checks](checks.md), so they cannot drift from what the tool accepts. Point an editor at one with a `$schema` key, which the tool allows, and ignores, in both files and which must be a string:
+The example above uses the configuration schema from the installed package. A case in `skills/greet/evals/morning/` uses `"$schema": "../../../../node_modules/skill-evals/schema/case.schema.json"`.
 
-```json
-{
-  "$schema": "./node_modules/skill-evals/schema/config.schema.json",
-  "reps": 3
-}
-```
-
-In a `case.json`, use `schema/case.schema.json` of the same package, with a path relative to the case file, such as `../../../node_modules/skill-evals/schema/case.schema.json`. The `$id` of each schema is under `https://phillipchaffee.github.io/skill-evals/schema/`.
-
-The schemas check what one value can show. They do not check that a decision check has exactly one of `expect` and `options`, that a regular expression compiles, that a variant id is unique within its case, that a variant's `promptAppend` has a `prompt.md` with text to append to, that a case has a prompt source, that a `prompt` or `promptAppend` is more than whitespace, that `flags` is a valid set of flags, that an `options` answer has a name, or that a case directory name has no `@` or `,`, so a file can pass the schema and still fail to load. A weight of `null` passes, because the loader takes it as no weight. `skill-evals list` checks the rest.
+Both schemas describe names and types. `npx skill-evals validate` also checks relationships between fields, such as whether a prompt file exists. [Case file keys](checks.md#case-file-keys).

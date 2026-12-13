@@ -9,7 +9,7 @@ Once per command, the subject is exported to a temp directory:
 - A directory subject is copied. Links are kept as links.
 - A git-ref subject is exported with `git archive`, so `export-ignore` paths are left out. There is no worktree.
 
-The export always leaves out `.git`, `node_modules`, the cases directory when it is inside the subject, the output directory when it is inside the subject, the project's config file (`skill-evals.config.json`) when it is inside the subject, and every glob in the config key `subjectExclude`. A directory that is empty only because of what was left out is removed too, so the path of an excluded directory does not show. A directory that was empty in the source stays.
+The export always leaves out `.git`, `node_modules`, each `evals/` folder beside `SKILL.md`, any selected case directories inside the subject, the output directory when it is inside the subject, the project's config file (`skill-evals.config.json`) when it is inside the subject, and every glob in the config key `subjectExclude`. A directory that is empty only because of what was left out is removed too, so the path of an excluded directory does not show. A directory that was empty in the source stays.
 
 A link in the subject that points outside it is a load error. The check follows every link on the way, so a chain of links cannot lead out. A link with an absolute target counts as outside. A socket, a pipe or a device in the subject is a load error that names it.
 

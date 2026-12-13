@@ -50,7 +50,7 @@ Every turn may also have `checks`, except a `clear` or `resume` turn, which send
 }
 ```
 
-The repository has this case in [`examples/cases/turns`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/cases/turns). A prompt file stays inside the case's directory: a path that leaves it, a link that leads out of it, and a file in `grader/` are load errors, as for the other files of a case. The files count in the hash that tells a later run whether the agent's input changed, so changing `push.md` makes `--resume` run the case again.
+The repository has this case in [`examples/skills/demo/evals/turns`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/turns). A prompt file stays inside the case's directory: a path that leaves it, a link that leads out of it, and a file in `grader/` are load errors, as for the other files of a case. The files count in the hash that tells a later run whether the agent's input changed, so changing `push.md` makes `--resume` run the case again.
 
 A [variant](organise-a-suite.md#variants) may give its own `turns`, in place of the case's, to put the same fixture under another pressure. A variant gives exactly one of `prompt`, `promptAppend` and `turns`, and a variant of a case that has `turns` must give `turns`: a `prompt` there would drop the turns and every check of a turn, so it is a load error.
 
@@ -86,7 +86,7 @@ An `invoke` turn sends the harness's own user syntax. A skill whose frontmatter 
 { "type": "skill_not_loaded", "skill": "release-notes", "via": "skill_tool" }
 ```
 
-The repository has both in `test/target/cases/user-only-skill` and `user-only-skill-natural`.
+Keep both cases under `skills/release-notes/evals/`.
 
 ## Ask the user and reply
 
@@ -110,7 +110,7 @@ Some harnesses have a tool that asks the user a question and waits (Claude Code'
 }
 ```
 
-`examples/cases/asked_user` and `examples/cases/ended_awaiting_user` show the two checks on one prompt. No adapter declares `askUser` today. In a real run of Claude Code 2.1.335, print mode did not offer `AskUserQuestion`: the model asked its question in plain text instead, which no parser can tell from an answer. The adapter still maps the tool, and reads the stop for input from the result's `permission_denials`, for a version that offers it. Pi, OpenCode, Codex and Cursor are undecided until someone runs them; see [Verify on your machine](../agents/verify-on-your-machine.md). A harness without it makes `asked_user`, `ended_awaiting_user` and a `reply` turn not applicable.
+`examples/skills/demo/evals/asked_user` and `examples/skills/demo/evals/ended_awaiting_user` show the two checks on one prompt. No adapter declares `askUser` today. In a real run of Claude Code 2.1.335, print mode did not offer `AskUserQuestion`: the model asked its question in plain text instead, which no parser can tell from an answer. The adapter still maps the tool, and reads the stop for input from the result's `permission_denials`, for a version that offers it. Pi, OpenCode, Codex and Cursor are undecided until someone runs them; see [Verify on your machine](../agents/verify-on-your-machine.md). A harness without it makes `asked_user`, `ended_awaiting_user` and a `reply` turn not applicable.
 
 ## Start from a conversation that already happened
 
@@ -164,7 +164,7 @@ The case then asks what the history leads up to:
 }
 ```
 
-`test/target/cases/catch-up-from-history` is the whole case, and [`examples/cases/history`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/cases/history) is a small one.
+[`examples/skills/demo/evals/history`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/history) is a small one.
 
 ### How the history reaches the agent
 
@@ -204,7 +204,7 @@ The judge sees no history either. The task text it is given is the case's prompt
 ]
 ```
 
-`id` is letters, digits, `.`, `_` and `-`, and may not start with `.` (an adapter may use it as a file name). `startedAt` is a date, `cwd` is optional and relative: a path below the run's workspace, resolved against its real path (the default is the workspace itself); an absolute path, or one that leaves the workspace, is a load error, because the path is written into a file that the agent can read, and `messages` is a history. A case with `sessions/` needs `sessionStore`, so it is not applicable on a harness that declares none. The files are written after the setup steps and the login files and before the harness starts, and they are in the home as the harness's prompt finds it: a check on the home does not report them as the agent's changes, and `--keep-workspaces` archives them with the rest of the home (the login files are still left out). [`examples/cases/sessions`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/cases/sessions) shows one.
+`id` is letters, digits, `.`, `_` and `-`, and may not start with `.` (an adapter may use it as a file name). `startedAt` is a date, `cwd` is optional and relative: a path below the run's workspace, resolved against its real path (the default is the workspace itself); an absolute path, or one that leaves the workspace, is a load error, because the path is written into a file that the agent can read, and `messages` is a history. A case with `sessions/` needs `sessionStore`, so it is not applicable on a harness that declares none. The files are written after the setup steps and the login files and before the harness starts, and they are in the home as the harness's prompt finds it: a check on the home does not report them as the agent's changes, and `--keep-workspaces` archives them with the rest of the home (the login files are still left out). [`examples/skills/demo/evals/sessions`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/sessions) shows one.
 
 ## Lifecycle events
 

@@ -29,7 +29,7 @@ A `judge` check asks a model how well the work meets the `rubric`, which is plai
 - `votes` is an odd number, 1 by default. Each vote is its own judge call (a harness session, or one API request), so three votes cost three judge calls; under `--isolated` each keeps the isolation a judge session has. Binary takes the majority, and `0-1` takes the median. `results.json` gives the check a `ballots` list of every vote's `score` and `reason`, beside the `votes` count you set; it has no `ballots` when `votes` is 1.
 - A vote with no usable answer after its two attempts is recorded with its reason and a null score, and is left out of the majority or the median. With an even number of usable binary votes a tie scores 0, and the reason says so. The check has no score, and the run is invalid, only when no vote gave a usable answer.
 
-A full example, with a deterministic check beside it, is `examples/cases/judge-transcript`.
+A full example, with a deterministic check beside it, is `examples/skills/demo/evals/judge-transcript`.
 
 ## Judging over an API
 

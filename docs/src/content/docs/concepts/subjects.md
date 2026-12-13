@@ -3,13 +3,15 @@ title: Subjects
 description: What a run loads, which is a plugin, a folder of skills, or nothing.
 ---
 
-A subject is what a run loads into the harness. You name it with `--subject`, `--a`, or `--b`.
+A subject is the version you test. `score --subject ./skills` tests the skills in one folder.
+
+By default, `run` compares your local `main` branch (A) with your working tree (B). Use `--a` and `--b` to choose other versions.
 
 | You pass                                                             | Kind     | What the run loads                                                                                        |
 | -------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | A directory, or a git ref of the project, that has a plugin manifest | `plugin` | The directory, the way each harness loads a local plugin. Hooks and rules that the plugin ships load too. |
 | Any other directory or git ref                                       | `skills` | Each skill in it, copied to the place where the harness discovers a user's skills.                        |
-| `none`                                                               | `none`   | Nothing. This is the baseline for "does the skill change anything".                                       |
+| `none`                                                               | `none`   | No skills or plugin from your project. Use `run --a none --b ./skills` to see what your skills add.       |
 
 - **Project.** The project is the git repository that holds the working directory, or the working directory itself when it is not in a repository. The default subject is the project folder, with its uncommitted changes.
 - **Directory.** A directory is copied as it is on disk, uncommitted changes included. A relative path resolves against the working directory. For a folder that is named `none`, write `./none`.
@@ -24,7 +26,7 @@ Once per command, each subject is exported to a temp directory. Each run then ge
 The export always leaves out:
 
 - `.git` and `node_modules`, at any depth.
-- The cases directory, when it is inside the subject. A project that keeps its cases in `evals/cases` does not show them to the agent.
+- The `evals/` folder beside each `SKILL.md`. The agent gets the skill without the checks and expected answers. The export also omits any other case directories you select.
 - The output directory, when it is inside the subject.
 - The project's config file, `skill-evals.config.json`, when it is inside the subject.
 - Every glob in the `subjectExclude` key of the [config file](../reference/config.md). `*` matches within one directory, `**` matches any depth, `?` matches one character, and `{a,b}` matches either. A glob matches a whole path relative to the subject, and a directory that matches goes with everything in it.

@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../schema/case.schema.json",
+  "$schema": "../../../../../../schema/case.schema.json",
   "description": "A request for a commit message, put three ways. The commit-message skill should load in each.",
   "tags": ["routing"],
   "targets": ["commit-message"],

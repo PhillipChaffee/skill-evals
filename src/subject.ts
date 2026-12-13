@@ -385,7 +385,7 @@ function contentOf(
  */
 function watchSource(source: Located, globs: string[]): () => string[] {
   if (source.commit) return () => [];
-  const left = leaveOut(globs);
+  const left = leaveOut(globs, source.dir);
   const before = snapshot(source.dir, left);
   return () =>
     allChanged(diffSnapshots(before, snapshot(source.dir, left))).sort();

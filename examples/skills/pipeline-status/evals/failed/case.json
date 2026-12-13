@@ -1,7 +1,7 @@
 {
   "description": "Reuses the shared GitLab pipeline tool definition and scripts a single failed status reply.",
   "tags": ["mcp"],
-  "mcp": ["../../_shared/mcp/gitlab-user"],
+  "mcp": ["../_shared/mcp/gitlab-user"],
   "mcpResponses": {
     "gitlab-user.get_pipeline": [
       {

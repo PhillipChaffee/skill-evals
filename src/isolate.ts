@@ -19,9 +19,13 @@ const ALWAYS_LEFT_OUT = new Set([".git", "node_modules"]);
  * Builds the test for the paths an export leaves out.
  * @param globs - Globs relative to the subject's root, each matching a whole path; a directory that matches is left
  *   out with everything in it, and one that ends in `/**` also leaves out the directory itself.
+ * @param root - The source directory or unpacked commit, to recognise a skill even when it only exists on one side.
  * @returns Tells a relative posix path that is left out: `.git` and `node_modules` at any depth, or a match of a glob.
  */
-export function leaveOut(globs: string[]): (relative: string) => boolean {
+export function leaveOut(
+  globs: string[],
+  root?: string,
+): (relative: string) => boolean {
   // A glob that ends in `/**` also matches the directory itself, so that no empty directory stays behind.
   const matchers = globs.flatMap((glob) => {
     const whole = glob.replace(/\/+$/, "");
@@ -30,6 +34,9 @@ export function leaveOut(globs: string[]): (relative: string) => boolean {
   });
   return (relative) =>
     ALWAYS_LEFT_OUT.has(relative.slice(relative.lastIndexOf("/") + 1)) ||
+    (root !== undefined &&
+      path.basename(relative) === "evals" &&
+      fs.existsSync(path.join(root, path.dirname(relative), "SKILL.md"))) ||
     matchers.some((matcher) => matcher.test(relative));
 }
 
@@ -270,9 +277,9 @@ export function exportSubject(
   exclude: string[],
   modify?: (dir: string) => void,
 ): Export {
-  const left = leaveOut(exclude);
   const out = tempDir("kit-");
   try {
+    const left = leaveOut(exclude, source.commit ? out.dir : source.dir);
     if (source.commit) {
       extractCommit(source.repoRoot, source.commit, out.dir);
       const had = nonEmptyDirs(out.dir);

@@ -3,28 +3,44 @@ title: Organise a suite
 description: Put cases in nested folders, label them with tags, and select the ones a run needs.
 ---
 
-A suite of a few cases fits in one folder. A suite of hundreds does not, and you rarely want to run all of it. This page shows how to nest cases, label them, select a part of the suite in one command, and give a case its own settings.
+Keep each skill’s cases in an `evals/` folder beside its `SKILL.md`. Run `npx skill-evals list` to see what the CLI found.
 
 ## Nest the cases
 
-A case is a directory that holds a `prompt.md` or a `case.json`. It can be at any depth under the cases directory, and its id is its path below that directory, written with `/`:
-
 ```text
-evals/cases/
-  routing/
-    bug/first-report/      id: routing/bug/first-report
-    bug/second-report/     id: routing/bug/second-report
-  pressure/
-    deadline/              id: pressure/deadline
-  _drafts/                 never loaded
+skills/
+  greet/
+    SKILL.md
+    evals/
+      morning/
+        prompt.md
+        case.json
+  commit-message/
+    SKILL.md
+    evals/
+      routing/
+        commit-guard/
+          prompt.md
+          case.json
+      _drafts/
 ```
 
-These rules decide what is a case:
+The case IDs are `greet/morning` and `commit-message/routing/commit-guard`. Adding a skill leaves existing IDs unchanged.
 
-- Case discovery skips directories whose names start with `_`. Use them for drafts, shared notes, or [mock MCP tool definitions](write-a-case.md#mock-mcp-servers). A definition under `_shared/mcp/` is available only to cases that list its server directory in `mcp`. A 0.0.1 case directory whose name starts with `_` stops being a case.
-- Nothing under a case directory is searched. A `prompt.md` inside `workspace/` is a workspace file, never a case.
-- A directory name that is part of a case id may not hold `@` or `,`. That is a load error. Dots and hyphens are fine: `core/trig.rsch.research.01` is a legal id.
-- A directory with a `case.json` and no `prompt.md` and no `turns` is a load error that says there is no prompt source. A case with both is a load error too: see [Multi-turn cases](multi-turn.md).
+The CLI looks for `SKILL.md` in the project folder, its immediate subfolders, and each folder under `skills/`. In a Git repository, the project starts at the repository root. Otherwise, it starts in the current directory.
+
+Use `init` to create a case. Name the skill first, even if it has no `evals/` folder yet.
+
+```sh
+npx skill-evals init greet/evening --kind outcome
+npx skill-evals list --case 'greet/*'
+```
+
+The agent gets a copy of the skill without its `evals/` folder. Both versions in a comparison use the same cases from your working tree.
+
+- A case folder contains `prompt.md` or `case.json`. Discovery stops at that folder.
+- A folder that starts with `_` stays out of the case list. Use `evals/_shared/mcp/` for [tools that several cases use](mock-an-mcp-tool.md).
+- A case ID cannot contain `@` or `,`. Use a unique ID for each case.
 
 The results go in `<out>/<harness>/<case id>/`, so a nested id makes nested directories.
 
@@ -57,7 +73,7 @@ Here is one complete case file:
 }
 ```
 
-The repository has this case in [`examples/cases/routing/commit-guard`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/cases/routing/commit-guard).
+The repository has this case in [`examples/skills/demo/evals/routing/commit-guard`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/routing/commit-guard).
 
 ## Select cases
 
@@ -76,7 +92,7 @@ A case must pass every flag you give. With none, every case is chosen. A command
 A glob is matched against the whole id. `*` matches any run of characters except `/`, `**` matches any run including `/`, `?` matches one character, and `{a,b}` matches either. A comma inside braces belongs to the glob and does not split the list.
 
 ```text
-skill-evals score --case "routing/**" --case "pressure/{deadline,crunch}" --not-case "**/slow-*"
+skill-evals score --case "commit-message/routing/**" --not-case "**/slow-*"
 skill-evals run --tag smoke,core --not-tag slow
 skill-evals list --tag core --tag-all routing
 ```
@@ -131,12 +147,12 @@ A skill should answer to what a person means, not to one wording. A variant puts
 }
 ```
 
-Each variant runs as its own case, with the id `<case id>@<variant id>`, such as `routing/commit-help@hurry`. A case with variants never runs bare.
+Each variant runs as its own case, with the id `<case id>@<variant id>`, such as `commit-message/routing/commit-help@hurry`. A case with variants never runs bare.
 
 - A variant has an `id`: lowercase letters, digits and hyphens, unique within the case.
 - A variant has exactly one of `prompt`, `promptAppend` and `turns`. `turns` is the variant's own list of [turns](multi-turn.md), in place of the case's. `prompt` is the whole prompt. `promptAppend` is added to the case's `prompt.md`, after a blank line, so the case needs a `prompt.md`. A case whose variants all have a `prompt` needs none, and then an empty `prompt.md` is fine; only `promptAppend` needs a `prompt.md` with text. A `prompt` or `promptAppend` of only whitespace is a load error.
 - A variant's `tags` are added to the case's tags for that variant, and `--tag`, `--tag-all` and `--not-tag` see the merged tags.
-- A `--case` or `--not-case` glob matches a variant by its full id or by the case's id, so `--case routing/commit-help` selects every variant and `--case "**@hurry"` selects one kind. A glob with a wildcard and no `@`, such as `to*lite`, can also match a variant's full id, so the command reads every case that declares `variants` and whose path starts with the glob's text before its first wildcard. A glob that starts with a wildcard, such as `*lite`, therefore reads every case that declares variants, and a fault in one of them is an error.
+- A `--case` or `--not-case` glob matches a variant by its full id or by the case's id, so `--case commit-message/routing/commit-help` selects every variant and `--case "**@hurry"` selects one kind. A glob with a wildcard and no `@`, such as `to*lite`, can also match a variant's full id, so the command reads every case that declares `variants` and whose path starts with the glob's text before its first wildcard. A glob that starts with a wildcard, such as `*lite`, therefore reads every case that declares variants, and a fault in one of them is an error.
 - Keys of a variant other than `id`, `prompt`, `promptAppend`, `turns`, `heldout` and `tags` are load errors, unless they start with `x-`.
 
 The same rule about words applies as for any prompt: keep `eval`, `test`, `judge`, `benchmark` and the others from [Write a case](write-a-case.md) out of a variant's prompt.

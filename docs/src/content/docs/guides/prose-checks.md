@@ -12,12 +12,15 @@ The script is `examples/graders/text-metrics.mjs` in this package. It uses only 
 Copy the script into the case's `grader/` folder, which the agent never sees, and put the phrases you ban in a file beside it. Ask the agent to write the text to a file, because a `command` check reads files.
 
 ```text
-evals/cases/release-notes/
-  prompt.md
-  case.json
-  grader/
-    text-metrics.mjs
-    banned.txt
+skills/release-notes/
+  SKILL.md
+  evals/
+    concise/
+      prompt.md
+      case.json
+      grader/
+        text-metrics.mjs
+        banned.txt
 ```
 
 `prompt.md` asks for the notes in `notes.md`. `case.json` is:
@@ -35,7 +38,7 @@ evals/cases/release-notes/
 }
 ```
 
-The command check scores 1 when the script exits 0. When it exits 1, the check scores 0, and the violations, one on each line, are the `command.stdout` of the check in `results.json`. [Commands after the run](write-a-case.md#commands-after-the-run) says what else a `command` check does.
+The command check scores 1 when the script exits 0. When it exits 1, the check scores 0, and the violations, one on each line, are the `command.stdout` of the check in `results.json`. [Commands after the run](../reference/case-files.md#commands-after-the-run) says what else a `command` check does.
 
 ## What it checks
 

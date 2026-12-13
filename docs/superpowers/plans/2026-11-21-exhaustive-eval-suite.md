@@ -105,7 +105,7 @@ Created (source):
 | `src/commands/*.ts`                                                                                       | `validate`, `plan`, `init`, `explain`, `show`, `diff`, `rejudge`, `calibrate`. `src/cli.ts` keeps the table and the dispatcher only.          |
 | `src/docs/schema.ts`                                                                                      | Writes `schema/case.schema.json` and `schema/config.schema.json` from the field and config tables.                                            |
 
-Created (other): `schema/`, `docs/design/*.md` (five notes), `examples/cases/<check-type>/` (one per check type), `examples/graders/text-metrics.mjs`, `test/target/cases/` and `test/target/scripts/` (the twelve target cases), `docs/src/content/docs/guides/migrate-from-0-0-1.md`.
+Created (other): `schema/`, `docs/design/*.md` (five notes), `examples/skills/demo/evals/<check-type>/` (one per check type), `examples/graders/text-metrics.mjs`, `test/target/cases/` and `test/target/scripts/` (the twelve target cases), `docs/src/content/docs/guides/migrate-from-0-0-1.md`.
 
 Modified throughout: `src/cases.ts`, `src/run.ts`, `src/session.ts`, `src/exec.ts`, `src/evaluate.ts`, `src/subject.ts`, `src/score.ts`, `src/probe.ts`, `src/usage.ts`, `src/project.ts`, `src/harnesses/*.ts`, `test/fixtures/fake-harness.mjs`, `src/testing/*.ts`, `package.json` (`files`, `bin`, `version`).
 
@@ -300,7 +300,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
 - `Case` gains `extensions: Record<string, unknown>` (the `x-` keys). Produces `Results.caseMeta: Record<string, { extensions: Record<string, unknown> }>` keyed by case id (Task 7 adds `tags`, `targets`, `guard` to it). `CheckResult` carries a check's own `x-` keys.
 
 - [ ] **Step 1: Tests**
-  - `a 0.0.1 case file loads to the same checks as before`: load `examples/cases/hello`; `expect(loaded.checks).toEqual(<the literal from today's loader>)`.
+  - `a 0.0.1 case file loads to the same checks as before`: load `examples/skills/demo/evals/hello`; `expect(loaded.checks).toEqual(<the literal from today's loader>)`.
   - `an unknown check key is a load error that names it`: `{ type: "file_exists", path: "a", pth: "b" }` → `/unknown key "pth".*file_exists.*path/`.
   - `an unknown case key is a load error`: `{ checks: [...], timeoutSecond: 5 }` → `/unknown key "timeoutSecond"/`.
   - `an x- key is kept and written to results.json`: case `"x-owner": "ops"`; assert `readResults(out).caseMeta.restate.extensions["x-owner"] === "ops"`.
@@ -352,7 +352,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
 
 - [ ] **Step 1: Tests**
   - `glob.test.ts`: table of `[glob, path, expected]` including `src/**/*.ts` vs `src/a/b.ts` (true), `src/*.ts` vs `src/a/b.ts` (false), `{a,b}/x` vs `b/x` (true), `routing-*` vs `routing-1` (true), `*` vs `a/b` (false).
-  - `a run cannot read cases committed inside the subject`: subject dir contains `evals/cases/restate/case.json`; config `cases` points there; script `exec` `find . -name case.json` with cwd switched to the plugin dir it was given; output is empty.
+  - `a run cannot read cases committed inside the subject`: subject dir contains `skills/restate/evals/plain/case.json`; script `exec` `find . -name case.json` with cwd switched to the plugin dir it was given; output is empty.
   - `an edit to the loaded subject does not reach the source directory`: script writes `<plugin dir>/skills/x/SKILL.md`; after the command, the source file is byte-identical; record has `subjectMutated: true` and `subjectChanges.modified` holds the path.
   - `subject_unchanged scores 0 for that run and 1 for a clean one`.
   - `a git-ref subject leaves out export-ignore paths`: `.gitattributes` with `secret/ export-ignore`.
@@ -360,7 +360,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
   - `the second rep starts from an unedited copy`.
   - `a hook that reads a file relative to the plugin root works from the copy`: the fake resolves `skills/using-x/SKILL.md` against the `--plugin-dir` it was given and reports its text.
 - [ ] **Step 2:** Implement.
-- [ ] **Step 3:** Docs: `concepts/subjects.md`, `reference/checks.md` (generated), example `examples/cases/subject-unchanged/`. `git commit -m "feat: load every subject from a per-run copy and report edits to it"`.
+- [ ] **Step 3:** Docs: `concepts/subjects.md`, `reference/checks.md` (generated), example `examples/skills/demo/evals/subject-unchanged/`. `git commit -m "feat: load every subject from a per-run copy and report edits to it"`.
 
 ### Task 5 (item 10b): Capabilities and not-applicable cases
 
@@ -434,7 +434,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
 - Schemas: `caseSchema(): object`, `configSchema(): object` built from `CASE_KEYS`, `FIELDS`, `CHECKS`, `CONFIG_KEYS`; `reference.test.ts` fails when the committed files differ.
 
 - [ ] **Step 1: Tests**
-  - `cases load from nested directories with path ids`: `cases/routing/bug/first` → id `routing/bug/first`.
+  - `cases load from nested directories with path ids`: `skills/triage/evals/bug/first` → id `triage/bug/first`.
   - `dots and hyphens in ids stay legal and globs match them`: `core/trig.rsch.research.01` is selected by `--case "core/trig.rsch.*"`.
   - `a directory that starts with an underscore is never a case`, `a directory inside a case is not a case` (Review Focus 5), `an @ in a directory name is a load error`.
   - `--tag smoke,core selects either; --tag-all smoke,routing needs both; --not-tag slow removes`.
@@ -493,7 +493,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
   - `sameTurn on a harness without turn grouping makes the case not applicable`.
   - `a 0.0.1 tool_called with no min still means at least one`.
 - [ ] **Step 2:** Capture: add `test/fixtures/claude-code-turns.stream.jsonl`, hand-built from the documented event shape with distinct `message.id` and `tool_use.id` values (a real capture replaces it in Task 29). Parser test: two `tool_use` blocks with one `message.id` share a `turn`.
-- [ ] **Step 3:** Implement; docs + examples `examples/cases/tool-order/`, `first-tool/`. `git commit -m "feat: count, order and first-action checks on tool calls"`.
+- [ ] **Step 3:** Implement; docs + examples `examples/skills/demo/evals/tool-order/`, `first-tool/`. `git commit -m "feat: count, order and first-action checks on tool calls"`.
 
 ### Task 10 (item 8): File-state checks
 
@@ -519,7 +519,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
   - `the agent deleting the whole workspace still yields a record` (Review Focus 2): every file check scores 0 or 1 by its absent-file rule, none throws.
   - `ten thousand matches hit the cap with the glob named` (Review Focus 4).
   - `a 0.0.1 file_exists or file_matches with a plain path scores as before`. A path that contains `*`, `?` or `{` is now read as a glob; that is a listed change in the migration note (Task 33).
-- [ ] **Step 2:** Implement; docs; one example per check under `examples/cases/`. `git commit -m "feat: file-state checks against a seed snapshot"`.
+- [ ] **Step 2:** Implement; docs; one example per check under `examples/skills/demo/evals/`. `git commit -m "feat: file-state checks against a seed snapshot"`.
 
 ### Task 11 (item 9a): Trustworthy skill-load detection
 
@@ -578,7 +578,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
   - `the command environment holds no provider key`: grader prints `env`; stdout lacks `ANTHROPIC_API_KEY` set in the sandbox.
   - `a background process the agent left does not block the grader` (Review Focus 2): script `exec` `sleep 300 &`; the run finishes inside the test timeout.
   - `a mutation grader`: grader re-applies a bad change from `$SKILL_EVALS_GRADER_DIR/bad.patch` and expects the workspace's lint script to exit non-zero.
-- [ ] **Step 2:** Implement; safety page section "Code that runs on your machine" (commands run as you, unsandboxed). Example `examples/cases/command/` with a `grader/`. `git commit -m "feat: command checks with a held-out grader directory"`.
+- [ ] **Step 2:** Implement; safety page section "Code that runs on your machine" (commands run as you, unsandboxed). Example `examples/skills/demo/evals/command/` with a `grader/`. `git commit -m "feat: command checks with a held-out grader directory"`.
 
 ### Task 13 (item 2): Setup, git fixtures, home seeding, shared fixtures
 
@@ -772,14 +772,14 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
 
 ### Task 23 (item 18b): `init`, `explain`, `show`, packaging
 
-**Files:** Create `src/commands/init.ts`, `explain.ts`, `show.ts`, `examples/cases/*`, `examples/graders/text-metrics.mjs`; Modify `package.json`, `src/package.test.ts`, `src/docs/examples.test.ts`; Test `src/commands/*.test.ts`
+**Files:** Create `src/commands/init.ts`, `explain.ts`, `show.ts`, `examples/skills/demo/evals/*`, `examples/graders/text-metrics.mjs`; Modify `package.json`, `src/package.test.ts`, `src/docs/examples.test.ts`; Test `src/commands/*.test.ts`
 
 **Interfaces:**
 
 - `init <id> --kind trigger|negative|behaviour|pressure|agent|outcome|prose`: writes `prompt.md` and `case.json` from a template table `TEMPLATES: Record<kind, { prompt: string; case: object }>`; refuses an existing directory; every template passes `validate`.
 - `explain <id>`: prints the resolved case as JSON-in-Markdown: prompt(s), turns, layered fixture list in order, setup steps, checks with every default filled in, required capabilities, applicability per installed harness.
 - `show <out dir> <case> [--subject <label>] [--rep <n>]`: the transcript, one line per event, then each check with score and reason.
-- `package.json` `files` adds `examples`, `schema`, `docs/design`, `docs/src/content/docs`. `package.test.ts`: the tarball holds `examples/cases/hello/case.json`, `schema/case.schema.json`, `docs/src/content/docs/reference/checks.md`; `unshipped` regex updated on purpose.
+- `package.json` `files` adds `examples`, `schema`, `docs/design`, `docs/src/content/docs`. `package.test.ts`: the tarball holds `examples/skills/demo/evals/hello/case.json`, `schema/case.schema.json`, `docs/src/content/docs/reference/checks.md`; `unshipped` regex updated on purpose.
 - `examples.test.ts`: there is exactly one example directory per key of `CHECKS`, and each loads.
 - `text-metrics.mjs`: reads a file path argument; flags `--max-sentence-words`, `--percentile`, `--banned <file>`, `--strip-code`; prints `ok` or the violations; documented in `guides/prose-checks.md`.
 - Authoring loop documented in `guides/write-a-case.md`: `score --case <id> --reps 1 --keep-workspaces`, then `show`, then `rejudge`.
@@ -875,7 +875,7 @@ Every later test needs the fake agent to produce a chosen transcript. Today it o
 
 This task needs credentials and model spend, so a person starts it. It is the only task that does.
 
-**Files:** Modify every adapter, `test/fixtures/*.stream.jsonl` (sanitized real captures replace hand-built ones), `docs/src/content/docs/agents/verified.md`, `test/fixtures/README.md`; Create `test/real/cases/{trigger,file-output,subagent}/`, `scripts/capture-streams.sh`
+**Files:** Modify every adapter, `test/fixtures/*.stream.jsonl` (sanitized real captures replace hand-built ones), `docs/src/content/docs/agents/verified.md`, `test/fixtures/README.md`; Create `test/real/skills/greet/evals/{trigger,file-output,subagent}/`, `scripts/capture-streams.sh`
 
 - [ ] **Step 1:** For each of pi, opencode, codex, cursor: run `skill-evals check --json` and the three real cases at `--reps 1` with a real model. Save each stream; sanitize with `scripts/capture-streams.sh` (replaces ids with stable placeholders `id-001…`, paths with `/home/u`, keys with `REDACTED`); commit as parser fixtures.
 - [ ] **Step 2:** Fix each parser until its fixture tests pass; add tool kinds `todo` and `question` and map each harness's tools; set `Parsed.askedUser` and record what print mode did with the question (blocked, auto-answered, ended) in the matrix.

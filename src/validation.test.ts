@@ -167,7 +167,10 @@ test("with no harness installed, score names the ones it looked for", async () =
   );
 });
 
-const EXAMPLES = path.resolve(import.meta.dirname, "../examples/cases");
+const EXAMPLES = path.resolve(
+  import.meta.dirname,
+  "../examples/skills/demo/evals",
+);
 
 test("a 0.0.1 case file loads to the same checks as before", () => {
   const [loaded] = loadCases(EXAMPLES, "hello");
