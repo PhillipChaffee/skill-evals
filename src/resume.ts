@@ -47,6 +47,6 @@ export function warnUnselected(
   const [first] = missing;
   if (first === undefined) return;
   console.error(
-    `skill-evals: warning: ${String(missing.length)} recorded runs name cases not selected, such as ${first.caseId}; ids gain a root prefix when there is more than one cases directory`,
+    `skill-evals: warning: ${String(missing.length)} recorded runs name cases not selected, such as ${first.caseId}; check the case ids with list`,
   );
 }

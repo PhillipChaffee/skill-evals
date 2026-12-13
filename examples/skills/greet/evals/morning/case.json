@@ -1,0 +1,8 @@
+{
+  "checks": [
+    {
+      "type": "output_matches",
+      "pattern": "^Good morning, and welcome to the day[.]$"
+    }
+  ]
+}

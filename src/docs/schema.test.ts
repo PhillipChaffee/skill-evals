@@ -13,7 +13,7 @@ import { validate } from "../testing/schema-validator.js";
 const root = path.resolve(import.meta.dirname, "../..");
 const USAGE_ERROR = 2;
 const NOT_STRING = '"$schema" must be a string';
-const CASES_DIR = "evals/cases/a";
+const CASES_DIR = "skills/greet/evals/a";
 const CONFIG = "skill-evals.config.json";
 const caseDoc = caseSchema();
 const check = { type: "output_contains", text: "x" };
@@ -22,7 +22,7 @@ const problems = (value: unknown): string[] =>
 
 test("every example case and every compat case validates against case.schema.json", () => {
   const files = [
-    "examples/cases",
+    "examples/skills",
     "test/compat/cases",
     "test/target/cases",
   ].flatMap((dir) =>
@@ -121,13 +121,13 @@ test("$schema is allowed in a case file and the config file, as a string only", 
   box.write(CONFIG, {
     $schema: "./node_modules/skill-evals/schema/config.schema.json",
   });
+  box.write("skills/greet/SKILL.md", "Say hello.");
   box.write(`${CASES_DIR}/prompt.md`, "go\n");
   box.write(`${CASES_DIR}/case.json`, {
-    $schema: "../../../schema/case.schema.json",
+    $schema: "../../../../schema/case.schema.json",
     checks: [check],
   });
-  const ok = await box.cli(["list"]);
-  expect(ok.status, ok.stderr).toBe(0);
+  expect((await box.cli(["list"])).status).toBe(0);
   box.write(CONFIG, { $schema: 1 });
   expect((await box.cli(["list"])).status).toBe(USAGE_ERROR);
   box.write(CONFIG, {});

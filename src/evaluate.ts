@@ -45,7 +45,7 @@ export interface EvaluateOptions extends SelectionOptions {
   barSubject?: string | undefined;
   /** Comma-separated harness ids, or "all". Default: the first installed harness. */
   harness?: string | undefined;
-  /** The directories that hold the cases, one path or a list. With more than one, ids start with the directory's name. Default: `evals/cases` in the project. */
+  /** Override automatic discovery with one directory or a list. By default, `skills/greet/evals/morning/` has the ID `greet/morning`. */
   cases?: string | string[] | undefined;
   /** Directories whose every case is held out: they load only with `heldout`. */
   heldoutCases?: string | string[] | undefined;
@@ -234,14 +234,15 @@ export interface Results {
   records: RunRecord[];
 }
 
-/** What `evaluate` returns. The evaluation succeeded when `exit` is 0, that is when `belowBar`, `sourceChanged` and `invalid` (within `maxInvalid`) are clear, every case has a valid run, and `partial` is null: a command that stopped early (`partial` set, `notRun` listing what did not run) scored only the runs that finished. */
+/** The result of `evaluate`. A partial evaluation scores only the runs that finished. */
 export interface Evaluation extends Results {
-  /** The exit code the command line gives: 0, 1, 3 or 4. A failure rejects, and a signal ends the process, so 5 and 130 are never returned. `summary.json` holds the same number. */
+  /** The exit code in `summary.json`. Zero means success. Other possible values are 1, 3, and 4. A failure rejects the promise. */
   exit: ExitCode;
-  /** Every loaded case, applicable or not. */
+  /** Every case the tool loaded, including cases the harness could not run. */
   cases: Case[];
-  /** For each harness id, the cases it ran, with the checks that it dropped left out. */
+  /** The cases and checks each harness ran, by harness ID. */
   applied: Record<string, Case[]>;
+  /** The directory that contains `results.json` and `summary.json`. */
   outDir: string;
 }
 

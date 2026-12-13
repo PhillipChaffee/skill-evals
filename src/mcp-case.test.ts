@@ -119,7 +119,7 @@ test("the selected contracts and reply order affect both hashes, but only the ca
 
 test("the shipped MCP case does not reuse the hashes of its first-match version", () => {
   const [one] = loadCases(
-    path.resolve(import.meta.dirname, "../examples/cases"),
+    path.resolve(import.meta.dirname, "../examples/skills/demo/evals"),
     "mcp-mocks",
   );
   if (!one) throw new Error("could not load the MCP example");

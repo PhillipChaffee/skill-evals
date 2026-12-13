@@ -6,6 +6,8 @@ import { requireEnvNames } from "./env.js";
 import { reportFormats } from "./report/formats.js";
 import { globToRegExp } from "./glob.js";
 import { SCHEMA_KEY, checkSchemaKey } from "./schema-key.js";
+import type { CaseLocations } from "./skill-cases.js";
+import { discoverCases } from "./skill-cases.js";
 import { listOf } from "./case-roots.js";
 import { UsageError, messageOf } from "./scope.js";
 
@@ -94,7 +96,7 @@ export const CONFIG_KEYS: Record<
 
 /** The project's optional config file. */
 export interface Config {
-  /** The directories that hold the cases, one path or a list. Default: `evals/cases`. */
+  /** The directories that hold the cases, one path or a list. By default, each skill supplies its own `evals/` directory. */
   cases?: string | string[];
   /** The directories whose every case is held out, one path or a list. */
   heldoutCases?: string | string[];
@@ -330,8 +332,8 @@ export function withConfig<Options extends object>(
     noise?: string | undefined;
   },
 ): Omit<Config, "cases" | "heldoutCases"> &
-  Omit<Options, "cases" | "heldoutCases"> & {
-    cases: string[];
+  Omit<Options, "cases" | "heldoutCases"> &
+  CaseLocations & {
     heldoutCases: string[];
   } {
   const set = Object.fromEntries(
@@ -343,12 +345,11 @@ export function withConfig<Options extends object>(
   return {
     ...config,
     ...set,
-    cases:
-      set.cases === undefined
-        ? config.cases === undefined
-          ? [path.join(project.root, "evals", "cases")]
-          : listOf(config.cases)
-        : absolute(set.cases, project.cwd),
+    ...(set.cases !== undefined
+      ? { cases: absolute(set.cases, project.cwd) }
+      : config.cases !== undefined
+        ? { cases: listOf(config.cases) }
+        : discoverCases(project.root)),
     heldoutCases:
       set.heldoutCases === undefined
         ? listOf(config.heldoutCases)

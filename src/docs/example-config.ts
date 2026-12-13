@@ -6,8 +6,8 @@ export const EXAMPLE_CONFIG: Record<
   string,
   string | number | boolean | string[]
 > = {
-  cases: "evals/cases",
-  heldoutCases: ["evals/heldout"],
+  cases: "skills/greet/evals",
+  heldoutCases: ["skills/greet/heldout"],
   harness: CLAUDE_CODE,
   reps: 3,
   jobs: 4,
@@ -39,7 +39,7 @@ export const EXAMPLE_CONFIG: Record<
   historyMode: "preamble",
   keepWorkspaces: false,
   env: ["AWS_ENDPOINT_URL"],
-  subjectExclude: ["evals/cases/**", "notes/**"],
+  subjectExclude: ["notes/**"],
   rules: "rules",
   instructionFile: "AGENTS.md",
   blindingWords: ["benchmark", "grader", "rubric"],

@@ -180,7 +180,10 @@ test("the adapters declare what their parsers and fixtures show today", () => {
 });
 
 test("the documented example case needs git, and skips its subagent check where subagents are not seen", () => {
-  const examples = path.resolve(import.meta.dirname, "../examples/cases");
+  const examples = path.resolve(
+    import.meta.dirname,
+    "../examples/skills/demo/evals",
+  );
   const [loaded] = loadCases(examples, "requires");
   const host = hostCapabilities(loaded ? [loaded] : []);
   expect(host.has("bin:git")).toBe(true);

@@ -6,7 +6,7 @@ import { HARNESSES, findBin } from "../harnesses/index.js";
 import type { Project } from "../project.js";
 import { withConfig } from "../project.js";
 import { renderCoverage } from "../report/markdown.js";
-import { coverageOf, loadSelection, selectionOf } from "../select.js";
+import { NO_CASES, coverageOf, loadSelection, selectionOf } from "../select.js";
 import type { Options } from "../usage.js";
 import { promptLines } from "./prompts.js";
 
@@ -58,8 +58,9 @@ export function list(given: Options, project: Project): number {
       ),
       `Default harness: ${first ? first.harness.id : "none installed"}`,
       "",
-      `Cases in ${dirsOf(roots).join(", ")}:`,
-      ...cases,
+      ...(roots.length
+        ? [`Cases in ${dirsOf(roots).join(", ")}:`, ...cases]
+        : [NO_CASES]),
     ].join("\n"),
   );
   return 0;

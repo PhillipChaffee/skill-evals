@@ -16,7 +16,7 @@ import { EXIT } from "../exit-codes.js";
 import { installedOf } from "../harnesses/index.js";
 import type { Project } from "../project.js";
 import type { CaseRoot } from "../case-roots.js";
-import { dirsOf, prefixOf, rootsOf } from "../case-roots.js";
+import { dirsOf, prefixOf, repeatedIds, rootsOf } from "../case-roots.js";
 import { withConfig } from "../project.js";
 import { UsageError } from "../scope.js";
 import type { Options } from "../usage.js";
@@ -26,7 +26,7 @@ const JSON_INDENT = 2;
 
 /**
  * Finds the cases that an id names: the case itself, or one variant of it.
- * @param roots - The cases directories; with more than one, an id starts with its directory's name.
+ * @param roots - The directories to search and their case ID prefixes.
  * @param id - A case id, or `<case id>@<variant id>`.
  * @param lenient - Whether a key that a case file does not take is dropped instead of an error.
  * @returns The case, or each of its variants, held-out ones included.
@@ -39,13 +39,21 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
       loadWhere(root.dir, (each) => each === base, {
         lenient,
         prefix: prefixOf(root, roots),
+        skip: root.skip,
         heldout: root.heldout,
       }),
     )
     .filter((one) => one.id === id || one.base === id);
+  const duplicates = repeatedIds(found.map((one) => one.id));
+  if (duplicates.length)
+    throw new UsageError(
+      `more than one case has the id ${duplicates.join(", ")}`,
+    );
   if (found.length > 0) return found;
   const known = roots
-    .flatMap((root) => discover(root.dir, prefixOf(root, roots)?.split("/")))
+    .flatMap((root) =>
+      discover(root.dir, prefixOf(root, roots)?.split("/"), root),
+    )
     .map((one) => one.id)
     .sort();
   throw new UsageError(

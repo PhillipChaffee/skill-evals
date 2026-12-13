@@ -6,6 +6,10 @@ import { baseGlobOf, globToRegExp, mayReachVariantOf } from "./glob.js";
 import { declaresVariants } from "./discover.js";
 import { UsageError } from "./scope.js";
 
+/** How to add a first case when the CLI finds no case directories. */
+export const NO_CASES =
+  "No cases found. Create evals/<case>/ beside SKILL.md and add prompt.md and case.json.";
+
 /** Which cases a command works on. Every part that is set must hold; a part that is absent holds for every case. */
 export interface Selection {
   /** Globs over case ids: a case is chosen when any of them matches its id. */
@@ -166,8 +170,8 @@ function describe(by: Selection): string {
 
 /**
  * Loads the cases of a suite and chooses among them. A case whose id the selection rules out is never read.
- * @param roots - The directories to search, each at any depth. With more than one, every id starts with the basename
- *   of its root and `/`. Every case of a held-out root is held out.
+ * @param roots - The directories to search. Discovered cases use their skill name as a prefix.
+ *   Every case in a held-out directory is held out.
  * @param by - Which cases to choose.
  * @param options - How to treat unknown keys, and whether to collect load errors. When `onError` is set, an empty
  *   choice is not an error if some case failed to load, because the case asked for may be one of them.
@@ -180,6 +184,9 @@ export function loadSelection(
   by: Selection,
   options: LoadOptions,
 ): Case[] {
+  if (roots.length === 0) {
+    throw new UsageError(NO_CASES);
+  }
   const failures: string[] = [];
   const { onError } = options;
   const collecting = onError && {
@@ -194,6 +201,7 @@ export function loadSelection(
         ...options,
         ...collecting,
         prefix: prefixOf(root, roots),
+        skip: root.skip,
         heldout: root.heldout,
       }),
     )
@@ -201,7 +209,7 @@ export function loadSelection(
   const twice = repeatedIds(loaded.map(({ id }) => id));
   if (twice.length > 0) {
     throw new UsageError(
-      `more than one case has the id ${twice.join(", ")}; the cases directories ${dirsOf(roots).join(", ")} must have different names`,
+      `more than one case has the id ${twice.join(", ")} in ${dirsOf(roots).join(", ")}`,
     );
   }
   const chosen = selectCases(loaded, by);

@@ -34,7 +34,9 @@ export const isSkippedName = (name: string): boolean => name.startsWith("_");
  * @param dir - The directory to search.
  * @param prefix - The names that every id starts with: those of the directories above `dir`, or the root's basename
  *   when ids are prefixed.
- * @param onError - Collecting mode: hears of each fault with the case's id, or the directory when it has none, and
+ * @param options - Discovery limits and error handling.
+ * @param options.skip - A separately loaded directory immediately under this root.
+ * @param options.onError - Collecting mode: hears of each fault with the case's id, or the directory when it has none, and
  *   discovery goes on without that directory. Absent: the first fault throws.
  * @returns The cases, unsorted.
  * @throws {UsageError} When a directory cannot be read, or the name of a case's directory holds `@`, `,` or a control character, or is over 255 bytes, and
@@ -43,9 +45,16 @@ export const isSkippedName = (name: string): boolean => name.startsWith("_");
 export function discover(
   dir: string,
   prefix: string[] = [],
-  onError?: (caseId: string, message: string) => void,
+  options: {
+    skip?: string | undefined;
+    onError?: ((caseId: string, message: string) => void) | undefined;
+  } = {},
 ): Found[] {
-  return search(dir, { names: prefix, top: true }, onError);
+  return search(
+    dir,
+    { names: prefix, top: true, skip: options.skip },
+    options.onError,
+  );
 }
 
 /**
@@ -53,6 +62,7 @@ export function discover(
  * @param dir - The directory.
  * @param where - The names above it, and whether it is the root, whose message says to pass `--cases`.
  * @param where.names - The names of the id so far.
+ * @param where.skip - A separately loaded child of the top directory.
  * @param where.top - True for the directory that `discover` was given.
  * @param onError - As for `discover`.
  * @returns The cases below it.
@@ -60,7 +70,7 @@ export function discover(
  */
 function search(
   dir: string,
-  where: { names: string[]; top: boolean },
+  where: { names: string[]; top: boolean; skip?: string | undefined },
   onError?: (caseId: string, message: string) => void,
 ): Found[] {
   let entries;
@@ -78,6 +88,7 @@ function search(
   return entries.flatMap((entry) => {
     if (!entry.isDirectory() || isSkippedName(entry.name)) return [];
     const here = path.join(dir, entry.name);
+    if (here === where.skip) return [];
     const names = [...where.names, entry.name];
     if (!isCaseDir(here)) return search(here, { names, top: false }, onError);
     const id = names.join("/");

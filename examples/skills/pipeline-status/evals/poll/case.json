@@ -1,7 +1,7 @@
 {
   "description": "Polls a shared mock MCP tool across two turns as pipeline 9201 moves from running to success.",
   "tags": ["mcp", "multi-turn"],
-  "mcp": ["../../_shared/mcp/gitlab-user"],
+  "mcp": ["../_shared/mcp/gitlab-user"],
   "mcpResponses": {
     "gitlab-user.get_pipeline": [
       {

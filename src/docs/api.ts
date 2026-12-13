@@ -94,14 +94,27 @@ function functionSection(item: Export, signature: ts.Signature): string[] {
 }
 
 /**
- * Documents an interface as a table of its properties, inherited ones included.
+ * Documents an interface and links to parent interfaces with their own entries.
  * @param item - The export.
- * @returns The description and one row for each property: its name, its type, and its doc comment.
+ * @param entries - The exports that have an entry on the page.
+ * @returns The description, links to documented parents, and the remaining properties.
  */
-function interfaceSection(item: Export): string[] {
+function interfaceSection(item: Export, entries: Export[]): string[] {
   const { name, symbol, checker } = item;
-  const rows = checker
-    .getPropertiesOfType(checker.getDeclaredTypeOfSymbol(symbol))
+  const type = checker.getDeclaredTypeOfSymbol(symbol);
+  const parents = (type.getBaseTypes() ?? []).flatMap((base) => {
+    const entry = entries.find((other) => other.symbol === base.getSymbol());
+    return entry ? [{ base, name: entry.name }] : [];
+  });
+  const inherited = new Set(
+    parents.flatMap(({ base }) => base.getProperties()),
+  );
+  const links = parents.map(
+    ({ name: parent }) => `[${code(parent)}](#${parent.toLowerCase()})`,
+  );
+  const rows = type
+    .getProperties()
+    .filter((property) => !inherited.has(property))
     .map((property) => [
       code(
         `${property.name}${property.flags & ts.SymbolFlags.Optional ? "?" : ""}`,
@@ -119,7 +132,10 @@ function interfaceSection(item: Export): string[] {
     `### ${name}`,
     "",
     docOf(item),
-    ...table(["Property", "Type", "Description"], rows),
+    ...(links.length
+      ? ["", `Includes the fields of ${links.join(", ")}.`]
+      : []),
+    ...(rows.length ? table(["Property", "Type", "Description"], rows) : []),
   ];
 }
 
@@ -141,12 +157,16 @@ function declarationSection(item: Export): string[] {
 /**
  * Documents one export.
  * @param item - The export.
+ * @param entries - The exports that have an entry on the page.
  * @returns Whether it is a value or a type, and its section of the page.
  */
-function section(item: Export): { kind: "value" | "type"; lines: string[] } {
+function section(
+  item: Export,
+  entries: Export[],
+): { kind: "value" | "type"; lines: string[] } {
   const { symbol, checker } = item;
   if (symbol.flags & ts.SymbolFlags.Interface) {
-    return { kind: "type", lines: interfaceSection(item) };
+    return { kind: "type", lines: interfaceSection(item, entries) };
   }
   if (symbol.flags & ts.SymbolFlags.TypeAlias) {
     return { kind: "type", lines: declarationSection(item) };
@@ -168,7 +188,8 @@ function section(item: Export): { kind: "value" | "type"; lines: string[] } {
  * @returns The body of the page: the functions and values, then the types.
  */
 export function apiReference(): string {
-  const sections = readExports().map(section);
+  const entries = readExports();
+  const sections = entries.map((item) => section(item, entries));
   const of = (kind: "value" | "type"): string =>
     sections
       .filter((entry) => entry.kind === kind)

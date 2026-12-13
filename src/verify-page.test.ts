@@ -61,7 +61,7 @@ test("the script, the three cases and the skill that the page names exist, and t
   expect(
     fs.existsSync(path.join(root, "test/real/skills/greet/SKILL.md")),
   ).toBe(true);
-  const cases = loadCases(path.join(root, "test/real/cases"));
+  const cases = loadCases(path.join(root, "test/real/skills/greet/evals"));
   expect(cases.map((one) => one.id).sort()).toEqual([
     "file-output",
     "subagent",

@@ -30,7 +30,7 @@ Fifty cases that call `gitlab-user.get_pipeline` can share **one definition**. A
 
 ### What the author writes
 
-Define `cases/_shared/mcp/gitlab-user/get_pipeline.json` once. The directory names the server; the filename names the tool. Every definition has exactly `description` and `inputSchema`, never `responses` or a default outcome.
+Define `skills/pipeline-status/evals/_shared/mcp/gitlab-user/get_pipeline.json` once. The directory names the server; the filename names the tool. Every definition has exactly `description` and `inputSchema`, never `responses` or a default outcome.
 
 ```json
 {
@@ -46,7 +46,7 @@ Define `cases/_shared/mcp/gitlab-user/get_pipeline.json` once. The directory nam
 }
 ```
 
-In `cases/poll-pipeline/case.json`, select the server and give the replies in the order that **this tool** should return them. Two identical calls with `pipeline_id: "9201"` get `running`, then `success`; another case can reference the same directory and script a single failure instead.
+In `skills/pipeline-status/evals/poll/case.json`, select the server and give the replies in the order that **this tool** should return them. Two identical calls with `pipeline_id: "9201"` get `running`, then `success`; another case can reference the same directory and script a single failure instead.
 
 ```json
 {
@@ -63,7 +63,7 @@ In `cases/poll-pipeline/case.json`, select the server and give the replies in th
 }
 ```
 
-For a **local** version, put the identical definition at `cases/poll-pipeline/mcp/gitlab-user/get_pipeline.json` and change only the reference to `"mcp": ["./mcp/gitlab-user"]`. The `mcpResponses` block, tool list and answers are identical. To share it later, move the file and update the reference; don't touch the replies.
+For a **local** version, put the identical definition at `skills/pipeline-status/evals/poll/mcp/gitlab-user/get_pipeline.json` and change only the reference to `"mcp": ["./mcp/gitlab-user"]`. The `mcpResponses` block, tool list and answers are identical. To share it later, move the file and update the reference; don't touch the replies.
 
 `mcp` is a nonempty list of server directories relative to `case.json`. No server is automatically attached, even one next to the case. A case may reference both local and shared directories for **different** servers. A duplicate server name is a load error, not an override. Every tool of a selected server appears in `tools/list`, including those the case doesn't script.
 
@@ -93,7 +93,7 @@ This is a breaking change for mock authors, not an opt-in playback mode. For an 
 
 An old case with an `mcp/` directory but no `mcp` references gets a migration error, not a run with its servers silently missing. A referenced tool that still embeds `responses` gets an error naming the file and its destination key. Neither error becomes a warning under `--lenient`.
 
-The shipped `examples/cases/mcp-mocks` case keeps its local definitions. The two external-source target cases share nine `chat`, `tracker` and `wiki` tool contracts while keeping their own success or authentication-error replies. Both use the same loader and playback as the packaged stdio executable.
+The shipped `examples/skills/demo/evals/mcp-mocks` case keeps its local definitions. The two external-source target cases share nine `chat`, `tracker` and `wiki` tool contracts while keeping their own success or authentication-error replies. Both use the same loader and playback as the packaged stdio executable.
 
 Old reports and exported call logs remain readable. A versioned ordered-playback fingerprint prevents `--resume` or `rejudge` from treating a prior first-match run as the same input; rerun those MCP cases instead. Cases without mocks keep their existing hash inputs.
 

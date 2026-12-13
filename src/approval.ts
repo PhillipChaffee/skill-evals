@@ -122,6 +122,7 @@ export function processTerminal(
  * @param what.count - The number of selected cases.
  * @param what.configFile - The project's config file, which is part of what is approved.
  * @param how - How to ask.
+ * @param how.automatic - Have list rediscover the same skill folders as this command.
  * @param how.yes - `--yes`: run without asking, and without remembering.
  * @param how.terminal - Where the question goes. Default: the process's streams.
  * @param how.env - The environment that names the state directory. Default: the process's.
@@ -135,6 +136,7 @@ export async function requireApproved(
     configFile?: string | null;
   },
   how: {
+    automatic?: boolean;
     yes?: boolean | undefined;
     terminal?: Terminal | undefined;
     env?: Record<string, string | undefined> | undefined;
@@ -145,13 +147,15 @@ export async function requireApproved(
   const digest = digestOf(what.casesDirs, what.configFile);
   const named = what.casesDirs.join(", ");
   const held = what.heldoutDirs ?? [];
-  const show = `skill-evals list ${[
-    ...what.casesDirs
+  const show = [
+    "skill-evals list",
+    ...(how.automatic ? [] : what.casesDirs)
       .filter((dir) => !held.includes(dir))
       .map((dir) => `--cases ${dir}`),
     ...held.map((dir) => `--heldout-cases ${dir}`),
     ...(held.length > 0 ? ["--heldout"] : []),
-  ].join(" ")} --show-prompts`;
+    "--show-prompts",
+  ].join(" ");
   if (Object.hasOwn(approvals(file), digest)) return;
   const terminal = how.terminal ?? processTerminal();
   if (!terminal.interactive) {

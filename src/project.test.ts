@@ -4,9 +4,10 @@ import { expect, onTestFinished, test } from "vitest";
 import { findProject } from "./project.js";
 import { gitRepo, readResults, sandbox, seenBy } from "./testing/sandbox.js";
 
-const HELLO_PROMPT = "evals/cases/hello/prompt.md";
-const HELLO_CASE = "evals/cases/hello/case.json";
+const HELLO_PROMPT = "skills/greet/evals/hello/prompt.md";
+const HELLO_CASE = "skills/greet/evals/hello/case.json";
 const GREET_SKILL = "skills/greet/SKILL.md";
+const GREETING = "Say hello.\n";
 const CONFIG_FILE = "skill-evals.config.json";
 const USAGE_ERROR = 2;
 
@@ -32,6 +33,7 @@ test("outside a git repo the project root is the working directory", () => {
 
 test("run --a main outside a git repo exits 2 and names the folder", async () => {
   const box = sandbox();
+  box.write(GREET_SKILL, GREETING);
   box.write(HELLO_PROMPT, "say hello\n");
   box.write(HELLO_CASE, {
     checks: [{ type: "output_contains", text: "hello" }],
@@ -43,14 +45,14 @@ test("run --a main outside a git repo exits 2 and names the folder", async () =>
   expect(result.stderr, "no stack trace").not.toMatch(/\n\s+at /);
 });
 
-test("score with no flags uses <root>/evals/cases and the working tree", async () => {
+test("score finds a skill's cases from a nested working directory", async () => {
   const box = sandbox();
   gitRepo(box.root);
+  box.write(GREET_SKILL, GREETING);
   box.write(HELLO_PROMPT, "say hello\n");
   box.write(HELLO_CASE, {
     checks: [{ type: "file_exists", path: "out/summary.txt" }],
   });
-  box.write(GREET_SKILL, "Say hello.\n");
   const nested = path.dirname(box.write("packages/app/notes.txt", "x"));
 
   const result = await box.cli(["score", "--reps", "1"], {}, nested);
@@ -64,7 +66,7 @@ test("score with no flags uses <root>/evals/cases and the working tree", async (
     [box.root, ["greet"]],
   ]);
   expect(records.map((r) => `${r.caseId} ${String(r.score)}`)).toEqual([
-    "hello 1",
+    "greet/hello 1",
   ]);
   // The default output directory is in the state directory, never in the temp directory that the agent's tools list.
   expect(path.dirname(outDir)).toBe(
@@ -85,8 +87,9 @@ test("list shows the harnesses in preference order, the default one, and the cas
     /^- claude-code: installed \(.*fake-agent\.mjs\)$/m,
   );
   expect(empty.stdout).toMatch(/^Default harness: claude-code$/m);
-  expect(empty.stdout).toMatch(/^- none: the directory does not exist$/m);
+  expect(empty.stdout).toContain("Create evals/<case>/ beside SKILL.md");
 
+  box.write(GREET_SKILL, GREETING);
   box.write(HELLO_PROMPT, "say hello\n");
   box.write(HELLO_CASE, {
     checks: [{ type: "output_contains", text: "hello" }],
@@ -94,9 +97,9 @@ test("list shows the harnesses in preference order, the default one, and the cas
   const one = await box.cli(["list"], { SKILL_EVALS_BIN_CLAUDE_CODE: "" });
   expect(one.stdout).toMatch(/^Default harness: none installed$/m);
   expect(one.stdout).toContain(
-    `Cases in ${path.join(box.root, "evals/cases")}:\n- hello: 1 checks`,
+    `Cases in ${path.join(box.root, "skills/greet/evals")}:\n- greet/hello: 1 checks`,
   );
-  const elsewhere = await box.cli(["list", "--cases", "evals/cases"]);
+  const elsewhere = await box.cli(["list", "--cases", "skills/greet/evals"]);
   expect(elsewhere.stdout).toMatch(/^- hello: 1 checks$/m);
 });
 
@@ -108,7 +111,7 @@ test("list shows the harnesses in preference order, the default one, and the cas
 function configured(config: unknown) {
   const box = sandbox();
   box.write(CONFIG_FILE, config);
-  box.write(GREET_SKILL, "Say hello.\n");
+  box.write(GREET_SKILL, GREETING);
   box.write("my-cases/hello/prompt.md", "say hello\n");
   box.write("my-cases/hello/case.json", {
     checks: [{ type: "output_contains", text: "no such text" }],
