@@ -234,7 +234,10 @@ export function exec(
   };
   const { timeoutSeconds } = options;
   const how = {
-    ...{ code: null, signal: null, timedOut: false, stopped: false },
+    code: null,
+    signal: null,
+    timedOut: false,
+    stopped: false,
     timeoutSeconds,
   };
   return Promise.resolve(concluded(none, { ...how, spawnError: started }));
@@ -265,7 +268,8 @@ function readers(
   });
   const err = keeper(child.stderr, maxBytes);
   const kept = () => ({
-    ...{ stdout: out.text, stderr: err.text },
+    stdout: out.text,
+    stderr: err.text,
     truncated: out.cut || err.cut,
     firstOutputMs: first,
   });

@@ -174,7 +174,9 @@ function judgeOf(
 ) {
   const judging = judgeSetup(cases, options);
   requireSafeJudge({
-    ...{ cases, chosen: selection.chosen, judgeApi: judging.judgeApi },
+    cases,
+    chosen: selection.chosen,
+    judgeApi: judging.judgeApi,
     judgeHarness: judgeHarnessOf(options),
     sandboxed: options.sandbox === true,
   });
