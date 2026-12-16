@@ -1,0 +1,213 @@
+import { isObject } from "../scope.js";
+import type { EventInput } from "../transcript.js";
+import { callPart, resultPart } from "../transcript.js";
+import type { Dispatch, ToolKind } from "./shared.js";
+import { TOOL_KINDS } from "./shared.js";
+
+const KINDS: Record<string, ToolKind> = {
+  read: "read",
+  shell: "shell",
+  edit: "edit",
+  delete: "edit",
+  grep: "search",
+  glob: "search",
+  ls: "search",
+  task: "subagent",
+};
+
+const asString = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+const isKind = (kind: unknown): kind is ToolKind =>
+  TOOL_KINDS.some((known) => known === kind);
+const duration = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+const only = (value: object, fields: string): boolean => {
+  const allowed = fields.split(" ");
+  return Object.keys(value).every((key) => allowed.includes(key));
+};
+
+const validDispatch = (value: unknown): boolean =>
+  value === undefined ||
+  (isObject(value) &&
+    [value["type"], value["model"], value["effort"]].every(
+      (field) => field === null || typeof field === "string",
+    ));
+
+/**
+ * Validates the tool-specific portion of a private event before pairing.
+ * @param value - The decoded event whose step the stream parser checks separately.
+ * @returns Whether this is a supported call or result with no derived metadata.
+ */
+export function isCursorToolEvent(
+  value: Record<string, unknown>,
+): value is EventInput & Record<string, unknown> {
+  const { type, role, name, kind, callId } = value;
+  if (callId !== undefined && typeof callId !== "string") return false;
+  if (type === "tool_call") {
+    const { input, dispatch } = value;
+    return (
+      role === "assistant" &&
+      !!asString(name) &&
+      isKind(kind) &&
+      isObject(input) &&
+      (kind !== "read" || !!asString(input["path"])) &&
+      validDispatch(dispatch) &&
+      only(value, "type role turn callId name kind input dispatch")
+    );
+  }
+  const { isError, output, durationMs } = value;
+  return (
+    type === "tool_result" &&
+    role === "tool" &&
+    typeof isError === "boolean" &&
+    (name === undefined || !!asString(name)) &&
+    (kind === undefined || isKind(kind)) &&
+    (output === undefined || typeof output === "string") &&
+    (durationMs === undefined || duration(durationMs)) &&
+    only(value, "type role turn callId name kind isError output durationMs")
+  );
+}
+
+/**
+ * Preserves the dispatch decision without using the child agent's response.
+ * @param args - The Task arguments, before any child agent has started.
+ * @returns The requested type and model, with no inferred effort.
+ */
+function dispatchOf(args: Record<string, unknown>): Dispatch {
+  const type = isObject(args["subagentType"]) ? args["subagentType"] : {};
+  const { kind, name } = type;
+  return {
+    type: (kind === "custom" ? asString(name) : asString(kind)) ?? null,
+    model: asString(args["model"]) ?? null,
+    effort: null,
+  };
+}
+
+/**
+ * Reads both output streams from a completed shell call, including an empty reply.
+ * @param value - The SDK's shell success payload, also used for nonzero exits.
+ * @returns The output and failure bit, with the time reported by the shell.
+ * @throws {TypeError} When the completion does not report its exit and output.
+ */
+function shellResult(value: Record<string, unknown>) {
+  const { stdout, stderr, exitCode, signal, executionTime } = value;
+  if (
+    typeof stdout !== "string" ||
+    typeof stderr !== "string" ||
+    !Number.isSafeInteger(exitCode)
+  ) {
+    throw new TypeError("incomplete Cursor shell result");
+  }
+  const separator = stdout && stderr && !stdout.endsWith("\n") ? "\n" : "";
+  return {
+    output: stdout + separator + stderr,
+    isError: exitCode !== 0 || (typeof signal === "string" && signal !== ""),
+    durationMs: executionTime,
+  };
+}
+
+/**
+ * Selects public output from the SDK's success payload. Task conversation steps
+ * and raw SDK error objects are not transcript output.
+ * @param name - The SDK tool's discriminator.
+ * @param value - The nested success payload.
+ * @returns Tool output, absent where the SDK gives no public text or searched files.
+ * @throws {TypeError} For a read completion without observed content.
+ */
+function outputOf(
+  name: string,
+  value: Record<string, unknown>,
+): string | undefined {
+  switch (name) {
+    case "read":
+      if (typeof value["content"] !== "string") {
+        throw new TypeError("incomplete Cursor read result");
+      }
+      return value["content"];
+    case "edit":
+      return asString(value["diffString"]);
+    case "grep":
+      return JSON.stringify({
+        workspaceResults: value["workspaceResults"],
+        activeEditorResult: value["activeEditorResult"],
+      });
+    case "glob":
+      return JSON.stringify(value["files"]);
+    case "ls":
+      return JSON.stringify(value["directoryTreeRoot"]);
+    case "task":
+      return asString(value["resultSuffix"]);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Interprets an explicit completion, including failure inside a success wrapper.
+ * @param name - The SDK tool's discriminator.
+ * @param result - The SDK's nested status envelope.
+ * @returns The fields that can safely be promoted to transcript evidence.
+ * @throws {TypeError} For a completion without a readable outcome.
+ */
+function completion(name: string, result: unknown) {
+  if (!isObject(result)) throw new TypeError("missing Cursor tool result");
+  const { status, value } = result;
+  if (status === "error") return { isError: true };
+  if (status !== "success" || !isObject(value)) {
+    throw new TypeError("invalid Cursor tool result");
+  }
+  if (value["status"] === "error" || value["isError"] === true) {
+    return { isError: true };
+  }
+  if (name === "shell") return shellResult(value);
+  return {
+    output: outputOf(name, value),
+    isError: false,
+    durationMs: value["durationMs"],
+  };
+}
+
+/**
+ * Translates a committed SDK tool update, without using partial arguments.
+ * @param delta - An SDK tool start or completion.
+ * @param callId - The already namespaced ID used by both events.
+ * @param turn - The one-based assistant step that requested the tool.
+ * @returns The claim or outcome to pass to `numbered`.
+ * @throws {TypeError} When the update cannot establish the call or its outcome.
+ */
+export function cursorTool(
+  delta: unknown,
+  callId: string,
+  turn: number,
+): EventInput {
+  if (!isObject(delta) || !isObject(delta["toolCall"])) {
+    throw new TypeError("missing Cursor tool call");
+  }
+  const { type: name, args, result } = delta["toolCall"];
+  if (typeof name !== "string" || !name || !isObject(args)) {
+    throw new TypeError("invalid Cursor tool call");
+  }
+  if (name === "read" && !asString(args["path"])) {
+    throw new TypeError("missing Cursor read path");
+  }
+  if (delta["type"] === "tool-call-started") {
+    return callPart(
+      KINDS,
+      { name, input: args, callId },
+      {
+        turn,
+        ...(name === "task" ? { dispatch: dispatchOf(args) } : {}),
+      },
+    );
+  }
+  if (delta["type"] !== "tool-call-completed") {
+    throw new TypeError("uncommitted Cursor tool update");
+  }
+  const { output, isError, durationMs } = completion(name, result);
+  return resultPart(callId, output, {
+    name,
+    turn,
+    isError,
+    ...(duration(durationMs) ? { durationMs } : {}),
+  });
+}
