@@ -24,7 +24,7 @@ import { allChanged } from "./snapshot.js";
 import type { Copy } from "./run-copy.js";
 import { copyOf, observe } from "./run-copy.js";
 import { warnSeed } from "./blinding-seed.js";
-import { fileState } from "./run-files.js";
+import { fileState, outcomeOf } from "./run-files.js";
 import { keptArchive, stageKept } from "./run-archive.js";
 import { seenFields } from "./run-seen.js";
 import { flattened } from "./case-checks.js";
@@ -298,15 +298,15 @@ async function record(
   const staged = stageKept(plan, ran);
   const scored = await scoreChecks(
     { ...guardedBy(plan, parsed.costUsd), caseDef: flattened(caseDef) },
-    {
-      ...parsed,
-      ...(turned && { turns: slicesOf({ parsed, events, ...turned }) }),
+    outcomeOf(parsed, {
+      turns: turned ? slicesOf({ parsed, events, ...turned }) : undefined,
+      preQuestion: false,
       skillEvents: events,
       legacySkillLoads: plan.lenient ?? false,
       ...files,
       command: commandContext(ran, caseDef.env, transcript.files),
       subject: { mutated: changes ? allChanged(changes) : [], observed },
-    },
+    }),
     invalidReason({ ...base, judgeProblem: null, checks: [] }) === null,
   );
   const kept = keptArchive(plan, staged, transcript.stem);
