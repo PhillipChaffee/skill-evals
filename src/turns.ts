@@ -2,9 +2,9 @@ import type { RunInput } from "./harnesses/shared.js";
 import { messageOf } from "./scope.js";
 import { MS_PER_SECOND } from "./seconds.js";
 import type { RunEnd } from "./session-end.js";
-import { endOf } from "./session-end.js";
-import { attempt, notStarted, parseStream } from "./session-attempt.js";
 import type { Dirs, SessionInput } from "./session-attempt.js";
+import type { Ran } from "./session-process.js";
+import { runProcess } from "./session-process.js";
 import type { Snapshot } from "./snapshot.js";
 import { diffSnapshots, snapshot } from "./snapshot.js";
 import { withPreamble } from "./history.js";
@@ -12,7 +12,7 @@ import type { Seeded } from "./history-plant.js";
 import { lifecyclePart, numbered } from "./transcript.js";
 import { emptyParse } from "./turn-merge.js";
 import { unasked } from "./turn-reply.js";
-import type { Ran, State, Step, TurnsRun } from "./turn-result.js";
+import type { State, Step, TurnsRun } from "./turn-result.js";
 import { NO_CHANGES, assemble } from "./turn-result.js";
 import type { TurnRecord } from "./turn-outcome.js";
 import type { Turn } from "./turn-spec.js";
@@ -98,31 +98,6 @@ function inputFor(run: SessionInput, place: Place): RunInput {
     isolated: run.isolated,
     mcpDir: place.dirs.mcp,
   };
-}
-
-/**
- * Runs one turn in a harness process and reads what it wrote.
- * @param run - The case's session, with the time this turn may take.
- * @param input - What the adapter gets.
- * @param state - Where the run stands: what the first process set up, and a failure that keeps the first from starting.
- * @returns The process, and how the turn ended.
- */
-async function runProcess(
-  run: SessionInput,
-  input: RunInput,
-  state: State,
-): Promise<Ran> {
-  const made =
-    state.failure === null
-      ? await attempt(run, input, state.prior)
-      : notStarted(state.failure, input.home);
-  state.failure = null;
-  const end = endOf({
-    ...made,
-    parsed: parseStream(run.harness, made.stdout),
-    onTimeout: run.onTimeout,
-  });
-  return { attempt: made, end };
 }
 
 /**
@@ -328,6 +303,8 @@ async function runTurn(run: SessionInput, place: Place): Promise<Step> {
     inputFor(run, place),
     state,
   );
+  // Only the first process can be kept from starting.
+  state.failure = null;
   const ran = {
     ...made,
     end: checked(record.event === "compact" ? compacted(made.end) : made.end, {

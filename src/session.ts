@@ -5,13 +5,7 @@ import type { CanaryReport } from "./canaries.js";
 import { watchCanaries } from "./canaries.js";
 import { tempDir } from "./scope.js";
 import type { RunEnd } from "./session-end.js";
-import { endOf } from "./session-end.js";
-import {
-  attempt,
-  inputOf,
-  notStarted,
-  parseStream,
-} from "./session-attempt.js";
+import { inputOf } from "./session-attempt.js";
 import type { Dirs, SessionInput, SessionResult } from "./session-attempt.js";
 import type { Seeded } from "./history-plant.js";
 import { UNSEEDED, plantHistory } from "./history-plant.js";
@@ -21,6 +15,7 @@ import type { McpStarted, MockLogRead } from "./mcp/stage.js";
 import { startMcp, withMockLog } from "./mcp/stage.js";
 import type { Snapshot } from "./snapshot.js";
 import { snapshot } from "./snapshot.js";
+import { runProcess } from "./session-process.js";
 import { runTurns } from "./turns.js";
 import type { PreparedRun } from "./workspace.js";
 import { prepareRun } from "./workspace.js";
@@ -90,15 +85,9 @@ async function single(
   run: SessionInput,
   where: { dirs: Dirs; failure: string | null; seeded: Seeded },
 ): Promise<Done> {
-  const { home } = where.dirs;
-  const ran =
-    where.failure === null
-      ? await attempt(run, inputOf(run, where))
-      : notStarted(where.failure, home);
-  const end = endOf({
-    ...ran,
-    parsed: parseStream(run.harness, ran.stdout),
-    onTimeout: run.onTimeout,
+  const { attempt: ran, end } = await runProcess(run, inputOf(run, where), {
+    failure: where.failure,
+    prior: null,
   });
   return {
     ...ran,
