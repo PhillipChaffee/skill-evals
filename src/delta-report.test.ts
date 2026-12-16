@@ -48,17 +48,17 @@ test("the common-set line says how many of its cases were scored with checks ski
     third: [PROMPT_SEEN, SKIPPABLE],
   });
   expect(some.stdout).toContain(
-    "Common set (3 cases: half, plain, third, 2 cases with skipped checks).",
+    "Common set (3 cases: cases/half, cases/plain, cases/third, 2 cases with skipped checks).",
   );
   const one = await onTwoHarnesses({
     plain: [PROMPT_SEEN],
     half: [PROMPT_SEEN, SKIPPABLE],
   });
   expect(one.stdout).toContain(
-    "Common set (2 cases: half, plain, 1 case with skipped checks).",
+    "Common set (2 cases: cases/half, cases/plain, 1 case with skipped checks).",
   );
   const none = await onTwoHarnesses({ plain: [PROMPT_SEEN] });
-  expect(none.stdout).toContain("Common set (1 cases: plain).");
+  expect(none.stdout).toContain("Common set (1 cases: cases/plain).");
 });
 
 test("identical inputs and seed give byte-identical reports", async () => {

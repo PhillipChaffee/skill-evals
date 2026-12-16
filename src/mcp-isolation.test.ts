@@ -83,7 +83,7 @@ test("the mock log is kept in the out directory, after the run's own copy is gon
   const cases = plantLookup(box, [GET_ISSUE, GET_ISSUE]);
   const ran = await scoreSubject(box, { subject: NONE, cases, out });
   expect(ran.status, ran.stderr).toBe(0);
-  const dir = path.join(out, "claude-code/lookup");
+  const dir = path.join(out, "claude-code/cases/lookup");
   const kept = fs.readdirSync(dir).filter((name) => name.endsWith(LOG_SUFFIX));
   expect(kept).toHaveLength(1);
   const [name = ""] = kept;
@@ -118,7 +118,7 @@ test("a case without mcp keeps no mock log and starts no mock server", async () 
   script(box, "plain", { turns: [[{ final: "done" }]] });
   const cases = path.join(box.root, "cases", "evals");
   await scoreSubject(box, { subject: NONE, cases, out });
-  const kept = fs.readdirSync(path.join(out, "claude-code/plain"));
+  const kept = fs.readdirSync(path.join(out, "claude-code/cases/plain"));
   expect(kept.some((name) => name.includes("mock-log"))).toBe(false);
   expect(fs.existsSync(path.join(box.root, "fake/mcp-seen.json"))).toBe(false);
 });

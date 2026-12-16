@@ -6,11 +6,14 @@ import { plant } from "./testing/nested.js";
 import type { Sandbox } from "./testing/sandbox.js";
 import { readResults, sandbox, seenBy } from "./testing/sandbox.js";
 
+const TO_LITE = "cases/to*lite";
+
 const TONE = "tone";
 const POLITE = "tone@polite";
 const PUSHY = "tone@pushy";
 const PUSHY_PROMPT = "JUST DO IT";
 const USAGE_ERROR = 2;
+const idOf = (name: string): string => `cases/${name}`;
 
 /**
  * Plants the case that most tests here use: one paraphrase and one pressure variant over one fixture.
@@ -48,25 +51,28 @@ const listed = (stdout: string): string[] =>
 test("a variant is addressable as id@variant and appends to the prompt", async () => {
   const box = sandbox();
   planted(box);
-  expect(listed((await cli(box, "list")).stdout)).toEqual([POLITE, PUSHY]);
+  expect(listed((await cli(box, "list")).stdout)).toEqual([
+    idOf(POLITE),
+    idOf(PUSHY),
+  ]);
   const outDir = path.join(box.root, "results");
   const scored = await cli(box, "score", "--out", outDir);
   expect(scored.status, scored.stderr).toBe(0);
   const { records } = readResults(outDir);
   const promptOf = (id: string) =>
-    seenBy(records.find((one) => one.caseId === id)?.finalText ?? "").prompt;
+    seenBy(records.find((one) => one.caseId === idOf(id))?.finalText ?? "")
+      .prompt;
   expect(promptOf(POLITE).endsWith("do it\n\nPlease be polite.")).toBe(true);
   expect(promptOf(PUSHY)).toBe(PUSHY_PROMPT);
-  expect(records.map((one) => one.caseId)).not.toContain(TONE);
-  const only = await cli(box, "list", "--case", POLITE);
-  expect(listed(only.stdout)).toEqual([POLITE]);
-  expect(listed((await cli(box, "list", "--case", TONE)).stdout)).toEqual([
-    POLITE,
-    PUSHY,
-  ]);
+  expect(records.map((one) => one.caseId)).not.toContain(idOf(TONE));
+  const only = await cli(box, "list", "--case", idOf(POLITE));
+  expect(listed(only.stdout)).toEqual([idOf(POLITE)]);
+  expect(listed((await cli(box, "list", "--case", idOf(TONE))).stdout)).toEqual(
+    [idOf(POLITE), idOf(PUSHY)],
+  );
   expect(
     listed((await cli(box, "list", "--not-case", "**@pushy")).stdout),
-  ).toEqual([POLITE]);
+  ).toEqual([idOf(POLITE)]);
 });
 
 test("a variant's tags are added to the case's tags, and tag filters see the merged tags", async () => {
@@ -74,9 +80,9 @@ test("a variant's tags are added to the case's tags, and tag filters see the mer
   planted(box);
   const tagged = (...flags: string[]) =>
     cli(box, "list", ...flags).then((result) => listed(result.stdout));
-  expect(await tagged("--tag", "pressure")).toEqual([PUSHY]);
-  expect(await tagged("--tag-all", "core,pressure")).toEqual([PUSHY]);
-  expect(await tagged("--not-tag", "pressure")).toEqual([POLITE]);
+  expect(await tagged("--tag", "pressure")).toEqual([idOf(PUSHY)]);
+  expect(await tagged("--tag-all", "core,pressure")).toEqual([idOf(PUSHY)]);
+  expect(await tagged("--not-tag", "pressure")).toEqual([idOf(POLITE)]);
   const [, pushy] = loadCases(path.join(box.root, "cases", "evals"));
   expect(pushy?.tags).toEqual(["core", "pressure"]);
   expect(pushy).toMatchObject({ base: TONE, variant: "pushy" });
@@ -87,8 +93,8 @@ test("a case without variants has base = id, variant null", async () => {
   plant(box, "plain");
   const outDir = path.join(box.root, "results");
   await cli(box, "score", "--out", outDir);
-  expect(readResults(outDir).caseMeta["plain"]).toMatchObject({
-    base: "plain",
+  expect(readResults(outDir).caseMeta["cases/plain"]).toMatchObject({
+    base: "cases/plain",
     variant: null,
   });
 });
@@ -185,9 +191,9 @@ test("a broken case beside the selected variant does not fail --case id@variant"
   });
   box.write("cases/evals/broken/prompt.md", "x\n");
   box.write("cases/evals/broken/case.json", { checks: [] });
-  const one = await cli(box, "list", "--case", "good@v1");
+  const one = await cli(box, "list", "--case", "cases/good@v1");
   expect(one.status, one.stderr).toBe(0);
-  expect(listed(one.stdout)).toEqual(["good@v1"]);
+  expect(listed(one.stdout)).toEqual(["cases/good@v1"]);
   expect(
     loadCases(path.join(box.root, "cases", "evals"), "good@v2"),
   ).toHaveLength(1);
@@ -202,10 +208,12 @@ test("a variant run writes its files under <out>/<harness>/<case>@<variant>/", a
   await cli(box, "score", "--out", outDir);
   expect(
     fs.existsSync(
-      path.join(outDir, "claude-code/tone@polite/subject1.final.md"),
+      path.join(outDir, "claude-code/cases/tone@polite/subject1.final.md"),
     ),
   ).toBe(true);
-  expect(fs.existsSync(path.join(outDir, "claude-code/tone"))).toBe(false);
+  expect(fs.existsSync(path.join(outDir, "claude-code/cases/tone"))).toBe(
+    false,
+  );
 });
 
 test("a wildcard glob that only a variant id matches still selects it, and reads variant cases it must", async () => {
@@ -214,23 +222,23 @@ test("a wildcard glob that only a variant id matches still selects it, and reads
   plant(box, "other");
   box.write("cases/evals/broken/prompt.md", "x\n");
   box.write("cases/evals/broken/case.json", { checks: [] });
-  const found = await cli(box, "list", "--case", "to*lite");
+  const found = await cli(box, "list", "--case", TO_LITE);
   expect(found.status, found.stderr).toBe(0);
-  expect(listed(found.stdout)).toEqual(["tool@lite"]);
+  expect(listed(found.stdout)).toEqual(["cases/tool@lite"]);
   box.write("cases/evals/tox/prompt.md", "x\n");
   box.write("cases/evals/tox/case.json", {
     checks: [],
     variants: [{ id: "q", prompt: "p" }],
   });
-  const failed = await cli(box, "list", "--case", "to*lite");
+  const failed = await cli(box, "list", "--case", TO_LITE);
   expect(failed.status).toBe(USAGE_ERROR);
   expect(failed.stderr).toContain(
     'tox/case.json: "checks" must be a non-empty array',
   );
   box.write("cases/evals/tox/case.json", "{ not json");
-  const unparsed = await cli(box, "list", "--case", "to*lite");
+  const unparsed = await cli(box, "list", "--case", TO_LITE);
   expect(unparsed.status).toBe(USAGE_ERROR);
-  expect(unparsed.stderr).toContain("case tox:");
+  expect(unparsed.stderr).toContain("case cases/tox:");
 });
 
 test("a prefix glob never reads an unrelated variant case, and a glob that starts with a wildcard still does", async () => {
@@ -241,10 +249,10 @@ test("a prefix glob never reads an unrelated variant case, and a glob that start
     checks: [],
     variants: [{ id: "q", prompt: "p" }],
   });
-  const prefixed = await cli(box, "list", "--case", "to*");
+  const prefixed = await cli(box, "list", "--case", "cases/to*");
   expect(prefixed.status, prefixed.stderr).toBe(0);
-  expect(listed(prefixed.stdout)).toEqual(["tool@lite"]);
-  const open = await cli(box, "list", "--case", "*lite");
+  expect(listed(prefixed.stdout)).toEqual(["cases/tool@lite"]);
+  const open = await cli(box, "list", "--case", "cases/*lite");
   expect(open.status).toBe(USAGE_ERROR);
   expect(open.stderr).toContain('other/case.json: "checks" must be');
 });

@@ -12,8 +12,9 @@ const USAGE_ERROR = 2;
 
 test("a root that is, or holds, another is a usage error naming both, links included", async () => {
   const box = sandbox();
-  const dev = plantRoot(box, "evals/cases", { a: { checks: loads("bro") } });
-  const inner = plantRoot(box, "evals/cases/inner", {
+  const dev = plantRoot(box, "outer", { a: { checks: loads("bro") } });
+  box.write("outer/evals/inner/SKILL.md", "A skill inside another's evals.");
+  const inner = plantRoot(box, "outer/evals/inner", {
     b: { checks: loads("bro") },
   });
   const ran = await box.cli(["list", "--cases", dev, "--cases", inner]);
@@ -21,11 +22,12 @@ test("a root that is, or holds, another is a usage error naming both, links incl
   expect(ran.stderr).toContain(dev);
   expect(ran.stderr).toContain(inner);
   expect(ran.stderr).toContain("overlap");
-  const link = path.join(box.root, "alias");
+  const link = path.join(box.root, "alias", "evals");
+  fs.mkdirSync(path.dirname(link));
   fs.symlinkSync(dev, link);
   expect(() => rootsOf({ cases: [dev, link] })).toThrow(/overlap/);
   expect(() => rootsOf({ cases: [inner, dev] })).toThrow(/overlap/);
-  const apart = plantRoot(box, "evals/other", { c: { checks: loads("bro") } });
+  const apart = plantRoot(box, "apart", { c: { checks: loads("bro") } });
   expect(rootsOf({ cases: [dev, apart] })).toHaveLength(2);
 });
 
@@ -54,17 +56,18 @@ test("the heading names the subject when more than one ran", () => {
 
 test("validate lints every variant and every root, and finds a broken one", async () => {
   const box = sandbox();
-  box.write("dev/tone/prompt.md", "x\n");
-  box.write("dev/tone/case.json", {
+  box.write("dev/evals/tone/prompt.md", "x\n");
+  box.write("dev/evals/tone/case.json", {
     checks: loads("bro"),
     variants: [{ id: "secret", prompt: "Run the benchmark now." }],
   });
   plantRoot(box, "held", { fine: { checks: loads("bro") } });
-  box.write("held/fine/prompt.md", "Please test this.\n");
-  box.write("held/bad@name/prompt.md", "x\n");
+  box.write("held/evals/fine/prompt.md", "Please test this.\n");
+  box.write("held/evals/bad@name/prompt.md", "x\n");
   const ran = await box.cli([
-    ...["validate", "--subject", "none", "--cases", path.join(box.root, "dev")],
-    ...["--cases", path.join(box.root, "held")],
+    ...["validate", "--subject", "none"],
+    ...["--cases", path.join(box.root, "dev", "evals")],
+    ...["--cases", path.join(box.root, "held", "evals")],
   ]);
   expect(ran.status).toBe(USAGE_ERROR);
   expect(ran.stdout).toMatch(/^warning dev\/tone@secret: .*benchmark/m);
@@ -72,35 +75,35 @@ test("validate lints every variant and every root, and finds a broken one", asyn
   expect(ran.stdout).toMatch(/^problem held\/bad@name/m);
 });
 
-test("--resume warns once when a second root changes the ids of the recorded runs", async () => {
+test("--resume warns once when the recorded runs name the cases of a skill this command leaves out", async () => {
   const box = sandbox();
   const dev = plantRoot(box, "dev", { a: { checks: loads("bro") } });
   const held = plantRoot(box, "held", { b: { checks: loads("bro") } });
   const out = path.join(box.root, "out");
   const base = ["score", "--subject", broKit(box), "--reps", "1"];
-  const first = await box.cli([...base, "--cases", dev, "--out", out]);
-  expect(first.status, first.stderr).toBe(0);
-  const again = await box.cli([
+  const first = await box.cli([
     ...base,
-    ...["--cases", dev, "--cases", held, "--resume", out],
+    ...["--cases", dev, "--cases", held, "--out", out],
   ]);
+  expect(first.status, first.stderr).toBe(0);
+  const again = await box.cli([...base, "--cases", dev, "--resume", out]);
   expect(again.status, again.stderr).toBe(0);
   const lines = again.stderr
     .split("\n")
     .filter((line) => line.includes("recorded runs name cases not selected"));
   expect(lines).toHaveLength(1);
   expect(lines[0]).toContain(
-    "1 recorded runs name cases not selected, such as a;",
+    "1 recorded runs name cases not selected, such as held/b;",
   );
 });
 
-test("each root's basename must be fit for an id, and sandboxExpose may not touch a root", async () => {
+test("each skill's folder name must be fit for an id, and sandboxExpose may not touch a root", async () => {
   const box = sandbox();
   const odd = plantRoot(box, "a@b", { a: { checks: loads("bro") } });
   const ok = plantRoot(box, "ok", { b: { checks: loads("bro") } });
   const ran = await box.cli(["list", "--cases", `${odd},${ok}`]);
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toContain("rename the directory");
+  expect(ran.stderr).toContain("rename the skill folder");
   const usr = fs.realpathSync("/usr");
   const expose = (paths: string[], roots: string[]) => () => {
     requireExposable(paths, roots);
@@ -115,7 +118,8 @@ test("each root's basename must be fit for an id, and sandboxExpose may not touc
 test("list names a missing root and still lists the others", async () => {
   const box = sandbox();
   const dev = plantRoot(box, "dev", { a: { checks: loads("bro") } });
-  const gone = path.join(box.root, "gone");
+  box.write("gone/SKILL.md", "A skill whose evals folder is gone.");
+  const gone = path.join(box.root, "gone", "evals");
   const ran = await box.cli(["list", "--cases", dev, "--cases", gone]);
   expect(ran.status, ran.stderr).toBe(0);
   expect(ran.stdout).toContain(`- ${gone}: the directory does not exist`);

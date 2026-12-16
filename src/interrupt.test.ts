@@ -91,7 +91,9 @@ test.skipIf(!process.features.typescript)(
 
     const results = readResults(out);
     expect(results.partial).toEqual({ reason: "interrupted" });
-    expect(results.records.map((record) => record.caseId)).toEqual(["alpha"]);
+    expect(results.records.map((record) => record.caseId)).toEqual([
+      "suite/alpha",
+    ]);
     expect(linesIn(out)).toHaveLength(1);
     expect(fs.existsSync(path.join(out, ".lock")), "the lock is released").toBe(
       false,

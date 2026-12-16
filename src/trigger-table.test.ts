@@ -8,6 +8,8 @@ import { sandbox } from "./testing/sandbox.js";
 import { loads, plantRoot } from "./testing/roots.js";
 import { caseOf, evaluationOf, runOf } from "./testing/trigger-eval.js";
 
+const ONE_EVALS = "/a/one/evals";
+
 const HARNESS = "h";
 const ONE_RUN = "1.00 (1 run)";
 const NO_RUNS = "n/a (0 runs)";
@@ -67,11 +69,13 @@ test("with more than one harness the table has a row for each, and a case with n
   ).toBeNull();
 });
 
-test("roots are named by the cases directories first, and a single one needs no prefix", () => {
-  expect(rootsOf({ cases: ["/a/one"] })).toEqual([{ dir: "/a/one" }]);
-  expect(rootsOf({ cases: ["/a/one", "/b/two"] })).toEqual([
-    { dir: "/a/one" },
-    { dir: "/b/two" },
+test("every root, a single one too, is named by its skill folder", () => {
+  expect(rootsOf({ cases: [ONE_EVALS] })).toEqual([
+    { dir: ONE_EVALS, prefix: "one" },
+  ]);
+  expect(rootsOf({ cases: [ONE_EVALS, "/b/two/evals"] })).toEqual([
+    { dir: ONE_EVALS, prefix: "one" },
+    { dir: "/b/two/evals", prefix: "two" },
   ]);
   expect(exclusionsOf({ cases: ["/a/one"] }, "/").cases).toEqual(["/a/one"]);
 });

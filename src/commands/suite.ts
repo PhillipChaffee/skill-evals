@@ -65,7 +65,7 @@ export async function execute(
     approve: (what) =>
       requireApproved(what, {
         yes: given.yes,
-        automatic: configured.skillNames !== undefined,
+        automatic: configured.casesFrom !== "flag",
       }),
     // Before summary.json, so that a report that cannot be written is an error that the summary says.
     onFinal: (done) => emitReports(done, formats),

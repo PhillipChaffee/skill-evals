@@ -53,7 +53,7 @@ export const FLAGS = {
     kind: "list",
     value: "dirs",
     description:
-      "Override automatic discovery. Repeat the flag or separate directories with commas. With multiple explicit directories, use distinct names. Each name prefixes its case IDs.",
+      "Use only these skills' evals/ folders, in place of every skill in the project. Repeat the flag or separate folders with commas. A case ID always starts with its skill's folder name.",
     default: "evals/ beside each SKILL.md",
   },
   reps: {

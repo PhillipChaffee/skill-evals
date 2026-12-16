@@ -46,7 +46,9 @@ test("an interrupted run resumes without repeating finished runs", async () => {
   expect(startsOf(box)).toBe(ids.length);
   expect(second.stderr.match(/\(reused\)/g)).toHaveLength(2);
   const { records } = readResults(out);
-  expect(records.map((record) => record.caseId)).toEqual(ids);
+  expect(records.map((record) => record.caseId)).toEqual(
+    ids.map((id) => `suite/${id}`),
+  );
   expect(records.every((record) => record.score === 1)).toBe(true);
   expect(linesIn(out)).toHaveLength(ids.length);
 });
@@ -76,7 +78,7 @@ test("a changed case file is re-run on resume", async () => {
   // The old line stays; the new run is added after it.
   expect(linesIn(out)).toHaveLength(ids.length + 1);
   const bravo = readResults(out).records.find(
-    (record) => record.caseId === "bravo",
+    (record) => record.caseId === "suite/bravo",
   );
   expect(bravo?.score).toBe(1);
 });
@@ -238,11 +240,11 @@ test("keys that the plan lacks stay in results.jsonl and are left out of results
   const box = sandbox();
   const { out, fresh, resume } = suite(box);
   await fresh();
-  const narrow = await resume("--case", "alpha,bravo");
+  const narrow = await resume("--case", "suite/alpha,suite/bravo");
   expect(narrow.status, narrow.stderr).toBe(0);
   expect(readResults(out).records.map((record) => record.caseId)).toEqual([
-    "alpha",
-    "bravo",
+    "suite/alpha",
+    "suite/bravo",
   ]);
   expect(linesIn(out)).toHaveLength(ids.length);
   // A later resume of the whole suite finds the other two again.

@@ -121,7 +121,8 @@ export function processTerminal(
  * @param what.count - The number of selected cases.
  * @param what.configFile - The project's config file, which is part of what is approved.
  * @param how - How to ask.
- * @param how.automatic - Have list rediscover the same skill folders as this command.
+ * @param how.automatic - Leave --cases out of the list command, because the search or the config file finds the same
+ *   folders again.
  * @param how.yes - `--yes`: run without asking, and without remembering.
  * @param how.terminal - Where the question goes. Default: the process's streams.
  * @param how.env - The environment that names the state directory. Default: the process's.

@@ -114,7 +114,7 @@ Read the exit code of each. 0 and 1 are normal, because a case that fails is a r
 
 ## Step 3: capture the streams and the transcript files
 
-Every run leaves these files under `$OUT/<harness>/run/<harness>/<case>/`. The first label is `subject`, and the rep is 1:
+Every run leaves these files under `$OUT/<harness>/run/<harness>/greet/<case>/`. The first label is `subject`, and the rep is 1:
 
 | File                       | What it is                                                                                                                                           |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -131,7 +131,7 @@ for h in codex cursor opencode pi; do
   run="$OUT/$h/run/$h"
   [ -d "$run" ] || continue
   mkdir -p "$OUT/send/$h"
-  for c in "$run"/*/; do
+  for c in "$run"/greet/*/; do
     case_id=$(basename "$c")
     dest="$OUT/send/$h/$case_id"
     home="$OUT/unpacked/$h/$case_id"

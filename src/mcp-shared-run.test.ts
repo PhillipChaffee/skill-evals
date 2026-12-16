@@ -156,12 +156,12 @@ test("local and shared paths produce the same tools and answers, with a separate
   expect(second.status, second.stderr).toBe(0);
   expect(
     second.records
-      .filter((row) => row.caseId === "poll")
+      .filter((row) => row.caseId === "cases/poll")
       .map((row) => answers(sharedOut, row)),
   ).toEqual([EXPECTED, EXPECTED]);
   expect(
     second.records
-      .filter((row) => row.caseId === "failure")
+      .filter((row) => row.caseId === "cases/failure")
       .map((row) => answers(sharedOut, row)),
   ).toEqual([
     [{ text: "failed", isError: false }],

@@ -97,7 +97,11 @@ test("a reason in a turn names calls as the whole run and show do", async () => 
     "the first shell call #3 is not before the first edit call #2",
   );
   expect(reason).toMatch(/^#2 t\d /m);
-  const shown = await box.cli(["show", path.join(box.root, "results"), "talk"]);
+  const shown = await box.cli([
+    "show",
+    path.join(box.root, "results"),
+    "cases/talk",
+  ]);
   expect(shown.stdout).toMatch(/call #3 .*echo c/);
   expect(shown.stdout).toMatch(/call #2 /);
 });

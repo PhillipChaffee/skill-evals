@@ -241,7 +241,7 @@ ${table(
   ]),
 )}
 
-By default, each skill keeps its cases in ${code("evals/")} beside ${code("SKILL.md")}. Setting ${code("cases")} replaces automatic discovery. Every key is optional. ${code("cases")} accepts one path or a list of paths relative to the project root. An unknown key, an incorrect type, or invalid JSON gives exit code 2.
+By default, each skill keeps its cases in ${code("evals/")} beside ${code("SKILL.md")}. Setting ${code("cases")} replaces automatic discovery: it takes one path or a list of paths relative to the project root, and each must be a skill's ${code("evals/")} folder. Every key is optional. An unknown key, an incorrect type, or invalid JSON gives exit code 2.
 
 A cost limit needs cost data for the whole run. ${code("maxCost")} cannot be used with decision checks, an API judge, or a harness that omits cost.
 

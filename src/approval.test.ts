@@ -177,12 +177,16 @@ test("the process's own terminal asks on standard error and reads a line", async
 
 test("list --show-prompts prints every turn and says whether a history preamble is added", async () => {
   const box = sandbox();
-  const talk = plantTurns(box, {
-    turns: [{ prompt: "one.md" }, { event: "compact" }, { prompt: "two.md" }],
-  });
+  const talk = plantTurns(
+    box,
+    {
+      turns: [{ prompt: "one.md" }, { event: "compact" }, { prompt: "two.md" }],
+    },
+    "cases/evals",
+  );
   const listed = await box.cli(["list", "--cases", talk, SHOW]);
   expect(listed.status).toBe(0);
-  expect(listed.stdout).toContain("- talk: 1 checks");
+  expect(listed.stdout).toContain("- cases/talk: 1 checks");
   for (const line of [
     "    turn 1: the first message",
     "    turn 2: event compact",

@@ -5,7 +5,7 @@ import { digestOf } from "./approval.js";
 import { exclusionsOf } from "./exclusions.js";
 import { maskingOf } from "./sandbox-masks.js";
 import { resolveSubject } from "./subject.js";
-import { readResults, sandbox } from "./testing/sandbox.js";
+import { readResults, sandbox, writeRaw } from "./testing/sandbox.js";
 import { broKit, loads, plantRoot, stays } from "./testing/roots.js";
 
 const USAGE_ERROR = 2;
@@ -17,32 +17,20 @@ const HELD_QUIET = "held/quiet";
  * @returns The flags that name both roots.
  */
 function twoRoots(box: ReturnType<typeof sandbox>): string[] {
-  plantRoot(box, "dev", {
+  const dev = plantRoot(box, "dev", {
     fires: { kind: "trigger", targets: ["bro"], checks: loads("bro") },
   });
-  plantRoot(box, "held", {
+  const held = plantRoot(box, "held", {
     quiet: { kind: "negative", targets: ["bro"], checks: stays("bro") },
   });
-  return [
-    ...["--cases", path.join(box.root, "dev")],
-    ...["--cases", path.join(box.root, "held")],
-  ];
+  return [...["--cases", dev], ...["--cases", held]];
 }
 
 test("both roots are excluded from the subject export", () => {
   const box = sandbox();
   box.write("kit/skills/bro/SKILL.md", "bro\n");
-  // Written past box.write, which would plant a skill beside these evals folders.
-  fs.mkdirSync(path.join(box.root, "kit/evals/dev/a"), { recursive: true });
-  fs.writeFileSync(
-    path.join(box.root, "kit/evals/dev/a/prompt.md"),
-    "dev prompt\n",
-  );
-  fs.mkdirSync(path.join(box.root, "kit/evals/held/b"), { recursive: true });
-  fs.writeFileSync(
-    path.join(box.root, "kit/evals/held/b/prompt.md"),
-    "second prompt\n",
-  );
+  writeRaw(box, "kit/evals/dev/a/prompt.md", "dev prompt\n");
+  writeRaw(box, "kit/evals/held/b/prompt.md", "second prompt\n");
   const project = { root: box.root, isGitRepo: false, cwd: box.root };
   const subject = resolveSubject("subject", path.join(box.root, "kit"), {
     ...project,
@@ -83,7 +71,7 @@ test("the approval digest covers every root, and one root keeps its old digest",
   expect(digestOf([dev])).toBe(digestOf(dev));
   const both = digestOf([dev, held]);
   expect(both).not.toBe(digestOf(dev));
-  box.write("held/b/prompt.md", "changed\n");
+  box.write("held/evals/b/prompt.md", "changed\n");
   expect(digestOf([dev, held])).not.toBe(both);
 });
 
@@ -131,7 +119,7 @@ test("plan, score, show, rejudge and diff handle ids of two roots", async () => 
   expect(diffed.stdout).toContain(HELD_QUIET);
 });
 
-test("explain finds a case by its prefixed id, and init writes under the first root", async () => {
+test("explain finds a case by its prefixed id, and init writes to the skill the id names", async () => {
   const box = sandbox();
   const flags = twoRoots(box).slice(0, 4);
   const explained = await box.cli(["explain", HELD_QUIET, ...flags]);
@@ -141,10 +129,12 @@ test("explain finds a case by its prefixed id, and init writes under the first r
   expect(missing.status).toBe(USAGE_ERROR);
   expect(missing.stderr).toContain(HELD_QUIET);
   const made = await box.cli([
-    ...["init", "fresh", "--kind", "trigger", ...flags],
+    ...["init", "held/fresh", "--kind", "trigger", ...flags],
   ]);
   expect(made.status, made.stderr).toBe(0);
-  expect(fs.existsSync(path.join(box.root, "dev/fresh/case.json"))).toBe(true);
+  expect(fs.existsSync(path.join(box.root, "held/evals/fresh/case.json"))).toBe(
+    true,
+  );
 });
 
 test("the json and html reports carry the trigger table, and summary.json does not", async () => {
@@ -194,14 +184,14 @@ test("a config with heldoutCases is refused", async () => {
 
 test("a variant with heldout is refused", async () => {
   const box = sandbox();
-  box.write("cases/tone/prompt.md", "x\n");
-  box.write("cases/tone/case.json", {
+  box.write("cases/evals/tone/prompt.md", "x\n");
+  box.write("cases/evals/tone/case.json", {
     checks: loads("bro"),
     variants: [{ id: "v", promptAppend: "x", heldout: true }],
   });
   const ran = await box.cli([
     ...["validate", "--subject", "none"],
-    ...["--cases", path.join(box.root, "cases")],
+    ...["--cases", path.join(box.root, "cases", "evals")],
   ]);
   expect(ran.status).not.toBe(0);
   expect(ran.stdout + ran.stderr).toContain(

@@ -6,7 +6,7 @@ import { loadCases } from "./cases.js";
 import { copyForRun, exportSubject } from "./isolate.js";
 import { NO_EXCLUSIONS } from "./exclusions.js";
 import { resolveSubject } from "./subject.js";
-import { gitRepo, sandbox } from "./testing/sandbox.js";
+import { gitRepo, sandbox, writeRaw } from "./testing/sandbox.js";
 
 /**
  * Exports a directory.
@@ -154,9 +154,7 @@ test.each([
 
 test("a directory that is empty only because of an exclusion is not left behind, and one that was empty stays", () => {
   const box = sandbox();
-  // Written past box.write, which would plant a skill beside this evals folder.
-  fs.mkdirSync(path.join(box.root, "src/evals/cases/one"), { recursive: true });
-  fs.writeFileSync(path.join(box.root, "src/evals/cases/one/case.json"), "{}");
+  writeRaw(box, "src/evals/cases/one/case.json", "{}");
   box.write("src/a/b/c/secret.txt", "s");
   box.write("src/keep.txt", "k");
   fs.mkdirSync(path.join(box.root, "src/was-empty"));
@@ -174,11 +172,7 @@ test("a commit export drops the directories that its exclusions emptied", () => 
   const box = sandbox();
   const repo = path.join(box.root, "repo");
   fs.mkdirSync(repo);
-  // Written past box.write, which would plant a skill beside this evals folder.
-  fs.mkdirSync(path.join(box.root, "repo/evals/cases/one"), {
-    recursive: true,
-  });
-  fs.writeFileSync(path.join(box.root, "repo/evals/cases/one/case.json"), "{}");
+  writeRaw(box, "repo/evals/cases/one/case.json", "{}");
   box.write("repo/keep.txt", "k");
   const git = gitRepo(repo);
   git("add", "-A");

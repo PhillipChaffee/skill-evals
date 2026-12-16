@@ -9,6 +9,8 @@ import {
 } from "./testing/delta.js";
 import { plugin } from "./testing/plant.js";
 
+const RESTATE = "cases/restate";
+
 const TOO_FEW = "too few runs";
 const WEIGHTED = [
   { ...LOADS_BRO, weight: 2 },
@@ -18,14 +20,14 @@ const WEIGHTED = [
 test("a case with fewer than 5 valid runs on a side is too few runs, and shows n for each side", async () => {
   const box = sandbox();
   const four = await compared(box, { checks: WEIGHTED, reps: 4 });
-  expect(tableRow(four.ran.stdout, "restate")).toContain(
+  expect(tableRow(four.ran.stdout, RESTATE)).toContain(
     "| too few runs (A n=4, B n=4) |",
   );
   const [one] = four.results?.comparison?.harnesses[0]?.cases ?? [];
   expect(one?.verdict).toBe(TOO_FEW);
   expect(one?.delta).toBeCloseTo(0.2, 10);
   const five = await compared(box, { checks: WEIGHTED, reps: 5 });
-  expect(tableRow(five.ran.stdout, "restate")).toContain(
+  expect(tableRow(five.ran.stdout, RESTATE)).toContain(
     "| helped (+0.20, 95% +0.20..+0.20) |",
   );
 });
@@ -79,7 +81,7 @@ test("a case with too few runs cannot be discriminating, and report.json says to
     flags: ["--report", "md,json"],
   });
   expect(ran.status, ran.stderr).toBe(0);
-  expect(ran.stdout).toContain("| restate | 0.00 | 1.00 | no evidence |");
+  expect(ran.stdout).toContain("| cases/restate | 0.00 | 1.00 | no evidence |");
   const report = readJson(out, "report.json") as {
     cases: { verdict: string; discrimination: string }[];
   };
@@ -100,7 +102,7 @@ test("with B none the footnote says that hurt means A scored higher", async () =
   expect(ran.stdout).toContain(
     "Verdicts are B minus A; with B none, hurt means A scored higher.",
   );
-  expect(tableRow(ran.stdout, "restate")).toContain("hurt (−1.00");
+  expect(tableRow(ran.stdout, RESTATE)).toContain("hurt (−1.00");
   const other = await compared(box, {
     checks: [LOADS_BRO],
     a: "none",

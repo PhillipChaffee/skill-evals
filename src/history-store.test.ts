@@ -11,6 +11,8 @@ import {
 import { installLacking } from "./testing/lacking.js";
 import { sandbox } from "./testing/sandbox.js";
 
+const PLAIN_ID = "cases/plain";
+
 const NATIVE = ["--history-mode", "native"];
 const SESSIONS_CASE = "with-sessions";
 const NATIVE_CASE = "needs-native";
@@ -88,10 +90,10 @@ test("a case with sessions on a harness without a store is not applicable", asyn
   plantSeeded(box, "plain");
   const { ran, results } = await scoreSeeded(box);
   expect(ran.status, ran.stderr).toBe(0);
-  expect(results?.records.map(({ caseId }) => caseId)).toEqual(["plain"]);
+  expect(results?.records.map(({ caseId }) => caseId)).toEqual([PLAIN_ID]);
   expect(results?.notApplicable).toEqual([
     expect.objectContaining({
-      caseId: SESSIONS_CASE,
+      caseId: `cases/${SESSIONS_CASE}`,
       missing: ["sessionStore"],
       reason: "needs sessionStore",
     }),
@@ -116,7 +118,7 @@ test("a case requiring historyNative is not applicable on a preamble adapter", a
   installLacking("historyNative");
   const preamble = await scoreSeeded(plantNeedsNative());
   expect(preamble.results?.notApplicable[0]).toMatchObject({
-    caseId: NATIVE_CASE,
+    caseId: `cases/${NATIVE_CASE}`,
     missing: ["historyNative"],
   });
 });
@@ -126,18 +128,18 @@ test("a case requiring historyNative runs on Claude Code only in native mode", a
   // An adapter that can write natively still runs a preamble by default, which cannot meet the need.
   const defaulted = await scoreSeeded(box);
   expect(defaulted.results?.notApplicable.map(({ caseId }) => caseId)).toEqual([
-    NATIVE_CASE,
+    `cases/${NATIVE_CASE}`,
   ]);
   const forced = await scoreSeeded(box, ["--history-mode", "preamble"]);
   expect(forced.results?.notApplicable.map(({ caseId }) => caseId)).toEqual([
-    NATIVE_CASE,
+    `cases/${NATIVE_CASE}`,
   ]);
   // Natively it runs.
   const native = await scoreSeeded(box, NATIVE);
   expect(native.results?.notApplicable).toEqual([]);
   expect(native.results?.records.map(({ caseId }) => caseId).sort()).toEqual([
-    NATIVE_CASE,
-    "plain",
+    `cases/${NATIVE_CASE}`,
+    PLAIN_ID,
   ]);
 });
 
@@ -149,9 +151,9 @@ test("forced --history-mode native on a preamble adapter is not applicable", asy
   const { ran, results } = await scoreSeeded(box, NATIVE);
   // It is not a usage error: the case has no run, and the reason names what the harness lacks.
   expect(ran.status, ran.stderr).toBe(0);
-  expect(results?.records.map(({ caseId }) => caseId)).toEqual(["plain"]);
+  expect(results?.records.map(({ caseId }) => caseId)).toEqual([PLAIN_ID]);
   expect(results?.notApplicable[0]).toMatchObject({
-    caseId: "seeded",
+    caseId: "cases/seeded",
     missing: ["historyNative"],
     reason: "needs historyNative",
   });
@@ -178,7 +180,10 @@ test("a history before a slash command is not applicable under preamble", async 
   plantSeeded(box, "plain");
   const { results } = await scoreSeeded(box);
   expect(results?.notApplicable).toEqual([
-    expect.objectContaining({ caseId: "invoking", missing: ["historyNative"] }),
+    expect.objectContaining({
+      caseId: "cases/invoking",
+      missing: ["historyNative"],
+    }),
   ]);
 });
 

@@ -7,7 +7,7 @@ import { reportFormats } from "./report/formats.js";
 import { globToRegExp } from "./glob.js";
 import { SCHEMA_KEY, checkSchemaKey } from "./schema-key.js";
 import type { CaseLocations } from "./skill-cases.js";
-import { discoverCases } from "./skill-cases.js";
+import { discoverCases, skillCases } from "./skill-cases.js";
 import { listOf } from "./case-roots.js";
 import { UsageError, messageOf } from "./scope.js";
 
@@ -95,7 +95,7 @@ export const CONFIG_KEYS: Record<
 
 /** The project's optional config file. */
 export interface Config {
-  /** The directories that hold the cases, one path or a list. By default, each skill supplies its own `evals/` directory. */
+  /** Skills' evals/ folders to use in place of automatic discovery, one path or a list. Each must sit beside a SKILL.md. Default: the evals/ folder of every skill. */
   cases?: string | string[];
   harness?: string;
   reps?: number;
@@ -327,14 +327,22 @@ export function withConfig<Options extends object>(
   const config = loadConfig(project.root);
   const absolute = (dirs: string | string[] | undefined, base: string) =>
     listOf(dirs).map((dir) => path.resolve(base, dir));
+  const locate = (): CaseLocations =>
+    set.cases !== undefined
+      ? {
+          cases: skillCases(absolute(set.cases, project.cwd), "--cases"),
+          casesFrom: "flag",
+        }
+      : config.cases !== undefined
+        ? {
+            cases: skillCases(listOf(config.cases), `${CONFIG_FILE} "cases"`),
+            casesFrom: "config",
+          }
+        : { cases: discoverCases(project.root), casesFrom: "search" };
   return {
     ...config,
     ...set,
-    ...(set.cases !== undefined
-      ? { cases: absolute(set.cases, project.cwd) }
-      : config.cases !== undefined
-        ? { cases: listOf(config.cases) }
-        : discoverCases(project.root)),
+    ...locate(),
     ...(set.noise === undefined
       ? {}
       : { noise: path.resolve(project.cwd, set.noise) }),

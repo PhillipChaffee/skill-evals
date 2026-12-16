@@ -113,7 +113,7 @@ test("plan lists the cases that are not applicable", async () => {
   ]);
   expect(ran.status, ran.stderr).toBe(0);
   expect(ran.stdout).toContain("Not applicable (no runs, no score):");
-  expect(ran.stdout).toMatch(/- claude-code only-codex: .*codex only/);
+  expect(ran.stdout).toMatch(/- claude-code suite\/only-codex: .*codex only/);
   expect(ran.stdout).toContain("Runs: 1");
 });
 

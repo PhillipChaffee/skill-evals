@@ -85,6 +85,6 @@ test("a run warns once for each case about the real workspace it started with", 
     .filter((line) => line.includes('holds "benchmark"'));
   expect(warned).toHaveLength(1);
   expect(warned[0]).toContain(
-    "skill-evals: warning: w: the workspace the run started with",
+    "skill-evals: warning: cases/w: the workspace the run started with",
   );
 });

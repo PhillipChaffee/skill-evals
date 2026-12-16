@@ -84,7 +84,7 @@ test("rejudge starts no agent harness, for a pattern, a file check or a command 
     { type: "command", run: "test -f notes.txt" },
   ]);
   const ran = await scored.rejudge();
-  await scored.rejudge(["--case", "restate"]);
+  await scored.rejudge(["--case", "cases/restate"]);
   expect(startsOf(scored.box)).toBe(before);
   expect(
     onlyRecord(scored.out, REJUDGED).checks.map((one) => one.score),

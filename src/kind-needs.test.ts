@@ -89,13 +89,17 @@ test("on Pi, a check that a question, an MCP call or a subagent was never made i
   );
   expect(ran.status, ran.stderr).toBe(0);
   const results = readResults(out);
-  expect(results.records.map((record) => record.caseId)).toEqual(["plain"]);
+  expect(results.records.map((record) => record.caseId)).toEqual([
+    "cases/plain",
+  ]);
   const missing = Object.fromEntries(
     results.notApplicable.map((entry) => [entry.caseId, entry.missing]),
   );
   for (const [kind, need] of Object.entries(NEEDED)) {
     for (const form of Object.keys(forms(kind))) {
-      expect(missing[`${kind}-${form}`], `${kind}-${form}`).toEqual([need]);
+      expect(missing[`cases/${kind}-${form}`], `${kind}-${form}`).toEqual([
+        need,
+      ]);
     }
   }
 }, 120_000);

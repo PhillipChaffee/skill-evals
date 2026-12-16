@@ -93,7 +93,7 @@ test("rejudge scores a run that has a history, and show prints the agent's own i
   expect(
     resultsIn(out, REJUDGED).records[0]?.checks.map(({ score }) => score),
   ).toEqual(first);
-  const shown = await box.cli(["show", out, "catch-up"]);
+  const shown = await box.cli(["show", out, "cases/catch-up"]);
   expect(shown.status, shown.stderr).toBe(0);
   const lines = shown.stdout.split("\n");
   // The reason of the first check quotes no call, and the agent's call is `#0`, printed at the index it has in the file.

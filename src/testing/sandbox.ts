@@ -197,6 +197,24 @@ export function plantSkill(folder: string): void {
 }
 
 /**
+ * Writes a file under a sandbox's root without planting a skill, for an `evals` folder that no skill owns.
+ * @param box - The sandbox.
+ * @param relative - The path under its root.
+ * @param content - The text of the file.
+ * @returns Its path.
+ */
+export function writeRaw(
+  box: Pick<Sandbox, "root">,
+  relative: string,
+  content: string,
+): string {
+  const file = path.join(box.root, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+  return file;
+}
+
+/**
  * Makes a temp directory, removed when the test ends, with a `cli` that sees no installed harness but the fake one,
  * behind the Claude Code adapter.
  * @returns The sandbox. Its root is also the home directory of the command line.

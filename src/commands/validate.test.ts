@@ -45,9 +45,9 @@ test("validate exits 2 and names every bad case, not only the first", async () =
   expect(result.status).toBe(USAGE_ERROR);
   const lines = result.stdout.trim().split("\n");
   expect(lines).toHaveLength(4);
-  expect(lines[0]).toMatch(/^problem bad\/key: .*unknown key "colour"/);
-  expect(lines[1]).toMatch(/^problem bad\/regex: /);
-  expect(lines[2]).toMatch(/^problem bad\/tag: /);
+  expect(lines[0]).toMatch(/^problem cases\/bad\/key: .*unknown key "colour"/);
+  expect(lines[1]).toMatch(/^problem cases\/bad\/regex: /);
+  expect(lines[2]).toMatch(/^problem cases\/bad\/tag: /);
   expect(lines[3]).toBe("1 cases, 3 problems, 0 warnings");
 });
 
@@ -78,8 +78,8 @@ test("validate warns when targets or a check names a skill the subject lacks, ex
   expect(result.status).toBe(0);
   const lines = result.stdout.trim().split("\n");
   expect(lines).toHaveLength(3);
-  expect(lines[0]).toMatch(/^warning route: targets names "ghost"/);
-  expect(lines[1]).toMatch(/^warning route: .*skill_loaded.*"phantom"/);
+  expect(lines[0]).toMatch(/^warning cases\/route: targets names "ghost"/);
+  expect(lines[1]).toMatch(/^warning cases\/route: .*skill_loaded.*"phantom"/);
   expect(lines[2]).toBe("1 cases, 0 problems, 2 warnings");
 });
 
@@ -92,7 +92,7 @@ test("validate warns about the cases an installed harness would not run, with wh
   const result = await box.cli(["validate", ...flags(box)]);
   expect(result.status).toBe(0);
   expect(result.stdout).toContain(
-    "warning needs-tool: not applicable on claude-code: needs bin:no-such-tool-for-validate",
+    "warning cases/needs-tool: not applicable on claude-code: needs bin:no-such-tool-for-validate",
   );
 });
 
@@ -124,7 +124,7 @@ test("--lenient turns an unknown key into a warning that names the case", async 
   const lenient = await box.cli(["validate", ...flags(box), "--lenient"]);
   expect(lenient.status).toBe(0);
   expect(lenient.stdout).toMatch(
-    /^warning typo: .*ignored unknown key "colour"/m,
+    /^warning cases\/typo: .*ignored unknown key "colour"/m,
   );
   expect(lenient.stdout).toMatch(/^1 cases, 0 problems, 1 warnings$/m);
 });
@@ -133,7 +133,12 @@ test("the selection flags limit what validate loads", async () => {
   const box = sandbox();
   plant(box, "good", { checks: [fine], tags: ["keep"] });
   plant(box, "bad", { checks: [] });
-  const only = await box.cli(["validate", ...flags(box), "--case", "good"]);
+  const only = await box.cli([
+    "validate",
+    ...flags(box),
+    "--case",
+    "cases/good",
+  ]);
   expect(only.status).toBe(0);
   expect(only.stdout.trim()).toBe("1 cases, 0 problems, 0 warnings");
   // A tag is known only once a case is read, so a bad case is still reported unless an id glob rules it out.
@@ -145,7 +150,7 @@ test("the selection flags limit what validate loads", async () => {
     "--tag",
     "keep",
     "--not-case",
-    "bad",
+    "cases/bad",
   ]);
   expect(ruledOut.status).toBe(0);
   const none = await box.cli(["validate", ...flags(box), "--case", "zzz"]);
@@ -159,16 +164,21 @@ test("a directory name with @ and a missing cases directory are problems, not cr
   plant(box, "good", { checks: [fine] });
   const result = await box.cli(["validate", ...flags(box)]);
   expect(result.status).toBe(USAGE_ERROR);
-  expect(result.stdout).toMatch(/^problem bad@name: .*may not hold "@"/m);
+  expect(result.stdout).toMatch(
+    /^problem cases\/bad@name: .*may not hold "@"/m,
+  );
+  box.write("nowhere/SKILL.md", "A skill with no cases yet.");
   const missing = await box.cli([
     "validate",
     "--subject",
     "none",
     "--cases",
-    `${box.root}/nowhere`,
+    `${box.root}/nowhere/evals`,
   ]);
   expect(missing.status).toBe(USAGE_ERROR);
-  expect(missing.stdout).toMatch(/^problem .*nowhere: cannot read the cases/m);
+  expect(missing.stdout).toMatch(
+    /^problem .*nowhere\/evals: cannot read the evals folder/m,
+  );
 });
 
 test("a later task adds a lint by appending to LINTS, and problems print before warnings", async () => {
@@ -223,7 +233,7 @@ test("a subject that cannot be resolved is a problem beside the case problems, a
   ]);
   expect(result.status).toBe(USAGE_ERROR);
   const lines = result.stdout.trim().split("\n");
-  expect(lines[0]).toMatch(/^problem bad: /);
+  expect(lines[0]).toMatch(/^problem cases\/bad: /);
   expect(lines[1]).toMatch(/^problem .*missing: /);
   expect(result.stdout).toMatch(
     /warning .*: the subject did not resolve, so skill names were not checked/,
@@ -242,7 +252,7 @@ test("a warning of the loader names its nested case, also under a relative --cas
   );
   expect(result.status).toBe(0);
   expect(result.stdout).toMatch(
-    /^warning group\/deep: .*unknown key "colour"/m,
+    /^warning cases\/group\/deep: .*unknown key "colour"/m,
   );
 });
 
@@ -305,7 +315,7 @@ test("validate warns about a matcher whose kind rules out every call that dispat
     .split("\n")
     .filter((line) => line.includes("can never match: dispatches"));
   expect(warned).toEqual([
-    'warning mixed: a tool_called check has a matcher with kind "shell" and dispatches "planner", which can never match: dispatches fits only a call of kind "subagent"',
-    'warning mixed: a tool_order check has a matcher with kind "read" and dispatches "planner", which can never match: dispatches fits only a call of kind "subagent"',
+    'warning cases/mixed: a tool_called check has a matcher with kind "shell" and dispatches "planner", which can never match: dispatches fits only a call of kind "subagent"',
+    'warning cases/mixed: a tool_order check has a matcher with kind "read" and dispatches "planner", which can never match: dispatches fits only a call of kind "subagent"',
   ]);
 });

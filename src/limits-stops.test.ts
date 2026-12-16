@@ -148,10 +148,10 @@ test(
 
     expect(result.stdout).toContain("## Stopped by the runner");
     expect(result.stdout).toContain(
-      "- claude-code `hello`: 1 of 1 runs stopped at maxTurns",
+      "- claude-code `cases/hello`: 1 of 1 runs stopped at maxTurns",
     );
     expect(result.stderr).toMatch(
-      /^claude-code hello subject1: score 1\.00 \(stopped at maxTurns\) \[1\/1\] /m,
+      /^claude-code cases\/hello subject1: score 1\.00 \(stopped at maxTurns\) \[1\/1\] /m,
     );
 
     const scoredTimeout = await slowRun(sandbox(), {
@@ -162,7 +162,7 @@ test(
       },
     });
     expect(scoredTimeout.result.stdout).toContain(
-      "- claude-code `hello`: 1 of 1 runs timed out and were scored (onTimeout: score)",
+      "- claude-code `cases/hello`: 1 of 1 runs timed out and were scored (onTimeout: score)",
     );
     expect(scoredTimeout.result.stderr).toMatch(
       /\(timed out, scored\) \[1\/1\] /m,

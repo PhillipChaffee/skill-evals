@@ -45,7 +45,7 @@ export interface EvaluateOptions extends SelectionOptions {
   barSubject?: string | undefined;
   /** Comma-separated harness ids, or "all". Default: the first installed harness. */
   harness?: string | undefined;
-  /** Override automatic discovery with one directory or a list. By default, `skills/greet/evals/morning/` has the ID `greet/morning`. */
+  /** Only these skills' `evals/` folders, one or a list, in place of automatic discovery. A case ID always starts with the skill's folder name: `skills/greet/evals/morning/` has the ID `greet/morning`. */
   cases?: string | string[] | undefined;
   /** Names of variables the harness gets besides the allowlist. Default: `env` of the config file. */
   env?: string[] | undefined;

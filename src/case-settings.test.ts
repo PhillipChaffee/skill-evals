@@ -38,12 +38,12 @@ test("per-case reps overrides --reps, and nested ids make nested output director
   plant(box, "group/default");
   const { outDir, results } = await scored(box, "--reps", "3");
   const count = (id: string) =>
-    results.records.filter((record) => record.caseId === id).length;
+    results.records.filter((record) => record.caseId === `cases/${id}`).length;
   expect(count("group/once")).toBe(1);
   expect(count("group/default")).toBe(3);
   expect(
     fs.existsSync(
-      path.join(outDir, "claude-code/group/once/subject1.final.md"),
+      path.join(outDir, "claude-code/cases/group/once/subject1.final.md"),
     ),
   ).toBe(true);
 });
@@ -67,7 +67,9 @@ test("a case's model overrides --model for its agent runs, and judgeModel the ju
     "1",
   );
   const modelOf = (id: string) =>
-    seenBy(results.records.find((r) => r.caseId === id)?.finalText ?? "").model;
+    seenBy(
+      results.records.find((r) => r.caseId === `cases/${id}`)?.finalText ?? "",
+    ).model;
   expect(modelOf("own")).toBe(CASE_MODEL);
   expect(modelOf("inherits")).toBe("flag-model");
   const asked = fs
@@ -135,8 +137,8 @@ test("results.json records each case's metadata and overrides", async () => {
   });
   plant(box, "g/two");
   const { results } = await scored(box, "--reps", "2");
-  expect(results.caseMeta["g/one"]).toEqual({
-    base: "g/one",
+  expect(results.caseMeta["cases/g/one"]).toEqual({
+    base: "cases/g/one",
     variant: null,
     extensions: { "x-owner": "ops" },
     tags: ["smoke"],
@@ -149,8 +151,8 @@ test("results.json records each case's metadata and overrides", async () => {
     judgeModel: "j",
     env: { CASE_A: "1" },
   });
-  expect(results.caseMeta["g/two"]).toEqual({
-    base: "g/two",
+  expect(results.caseMeta["cases/g/two"]).toEqual({
+    base: "cases/g/two",
     variant: null,
     extensions: {},
     tags: [],
@@ -171,9 +173,9 @@ test("the report lists guard cases in their own table and keeps their scores in 
   plant(box, GUARDED, { guard: true, targets: ["bro"] });
   const { result } = await scored(box, "--reps", "1");
   const [main, guards] = result.stdout.split("### Guard cases");
-  expect(tableRow(main ?? "", "dev-case")).not.toBe("");
-  expect(tableRow(main ?? "", GUARDED)).toBe("");
-  expect(tableRow(guards ?? "", GUARDED)).not.toBe("");
+  expect(tableRow(main ?? "", "cases/dev-case")).not.toBe("");
+  expect(tableRow(main ?? "", `cases/${GUARDED}`)).toBe("");
+  expect(tableRow(guards ?? "", `cases/${GUARDED}`)).not.toBe("");
   expect(result.stdout).toContain("(2 of 2 cases, 2 of 2 runs)");
   expect(result.stdout).toContain("## Coverage by target skill");
   expect(tableRow(result.stdout, "bro")).toBe("| bro | 2 | 1 |");
@@ -184,7 +186,7 @@ test("a tag selection applies to run and score too", async () => {
   plant(box, "a", { tags: ["fast"] });
   plant(box, "b");
   const { results } = await scored(box, "--tag", "fast", "--reps", "1");
-  expect(results.records.map((record) => record.caseId)).toEqual(["a"]);
+  expect(results.records.map((record) => record.caseId)).toEqual(["cases/a"]);
 });
 
 test("the report says when a case sets its own reps", async () => {

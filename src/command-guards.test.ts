@@ -94,7 +94,7 @@ test("the login files are gone from the home before a command runs, and results.
     agent: [agentRuns(read)],
   });
   const stream = fs.readFileSync(
-    path.join(got.out, "claude-code/restate/subject1.stream.jsonl"),
+    path.join(got.out, "claude-code/cases/restate/subject1.stream.jsonl"),
     "utf8",
   );
   expect(stream).toContain(secret);

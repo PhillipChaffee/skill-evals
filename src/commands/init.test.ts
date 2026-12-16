@@ -21,6 +21,7 @@ function withSkill(): Sandbox {
 
 test("every init template validates", async () => {
   const box = sandbox();
+  box.write("cases/SKILL.md", "Restate a message.");
   const cases = path.join(box.root, "cases", "evals");
   for (const kind of Object.keys(TEMPLATES)) {
     const made = await box.cli([
@@ -180,7 +181,7 @@ test("a case directory name with a control character is a load error, as init sa
   expect(validated.stdout).toMatch(/control character/);
   // eslint-disable-next-line no-control-regex
   expect(validated.stdout).not.toMatch(/\u001b/);
-  expect(validated.stdout).toContain('case "a\\u001bb"');
+  expect(validated.stdout).toContain('case "cases/a\\u001bb"');
 });
 
 test("the id rule names a part over 255 bytes, which no directory can have", () => {

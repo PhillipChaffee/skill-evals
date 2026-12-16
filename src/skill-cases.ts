@@ -9,11 +9,42 @@ interface Place {
   dir: string;
 }
 
-/** The case directories and the skill names that supply their case IDs. */
+/** Where the case directories came from: `--cases`, the config file, or the search for skills. */
+type CasesFrom = "flag" | "config" | "search";
+
+/** The skills' evals folders of a command, and where they came from. */
 export interface CaseLocations {
   cases: string[];
-  /** Present only when neither the caller nor the project specified case directories. */
-  skillNames?: ReadonlyMap<string, string>;
+  casesFrom: CasesFrom;
+}
+
+/**
+ * Names the skill whose evals folder holds cases.
+ * @param casesDir - A skill's evals folder.
+ * @returns The skill folder's name, which starts every case ID below it.
+ */
+export const skillOf = (casesDir: string): string =>
+  path.basename(path.dirname(casesDir));
+
+/**
+ * Checks that each folder given for cases is a skill's evals folder.
+ * @param dirs - Absolute paths.
+ * @param from - Where they were given, which starts the message.
+ * @returns The folders, unchanged.
+ * @throws {UsageError} When a folder is not named evals or its parent holds no SKILL.md.
+ */
+export function skillCases(dirs: string[], from: string): string[] {
+  for (const dir of dirs) {
+    if (
+      path.basename(dir) !== "evals" ||
+      !fs.existsSync(path.join(path.dirname(dir), "SKILL.md"))
+    ) {
+      throw new UsageError(
+        `${from}: ${dir} is not a skill's evals folder; name the evals/ folder beside a skill's SKILL.md, such as skills/greet/evals`,
+      );
+    }
+  }
+  return dirs;
 }
 
 const directory = (dir: string): boolean =>
@@ -28,17 +59,12 @@ const places = (project: string): Place[] =>
 /**
  * Locates the cases of the working tree once for all versions under test.
  * @param root - The project root.
- * @returns Existing roots, with a stable skill prefix even for a single skill.
+ * @returns The evals folders that exist.
  */
-export function discoverCases(root: string): CaseLocations {
-  const cases: string[] = [];
-  const skillNames = new Map<string, string>();
-  for (const { name, dir } of places(root)) {
-    if (!directory(dir)) continue;
-    cases.push(dir);
-    skillNames.set(dir, name);
-  }
-  return { cases, skillNames };
+export function discoverCases(root: string): string[] {
+  return places(root)
+    .map(({ dir }) => dir)
+    .filter(directory);
 }
 
 /**
@@ -47,20 +73,17 @@ export function discoverCases(root: string): CaseLocations {
  * @param options - The resolved case locations.
  * @param id - The validated ID, including the skill name when supplied.
  * @returns A case root and the ID below it.
- * @throws {UsageError} When no target is available, the skill is ambiguous, or its evals path is a link.
+ * @throws {UsageError} When no skill is available, the skill is ambiguous, or its evals path is a link.
  */
 export function initTarget(
   project: string,
   options: CaseLocations,
   id: string,
 ): { cases: string; id: string } {
-  const [first] = options.cases;
-  if (!options.skillNames) {
-    if (!first)
-      throw new UsageError("init cannot use an empty list of case directories");
-    return { cases: first, id };
-  }
-  const skills = places(project);
+  const skills =
+    options.casesFrom === "search"
+      ? places(project)
+      : options.cases.map((dir) => ({ name: skillOf(dir), dir }));
   const named = skills.find(({ name }) => id.startsWith(name + "/"));
   const skill = named ?? (skills.length === 1 ? skills[0] : undefined);
   if (!skill) {

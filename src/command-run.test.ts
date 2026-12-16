@@ -44,7 +44,7 @@ test("a held-out grader that the workspace never held passes after the agent's f
   expect(fixed.results?.records[0]?.checks[0]?.score).toBe(1);
   expect(fixed.results?.invalid).toEqual([]);
   const stream = fs.readFileSync(
-    path.join(fixed.out, "claude-code/restate/subject1.stream.jsonl"),
+    path.join(fixed.out, "claude-code/cases/restate/subject1.stream.jsonl"),
     "utf8",
   );
   const found = stream

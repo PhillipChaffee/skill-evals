@@ -11,7 +11,7 @@
     },
     "cases": {
       "title": "cases",
-      "description": "Override automatic discovery. Repeat the flag or separate directories with commas. With multiple explicit directories, use distinct names. Each name prefixes its case IDs.",
+      "description": "Use only these skills' evals/ folders, in place of every skill in the project. Repeat the flag or separate folders with commas. A case ID always starts with its skill's folder name.",
       "anyOf": [
         { "type": "string", "minLength": 1 },
         { "type": "array", "items": { "type": "string", "minLength": 1 } }

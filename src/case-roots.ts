@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { CaseLocations } from "./skill-cases.js";
+import { skillOf } from "./skill-cases.js";
 import { nameProblem } from "./case-id.js";
 import { UsageError } from "./scope.js";
 
@@ -10,8 +11,8 @@ const ONE = 1;
 export interface CaseRoot {
   /** The absolute path. */
   dir: string;
-  /** The skill name of a discovered suite. Absent for an explicit directory. */
-  prefix?: string;
+  /** The skill's folder name, which starts the ID of each of its cases. */
+  prefix: string;
 }
 
 /**
@@ -48,20 +49,14 @@ function holds(outer: string, inner: string): boolean {
 
 /**
  * Names the roots of a command.
- * @param options - The cases directories.
- * @returns The roots, in the order of the directories.
+ * @param options - The skills' evals folders.
+ * @returns The roots, in the order of the folders.
  * @throws {UsageError} When one root is, or holds, another (compared by real path, links included), because a case
- *   would be listed twice; when two roots have the same basename, because their ids would clash; or, with more
- *   than one root, when a basename could not be a part of a case id. Each message names the directories.
+ *   would be listed twice; when two skills have the same folder name, because their ids would clash; or when a skill's
+ *   folder name could not be a part of a case id. Each message names the folders.
  */
-export function rootsOf(options: CaseLocations): CaseRoot[] {
-  const roots: CaseRoot[] = [
-    ...options.cases.map((dir) => {
-      const skill = options.skillNames?.get(dir);
-      return skill ? { dir, prefix: skill } : { dir };
-    }),
-  ];
-  if (roots.length <= ONE && !roots[0]?.prefix) return roots;
+export function rootsOf(options: Pick<CaseLocations, "cases">): CaseRoot[] {
+  const roots = options.cases.map((dir) => ({ dir, prefix: skillOf(dir) }));
   const seen = new Map<string, string>();
   const resolved = roots.map((root) => ({ ...root, real: realOf(root.dir) }));
   resolved.forEach(({ dir, real }, index) => {
@@ -74,39 +69,24 @@ export function rootsOf(options: CaseLocations): CaseRoot[] {
       }
     }
   });
-  for (const root of roots) {
-    const { dir } = root;
-    const name = prefixOf(root, roots);
-    if (name === null) continue;
+  for (const { dir, prefix: name } of roots) {
+    const skill = path.dirname(dir);
     const first = seen.get(name);
     if (first !== undefined) {
       throw new UsageError(
-        `the cases directories ${first} and ${dir} have the same name "${name}", so their case ids would clash; rename the directory`,
+        `two skills named "${name}" have cases, ${first} and ${skill}, so their case ids would clash; rename one skill folder, or choose one with --cases <skill>/evals or the config key cases`,
       );
     }
     const problem = nameProblem(name);
     if (problem !== null) {
       throw new UsageError(
-        `the cases directory ${dir} would start every case id with its name, and ${problem}; rename the directory`,
+        `the skill folder ${skill} starts every case id with its name, and ${problem}; rename the skill folder`,
       );
     }
-    seen.set(name, dir);
+    seen.set(name, skill);
   }
   return roots;
 }
-
-/**
- * Says what a root adds in front of the ids of its cases.
- * @param root - One of the roots.
- * @param roots - Every root of the command.
- * @returns A skill name for discovered cases. Explicit roots keep their existing naming rules.
- */
-export const prefixOf = (root: CaseRoot, roots: CaseRoot[]): string | null =>
-  root.prefix !== undefined
-    ? root.prefix
-    : roots.length > ONE
-      ? path.basename(root.dir)
-      : null;
 
 /**
  * Lists the directories of the roots.
