@@ -14,6 +14,8 @@
 
 - Breaking: every mock MCP case now selects its server directories in `mcp` and scripts ordered replies in `mcpResponses`. Tool files keep only `description` and `inputSchema`, regardless of whether they are local or shared. See [the MCP mock migration](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md#migrating-existing-mocks). Prior mock runs remain readable, but must be rerun under the new format to resume or rejudge them.
 
+- The MCP guide's answer checks accept `Failed.` and `Success.`, and the pipeline-status example now matches the guide and checks that the skill loaded.
+
 ## 0.1.0
 
 - `--isolated` runs on Claude Code 2.1.335 were all invalid: the CLI lists five plugins of its own (`path: "builtin"`) in its init event, and the isolation check counted them as foreign. Built-in plugins are now part of the harness.

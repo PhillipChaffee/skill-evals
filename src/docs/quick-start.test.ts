@@ -73,6 +73,7 @@ test.each([
   expect(fs.readFileSync(file, "utf8").trim()).toBe(answer);
 });
 
+const skill = { call: { name: "Skill", input: { skill: "pipeline-status" } } };
 const call = {
   call: {
     name: "mcp__gitlab-user__get_pipeline",
@@ -81,10 +82,10 @@ const call = {
 };
 
 test.each([
-  { id: "poll", calls: [call], answer: "running", score: "0.00" },
-  { id: "poll", calls: [call, call], answer: "success", score: "1.00" },
-  { id: "failed", calls: [call], answer: "failed", score: "1.00" },
-  { id: "failed", calls: [call], answer: "success", score: "0.50" },
+  { id: "poll", calls: [call], answer: "running", score: "0.25" },
+  { id: "poll", calls: [call, call], answer: "Success.", score: "1.00" },
+  { id: "failed", calls: [call], answer: "Failed.", score: "1.00" },
+  { id: "failed", calls: [call], answer: "success", score: "0.67" },
 ])(
   "the pipeline guide scores $id with answer $answer as $score",
   async ({ id, calls, answer, score }) => {
@@ -95,12 +96,15 @@ test.each([
       "skills/pipeline-status/evals/_shared/mcp/gitlab-user/get_pipeline.json",
       example(pipeline, "json"),
     );
-    box.write(`${path}/prompt.md`, example(pipeline, "text"));
+    box.write(`${path}/prompt.md`, example(pipeline, "text", 1));
     box.write(
       `${path}/case.json`,
       example(pipeline, "json", id === "poll" ? 1 : 2),
     );
-    script(box, "pipeline", { turns: [[...calls, { final: answer }]] });
+    script(box, "pipeline", {
+      match: { prompt: "Use the pipeline-status skill" },
+      turns: [[skill, ...calls, { final: answer }]],
+    });
     const run = await box.cli(command(pipeline));
     expect(run.status, run.stderr).toBe(0);
     expect(tableRow(run.stdout, `pipeline-status/${id}`)).toContain(
