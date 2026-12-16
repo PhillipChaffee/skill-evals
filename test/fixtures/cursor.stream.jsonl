@@ -1,11 +1,6 @@
 {"v":1,"type":"step","step":1}
-{"v":1,"type":"event","event":{"type":"text","role":"assistant","turn":1,"text":"I'll read the README.md file"}}
-{"v":1,"type":"event","event":{"type":"tool_call","role":"assistant","turn":1,"callId":"id-001","name":"read","kind":"read","input":{"path":"README.md"}}}
-{"v":1,"type":"event","event":{"type":"tool_result","role":"tool","turn":1,"callId":"id-001","name":"read","kind":"read","output":"# Project\n\nThis is a sample project.","isError":false}}
+{"v":1,"type":"event","event":{"role":"assistant","type":"tool_call","name":"read","kind":"read","input":{"path":"/home/u/.cursor/skills/greet/SKILL.md"},"callId":"id-001","turn":1}}
+{"v":1,"type":"event","event":{"role":"tool","type":"tool_result","callId":"id-001","output":"---\nname: greet\ndescription: Use when the user asks for a greeting to start their day. Gives one fixed greeting sentence.\n---\n\n# Greet\n\nWhen the user asks for a greeting, answer with exactly this sentence and nothing else:\n\nGood morning, and welcome to the day.\n","name":"read","turn":1,"isError":false}}
 {"v":1,"type":"step","step":2}
-{"v":1,"type":"event","event":{"type":"text","role":"assistant","turn":2,"text":"Based on the README, I'll create a summary"}}
-{"v":1,"type":"event","event":{"type":"tool_call","role":"assistant","turn":2,"callId":"id-002","name":"edit","kind":"edit","input":{"path":"summary.txt","content":"# README Summary\n\nThis is a sample project."}}}
-{"v":1,"type":"event","event":{"type":"tool_result","role":"tool","turn":2,"callId":"id-002","name":"edit","kind":"edit","isError":false}}
-{"v":1,"type":"step","step":3}
-{"v":1,"type":"event","event":{"type":"text","role":"assistant","turn":3,"text":"Done! I've created the summary in summary.txt"}}
-{"v":1,"type":"end","sessionId":"fixture-cursor","finalText":"Done! I've created the summary in summary.txt","tokens":{"input":36,"output":12},"error":null,"hitMaxTurns":false}
+{"v":1,"type":"event","event":{"role":"assistant","type":"text","text":"Good morning, and welcome to the day.","turn":2}}
+{"v":1,"type":"end","sessionId":"id-002","finalText":"Good morning, and welcome to the day.","tokens":{"input":22558,"output":169},"error":null,"hitMaxTurns":false}

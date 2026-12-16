@@ -1,9 +1,9 @@
 ---
-title: Verify the other harnesses on your machine
+title: Verify harnesses on your machine
 description: Step-by-step instructions to run Codex, Cursor, OpenCode and Pi once with a real model, capture their streams, remove what is private, and send back what you saw.
 ---
 
-Only Claude Code was run with a real model. [What was verified](verified.md) separates live evidence from offline tests. Cursor uses the SDK procedure below. For Codex, OpenCode, and Pi, skip to [Verify CLI harnesses](#verify-cli-harnesses).
+Claude Code and Cursor ran real models. [What was verified](verified.md) describes the evidence. Use the SDK procedure below to repeat the Cursor qualification. For Codex, OpenCode, and Pi, skip to [Verify CLI harnesses](#verify-cli-harnesses).
 
 ## Verify the installed Cursor SDK
 
@@ -81,7 +81,7 @@ Read `results.json` in each output directory. Require the exact record counts be
 - `controls`: Four records, all scoring 1. `idle` passes with a discovered server and no MCP calls. `limited` reads `label.txt` and has `stoppedBy: "maxTurns"`; its final wording does not matter. `judged` has one usable vote (`judge.calls: 1` and a passing judge check). `talk` has `resume`, `compact`, and `clear`, and answers exactly `IRIS-451` on turn 4 and `FRESH` on turn 6.
 - `rules`: Two records with scores `[0, 1]`. Check that the off arm installs neither file and that the on arm installs both and answers with `BLUE-COVE` and `SAIL-17`.
 
-### Review the capture before promotion
+### Review the capture
 
 Keep the raw output and archive out of Git. Sanitize the B arm's worker stream into a new file:
 
@@ -90,7 +90,7 @@ scripts/capture-streams.sh "$work/greet/cursor/greet/trigger/b1.stream.jsonl" > 
 scripts/capture-streams.sh --check "$work/cursor.review.jsonl"
 ```
 
-Read the sanitized stream. Check the successful read and its content, the assistant answer, and the termination frame. Remove any private data the script missed. A failed, missing, or skipped observation blocks promotion. If all observations pass, replace `test/fixtures/cursor.stream.jsonl` with the reviewed stream, run `scripts/capture-streams.sh --check test/fixtures/cursor.stream.jsonl`, and update the parser tests and fixture origin before changing the adapter to `real-model`. One repetition demonstrates behavior, not statistical lift. This procedure does not qualify full `toolOutputs` or `--isolated`.
+Read the sanitized stream. Check that the successful read returned the skill body, and that the stream shows the assistant answer and a successful termination frame with token usage. Remove any private data the script missed. A failed, missing, or skipped observation does not qualify the candidate. A reviewed capture can replace `test/fixtures/cursor.stream.jsonl` after it passes the sanitizer check and the parser tests and fixture provenance are updated. One repetition demonstrates behavior, not statistical lift. This procedure does not qualify full `toolOutputs` or `--isolated`.
 
 ## Verify CLI harnesses
 

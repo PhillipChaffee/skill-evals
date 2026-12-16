@@ -17,7 +17,7 @@ const CODEX_STREAM = "codex.stream.jsonl";
 const CURSOR_STREAM = "cursor.stream.jsonl";
 
 // The CLI captures have scrubbed IDs and paths. Pi, OpenCode, and Codex used a scripted endpoint.
-// Cursor's fixture is synthetic v1 SDK worker output.
+// Cursor's capture is from the local SDK worker.
 const STREAMS = [
   {
     id: CLAUDE_CODE,
@@ -103,20 +103,16 @@ const STREAMS = [
   {
     id: "cursor",
     name: CURSOR_STREAM,
-    finalText: /^Done! I've created the summary in summary\.txt$/,
+    finalText: /^Good morning, and welcome to the day\.$/,
     toolCalls: [
-      { name: "read", kind: "read", input: { path: "README.md" }, turn: 1 },
       {
-        name: "edit",
-        kind: "edit",
-        turn: 2,
-        input: {
-          path: "summary.txt",
-          content: "# README Summary\n\nThis is a sample project.",
-        },
+        name: "read",
+        kind: "read",
+        input: { path: "/home/u/.cursor/skills/greet/SKILL.md" },
+        turn: 1,
       },
     ],
-    tokens: { input: 36, output: 12 },
+    tokens: { input: 22558, output: 169 },
     costUsd: null,
     loaded: NOT_REPORTED,
   },
@@ -292,7 +288,6 @@ test("the adapters that declare turnGrouping have fixtures", () => {
 test.each([
   ["pi", "pi-turns.stream.jsonl", [0, 0, 1]],
   ["opencode", "opencode-turns.stream.jsonl", [1, 1, 2]],
-  ["cursor", CURSOR_STREAM, [1, 2]],
 ])("%s groups calls by their turn", (id, name, turns) => {
   const parsed = parse(id, name);
   expect(parsed.toolCalls.map((call) => call.turn)).toEqual(turns);

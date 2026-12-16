@@ -1,13 +1,16 @@
+import fs from "node:fs";
 import { expect, test } from "vitest";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Parsed } from "../harnesses/shared.js";
-import { callsOf } from "../transcript.js";
+import { callsOf, resultsByCall } from "../transcript.js";
+import { fixture } from "../testing/sandbox.js";
 import { parse } from "../testing/streams.js";
 
 const CLAUDE_CODE = "claude-code";
 const SESSION = "00000000-0000-4000-8000-000000000000";
 const MAIN = { id: "main", type: "main", parent: null, depth: 0 };
 const SKILL_FILE_HEAD = /^---\ndescription: Restate the last message/;
+const CURSOR_STREAM = "cursor.stream.jsonl";
 
 /**
  * Reduces a transcript to its shape.
@@ -57,18 +60,10 @@ const FIXTURES = [
   },
   {
     id: "cursor",
-    name: "cursor.stream.jsonl",
-    shape: [
-      TEXT,
-      [...CALL, "read"],
-      [...RESULT, "read"],
-      TEXT,
-      [...CALL, "edit"],
-      [...RESULT, "edit"],
-      TEXT,
-    ],
-    session: "fixture-cursor",
-    output: /# Project/,
+    name: CURSOR_STREAM,
+    shape: [[...CALL, "read"], [...RESULT, "read"], TEXT],
+    session: "id-002",
+    output: /^---\nname: greet\n/,
     duration: undefined,
   },
 ];
@@ -93,6 +88,24 @@ test.each(FIXTURES)(
     expect(result?.durationMs).toBe(expected.duration);
   },
 );
+
+test("the live Cursor reply follows a successful read of the complete greet skill", () => {
+  const parsed = parse("cursor", CURSOR_STREAM);
+  const body = fs.readFileSync(
+    fixture("../real/skills/greet/SKILL.md"),
+    "utf8",
+  );
+  expect(resultsByCall(parsed.transcript).get(0)).toMatchObject({
+    output: body,
+    isError: false,
+    turn: 1,
+  });
+  expect(parsed.transcript.at(-1)).toMatchObject({
+    type: "text",
+    text: "Good morning, and welcome to the day.",
+    turn: 2,
+  });
+});
 
 test.each(HARNESSES)(
   "the $id adapter's toolCalls equal callsOf of its transcript",

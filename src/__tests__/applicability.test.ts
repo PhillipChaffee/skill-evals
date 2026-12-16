@@ -173,7 +173,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "sessionStore",
       ],
     ],
-    cursor: ["unverified", CURSOR_CAPABILITIES],
+    cursor: ["real-model", CURSOR_CAPABILITIES],
     opencode: [
       "scripted",
       [
@@ -243,7 +243,7 @@ test("the released claims match the evidence", () => {
     "subagents",
     "turnGrouping",
   ]);
-  expect(cursor.status).toBe("unverified");
+  expect(cursor.status).toBe("real-model");
 });
 
 test("the documented example case needs git, and skips its subagent check where subagents are not seen", () => {

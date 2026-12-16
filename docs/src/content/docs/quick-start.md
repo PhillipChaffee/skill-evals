@@ -35,7 +35,7 @@ Install the optional SDK in the same npm project as `skill-evals`. Cursor needs 
 npm install --save-dev @cursor/sdk@1.6.0
 ```
 
-In the score command below, use `--harness cursor --model <model-id>` in place of `--harness claude-code --model sonnet`. The output path starts with `results/cursor/`. The [Cursor verification notes](agents/verified.md#cursor-sdk-160-offline) explain what has and has not run against a live model.
+In the score command below, use `--harness cursor --model <model-id>` in place of `--harness claude-code --model sonnet`. The output path starts with `results/cursor/`. The [Cursor verification notes](agents/verified.md#cursor-sdk-160-with-a-real-model) describe the live tests and their limits.
 
 ## Create the skill and the case
 
