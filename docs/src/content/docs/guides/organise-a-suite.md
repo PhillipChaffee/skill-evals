@@ -104,12 +104,29 @@ The `--case` flag of 0.0.1 took one glob where only `*` was special, and ids wer
 The report ends with a table of the target skills, and `list --targets` prints the same table without running anything:
 
 ```text
-| skill          | cases | dev | held-out | guards |
-| -------------- | ----- | --- | -------- | ------ |
-| commit-message | 12    | 9   | 0        | 3      |
+| skill          | cases | guards |
+| -------------- | ----- | ------ |
+| commit-message | 12    | 3      |
 ```
 
-There is one row for each name in the `targets` of a selected case. `dev` counts the cases that are not guards, and `guards` the guard cases. `held-out` counts the held-out variants that are not guards (see below), and `dev` counts the rest.
+There is one row for each name in the `targets` of a selected case. `cases` counts every case that names the skill, and `guards` counts the guard cases among them.
+
+### Trigger recall
+
+The report has a second table with one row for each target skill:
+
+```text
+## Trigger recall by target skill
+
+| skill | trigger recall | false-trigger rate |
+| ----- | -------------- | ------------------ |
+| greet | 1.00 (6 runs)  | 0.00 (6 runs)      |
+```
+
+- **trigger recall** is the mean score of the `skill_loaded` checks on the skill, over the runs of cases with `"kind": "trigger"`.
+- **false-trigger rate** is the share of the valid runs of cases with `"kind": "negative"` in which the `skill_not_loaded` check on the skill scored 0, which means that the skill loaded when it should not have.
+
+Each cell shows how many valid runs stand behind it. Recall is a mean over checks: a run with two `skill_loaded` checks on one skill adds two scores to the mean and counts as one run. A check counts for the skill it names. A check with `anyOf` counts for each skill in the list that is also a target of its case, and never for a target the list leaves out. A check that names no skill counts for the case's `targets`. A run that is invalid counts nowhere. The table shows the runs of the subject under test, the last one or the `--bar-subject`; when more than one subject ran, its heading names the subject. It gives one row for each harness when more than one ran. It gives no verdict: it shows the two numbers and leaves the call to you. `report.json` and `report.html` carry the same table; `summary.json` does not change.
 
 ## Give a case its own settings
 

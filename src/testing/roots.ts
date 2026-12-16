@@ -48,16 +48,6 @@ export const loads = (skill: string): unknown[] => [
 ];
 
 /**
- * Builds the checks of a case that expects a skill to load but never passes under the fake harness, which loads it
- * with the skill tool and by reading a file, never with a shell command.
- * @param skill - The skill's name.
- * @returns The check.
- */
-export const misses = (skill: string): unknown[] => [
-  { type: "skill_loaded", skill, via: "shell_read" },
-];
-
-/**
  * Builds the checks of a case that expects a skill to stay unloaded.
  * @param skill - The skill's name.
  * @returns The check.

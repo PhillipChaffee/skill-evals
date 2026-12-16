@@ -3,11 +3,10 @@ import { expect, test } from "vitest";
 import { loadSelection } from "./select.js";
 import { caseHash } from "./run-key.js";
 import type { Sandbox } from "./testing/sandbox.js";
-import { readResults, sandbox } from "./testing/sandbox.js";
+import { sandbox } from "./testing/sandbox.js";
 import {
   broKit,
   loads,
-  misses,
   plantRoot,
   stays,
   triggerCellsIn,
@@ -162,44 +161,14 @@ test("the config names the roots as a string or a list", async () => {
   expect(bad.stderr).toContain('"cases" must be a string or a list of strings');
 });
 
-test("the gap column is dev minus held-out", async () => {
-  const box = sandbox();
-  plantRoot(box, "dev", {
-    fires: { kind: "trigger", targets: ["bro"], checks: loads("bro") },
-  });
-  plantRoot(box, "held", {
-    quiet: { kind: "trigger", targets: ["bro"], checks: misses("bro") },
-  });
-  const out = path.join(box.root, "out");
-  const ran = await scored(box, [
-    ...[HELDOUT_CASES, path.join(box.root, "held"), "--heldout"],
-    ...["--out", out],
-  ]);
-  expect(ran.status, ran.stderr).toBe(0);
-  expect(ran.stdout).toContain("## Trigger recall by target skill");
-  expect(triggerCellsIn(ran.stdout, "bro")).toEqual([
-    TWO_RUNS,
-    "0.00 (2 runs)",
-    "+1.00",
-    NO_RUNS,
-  ]);
-  const report = readResults(out);
-  expect(Object.keys(report.caseMeta)).toEqual(["dev/fires", "held/quiet"]);
-});
-
-test("the gap is n/a when held-out has no run", async () => {
+test("recall averages the trigger runs", async () => {
   const box = sandbox();
   plantRoot(box, "dev", {
     fires: { kind: "trigger", targets: ["bro"], checks: loads("bro") },
   });
   const ran = await scored(box, []);
   expect(ran.status, ran.stderr).toBe(0);
-  expect(triggerCellsIn(ran.stdout, "bro")).toEqual([
-    TWO_RUNS,
-    NO_RUNS,
-    "n/a",
-    NO_RUNS,
-  ]);
+  expect(triggerCellsIn(ran.stdout, "bro")).toEqual([TWO_RUNS, NO_RUNS]);
 });
 
 test("false-trigger rate counts negative cases only", async () => {
@@ -214,6 +183,6 @@ test("false-trigger rate counts negative cases only", async () => {
   });
   const ran = await scored(box, []);
   expect(ran.status, ran.stderr).not.toBe(USAGE_ERROR);
-  expect(triggerCellsIn(ran.stdout, "bro")[3]).toBe(TWO_RUNS);
-  expect(triggerCellsIn(ran.stdout, "aux")[3]).toBe("0.00 (2 runs)");
+  expect(triggerCellsIn(ran.stdout, "bro")[1]).toBe(TWO_RUNS);
+  expect(triggerCellsIn(ran.stdout, "aux")[1]).toBe("0.00 (2 runs)");
 });

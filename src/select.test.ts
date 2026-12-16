@@ -137,12 +137,10 @@ test("a 400-case tree is selected by two tags, and the coverage table has a row 
   expect(expected).toBe(100);
   expect(result.stdout).toContain(`${String(expected)} cases selected`);
   expect(result.stdout).toContain("Coverage by target skill");
-  expect(result.stdout).toContain(
-    "| skill | cases | dev | held-out | guards |",
-  );
+  expect(result.stdout).toContain("| skill | cases | guards |");
   for (const skill of ["skill-0", "skill-1", "skill-2"]) {
     expect(tableRow(result.stdout, skill)).toMatch(
-      /^\| skill-\d \| \d+ \| \d+ \| 0 \| \d+ \|$/,
+      /^\| skill-\d \| \d+ \| \d+ \|$/,
     );
   }
   const total = ["skill-0", "skill-1", "skill-2"].reduce(
@@ -158,10 +156,8 @@ test("--targets is a switch of list only", async () => {
   plant(box, "b", { targets: ["bro", "magic-mode"] });
   plant(box, "c");
   const result = await list(box, "--targets");
-  expect(tableRow(result.stdout, "bro")).toBe("| bro | 2 | 1 | 0 | 1 |");
-  expect(tableRow(result.stdout, "magic-mode")).toBe(
-    "| magic-mode | 1 | 1 | 0 | 0 |",
-  );
+  expect(tableRow(result.stdout, "bro")).toBe("| bro | 2 | 1 |");
+  expect(tableRow(result.stdout, "magic-mode")).toBe("| magic-mode | 1 | 0 |");
   const plain = await list(box);
   expect(plain.stdout).not.toContain("Coverage by target skill");
   const wrong = await box.cli(["score", "--targets"]);

@@ -231,10 +231,6 @@ export interface Coverage {
   skill: string;
   /** Every case that names it. */
   cases: number;
-  /** The ones that are not guards. */
-  dev: number;
-  /** The held-out variants that are not guards. */
-  heldout: number;
   /** The guard cases. */
   guards: number;
 }
@@ -242,21 +238,16 @@ export interface Coverage {
 /**
  * Counts the cases of each target skill.
  * @param cases - The chosen cases.
- * @returns One row for each name in the `targets` of any case, sorted by name. A guard counts as a guard, a held-out
- *   variant that is no guard as held-out, and the rest as dev.
+ * @returns One row for each name in the `targets` of any case, sorted by name.
  */
 export function coverageOf(cases: Case[]): Coverage[] {
   const skills = [...new Set(cases.flatMap(({ targets }) => targets))].sort();
   return skills.map((skill) => {
     const named = cases.filter(({ targets }) => targets.includes(skill));
-    const guards = named.filter(({ guard }) => guard).length;
-    const heldout = named.filter((one) => one.heldout && !one.guard).length;
     return {
       skill,
       cases: named.length,
-      dev: named.length - guards - heldout,
-      heldout,
-      guards,
+      guards: named.filter(({ guard }) => guard).length,
     };
   });
 }
