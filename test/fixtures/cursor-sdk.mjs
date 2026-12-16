@@ -59,13 +59,15 @@ async function mock(options, provider, use, discover = true) {
   child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk));
   let id = 0;
   const rpc = async (method, params) => {
+    const requestId = ++id;
     child.stdin.write(
-      `${JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params })}\n`,
+      `${JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params })}\n`,
     );
     const reply = await replies.next();
     if (reply.done) throw new Error("no reply from the stdio mock");
     const data = JSON.parse(reply.value);
-    if (data.id !== id || !data.result) throw new Error("wrong stdio reply");
+    if (data.id !== requestId || !data.result)
+      throw new Error("wrong stdio reply");
     return data.result;
   };
   let answer = "pong";
@@ -103,7 +105,12 @@ async function mcpAnswer(options, prompt, emit) {
     provider,
     async (call) => {
       let serial = 0;
-      const lookup = async (toolName, args, corrupt) => {
+      const lookup = async (
+        toolName,
+        args,
+        corrupt,
+        { deferAdmission = false, finish = emit } = {},
+      ) => {
         const callId = String(++serial);
         const projected = {
           type: "mcp",
@@ -115,6 +122,7 @@ async function mcpAnswer(options, prompt, emit) {
           },
         };
         emit({ type: "tool-call-started", callId, toolCall: projected });
+        if (deferAdmission) await Promise.resolve();
         const raw = await call(toolName, args);
         // The SDK's protobuf converter supplies false when the raw JSON-RPC reply omits isError.
         const value = {
@@ -143,7 +151,7 @@ async function mcpAnswer(options, prompt, emit) {
         if (corrupt === "null-block") value.content.push(null);
         if (corrupt === "ambiguous") value.content[0].image = { data: "AA==" };
         if (corrupt !== "unpaired") {
-          emit({
+          finish({
             type: "tool-call-completed",
             callId,
             toolCall: {
@@ -167,6 +175,18 @@ async function mcpAnswer(options, prompt, emit) {
         payload: { count: 2, flags: ["blue", "green"] },
       };
       const [, mode, corrupt] = prompt.split(":");
+      if (mode === "overlap") {
+        const held = [];
+        const first = lookup("lookup", input, undefined, {
+          deferAdmission: true,
+        });
+        const second = lookup("lookup", input, undefined, {
+          finish: (update) => held.push(update),
+        });
+        const answers = await Promise.all([first, second]);
+        held.forEach(emit);
+        return answers.join("\n");
+      }
       if (mode === "single") {
         await lookup("lookup", input, corrupt);
         return "pong";

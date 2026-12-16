@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
+import claudeCode from "../harnesses/claude-code.js";
+import cursor from "../harnesses/cursor.js";
 import { captureCursor, parseCursor } from "../harnesses/cursor-stream.js";
 import type { CursorFrame } from "../harnesses/cursor-stream.js";
+import { withMockLog } from "../mcp/stage.js";
 import { endOf } from "../session-end.js";
 import { lines } from "../testing/streams.js";
 import { resultsByCall } from "../transcript.js";
@@ -117,4 +120,30 @@ test.each([
   const paired = resultsByCall(end.parsed.transcript);
   expect(paired.size).toBe(1);
   expect(paired.get(0)?.output).toBe(output);
+});
+
+test("a well-shaped MCP call on the private wire is invalid when no mock servers are staged", () => {
+  const end = {
+    v: 1,
+    type: "end",
+    sessionId: null,
+    finalText: "pong",
+    tokens: null,
+    error: null,
+    hitMaxTurns: false,
+  };
+  const idle = parseCursor(lines(step, end));
+  expect(idle.error).toBeNull();
+  expect(withMockLog(cursor, idle, null).mcpProblems).toEqual([]);
+
+  const start = { ...claim, name: "foreign.lookup", kind: "mcp", input: {} };
+  const parsed = parseCursor(lines(step, frame(start), frame(empty), end));
+  expect(parsed.error).toBeNull();
+  expect(parsed.toolCalls.map(({ name }) => name)).toEqual([start.name]);
+  expect(withMockLog(claudeCode, parsed, null).mcpProblems).toEqual([]);
+  expect(withMockLog(cursor, parsed, null)).toEqual({
+    parsed,
+    mcpLog: null,
+    mcpProblems: ["the stream shows MCP calls but no mock servers were staged"],
+  });
 });
