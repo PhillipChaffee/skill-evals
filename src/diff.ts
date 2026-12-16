@@ -3,6 +3,8 @@ import { checkChanges } from "./diff-checks.js";
 import { labelPairs, subjectWarnings, warningsOf } from "./diff-warnings.js";
 import type { Results } from "./evaluate.js";
 import type { RunRecord } from "./run.js";
+import type { RunsOf } from "./run-cells.js";
+import { runsByCell } from "./run-cells.js";
 import { costOf } from "./run-cost.js";
 
 /** What one side of a diff says of a case. */
@@ -55,7 +57,7 @@ export interface Totals {
  * @param records - Run records.
  * @returns How many, what they cost, and how long they took.
  */
-function totalsOf(records: RunRecord[]): Totals {
+function totalsOf(records: readonly RunRecord[]): Totals {
   return {
     runs: records.length,
     costUsd: costOf(records),
@@ -66,26 +68,24 @@ function totalsOf(records: RunRecord[]): Totals {
 /**
  * Reads one side's runs of a case.
  * @param results - One side.
- * @param where - Which runs to read.
- * @param where.harness - The id of the harness whose runs are read.
- * @param where.caseId - The id of the case whose runs are read.
- * @param where.label - The subject whose runs are read.
+ * @param where - Which case to read.
+ * @param where.harness - The id of the harness whose case is read.
+ * @param where.caseId - The id of the case that is read.
+ * @param where.label - The subject whose score is read.
+ * @param runs - The runs of that harness, case and subject on this side.
  * @returns The case's score and counts, its cost and time; null when the side has no such case.
  */
 function sideCase(
   results: Results,
   where: { harness: string; caseId: string; label: string },
+  runs: readonly RunRecord[],
 ): SideCase | null {
   const { harness, caseId, label } = where;
   const scored = results.suites
     .find((suite) => suite.harness === harness)
     ?.cases.find((one) => one.id === caseId);
   if (scored === undefined) return null;
-  const records = results.records.filter(
-    (one) =>
-      one.harness === harness && one.caseId === caseId && one.subject === label,
-  );
-  const totals = totalsOf(records);
+  const totals = totalsOf(runs);
   return {
     score: scored.scores[label] ?? null,
     runs: scored.runs[label] ?? { valid: 0, planned: 0 },
@@ -125,22 +125,32 @@ function pairsOf(
  * @param labels - The subject label on each side.
  * @param labels.a - The label on the earlier side.
  * @param labels.b - The label on the later side.
+ * @param runsOf - The runs of each side, by harness, case and subject label.
+ * @param runsOf.a - The runs of the earlier results.
+ * @param runsOf.b - The runs of the later results.
  * @returns The section for that label.
  */
 function sectionOf(
   sides: { a: Results; b: Results },
   labels: { a: string; b: string },
+  runsOf: { a: RunsOf<RunRecord>; b: RunsOf<RunRecord> },
 ): Section {
   const { a, b } = sides;
   const harnesses = [...new Set([...a.harnesses, ...b.harnesses])];
   return {
     labels,
-    cases: pairsOf(a, b).map((pair) => ({
-      ...pair,
-      a: sideCase(a, { ...pair, label: labels.a }),
-      b: sideCase(b, { ...pair, label: labels.b }),
-      ...checkChanges(sides, { ...pair, labels }),
-    })),
+    cases: pairsOf(a, b).map((pair) => {
+      const runs = {
+        a: runsOf.a({ ...pair, subject: labels.a }),
+        b: runsOf.b({ ...pair, subject: labels.b }),
+      };
+      return {
+        ...pair,
+        a: sideCase(a, { ...pair, label: labels.a }, runs.a),
+        b: sideCase(b, { ...pair, label: labels.b }, runs.b),
+        ...checkChanges(runs),
+      };
+    }),
     suites: harnesses.map((harness) => ({
       harness,
       a:
@@ -167,8 +177,9 @@ function sectionOf(
  */
 export function diffResults(a: Results, b: Results): Diff {
   const { pairs, warnings } = labelPairs(a, b);
+  const runsOf = { a: runsByCell(a.records), b: runsByCell(b.records) };
   return {
     warnings: [...warningsOf(a, b), ...subjectWarnings(a, b), ...warnings],
-    sections: pairs.map((labels) => sectionOf({ a, b }, labels)),
+    sections: pairs.map((labels) => sectionOf({ a, b }, labels, runsOf)),
   };
 }

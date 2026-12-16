@@ -1,7 +1,7 @@
 import { matchChecks } from "./check-match.js";
 import type { Check } from "./checks/index.js";
 import { describeCheck } from "./checks/index.js";
-import type { Results } from "./evaluate.js";
+import type { RunRecord } from "./run.js";
 import { invalidReason } from "./run.js";
 
 /** A check passes for a case when its mean score over the valid runs is at least this. */
@@ -21,31 +21,16 @@ export interface CheckChanges {
   newlyPassing: CheckChange[];
 }
 
-/** One side of a case: which subject, in which harness, and which case. */
-interface Where {
-  harness: string;
-  caseId: string;
-  label: string;
-}
-
 /**
  * Takes the mean score of each check over the valid runs of a case. A check is followed by its identity, not by its
  * index, so a run whose checks are in another order still counts toward the right one.
- * @param results - One side.
- * @param where - Which runs to read.
+ * @param runs - The runs of the case, for one harness and subject, on one side.
  * @returns The checks of the first valid run and for each its mean score; null when the case has no valid run.
  */
 function checkMeans(
-  results: Results,
-  where: Where,
+  runs: readonly RunRecord[],
 ): { checks: Check[]; means: (number | undefined)[] } | null {
-  const valid = results.records.filter(
-    (one) =>
-      one.harness === where.harness &&
-      one.caseId === where.caseId &&
-      one.subject === where.label &&
-      invalidReason(one) === null,
-  );
+  const valid = runs.filter((one) => invalidReason(one) === null);
   const [first] = valid;
   if (first === undefined) return null;
   const sums = first.checks.map(() => 0);
@@ -70,29 +55,18 @@ function checkMeans(
 
 /**
  * Finds the checks of a case that started or stopped passing.
- * @param sides - The earlier and the later results.
- * @param sides.a - The earlier results.
- * @param sides.b - The later results.
- * @param where - Which case, and which subject on each side.
- * @param where.harness - The id of the harness whose runs are compared.
- * @param where.caseId - The id of the case whose runs are compared.
- * @param where.labels - The subject label on each side.
- * @param where.labels.a - The label on the earlier side.
- * @param where.labels.b - The label on the later side.
+ * @param runs - The runs of one case and harness on each side, each of the subject compared there.
+ * @param runs.a - The runs in the earlier results.
+ * @param runs.b - The runs in the later results.
  * @returns The checks that pass on one side and not on the other, matched by description, then by position among
  *   those that share one.
  */
-export function checkChanges(
-  sides: { a: Results; b: Results },
-  where: {
-    harness: string;
-    caseId: string;
-    labels: { a: string; b: string };
-  },
-): CheckChanges {
-  const { harness, caseId, labels } = where;
-  const before = checkMeans(sides.a, { harness, caseId, label: labels.a });
-  const after = checkMeans(sides.b, { harness, caseId, label: labels.b });
+export function checkChanges(runs: {
+  a: readonly RunRecord[];
+  b: readonly RunRecord[];
+}): CheckChanges {
+  const before = checkMeans(runs.a);
+  const after = checkMeans(runs.b);
   const failing: CheckChange[] = [];
   const passing: CheckChange[] = [];
   if (before === null || after === null) {
