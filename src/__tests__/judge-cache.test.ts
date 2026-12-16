@@ -44,6 +44,22 @@ test("a cached verdict is reused on a second identical question", async () => {
   expect(linesOf(out)).toHaveLength(1);
 });
 
+test("an isolated run's API votes ignore a named Cursor judge", async () => {
+  const { run, evaluated, received } = await apiCase({ rubric: RUBRIC }, [
+    reply(SCORE_HALF),
+  ]);
+  const first = await run(["--isolated"]);
+  expect(first.ran.status, first.ran.stderr).toBe(EXIT.ok);
+  const again = await evaluated({
+    isolated: true,
+    judgeHarness: "cursor",
+    useCache: true,
+  });
+  expect(again.check?.score).toBe(0.5);
+  expect(again.record?.judge).toMatchObject({ calls: 0, cacheHits: 1 });
+  expect(received).toHaveLength(1);
+});
+
 test("a normal run writes the cache and never reads it", async () => {
   const { run, received, out } = await apiCase({ rubric: RUBRIC }, [
     reply(SCORE_HALF),

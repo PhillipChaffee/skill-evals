@@ -26,7 +26,11 @@ A held-out `grader/` folder is copied out only after the agent has exited, into 
 
 ### The judge
 
-A `judge` check sends a prompt to a harness, which then reads text that the agent wrote: its final answer, and the files and transcript the check lists. That text can hold instructions for the judge. The judge session is started with no tools and one turn, so it can only answer: Claude Code gets `--tools ""` and `--max-turns 1`. A harness whose adapter has no switch for its tools keeps them, so a judged check on it is a usage error (exit 2, before any run) that names the harness, unless `--sandbox` is set or the judge is asked over the API (`--judge-api`). Claude Code as the judge needs neither. A `decision` check makes no harness call and is not affected. `rejudge` has no `--sandbox`, so there only `--judge-api` or Claude Code lifts it. Under `--sandbox` the judge's harness process runs in the same sandbox as the agent's, with the network open so that it can reach its model. A judge through `judgeApi` starts no process.
+A `judge` check can read instructions in the agent's answer, files, or transcript. Claude Code gets `--tools ""` and `--max-turns 1`. Cursor starts a fresh local SDK session with an empty tool allowlist, no settings, no subject, and no MCP servers. It runs at most one main model step. A tool event, extra step, step-limit stop, or unusable result cannot count as a vote.
+
+Other harnesses keep their tools. A judged check on one of them stops the command before any run starts (exit 2), unless you use `--sandbox` or `--judge-api`. The sandbox also wraps the judge process, with the network open so the judge can reach its model. `rejudge` has no `--sandbox`. It can use Claude Code, Cursor, or the API, but Cursor cannot prove what it loaded and cannot judge a run or archive made with `--isolated`.
+
+An API judge starts no harness process. A `decision` check also makes no harness call.
 
 ### Setup scripts
 

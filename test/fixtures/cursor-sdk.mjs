@@ -256,6 +256,85 @@ function record(options, action, id, fields) {
   );
 }
 
+function judgeAgent(options) {
+  const id = `fixture-judge-${randomUUID()}`;
+  const mode = options.model.id.slice("fixture-judge-".length);
+  return {
+    agentId: id,
+    async send(prompt, { onDelta, limits }) {
+      const updates = [];
+      const emit = (update) => {
+        updates.push(update.type);
+        onDelta({ update });
+      };
+      const answer = '{"reason":"2 + 2 = 4.","verdict":"pass"}';
+      if (mode !== "no-step") {
+        emit({ type: "step-started", stepId: 0 });
+        emit({
+          type: "tool-requests-listed",
+          callCount: mode === "request" ? 1 : 0,
+        });
+        if (mode === "extra-step") emit({ type: "step-started", stepId: 1 });
+        if (mode === "repeated-step") emit({ type: "step-started", stepId: 0 });
+        if (
+          mode === "tool" ||
+          (options.tools.includes("read") &&
+            prompt.includes("judge-target.txt"))
+        ) {
+          const toolCall = { type: "read", args: { path: "judge-target.txt" } };
+          emit({ type: "tool-call-started", callId: "read", toolCall });
+          emit({
+            type: "tool-call-completed",
+            callId: "read",
+            toolCall: {
+              ...toolCall,
+              result: { status: "success", value: { content: "fixture" } },
+            },
+          });
+        } else if (mode === "partial") {
+          emit({ type: "partial-tool-call" });
+        }
+        emit({ type: "text-delta", text: answer });
+        emit({ type: "step-completed", stepId: mode === "extra-step" ? 1 : 0 });
+      }
+      record(options, "fixture-judge", id, {
+        prompt,
+        options: judgeOptions(options),
+        send: {
+          limits,
+          toolCalls: updates.filter((type) => type.includes("tool-call")),
+        },
+      });
+      return {
+        async wait() {
+          if (mode === "limit")
+            return {
+              status: "error",
+              error: { code: "run_limit_reached" },
+              result: answer,
+            };
+          return {
+            status: "finished",
+            result: mode === "empty" ? " " : answer,
+            usage: { inputTokens: 6, outputTokens: 1 },
+          };
+        },
+      };
+    },
+    async [Symbol.asyncDispose]() {},
+    close() {},
+  };
+}
+
+function judgeOptions(options) {
+  return {
+    tools: options.tools,
+    local: { settingSources: options.local.settingSources },
+    mcpServers: options.mcpServers && Object.keys(options.mcpServers),
+    placedNames: JSON.parse(treatment(options.model.id)).placedNames,
+  };
+}
+
 function readCode(options, emit) {
   const toolCall = { type: "read", args: { path: "one.txt" } };
   const callId = "shared-read";
@@ -399,6 +478,8 @@ export class Agent {
 
   static async create(options) {
     created = options;
+    if (options.model.id.startsWith("fixture-judge-"))
+      return judgeAgent(options);
     if (options.model.id === "session-model")
       return continuation(options, "create", `local-${randomUUID()}`);
     if (options.model.id === "bad-model")
@@ -415,12 +496,25 @@ export class Agent {
           { encoding: "utf8" },
         ).trim();
         await onDelta({ update: { type: "step-started", stepId: 0 } });
+        const toolCalls = [];
+        const emit = (update) => {
+          if (update.type.includes("tool-call")) toolCalls.push(update.type);
+          onDelta({ update });
+        };
         const answer =
-          prompt.startsWith("mcp:") || prompt.includes("SHOP-7")
-            ? await mcpAnswer(options, prompt, (update) => onDelta({ update }))
+          prompt.startsWith("mcp:") ||
+          prompt.includes("SHOP-7") ||
+          prompt === "tracker judge"
+            ? await mcpAnswer(options, prompt, emit)
             : prompt === "inspect the treatment"
               ? treatment(options.model.id)
               : "pong";
+        if (prompt === "tracker judge")
+          record(options, "fixture-judge-actor", "fixture-agent", {
+            prompt,
+            options: judgeOptions(options),
+            send: { limits, toolCalls },
+          });
         await onDelta({
           update: {
             type: "text-delta",

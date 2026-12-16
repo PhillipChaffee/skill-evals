@@ -10,6 +10,7 @@ import { checkScore, isDecision, isJudged } from "./checks/index.js";
 import { mockLogVerdict } from "./checks/mock-log.js";
 import { OverBudget, budgeted } from "./checks/big-match.js";
 import { removeLogin } from "./command.js";
+import { cursorJudgeIdentity } from "./harnesses/cursor-runtime.js";
 import type { Via } from "./score-models.js";
 import { decideAll, judgedResult } from "./score-models.js";
 import type { CheckResult, ScoringPlan, Usage } from "./run-plan.js";
@@ -154,7 +155,9 @@ function judgeOf(plan: ScoringPlan, problems: string[]) {
     images: judgeApi !== undefined,
     cache: plan.cache ?? null,
     model: model ?? "",
-    path: judgeApi ? "api" : plan.judge.harness.id,
+    path: judgeApi
+      ? "api"
+      : (cursorJudgeIdentity(plan.judge.harness) ?? plan.judge.harness.id),
   };
   return { ask, via };
 }

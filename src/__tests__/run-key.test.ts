@@ -7,6 +7,7 @@ import cursor from "../harnesses/cursor.js";
 import * as runtime from "../harnesses/cursor-runtime.js";
 import { caseHash, runKey, toolVersion } from "../run-key.js";
 import type { RunPlan } from "../run-plan.js";
+import { seenFields } from "../run-seen.js";
 import { resolveSubject } from "../subject.js";
 import { gitRepo, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
@@ -124,6 +125,28 @@ test("the Cursor SDK never gives a matching slot the CLI run key", () => {
   expect(caseDef.id).toBe("greet/trigger");
   expect(oldKey).not.toBe(sdkKey);
   expect(oldKey).not.toBe(sdkWithoutArgvChange);
+});
+
+test("the Cursor judge revision changes scoring identity without changing actor inputs or API judging", () => {
+  const { load } = planted();
+  const plan = {
+    ...PLAN,
+    caseDef: load(),
+    bin: process.execPath,
+    subject: { ...PLAN.subject, options: "" },
+    judge: { harness: cursor, bin: process.execPath, model: "jm" },
+  };
+  const revised = {
+    ...plan,
+    judge: {
+      ...plan.judge,
+      harness: { ...cursor, argvRevision: cursor.argvRevision + 1 },
+    },
+  };
+  expect(runKey(revised)).not.toBe(runKey(plan));
+  expect(seenFields(revised).inputHash).toBe(seenFields(plan).inputHash);
+  const judgeApi = { kind: "anthropic", model: "a" } as RunPlan["judgeApi"];
+  expect(runKey({ ...revised, judgeApi })).toBe(runKey({ ...plan, judgeApi }));
 });
 
 test("a run key changes with every part that decides the result, and with nothing else", () => {

@@ -1,0 +1,113 @@
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, test, vi } from "vitest";
+import type { CursorFrame } from "../harnesses/cursor-stream.js";
+import { parseCursor } from "../harnesses/cursor-stream.js";
+import type { CursorRequest } from "../harnesses/cursor-worker.js";
+import { runCursor } from "../harnesses/cursor-worker.js";
+import { asProcess, fixture, sandbox } from "../testing/sandbox.js";
+import { lines } from "../testing/streams.js";
+
+const REQUEST: CursorRequest = {
+  v: 1,
+  model: "fixture-judge-pass",
+  prompt: "Grade this.",
+  turnIndex: 0,
+  maxSteps: 3,
+  mcpDir: null,
+  sessionId: null,
+  compact: false,
+  noTools: true,
+};
+const TOOL_ACTIVITY = "reported tool activity";
+const NO_RESULT = "returned no usable result";
+const SECOND_STEP = "started a second step";
+const KEY = "fixture-key";
+
+/**
+ * Runs the tool-free request inside a private fixture directory.
+ * @param request - The private request from the parent, valid or malformed.
+ * @returns The worker output and whether it reached the offline SDK.
+ */
+async function exercise(request: unknown) {
+  const box = sandbox();
+  const peer = path.join(box.root, "cursor-sdk.mjs");
+  fs.copyFileSync(fixture("cursor-sdk.mjs"), peer);
+  const load = vi.fn(
+    () => import(pathToFileURL(peer).href) as Promise<unknown>,
+  );
+  const frames: CursorFrame[] = [];
+  await asProcess(
+    {
+      env: {
+        ...box.env,
+        CURSOR_API_KEY: KEY,
+        CURSOR_CONFIG_DIR: box.root,
+        TMPDIR: box.root,
+      },
+      cwd: box.root,
+    },
+    () => runCursor(request, frames.push.bind(frames), load),
+  );
+  expect(frames.filter((frame) => frame.type === "end")).toHaveLength(1);
+  return { parsed: parseCursor(lines(...frames)), load, root: box.root };
+}
+
+test("the tool-free worker caps a valid vote at one step regardless of the requested cap", async () => {
+  const { parsed, root } = await exercise(REQUEST);
+  expect(parsed).toMatchObject({
+    error: null,
+    finalText: '{"reason":"2 + 2 = 4.","verdict":"pass"}',
+    toolCalls: [],
+    tokens: { input: 6, output: 1 },
+  });
+  const action = JSON.parse(
+    fs.readFileSync(path.join(root, "actions.jsonl"), "utf8"),
+  ) as unknown;
+  expect(action).toMatchObject({
+    options: { tools: [], local: { settingSources: [] } },
+    send: { limits: { maxSteps: 1 }, toolCalls: [] },
+  });
+});
+
+test.each([
+  ["tool", TOOL_ACTIVITY],
+  ["partial", TOOL_ACTIVITY],
+  ["request", TOOL_ACTIVITY],
+  ["extra-step", SECOND_STEP],
+  ["repeated-step", SECOND_STEP],
+  ["limit", "reached its step limit"],
+  ["empty", NO_RESULT],
+  ["no-step", NO_RESULT],
+])(
+  "the tool-free worker rejects flawed judge evidence: %s",
+  async (mode, failure) => {
+    const { parsed } = await exercise({
+      ...REQUEST,
+      model: `fixture-judge-${mode}`,
+    });
+    expect(parsed).toMatchObject({
+      finalText: "",
+      toolCalls: [],
+      hitMaxTurns: false,
+    });
+    expect(parsed.error).toContain(failure);
+  },
+);
+
+test.each([
+  { noTools: undefined },
+  { noTools: "true" },
+  { sessionId: "old-agent" },
+  { mcpDir: "/staged" },
+  { turnIndex: 1 },
+  { compact: true },
+])(
+  "the judge rejects a contradictory request before loading the SDK: %j",
+  async (change) => {
+    const { parsed, load } = await exercise({ ...REQUEST, ...change });
+    expect(load).not.toHaveBeenCalled();
+    expect(parsed.error).toBe("invalid Cursor SDK request");
+  },
+);
