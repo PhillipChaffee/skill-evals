@@ -12,7 +12,9 @@
 
 - Breaking: every case ID starts with its skill's folder name, also with `--cases`. `--cases` and the config key `cases` take only skills' `evals/` folders.
 
-- Breaking: every mock MCP case now selects its server directories in `mcp` and scripts ordered replies in `mcpResponses`. Tool files keep only `description` and `inputSchema`, regardless of whether they are local or shared. See [the MCP mock migration](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md#migrating-existing-mocks). Prior mock runs remain readable, but must be rerun under the new format to resume or rejudge them.
+- Breaking: every mock MCP case now selects its server directories in `mcp` and scripts ordered replies in `mcpResponses`. Tool files keep only `description` and `inputSchema`, regardless of whether they are local or shared. Prior mock runs remain readable, but must be rerun under the new format to resume or rejudge them.
+
+- The package no longer ships the design notes in `docs/design`.
 
 - The MCP guide's answer checks accept `Failed.` and `Success.`, and the pipeline-status example now matches the guide and checks that the skill loaded.
 

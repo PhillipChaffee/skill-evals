@@ -179,7 +179,7 @@ The default is `preamble` for every harness. `--history-mode native|preamble` (c
 
 In a case with `turns` the block goes in front of the first turn only, and a native history is the session that the first turn resumes.
 
-Only Claude Code declares `historyNative` and `sessionStore`. Its adapter writes a session file (`~/.claude/projects/<working directory, every character but a letter or a digit as "-">/<session id>.jsonl`, one JSON object per line), read from the strings of the installed `claude` binary, and a real model on 2.1.335 resumed a session planted this way and knew its messages and tool output. Its default mode is still `preamble`. [The design note](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/multi-turn-and-history.md#native-history-and-session-stores) lists the evidence.
+Only Claude Code declares `historyNative` and `sessionStore`. Its adapter writes a session file (`~/.claude/projects/<working directory, every character but a letter or a digit as "-">/<session id>.jsonl`, one JSON object per line), read from the strings of the installed `claude` binary, and a real model on 2.1.335 resumed a session planted this way and knew its messages and tool output. Its default mode is still `preamble`.
 
 ### What the checks see
 
