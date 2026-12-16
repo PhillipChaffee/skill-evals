@@ -1,0 +1,56 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { isObject } from "../scope.js";
+
+const PEER = "@cursor/sdk";
+const VERSION = "1.6.0";
+const NODE_MAJOR = 22;
+const NODE_MINOR = 13;
+
+export const CURSOR_RUNTIME = `${PEER}@${VERSION}`;
+const resolvePeer = () => import.meta.resolve(PEER);
+
+/**
+ * Finds the manifest governing the resolved ESM file, not the case directory.
+ * @param file - The SDK entry path returned by Node.
+ * @returns The decoded nearest manifest, or null when no directory owns it.
+ */
+function manifestOf(file: string): unknown {
+  for (let dir = path.dirname(file); ;) {
+    const manifest = path.join(dir, "package.json");
+    if (fs.existsSync(manifest))
+      return JSON.parse(fs.readFileSync(manifest, "utf8"));
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+/**
+ * Locates the pinned optional peer without loading SDK code or consulting the case's cwd.
+ * @param resolve - The ESM resolution step; defaults to resolving from this module.
+ * @returns The verified ESM URL and version, or null if unavailable in this Node process.
+ */
+export function cursorRuntime(
+  resolve = resolvePeer,
+): { url: string; version: string } | null {
+  const [majorText, minorText] = process.versions.node.split(".");
+  const major = Number(majorText);
+  const minor = Number(minorText);
+  if (major < NODE_MAJOR || (major === NODE_MAJOR && minor < NODE_MINOR))
+    return null;
+  try {
+    const url = resolve();
+    const file = fileURLToPath(url);
+    if (!fs.statSync(file).isFile()) return null;
+    const manifest = manifestOf(file);
+    return isObject(manifest) &&
+      manifest["name"] === PEER &&
+      manifest["version"] === VERSION
+      ? { url, version: VERSION }
+      : null;
+  } catch {
+    return null;
+  }
+}

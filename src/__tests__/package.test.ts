@@ -2,8 +2,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test } from "vitest";
-import { fakeHarness } from "../testing/sandbox.js";
+import { parseCursor } from "../harnesses/cursor-stream.js";
+import { fakeHarness, fixture } from "../testing/sandbox.js";
 
 const packageDir = path.resolve(import.meta.dirname, "../..");
 // Packing compiles the sources first, and installing unpacks the result.
@@ -37,6 +39,12 @@ function installed() {
   npm(project, "init", "-y");
   const flags = ["--no-audit", "--no-fund", "--offline"];
   npm(project, "install", ...flags, path.join(root, tarball.filename));
+  const files = tarball.files.map((file) => file.path);
+  expect(files).toContain("dist/harnesses/cursor-worker.js");
+  expect(files.some((file) => file.includes("node_modules/@cursor"))).toBe(
+    false,
+  );
+  expect(fs.existsSync(path.join(project, "node_modules/@cursor"))).toBe(false);
   const run = (command: string, ...args: string[]) =>
     spawnSync(command, args, {
       cwd: project,
@@ -48,7 +56,85 @@ function installed() {
         SKILL_EVALS_STATE_DIR: path.join(root, "state"),
       },
     });
-  return { project, files: tarball.files.map((file) => file.path), run };
+  return { project, files, run };
+}
+
+/**
+ * Places the offline stand-in where Node can resolve it as an ESM peer.
+ * @param dir - The install root or case workspace.
+ * @param version - The version advertised by the fixture manifest.
+ */
+function installCursorPeer(dir: string, version: string): void {
+  const peer = path.join(dir, "node_modules/@cursor/sdk");
+  fs.mkdirSync(peer, { recursive: true });
+  fs.copyFileSync(fixture("cursor-sdk.mjs"), path.join(peer, "index.mjs"));
+  fs.writeFileSync(
+    path.join(peer, "package.json"),
+    JSON.stringify({
+      name: "@cursor/sdk",
+      version,
+      exports: { ".": { import: "./index.mjs", require: "./missing.cjs" } },
+    }),
+  );
+}
+
+/**
+ * Exercises peer resolution and the private entry from a case workspace.
+ * @param project - The project the tarball was installed into.
+ * @param cwd - The case directory; an SDK planted here must not be used.
+ */
+function expectCursorWorker(project: string, cwd: string): void {
+  const worker = path.join(
+    project,
+    "node_modules/skill-evals/dist/harnesses/cursor-worker.js",
+  );
+  const key = "fixture-key";
+  const request = {
+    v: 1,
+    model: "fixture-model",
+    prompt: "loud",
+    turnIndex: 0,
+    maxSteps: null,
+  };
+  const run = (input = JSON.stringify(request)) => {
+    const result = spawnSync(process.execPath, [worker], {
+      input,
+      cwd,
+      env: { ...process.env, CURSOR_API_KEY: key, TMPDIR: cwd },
+      encoding: "utf8",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).not.toContain(key);
+    expect(result.stdout.match(/"type":"end"/g)).toHaveLength(1);
+    return parseCursor(result.stdout);
+  };
+  expect(run().error).toMatch(/unavailable/i);
+  installCursorPeer(cwd, "1.6.0");
+  expect(run().error).toMatch(/unavailable/i);
+  installCursorPeer(project, "1.5.0");
+  expect(run().error).toMatch(/unavailable/i);
+  installCursorPeer(project, "1.6.0");
+  expect(run()).toMatchObject({ finalText: "pong", error: null });
+  expect(run(JSON.stringify(null)).error).toMatch(/invalid.*request/i);
+  expect(run(`not JSON ${key}`).error).toMatch(/invalid.*request/i);
+  expect(
+    run(`${JSON.stringify(request)}\n${JSON.stringify(request)}`).error,
+  ).toMatch(/invalid.*request/i);
+
+  const url = pathToFileURL(worker).href;
+  const script = `process.argv[1] = "not-a-file"; await import(${JSON.stringify(url)}); process.stdout.write("imported");`;
+  const imported = spawnSync(
+    process.execPath,
+    ["--input-type=module", "-e", script],
+    {
+      cwd,
+      encoding: "utf8",
+      input: JSON.stringify(request),
+    },
+  );
+  expect(imported.status, imported.stderr).toBe(0);
+  expect(imported.stdout).toBe("imported");
 }
 
 /**
@@ -155,6 +241,7 @@ test(
     expect(imported.stdout.trim(), imported.stderr).toBe(
       "EXIT,HARNESSES,evaluate,exitCodeOf,loadCases",
     );
+    expectCursorWorker(project, caseDir);
   },
   TIMEOUT_MS,
 );

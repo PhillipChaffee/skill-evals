@@ -43,6 +43,14 @@
   "engines": {
     "node": ">=22"
   },
+  "peerDependencies": {
+    "@cursor/sdk": "1.6.0"
+  },
+  "peerDependenciesMeta": {
+    "@cursor/sdk": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.5",
