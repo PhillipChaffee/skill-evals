@@ -336,7 +336,10 @@ function readStream(stdout: string) {
       parts.push(frame.event);
     else return invalid();
   }
-  return state.open.size > 0 || (lifecycle() && !completedCompaction(end))
+  const invalidEnding = lifecycle()
+    ? !completedCompaction(end)
+    : end?.error === null && state.step === 0;
+  return state.open.size > 0 || invalidEnding
     ? invalid()
     : { parts, end, invalid: false };
 }
@@ -354,7 +357,7 @@ const completedCompaction = (end: End | null): boolean =>
   end.finalText === "";
 
 /**
- * Reads a worker's versioned JSONL. A missing end is excusable only if all observed calls are paired.
+ * Reads a worker's versioned JSONL. A successful prompt needs a step; a missing end needs paired calls.
  * @param stdout - Protocol stdout, including a possible last line without a newline.
  * @returns The ordered transcript and terminal values, or a non-scoreable protocol error.
  */

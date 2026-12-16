@@ -183,7 +183,10 @@ test("cursor rejects legacy CLI MCP frames and arguments that are not objects", 
   }
   const parsed = parseText(
     "cursor",
-    lines({ ...cursorEnd, finalText: "all of it" }),
+    lines(
+      { v: 1, type: "step", step: 1 },
+      { ...cursorEnd, finalText: "all of it" },
+    ),
   );
   expect(parsed.finalText, "with no assistant event").toBe("all of it");
 });

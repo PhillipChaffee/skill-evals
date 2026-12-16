@@ -8,7 +8,7 @@ import { judgeServer, reply } from "../testing/judge-server.js";
 import { plugin } from "../testing/plant.js";
 import { exec, play, writeCase } from "../testing/runs.js";
 import { gitRepo, readResults, sandbox } from "../testing/sandbox.js";
-import { cursorEnd } from "../testing/streams.js";
+import { cursorEnd, lines } from "../testing/streams.js";
 import {
   SUMMARY,
   keepStarts,
@@ -48,7 +48,7 @@ async function cursorHistory() {
     `#!/usr/bin/env node
 import fs from "node:fs";
 fs.appendFileSync(${JSON.stringify(box.started)}, "started\\n");
-console.log(${JSON.stringify(JSON.stringify({ ...cursorEnd, finalText: "hello" }))});
+console.log(${JSON.stringify(lines({ v: 1, type: "step", step: 1 }, { ...cursorEnd, finalText: "hello" }))});
 `,
   );
   fs.chmodSync(launcher, 0o755);
