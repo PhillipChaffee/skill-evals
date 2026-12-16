@@ -309,10 +309,12 @@ function loadConfig(root: string): Config {
 
 /**
  * Layers the options a command works with.
- * @param project - Where the config file and the default cases directory are.
+ * @param project - Where the config file is, and the project that the search for skills covers.
  * @param options - What the caller set; a property that is undefined counts as not set.
- * @returns The built-in default for `cases`, then the config file, then every option that is set. `cases` is a list of
- *   absolute paths.
+ * @returns The config file, then every option that is set. `cases` is a list of absolute paths: the given ones, else
+ *   the config's, else the evals folders the search for skills finds.
+ * @throws {UsageError} When the config file is invalid, or a given or configured case directory is not a skill's evals
+ *   folder.
  */
 export function withConfig<Options extends object>(
   project: Project,

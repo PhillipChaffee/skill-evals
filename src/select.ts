@@ -8,7 +8,7 @@ import { UsageError } from "./scope.js";
 
 /** How to add a first case when the CLI finds no case directories. */
 export const NO_CASES =
-  "No cases found. Create evals/<case>/ beside SKILL.md and add prompt.md and case.json.";
+  "No cases found. A case is a folder in the evals/ folder beside a skill's SKILL.md, such as .claude/skills/greet/evals/morning/ or skills/greet/evals/morning/. skill-evals searches the whole project for folders named skills, and for skill folders at its top. Create a case with: skill-evals init greet/morning --kind outcome";
 
 /** Which cases a command works on. Every part that is set must hold; a part that is absent holds for every case. */
 export interface Selection {

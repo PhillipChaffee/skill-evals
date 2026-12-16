@@ -48,3 +48,20 @@ test("check names what the host lacks, and survives a case file it cannot read",
   expect(broken.status, broken.stderr).toBe(0);
   expect(broken.stdout).toMatch(/Host capabilities: cases not read \(.*checks/);
 });
+
+test("check reports a case clash in the host line", async () => {
+  const box = sandbox();
+  for (const dir of ["examples/skills/greet", "test/real/skills/greet"]) {
+    box.write(`${dir}/SKILL.md`, SAY_HELLO);
+    box.write(`${dir}/evals/a/prompt.md`, "x\n");
+    box.write(`${dir}/evals/a/case.json`, { checks: [PROMPT_SEEN] });
+  }
+  const run = await box.cli([
+    ...["check", "--harness", CLAUDE_CODE],
+    ...["--subject", "test/real/skills"],
+  ]);
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.stdout).toMatch(
+    /Host capabilities: cases not read \(two skills named "greet" have cases/,
+  );
+});

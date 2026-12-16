@@ -5,7 +5,7 @@ description: Test what your skill does and catch regressions when you change it.
 
 Test your skill on the tasks you wrote it for. Check the agent’s answer, the files it changes, or the commands it runs. When you edit the skill, run the same cases again to see what improved and what broke.
 
-Put an `evals/` folder beside each `SKILL.md`. The CLI finds the cases automatically.
+Put an `evals/` folder beside each `SKILL.md`, in `skills/`, `.claude/skills/`, `.cursor/skills/` or any other folder named `skills`. The CLI finds the cases automatically.
 
 [Test your first skill](quick-start.md) with Claude Code. For Pi, Cursor, OpenCode, and Codex, see [Supported harnesses](agents/harnesses.md).
 

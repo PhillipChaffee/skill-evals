@@ -89,7 +89,7 @@ test("list shows the harnesses in preference order, the default one, and the cas
     /^- claude-code: installed \(.*fake-agent\.mjs\)$/m,
   );
   expect(empty.stdout).toMatch(/^Default harness: claude-code$/m);
-  expect(empty.stdout).toContain("Create evals/<case>/ beside SKILL.md");
+  expect(empty.stdout).toContain("Create a case with: skill-evals init");
 
   box.write(GREET_SKILL, GREETING);
   box.write(HELLO_PROMPT, "say hello\n");

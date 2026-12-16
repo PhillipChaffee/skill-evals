@@ -25,6 +25,8 @@ export interface Variant {
   ownName: string;
   /** What an error message calls the subject's directory. */
   shown: string;
+  /** Folders relative to the subject that hold the skills with cases. */
+  folders: readonly string[];
 }
 
 /**
@@ -59,11 +61,7 @@ export function requireStrippable(
 export function applyOptions(root: string, variant: Variant): Stripped {
   const { options, strippers } = variant;
   const skills = options.skills
-    ? pareSkills(
-        findSkills(root, variant.ownName, variant.shown),
-        options.skills,
-        root,
-      )
+    ? pareSkills(findSkills(root, variant), options.skills, root)
     : [];
   const stripped = (strippers ?? []).map(
     (one) => one.strip?.(root, options) ?? { agents: [], skills: [] },

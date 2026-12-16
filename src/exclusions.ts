@@ -61,6 +61,16 @@ function realish(target: string): string {
 type Place = "same" | "inside" | "contains" | "apart";
 
 /**
+ * Tells whether a relative path leads out of the folder it is relative to.
+ * @param relative - The result of `path.relative`.
+ * @returns True when it climbs out of the folder or is on another drive.
+ */
+export const leaves = (relative: string): boolean =>
+  relative === ".." ||
+  relative.startsWith(`..${path.sep}`) ||
+  path.isAbsolute(relative);
+
+/**
  * Places a directory against a root.
  * @param root - The root of a subject.
  * @param dir - Another directory.
@@ -68,10 +78,6 @@ type Place = "same" | "inside" | "contains" | "apart";
  */
 function placeOf(root: string, dir: string): { place: Place; glob: string } {
   const down = path.relative(realish(root), realish(dir));
-  const leaves = (relative: string): boolean =>
-    relative === ".." ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative);
   if (down === "") return { place: "same", glob: "" };
   if (!leaves(down)) {
     const glob = literalGlob(down.split(path.sep).join("/"));

@@ -27,7 +27,17 @@ skills/
 
 The case IDs are `greet/morning` and `commit-message/routing/commit-guard`. Adding a skill leaves existing IDs unchanged.
 
-The CLI looks for `SKILL.md` in the project folder, its immediate subfolders, and each folder under `skills/`. In a Git repository, the project starts at the repository root. Otherwise, it starts in the current directory.
+The CLI searches the project folder and every folder named `skills` below it, such as `skills/`, `.claude/skills/`, `.cursor/skills/`, `.agents/skills/`, `.opencode/skills/`, `plugins/<name>/skills/` and `packages/<name>/.claude/skills/`. Each subfolder of those that holds `SKILL.md` is a skill, and its `evals/` folder holds its cases. In a Git repository, the search starts at the repository root, so every folder of the project finds the same cases. Outside Git, it starts in the current directory.
+
+The search skips:
+
+- links, `.git`, `node_modules`, and folders it cannot read;
+- any folder that holds `.git`, such as a nested checkout or a worktree in `.claude/worktrees/`;
+- everything inside a skill, so a fixture skill in a case's `workspace/` is not found.
+
+Two skills with the same folder name cannot both have cases, because their case IDs would clash. Rename one, or choose one with `--cases`.
+
+To use only some skills, pass their `evals/` folders with `--cases`, or list them in the config key `cases`. Each folder must be a skill's `evals/` folder.
 
 Use `init` to create a case. Name the skill first, even if it has no `evals/` folder yet.
 
@@ -36,7 +46,7 @@ npx skill-evals init greet/evening --kind outcome
 npx skill-evals list --case 'greet/*'
 ```
 
-The agent gets a copy of the skill without its `evals/` folder. Both versions in a comparison use the same cases from your working tree.
+The agent gets a copy of the skill without its `evals/` folder. It also gets the other skills of each folder that holds cases. Both versions in a comparison use the same cases from your working tree.
 
 - A case folder contains `prompt.md` or `case.json`. Discovery stops at that folder.
 - A folder that starts with `_` stays out of the case list. Use `evals/_shared/mcp/` for [tools that several cases use](mock-an-mcp-tool.md).
