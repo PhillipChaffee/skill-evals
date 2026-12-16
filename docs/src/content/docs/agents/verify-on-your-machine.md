@@ -214,7 +214,7 @@ Collect the files in one folder for each harness, and unpack each home to see wh
 
 ```bash
 mkdir -p "$OUT/send" "$OUT/unpacked"
-for h in codex cursor opencode pi; do
+for h in codex opencode pi; do
   run="$OUT/$h/run/$h"
   [ -d "$run" ] || continue
   mkdir -p "$OUT/send/$h"
