@@ -306,7 +306,7 @@ function discriminationOf(
  * Compares the two subjects on every case of one harness, and on its suite.
  * @param input - What the comparison is made from.
  * @param harness - The harness id.
- * @returns The harness's comparison. A case is judged against its own `maxAbsDelta` in the noise file, the suite
+ * @returns The harness's comparison. A case is judged against its own `p95AbsDelta` in the noise file, the suite
  *   against `p95AbsDelta`. The suite delta is stratified: the runs are resampled within each case that has a valid run
  *   on both sides.
  */
