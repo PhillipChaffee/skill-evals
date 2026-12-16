@@ -47,6 +47,34 @@ const compactEvent = frame(compact);
 const compactEnd = { ...cursorEnd, sessionId: "local-agent" };
 
 test.each([
+  { name: "empty", wire: compactEnd },
+  { name: "terminal text only", wire: { ...compactEnd, finalText: "pong" } },
+  { name: "step cap", wire: { ...compactEnd, hitMaxTurns: true } },
+])("the $name prompt ending cannot score without a main step", ({ wire }) => {
+  const parsed = parseCursor(lines(wire));
+  expect(parsed).toMatchObject({
+    error: "invalid or incomplete Cursor SDK evidence",
+    unfinished: false,
+    transcript: [],
+    finalText: "",
+    hitMaxTurns: false,
+  });
+  expect(timeout(lines(wire)).error).toBe(parsed.error);
+});
+
+test("one witnessed step needs no assistant text or tools to finish", () => {
+  expect(parseCursor(lines(step, compactEnd))).toMatchObject({
+    error: null,
+    transcript: [],
+    finalText: "",
+  });
+});
+
+test("a timeout before any main step cannot score", () => {
+  expect(timeout("").error).toBe("timed out before the agent did anything");
+});
+
+test.each([
   [compactEvent],
   [compactEvent, { ...compactEnd, finalText: "private summary" }],
   [compactEvent, cursorEnd],
