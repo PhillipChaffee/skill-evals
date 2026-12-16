@@ -107,10 +107,9 @@ function unpacked(archive: string): Unpacked {
 /**
  * Rebuilds what the `subject_unchanged` check observes.
  * @param record - The stored run.
- * @returns No directory, the paths the record says changed, and whether the copy could be watched.
+ * @returns The paths the record says changed, and whether the copy could be watched.
  */
 const subjectOf = (record: RunRecord): Outcome["subject"] => ({
-  dir: null,
   mutated: record.subjectChanges ? allChanged(record.subjectChanges) : [],
   observed: record.subjectChanges !== null,
 });

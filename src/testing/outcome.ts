@@ -44,7 +44,7 @@ export const bareOutcome = (more: Partial<Outcome> = {}): Outcome => ({
   skillEvents: [],
   loaded: NOT_REPORTED,
   workspace: "",
-  subject: { dir: null, mutated: [] },
+  subject: { mutated: [] },
   ...NO_FILES,
   ...more,
 });
