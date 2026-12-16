@@ -11,8 +11,6 @@ import type {
 import { NOT_REPORTED, withIndexes } from "./harnesses/shared.js";
 import type { RulesFile } from "./harnesses/rules.js";
 import type { CanaryReport, CanarySpec } from "./canaries.js";
-import type { Seeded } from "./history-plant.js";
-import { withPreamble } from "./history.js";
 import type { History, HistoryMode } from "./history-types.js";
 import { watchDirs } from "./isolate.js";
 import type { Confinement } from "./os-sandbox.js";
@@ -418,30 +416,25 @@ export function parseStream(harness: Harness, stdout: string): Parsed {
 }
 
 /**
- * Gathers what the adapter builds the command line from, for a run with one prompt.
- * @param run - The harness, the prompt, and what to load.
- * @param where - The run's directories, and what was planted in them.
- * @param where.dirs - The run's throwaway home and workspace.
- * @param where.seeded - What planting the case's history left: the block in front of the prompt, or the session to resume.
+ * Gathers what the adapter builds the command line from.
+ * @param run - The harness, what to load, and the limits.
+ * @param dirs - The run's directories.
+ * @param sent - What this process sends: the text, the turn it is, and the session it continues.
  * @returns The input of `invocation`.
  */
 export const inputOf = (
   run: SessionInput,
-  where: { dirs: Dirs; seeded: Seeded },
-): RunInput => {
-  const message = withPreamble(where.seeded.preamble, run.prompt);
-  return {
-    subject: run.subject,
-    home: where.dirs.home,
-    workspace: where.dirs.workspace,
-    prompt: message,
-    turn: { index: 0, message, invoke: null, event: null },
-    session: where.seeded.session,
-    model: run.model,
-    maxTurns: run.maxTurns,
-    isolated: run.isolated,
-    mcpDir: where.dirs.mcp,
-    ...(run.noTools === true &&
-      run.harness.noTools === true && { noTools: true }),
-  };
-};
+  dirs: Dirs,
+  sent: Pick<RunInput, "prompt" | "turn" | "session">,
+): RunInput => ({
+  subject: run.subject,
+  home: dirs.home,
+  workspace: dirs.workspace,
+  prompt: sent.prompt,
+  turn: sent.turn,
+  session: sent.session,
+  model: run.model,
+  maxTurns: run.maxTurns,
+  isolated: run.isolated,
+  mcpDir: dirs.mcp,
+});
