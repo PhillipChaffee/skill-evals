@@ -6,6 +6,7 @@ import type { CursorFrame } from "../harnesses/cursor-stream.js";
 import { parseCursor } from "../harnesses/cursor-stream.js";
 import type { CursorRequest } from "../harnesses/cursor-worker.js";
 import { runCursor } from "../harnesses/cursor-worker.js";
+import { looksRateLimited } from "../harnesses/rate-limit.js";
 import { asProcess, fixture, sandbox } from "../testing/sandbox.js";
 import { lines } from "../testing/streams.js";
 
@@ -25,18 +26,24 @@ const TOOL_ACTIVITY = "reported tool activity";
 const NO_RESULT = "returned no usable result";
 const SECOND_STEP = "started a second step";
 const KEY = "fixture-key";
+const THROTTLED = "Cursor SDK HTTP 429: rate limit reached";
+const PERMISSION = "Cursor SDK permission denied";
+const CONFIGURATION = "Cursor SDK configuration error";
+const MODEL_UNAVAILABLE =
+  "Cursor SDK model unavailable: choose an available model with --model or --judge-model";
 
 /**
  * Runs the tool-free request inside a private fixture directory.
  * @param request - The private request from the parent, valid or malformed.
+ * @param loadPeer - Optional stand-in for an SDK loader that rejects.
  * @returns The worker output and whether it reached the offline SDK.
  */
-async function exercise(request: unknown) {
+async function exercise(request: unknown, loadPeer?: () => Promise<unknown>) {
   const box = sandbox();
   const peer = path.join(box.root, "cursor-sdk.mjs");
   fs.copyFileSync(fixture("cursor-sdk.mjs"), peer);
   const load = vi.fn(
-    () => import(pathToFileURL(peer).href) as Promise<unknown>,
+    loadPeer ?? (() => import(pathToFileURL(peer).href) as Promise<unknown>),
   );
   const frames: CursorFrame[] = [];
   await asProcess(
@@ -52,8 +59,32 @@ async function exercise(request: unknown) {
     () => runCursor(request, frames.push.bind(frames), load),
   );
   expect(frames.filter((frame) => frame.type === "end")).toHaveLength(1);
-  return { parsed: parseCursor(lines(...frames)), load, root: box.root };
+  const stdout = lines(...frames);
+  return { parsed: parseCursor(stdout), load, root: box.root, stdout, frames };
 }
+
+test.each([
+  { status: 429, expected: THROTTLED },
+  { status: 403, expected: PERMISSION },
+  { status: 401, expected: PERMISSION },
+  { status: 400, expected: CONFIGURATION },
+  { status: 404, expected: CONFIGURATION },
+  { status: 503, expected: "Cursor SDK worker failed" },
+  { status: 400, code: "BAD_MODEL_NAME", expected: MODEL_UNAVAILABLE },
+  { status: 404, code: "MODEL_BLOCKED", expected: MODEL_UNAVAILABLE },
+  { status: 429, code: "MODEL_BLOCKED", expected: MODEL_UNAVAILABLE },
+])(
+  "a thrown HTTP $status ($code) becomes a safe judge error",
+  async ({ status, code, expected }) => {
+    const { parsed, frames, stdout } = await exercise(REQUEST, () =>
+      Promise.reject(Object.assign(new Error(KEY), { status, code })),
+    );
+    expect(parsed.error).toBe(expected);
+    expect(looksRateLimited(parsed.error ?? "")).toBe(expected === THROTTLED);
+    expect(frames).toHaveLength(1);
+    expect(stdout).not.toContain(KEY);
+  },
+);
 
 test.each(["pass", "replayed-model-call", "no-model-call"])(
   "the tool-free worker caps a valid vote at one step: %s",

@@ -3,6 +3,7 @@ import type { EventInput } from "../transcript.js";
 import { callsOf, lifecyclePart, numbered, textPart } from "../transcript.js";
 import type { End } from "./cursor-end.js";
 import {
+  coherentEnding,
   count,
   endFrame,
   isEnd,
@@ -336,25 +337,10 @@ function readStream(stdout: string) {
       parts.push(frame.event);
     else return invalid();
   }
-  const invalidEnding = lifecycle()
-    ? !completedCompaction(end)
-    : end?.error === null && state.step === 0;
-  return state.open.size > 0 || invalidEnding
+  return state.open.size > 0 || !coherentEnding(end, lifecycle(), state.step)
     ? invalid()
     : { parts, end, invalid: false };
 }
-
-/**
- * Checks the bare terminal evidence that must accompany a compact event.
- * @param end - The ending after the lifecycle event, if present.
- * @returns Whether the compact event can enter the transcript.
- */
-const completedCompaction = (end: End | null): boolean =>
-  end !== null &&
-  end.error === null &&
-  !end.hitMaxTurns &&
-  nonempty(end.sessionId) &&
-  end.finalText === "";
 
 /**
  * Reads a worker's versioned JSONL. A successful prompt needs a step; a missing end needs paired calls.
