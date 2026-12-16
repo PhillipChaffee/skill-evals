@@ -34,8 +34,7 @@ export interface JsonReport {
     footnote: string;
   } | null;
   /**
-   * One entry for each harness and target skill: recall on the development and the held-out trigger cases, their gap
-   * (development minus held-out), and the false-trigger rate. Each cell holds its value, null without a valid run, and
+   * One entry for each harness and target skill: recall on the trigger cases and the false-trigger rate. Each cell holds its value, null without a valid run, and
    * the number of runs behind it. Empty when no case names a target skill.
    */
   trigger: TriggerRow[];

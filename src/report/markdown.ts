@@ -239,11 +239,9 @@ export function renderCoverage(
   return [
     heading,
     "",
-    line(["skill", "cases", "dev", "held-out", "guards"]),
-    line(["---", "---", "---", "---", "---"]),
-    ...rows.map((row) =>
-      line([row.skill, row.cases, row.dev, row.heldout, row.guards]),
-    ),
+    line(["skill", "cases", "guards"]),
+    line(["---", "---", "---"]),
+    ...rows.map((row) => line([row.skill, row.cases, row.guards])),
   ];
 }
 
@@ -260,8 +258,8 @@ function coverageSection(evaluation: Evaluation): string[] {
 }
 
 /**
- * Shows, for each target skill, how often it loads when it should on the development and the held-out prompts, the
- * gap between the two, and how often it loads when it should not. The table gives no verdict.
+ * Shows, for each target skill, how often it loads when it should and how often it loads when it should
+ * not. The table gives no verdict.
  * @param evaluation - What `evaluate` returned.
  * @returns The section, or nothing when no case names a target.
  */

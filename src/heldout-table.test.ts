@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { requireApproved } from "./approval.js";
 import { rootsOf } from "./case-roots.js";
 import { exclusionsOf } from "./exclusions.js";
-import { gapText, triggerTable } from "./report/trigger.js";
+import { triggerTable } from "./report/trigger.js";
 import { sandbox } from "./testing/sandbox.js";
 import { loads, plantRoot } from "./testing/roots.js";
 import { caseOf, evaluationOf, runOf } from "./testing/trigger-eval.js";
@@ -37,14 +37,12 @@ test("a check without a skill counts for the targets of its case, and an invalid
   );
   expect(table?.head).toEqual([
     "skill",
-    "trigger recall (dev)",
-    "trigger recall (held-out)",
-    "gap",
+    "trigger recall",
     "false-trigger rate",
   ]);
   expect(table?.body).toEqual([
-    ["a", ONE_RUN, NO_RUNS, "n/a", ONE_RUN],
-    ["b", ONE_RUN, NO_RUNS, "n/a", NO_RUNS],
+    ["a", ONE_RUN, ONE_RUN],
+    ["b", ONE_RUN, NO_RUNS],
   ]);
 });
 
@@ -67,14 +65,6 @@ test("with more than one harness the table has a row for each, and a case with n
   expect(
     triggerTable(evaluationOf([HARNESS], [caseOf("t", {})], [])),
   ).toBeNull();
-});
-
-test("the gap has a sign, and a difference that rounds to nothing is 0.00", () => {
-  expect(gapText(0.25)).toBe("+0.25");
-  expect(gapText(-0.3)).toBe("-0.30");
-  expect(gapText(-0.0001)).toBe("0.00");
-  expect(gapText(0)).toBe("0.00");
-  expect(gapText(null)).toBe("n/a");
 });
 
 test("roots are named by the cases directories first, and a single one needs no prefix", () => {

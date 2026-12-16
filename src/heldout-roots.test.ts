@@ -167,9 +167,7 @@ test("the json and html reports carry the trigger table, and summary.json does n
     {
       harness: "claude-code",
       skill: "bro",
-      recallDev: { value: 1, runs: 1 },
-      recallHeldout: { value: null, runs: 0 },
-      gap: null,
+      recall: { value: 1, runs: 1 },
       falseTrigger: { value: 1, runs: 1 },
     },
   ]);

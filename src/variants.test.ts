@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { loadCases } from "./cases.js";
 import { plant } from "./testing/nested.js";
 import type { Sandbox } from "./testing/sandbox.js";
-import { readResults, sandbox, seenBy, tableRow } from "./testing/sandbox.js";
+import { readResults, sandbox, seenBy } from "./testing/sandbox.js";
 
 const TONE = "tone";
 const POLITE = "tone@polite";
@@ -80,44 +80,6 @@ test("a variant's tags are added to the case's tags, and tag filters see the mer
   const [, pushy] = loadCases(path.join(box.root, "cases"));
   expect(pushy?.tags).toEqual(["core", "pressure"]);
   expect(pushy).toMatchObject({ base: TONE, variant: "pushy", heldout: false });
-});
-
-test("held-out variants run only with --heldout, and results record where each case came from", async () => {
-  const box = sandbox();
-  plant(box, TONE, {
-    targets: ["writer"],
-    variants: [
-      { id: "dev", prompt: "dev prompt" },
-      { id: "secret", prompt: "secret prompt", heldout: true },
-    ],
-  });
-  plant(box, "only-held", {
-    variants: [{ id: "a", prompt: "x", heldout: true }],
-  });
-  expect(listed((await cli(box, "list")).stdout)).toEqual(["tone@dev"]);
-  const all = await cli(box, "list", "--heldout", "--targets");
-  expect(listed(all.stdout)).toEqual([
-    "only-held@a",
-    "tone@dev",
-    "tone@secret",
-  ]);
-  expect(tableRow(all.stdout, "writer")).toBe("| writer | 2 | 1 | 1 | 0 |");
-  const hidden = await cli(box, "list", "--case", "only-held");
-  expect(hidden.status).toBe(USAGE_ERROR);
-  expect(hidden.stderr).toContain("no case in");
-  const outDir = path.join(box.root, "results");
-  const run = await cli(box, "score", "--heldout", "--out", outDir);
-  expect(run.status, run.stderr).toBe(0);
-  const { caseMeta } = readResults(outDir);
-  expect(caseMeta["tone@secret"]).toMatchObject({
-    base: TONE,
-    variant: "secret",
-    heldout: true,
-  });
-  expect(caseMeta["tone@dev"]).toMatchObject({ heldout: false });
-  const plain = path.join(box.root, "plain");
-  await cli(box, "score", "--out", plain);
-  expect(Object.keys(readResults(plain).caseMeta)).toEqual(["tone@dev"]);
 });
 
 test("a case without variants has base = id, variant null, heldout false", async () => {
@@ -215,24 +177,6 @@ test("a variant tag that repeats a case tag is listed once", () => {
   });
   const [only] = loadCases(path.join(box.root, "cases"));
   expect(only?.tags).toEqual(["core", "pressure", "extra"]);
-});
-
-test("a held-out variant of a guard case counts under guards, not held-out", async () => {
-  const box = sandbox();
-  plant(box, TONE, {
-    targets: ["writer"],
-    guard: true,
-    variants: [
-      { id: "dev", prompt: "p" },
-      { id: "secret", prompt: "q", heldout: true },
-    ],
-  });
-  plant(box, "other", {
-    targets: ["writer"],
-    variants: [{ id: "h", prompt: "x", heldout: true }],
-  });
-  const out = await cli(box, "list", "--heldout", "--targets");
-  expect(tableRow(out.stdout, "writer")).toBe("| writer | 3 | 0 | 1 | 2 |");
 });
 
 test("a broken case beside the selected variant does not fail --case id@variant", async () => {
