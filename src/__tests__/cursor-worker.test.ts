@@ -24,6 +24,8 @@ const NOT_FINISHED = "Cursor SDK run did not finish successfully";
 const THROTTLED = "Cursor SDK HTTP 429: rate limit reached";
 const CONFIGURATION = "Cursor SDK configuration error";
 const PERMISSION = "Cursor SDK permission denied";
+const MODEL_UNAVAILABLE =
+  "Cursor SDK model unavailable: choose an available model with --model or --judge-model";
 const REQUEST: CursorRequest = {
   v: 1,
   model: "fixture-model",
@@ -159,15 +161,20 @@ test.each([
   { status: 400, expected: CONFIGURATION },
   { status: 404, expected: CONFIGURATION },
   { status: 503, expected: FAILED },
+  { status: 400, code: "BAD_MODEL_NAME", expected: MODEL_UNAVAILABLE },
+  { status: 404, code: "MODEL_BLOCKED", expected: MODEL_UNAVAILABLE },
+  { status: 429, code: "MODEL_BLOCKED", expected: MODEL_UNAVAILABLE },
 ])(
-  "a thrown HTTP $status becomes a safe category",
-  async ({ status, expected }) => {
+  "a thrown HTTP $status ($code) becomes a safe category",
+  async ({ status, code, expected }) => {
     vi.stubEnv("CURSOR_API_KEY", KEY);
     const frames: CursorFrame[] = [];
     await runCursor(REQUEST, frames.push.bind(frames), () =>
-      Promise.reject(Object.assign(new Error(KEY), { status })),
+      Promise.reject(Object.assign(new Error(KEY), { status, code })),
     );
-    expect(parseCursor(lines(...frames)).error).toBe(expected);
+    const error = parseCursor(lines(...frames)).error;
+    expect(error).toBe(expected);
+    expect(looksRateLimited(error ?? "")).toBe(expected === THROTTLED);
     expect(frames).toHaveLength(1);
     expect(lines(...frames)).not.toContain(KEY);
   },
@@ -182,7 +189,8 @@ test.each([
   { code: "API_KEY_RATE_LIMIT", error: THROTTLED },
   { code: "NOT_HIGH_ENOUGH_PERMISSIONS", error: PERMISSION },
   { code: "AUTH_TOKEN_EXPIRED", error: PERMISSION },
-  { code: "BAD_MODEL_NAME", error: CONFIGURATION },
+  { code: "BAD_MODEL_NAME", error: MODEL_UNAVAILABLE },
+  { code: "MODEL_BLOCKED", error: MODEL_UNAVAILABLE },
   { code: "BAD_API_KEY", error: CONFIGURATION },
   { code: "TIMEOUT", error: NOT_FINISHED },
   { code: "RATE_LIMITED_OTHER", error: NOT_FINISHED },
