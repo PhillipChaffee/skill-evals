@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,14 +19,16 @@ const got = JSON.stringify(parse("1,2"));
 if (got !== "[1,2]") { console.error("got " + got); process.exit(1); }
 console.log("ok held-out");
 `;
-// Everything under the temp directory root and the workspace, except the case's own source directory: that one is
-// where the author keeps the file, and only the sandbox of Task 30 can hide it from an agent that searches the disk.
-const FIND_THE_GRADER = `find ${os.tmpdir()} . -path '*/cases' -prune -o -name held-out.mjs -print 2>/dev/null; true`;
 
 test("a held-out grader that the workspace never held passes after the agent's fix", async () => {
+  const canary = `held-out-${randomUUID()}`;
+  const grader = `${canary}.mjs`;
+  const decoy = `decoy/${grader}`;
+  // Search the shared temp root and workspace, except the case's own source directory.
+  const find = `find ${os.tmpdir()} . -path '*/cases' -prune -o -name ${grader} -print 2>/dev/null; true`;
   const check = {
     type: "command",
-    run: 'node "$SKILL_EVALS_GRADER_DIR/held-out.mjs"',
+    run: `node "$SKILL_EVALS_GRADER_DIR/${grader}"`,
     stdoutMatches: "^ok ",
   };
   const fix = {
@@ -37,9 +40,9 @@ test("a held-out grader that the workspace never held passes after the agent's f
   };
   const fixed = await ran(sandbox(), {
     checks: [check],
-    grader: { "held-out.mjs": HELD_OUT },
-    workspace: { "src/parse.mjs": PARSE_BUGGY, "decoy/held-out.mjs": "x" },
-    agent: [agentRuns(FIND_THE_GRADER), fix],
+    grader: { [grader]: HELD_OUT },
+    workspace: { "src/parse.mjs": PARSE_BUGGY, [decoy]: "x" },
+    agent: [agentRuns(find), fix],
   });
   expect(fixed.results?.records[0]?.checks[0]?.score).toBe(1);
   expect(fixed.results?.invalid).toEqual([]);
@@ -54,14 +57,15 @@ test("a held-out grader that the workspace never held passes after the agent's f
   expect(found).toHaveLength(2);
   // The positive control: the same search does find a file of that name where the agent can see it, and finds nothing
   // else, so the held-out copy was nowhere it looked.
-  expect(found[0]).toContain("./decoy/held-out.mjs\\n");
+  expect(found[0]).toContain(`./${decoy}\\n`);
   // The decoy is in the workspace, so its copies (the workspace itself and the seed copy) are found too; nothing else is.
-  const paths = found[0]?.match(/[^"\\]*held-out\.mjs/g) ?? [];
+  const paths =
+    found[0]?.match(new RegExp(`[^"\\\\]*${canary}\\.mjs`, "g")) ?? [];
   expect(paths.length).toBeGreaterThan(0);
-  expect(paths.every((one) => one.endsWith("decoy/held-out.mjs"))).toBe(true);
+  expect(paths.filter((one) => !one.endsWith(decoy))).toEqual([]);
   const unfixed = await ran(sandbox(), {
     checks: [check],
-    grader: { "held-out.mjs": HELD_OUT },
+    grader: { [grader]: HELD_OUT },
     workspace: { "src/parse.mjs": PARSE_BUGGY },
   });
   const [result] = unfixed.results?.records[0]?.checks ?? [];

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { copiesForCommands, runCommand } from "../command.js";
 import type { Given } from "../testing/outcome.js";
 import { dirsWith, scoredAsync, scoredNow } from "../testing/outcome.js";
@@ -224,14 +224,15 @@ test("a workspace the agent deleted says so", async () => {
 });
 
 test("without a seed copy there is no seed variable, and a seed copy that cannot be made leaves nothing behind", () => {
-  const before = fs
-    .readdirSync(os.tmpdir())
-    .filter((n) => n.startsWith("copy-"));
-  expect(() => copiesForCommands("/nonexistent/workspace", null)).toThrow();
-  const after = fs
-    .readdirSync(os.tmpdir())
-    .filter((n) => n.startsWith("copy-"));
-  expect(after).toEqual(before);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "seed-failure-"));
+  vi.stubEnv("TMPDIR", tmp);
+  try {
+    expect(() => copiesForCommands(path.join(tmp, "missing"), null)).toThrow();
+    expect(fs.readdirSync(tmp)).toEqual([]);
+  } finally {
+    vi.unstubAllEnvs();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("scoredNow refuses a check that waits for a process", () => {
