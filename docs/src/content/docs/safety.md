@@ -44,9 +44,9 @@ A case with mock MCP servers adds processes of its own. Claude Code starts a cop
 
 The servers answer from the case's files and call nothing real. A run that reports any other MCP server is invalid. A logged-in headless Claude Code would otherwise sync your claude.ai connectors, so a mock case sets `ENABLE_CLAUDEAI_MCP_SERVERS=false` for it.
 
-Cursor supplies only the staged stdio servers to the SDK. It rejects a competing `.cursor/mcp.json` before starting the SDK and requires proof of discovery from each mock on each applicable prompt, even if the agent makes no calls. This evidence does not establish a startup inventory of skills or plugins, so Cursor refuses `--isolated`.
+Cursor supplies only the staged stdio servers to the SDK. It rejects a competing `.cursor/mcp.json` before starting the SDK and requires discovery receipts from each mock on each applicable prompt, even if the agent makes no calls. This evidence does not establish a startup inventory of skills or plugins, so Cursor refuses `--isolated`.
 
-The servers are sealed: the tool hashes every file they run from before the harness starts, and again when it ends. An agent that edits a server, or adds a file to its directory, makes the run invalid. An agent that writes into the servers' log cannot change a score either: the log must agree with the stream, or the run is invalid.
+The servers are sealed: the tool hashes every file they run from before the harness starts, and again when it ends. An agent that edits a server, or adds a file to its directory, makes the run invalid. For Cursor, the runner compares the mock calls in the log with the stream and invalidates the run if they disagree. Discovery receipts corroborate startup, but the mock journal is writable. An agent that can alter it may affect the score, so receipts are not proof against tampering.
 
 ## The sandbox
 
