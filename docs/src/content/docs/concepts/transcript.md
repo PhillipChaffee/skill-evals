@@ -63,7 +63,7 @@ A skill-tool call whose tool result was an error is not resolved, on a harness t
 
 ## Checks that read it
 
-`transcript_matches`, `transcript_lacks`, `tool_output_matches`, `tool_output_lacks` and `tool_output_size` read these events. They need `assistantText` or `toolOutputs`, as the table says. A pattern sees at most the first 1,000,000 characters of one event's text, input or output. See [Write a case](../guides/write-a-case.md#what-the-agent-said-and-what-its-tools-returned).
+`transcript_matches`, `transcript_lacks`, `tool_output_matches`, `tool_output_lacks` and `tool_output_size` read these events. They need `assistantText` or `toolOutputs`, as the table says. A pattern sees at most the first 1,000,000 characters of one event's text, input or output. See [Write a case](../reference/case-files.md#tool-calls-and-answers).
 
 ## Size and bad bytes
 

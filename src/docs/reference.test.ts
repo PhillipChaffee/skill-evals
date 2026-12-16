@@ -98,15 +98,13 @@ test("the config page has every key with its flag, and its example file is accep
 
   const box = sandbox();
   box.write("skill-evals.config.json", EXAMPLE_CONFIG);
-  box.write("evals/heldout/_notes.md", "no cases yet\n");
-  box.write("evals/cases/hello/prompt.md", "say hello\n");
-  box.write("evals/cases/hello/case.json", {
+  box.write("skills/greet/evals/hello/prompt.md", "say hello\n");
+  box.write("skills/greet/evals/hello/case.json", {
     checks: [{ type: "output_contains", text: "hello" }],
   });
   const listed = await box.cli(["list"]);
   expect(listed.status, listed.stderr).toBe(0);
-  // The example config names two roots, so the ids start with the name of their directory.
-  expect(listed.stdout).toContain("- cases/hello: 1 checks");
+  expect(listed.stdout).toContain("- greet/hello: 1 checks");
 
   box.write("skill-evals.config.json", { ...EXAMPLE_CONFIG, colour: "red" });
   expect((await box.cli(["list"])).status).toBe(USAGE_ERROR);
@@ -129,7 +127,10 @@ test("the API page documents the exports of the package with their doc comments"
     "| `decisionTimeout?` | `number \\| undefined` | The seconds one request to the decision model may take, a positive integer. Default: 60. |",
   );
   expect(api).toMatch(/^\*\*Throws `UsageError`\.\*\* For a wrong option/m);
-  expect(api).toContain("| `outDir` | `string` |");
+  const evaluation = api.split("\n### Evaluation\n")[1]?.split("\n### ")[0];
+  expect(evaluation).toContain("[`Results`](#results)");
+  expect(evaluation).toContain("| `outDir` | `string` |");
+  expect(evaluation).not.toContain("| `schemaVersion` |");
   expect(api).toContain("type CheckResult = Check & {");
   expect(api).toContain("const HARNESSES: Harness[]");
 });

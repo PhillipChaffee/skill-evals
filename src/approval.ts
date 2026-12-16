@@ -49,7 +49,7 @@ function textOf(file: string): string | null {
 
 /**
  * Hashes cases directories as the approval knows them.
- * @param casesDirs - One directory, or every directory that holds cases, held-out ones included.
+ * @param casesDirs - One directory, or every directory that holds cases.
  * @param configFile - The project's config file, whose `env`, `judgeUrl` and `rules` change what a run does; absent: none.
  * @returns The sha256 of the directories' real paths and content and the config file's content, so that moving one
  *   or changing a file makes it a new set. For one directory the digest is what it was before there could be more.
@@ -117,11 +117,12 @@ export function processTerminal(
  * Makes sure that someone has agreed to run the prompts of a cases directory. The prompts run unattended with full
  * permissions, so a directory that this machine has not seen is asked about first.
  * @param what - The cases directories and how many of their cases are about to run.
- * @param what.casesDirs - Every directory that holds cases, held-out ones included.
- * @param what.heldoutDirs - The ones that are held out, for the command that shows their prompts. Default: none.
+ * @param what.casesDirs - Every directory that holds cases.
  * @param what.count - The number of selected cases.
  * @param what.configFile - The project's config file, which is part of what is approved.
  * @param how - How to ask.
+ * @param how.automatic - Leave --cases out of the list command, because the search or the config file finds the same
+ *   folders again.
  * @param how.yes - `--yes`: run without asking, and without remembering.
  * @param how.terminal - Where the question goes. Default: the process's streams.
  * @param how.env - The environment that names the state directory. Default: the process's.
@@ -130,11 +131,11 @@ export function processTerminal(
 export async function requireApproved(
   what: {
     casesDirs: string[];
-    heldoutDirs?: string[] | undefined;
     count: number;
     configFile?: string | null;
   },
   how: {
+    automatic?: boolean;
     yes?: boolean | undefined;
     terminal?: Terminal | undefined;
     env?: Record<string, string | undefined> | undefined;
@@ -144,14 +145,11 @@ export async function requireApproved(
   const file = path.join(stateDir(how.env), APPROVED_FILE);
   const digest = digestOf(what.casesDirs, what.configFile);
   const named = what.casesDirs.join(", ");
-  const held = what.heldoutDirs ?? [];
-  const show = `skill-evals list ${[
-    ...what.casesDirs
-      .filter((dir) => !held.includes(dir))
-      .map((dir) => `--cases ${dir}`),
-    ...held.map((dir) => `--heldout-cases ${dir}`),
-    ...(held.length > 0 ? ["--heldout"] : []),
-  ].join(" ")} --show-prompts`;
+  const show = [
+    "skill-evals list",
+    ...(how.automatic ? [] : what.casesDirs).map((dir) => `--cases ${dir}`),
+    "--show-prompts",
+  ].join(" ");
   if (Object.hasOwn(approvals(file), digest)) return;
   const terminal = how.terminal ?? processTerminal();
   if (!terminal.interactive) {

@@ -31,7 +31,7 @@ test("rejudge preserves an MCP recording whose playback inputs cannot be verifie
     ...stored,
     records: [{ ...record, inputHash: undefined }],
   });
-  box.write("cases/lookup/case.json", {
+  box.write("cases/evals/lookup/case.json", {
     mcp: ["./mcp/tracker"],
     mcpResponses: { "tracker.get_issue": [{ text: "different" }] },
     checks: [NEVER],
@@ -52,16 +52,16 @@ test("a case missing from the cases directory keeps its records and is listed", 
   scored.rewrite([NEVER]);
   const ran = await scored.box.cli(["rejudge", both, "--cases", scored.cases]);
   expect(ran.stderr).toContain(
-    "other subject1: kept unchanged: the case is not in the cases directory",
+    "cases/other subject1: kept unchanged: the case is not in the cases directory",
   );
   const done = resultsIn(both, REJUDGED);
   const byCase = Object.fromEntries(
     done.records.map((one) => [one.caseId, one.score]),
   );
-  expect(byCase).toEqual({ other: 1, restate: 0 });
+  expect(byCase).toEqual({ "cases/other": 1, "cases/restate": 0 });
   expect(done.suites[0]?.cases.map((one) => one.id)).toEqual([
-    "other",
-    "restate",
+    "cases/other",
+    "cases/restate",
   ]);
   expect(ran.stdout).toContain("other");
 });
@@ -78,26 +78,26 @@ test("--case limits the re-scoring and keeps the other cases as they were", asyn
     "--cases",
     scored.cases,
     "--case",
-    "restate",
+    "cases/restate",
   ]);
   expect(ran.status, ran.stderr).toBe(EXIT.ok);
   const byCase = Object.fromEntries(
     resultsIn(both, REJUDGED).records.map((one) => [one.caseId, one.score]),
   );
-  expect(byCase).toEqual({ other: 1, restate: 0 });
+  expect(byCase).toEqual({ "cases/other": 1, "cases/restate": 0 });
 });
 
 test("a case that no longer applies to the harness keeps its records and is listed", async () => {
   const scored = await scoredWith([FIXED]);
   plantOther(scored, [FIXED]);
   const both = await scoreInto(scored, "both");
-  scored.box.write("cases/other/case.json", {
+  scored.box.write("cases/evals/other/case.json", {
     checks: [NEVER],
     requires: ["bin:nothing-of-the-sort"],
   });
   const ran = await scored.box.cli(["rejudge", both, "--cases", scored.cases]);
   expect(ran.stderr).toContain(
-    "other subject1: kept unchanged: the case does not apply to claude-code now",
+    "cases/other subject1: kept unchanged: the case does not apply to claude-code now",
   );
   const done = resultsIn(both, REJUDGED);
   expect(done.records.map((one) => one.score)).toEqual([1, 1]);

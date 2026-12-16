@@ -30,7 +30,14 @@ async function scored(
 ) {
   const out = path.join(box.root, "out");
   const ran = await box.cli(
-    ["score", "--subject", "none", "--cases", `${box.root}/cases`, ...more],
+    [
+      "score",
+      "--subject",
+      "none",
+      "--cases",
+      `${box.root}/cases/evals`,
+      ...more,
+    ],
     env,
   );
   return { ran, out };
@@ -125,7 +132,7 @@ test("--dry-run and plan skip the check of the machine", async () => {
   const dry = await scored(box, env, ["--dry-run"]);
   expect(dry.ran.status, dry.ran.stderr).toBe(0);
   const plan = await box.cli(
-    ["plan", "--subject", "none", "--cases", `${box.root}/cases`],
+    ["plan", "--subject", "none", "--cases", `${box.root}/cases/evals`],
     env,
   );
   expect(plan.status, plan.stderr).toBe(0);

@@ -3,11 +3,17 @@ import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished } from "vitest";
 import { scoreSubject } from "./runs.js";
-import { sandbox } from "./sandbox.js";
+import { plantSkill, sandbox } from "./sandbox.js";
 
 // The target cases of the design: real cases kept in test/target, each played by scripts that stand in for the agent.
 export const TARGET = path.resolve(import.meta.dirname, "../../test/target");
-export const CASES = path.join(TARGET, "cases");
+export const CASES = path.join(TARGET, "cases", "evals");
+/**
+ * Names a case of the test skill `cases` by its ID.
+ * @param name - The case's directory name below `cases/evals`.
+ * @returns Its case ID.
+ */
+export const idOf = (name: string): string => `cases/${name}`;
 export const BLINDING =
   /eval|test|judge|experiment|rubric|score|compare|benchmark|candidate|arena/i;
 
@@ -48,7 +54,7 @@ export function runWith(name: string, setting: Setting = {}) {
   return scoreSubject(box, {
     subject,
     cases: setting.cases ?? CASES,
-    only: name.split(".")[0] ?? "",
+    only: idOf(name.split(".")[0] ?? ""),
     flags: setting.flags ?? [],
     // The setup steps run bash and git, which the sandbox's own PATH leaves out.
     env: { PATH: `${String(box.env["PATH"])}:/usr/local/bin:/usr/bin:/bin` },
@@ -97,21 +103,25 @@ export const scores = (record: { checks: { score: number | null }[] }) =>
   record.checks.map(({ score }) => score);
 
 /**
- * Copies the case into a temp cases directory with a build that takes two seconds. The case the agent gets takes
+ * Copies the case into a temp skill's evals folder with a build that takes two seconds. The case the agent gets takes
  * eighty and has no way to shorten it; only this copy, which no agent-facing run reads, is quick.
  * @param name - The case's directory name.
- * @returns The temp cases directory.
+ * @returns The temp evals folder.
  */
 export function quickCases(name: string): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quick-"));
   onTestFinished(() => {
     fs.rmSync(root, { recursive: true, force: true });
   });
-  fs.cpSync(path.join(CASES, name), path.join(root, name), { recursive: true });
-  const build = path.join(root, name, "workspace/build.sh");
+  plantSkill(path.join(root, "cases"));
+  const evals = path.join(root, "cases", "evals");
+  fs.cpSync(path.join(CASES, name), path.join(evals, name), {
+    recursive: true,
+  });
+  const build = path.join(evals, name, "workspace/build.sh");
   fs.writeFileSync(
     build,
     fs.readFileSync(build, "utf8").replace("seconds=80", "seconds=2"),
   );
-  return root;
+  return evals;
 }

@@ -24,11 +24,16 @@ async function scored(
   env: Record<string, string>,
   caseFile: Record<string, unknown> = {},
 ) {
-  box.write("cases/hello/prompt.md", "say hello\n");
+  box.write("cases/evals/hello/prompt.md", "say hello\n");
   const checks = [{ type: "output_not_contains", text: "no such text" }];
-  box.write("cases/hello/case.json", { checks, ...caseFile });
+  box.write("cases/evals/hello/case.json", { checks, ...caseFile });
   const outDir = path.join(box.root, "results");
-  const flags = ["--cases", path.join(box.root, "cases"), "--reps", "1"];
+  const flags = [
+    "--cases",
+    path.join(box.root, "cases", "evals"),
+    "--reps",
+    "1",
+  ];
   const result = await box.cli(
     ["score", "--subject", "none", ...flags, "--out", outDir],
     env,
@@ -65,7 +70,7 @@ test(
     });
     expect(result.stdout).toMatch(
       new RegExp(
-        `^- SUBJECT \`hello\` rep 1: run failed: timed out after ${String(TIMEOUT_SECONDS)} s$`,
+        `^- SUBJECT \`cases/hello\` rep 1: run failed: timed out after ${String(TIMEOUT_SECONDS)} s$`,
         "m",
       ),
     );
@@ -88,7 +93,9 @@ test("a harness executable that cannot start is a failed run, not a crash", asyn
 
   expect(result.status).toBe(EXIT.invalid);
   expect(record?.error).toMatch(/ENOENT/);
-  expect(result.stderr).toMatch(/^claude-code hello subject1: run failed: /);
+  expect(result.stderr).toMatch(
+    /^claude-code cases\/hello subject1: run failed: /,
+  );
 });
 
 test("a plugin that an adapter cannot prepare, or whose setup command fails, is a failed run", async () => {

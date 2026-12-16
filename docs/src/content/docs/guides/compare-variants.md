@@ -10,7 +10,7 @@ A kit does several things at once: a hook injects context, skills route, rules s
 A subject is a directory, a git ref or `none`. After it, a colon and options make a variant:
 
 ```sh
-skill-evals run --cases evals/cases --reps 5 --subjects \
+skill-evals run --reps 5 --subjects \
   "full=.,no-hook=.:hooks=off,one-skill=.:skills=only:bug-fix,none=none"
 ```
 
@@ -49,7 +49,7 @@ Every report format, `summary.json`, `diff` and `rejudge` handle any number of s
 `--min-score`, `--min-delta` and a case's `minScore` and `minDelta` apply to the last subject. `--bar-subject <label>` moves them to another subject, and a label that does not exist is a usage error. A delta bar compares the bar subject with the baseline, so the baseline cannot be the bar subject when a delta bar is set.
 
 ```sh
-skill-evals run --cases evals/cases --subjects "kit=.,lean=.:hooks=off,none=none" \
+skill-evals run --subjects "kit=.,lean=.:hooks=off,none=none" \
   --bar-subject lean --min-score 0.8 --min-delta 0.3
 ```
 

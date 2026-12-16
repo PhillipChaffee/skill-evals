@@ -49,7 +49,7 @@ test("a report that cannot be written is an error, and results.json and summary.
       evaluate({
         cwd: box.root,
         subjects: ["none"],
-        cases: "suite",
+        cases: "suite/evals",
         reps: 1,
         outDir: out,
         onFinal: () => {
@@ -71,7 +71,7 @@ test("the summary is written after the reports", async () => {
     evaluate({
       cwd: box.root,
       subjects: ["none"],
-      cases: "suite",
+      cases: "suite/evals",
       reps: 1,
       outDir: out,
       onFinal: () => {
@@ -170,7 +170,7 @@ test("plan and --dry-run leave a stale summary and report alone", async () => {
   fs.writeFileSync(path.join(out, REPORT_JSON), "stale");
   const plan = await box.cli([
     "plan",
-    ...["--subject", "none", "--cases", path.join(box.root, "suite")],
+    ...["--subject", "none", "--cases", path.join(box.root, "suite", "evals")],
     ...["--out", out],
   ]);
   expect(plan.status, plan.stderr).toBe(EXIT.ok);

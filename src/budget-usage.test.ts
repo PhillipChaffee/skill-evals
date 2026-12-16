@@ -49,7 +49,7 @@ test("--max-cost is a usage error for a harness that reports no cost", async () 
 
 test("--max-cost is a usage error when the judge or a decision check cannot report a cost", async () => {
   const box = sandbox();
-  writeCase(box, "suite", {
+  writeCase(box, "suite/evals", {
     id: "judged",
     checks: [SUMMARY, { type: "judge", rubric: "Says done." }],
   });
@@ -72,7 +72,7 @@ test("--max-cost is a usage error when the judge or a decision check cannot repo
   );
 
   const other = sandbox();
-  writeCase(other, "suite", {
+  writeCase(other, "suite/evals", {
     id: "decided",
     checks: [
       SUMMARY,

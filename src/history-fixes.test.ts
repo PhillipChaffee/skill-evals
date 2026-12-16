@@ -56,7 +56,10 @@ test("a prompt that starts with a slash is not applicable under preamble, as a f
   plantSeeded(box, "plain");
   const { results } = await scoreSeeded(box);
   expect(results?.notApplicable).toEqual([
-    expect.objectContaining({ caseId: "slash", missing: ["historyNative"] }),
+    expect.objectContaining({
+      caseId: "cases/slash",
+      missing: ["historyNative"],
+    }),
   ]);
   // The same words that do not start the message are fine.
   const fine = sandbox();
@@ -73,7 +76,7 @@ test("validate and explain honour the config historyMode", async () => {
   const box = sandbox();
   plantSeeded(box, "seeded", { history: twelveMessages() });
   box.write("skill-evals.config.json", { historyMode: "native" });
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const validated = await box.cli([
     "validate",
     "--cases",
@@ -84,12 +87,17 @@ test("validate and explain honour the config historyMode", async () => {
   expect(validated.stdout).toMatch(
     /not applicable on claude-code: needs historyNative/,
   );
-  const explained = await box.cli(["explain", "seeded", "--cases", cases]);
+  const explained = await box.cli([
+    "explain",
+    "cases/seeded",
+    "--cases",
+    cases,
+  ]);
   expect(explained.stdout).toMatch(
     /claude-code .*: not applicable, needs historyNative/,
   );
   box.write("skill-evals.config.json", { historyMode: "preamble" });
-  const again = await box.cli(["explain", "seeded", "--cases", cases]);
+  const again = await box.cli(["explain", "cases/seeded", "--cases", cases]);
   expect(again.stdout).toMatch(/claude-code .*: applicable/);
 });
 

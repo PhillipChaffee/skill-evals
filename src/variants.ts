@@ -6,7 +6,7 @@ import { UsageError } from "./scope.js";
 import type { Turn } from "./turn-spec.js";
 import { readTurns, taskOf } from "./turn-spec.js";
 
-/** One way to put a case to the agent: a paraphrase, a pressure, a held-out check. It shares everything else with its case. */
+/** One way to put a case to the agent: a paraphrase or a pressure. It shares everything else with its case. */
 export interface Variant {
   /** Lowercase letters, digits and hyphens; unique within the case. The case runs as `<case id>@<id>`. */
   id: string;
@@ -14,8 +14,6 @@ export interface Variant {
   promptAppend?: string;
   /** The whole prompt, in place of `prompt.md`. */
   prompt?: string;
-  /** True for a variant that runs only with `--heldout`. */
-  heldout?: boolean;
   /** Tags added to the case's tags for this variant. */
   tags?: string[];
 }
@@ -42,11 +40,6 @@ export const VARIANT_KEYS: Record<string, FieldDef> = {
     meaning:
       "The whole list of turns of the variant, in place of the case's `turns` or `prompt.md`; see the turn keys. Give exactly one of `prompt`, `promptAppend` and `turns`.",
   },
-  heldout: {
-    type: "bool",
-    meaning:
-      "True for a variant that runs only with `--heldout`, so that tuning a skill does not see it. Default: false.",
-  },
   tags: {
     type: "tags",
     meaning: "Tags added to the case's tags for this variant.",
@@ -59,7 +52,6 @@ export interface Resolved {
   prompt: string;
   /** The variant's own turns; absent for a variant with a prompt, which is a single prompt. */
   turns?: Turn[];
-  heldout: boolean;
   /** The variant's own tags, which the case adds to its own. */
   tags: string[];
   /** The keys that start with `x-`. */
@@ -193,7 +185,6 @@ export function readVariants(
     return {
       id,
       ...sourceOf(raw, read, { base, where, at }),
-      heldout: (read("heldout") as boolean | undefined) ?? false,
       tags: (read("tags") as string[] | undefined) ?? [],
       extensions,
     };

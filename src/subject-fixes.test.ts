@@ -56,7 +56,7 @@ test("diff warns when a shared label has other options or another revision, and 
   const run = async (spec: string, out: string) => {
     const ran = await box.cli([
       ...["run", "--subjects", `x=none,y=${spec}`, "--reps", "1"],
-      ...["--cases", path.join(box.root, "cases"), "--out", out],
+      ...["--cases", path.join(box.root, "cases", "evals"), "--out", out],
     ]);
     expect(ran.status, ran.stderr).toBe(0);
     return path.join(out, "results.json");
@@ -206,7 +206,7 @@ test("the discrimination of two none subjects names each none arm, so no row rep
   );
   const rows = ran.stdout
     .split("\n")
-    .filter((line) => line.startsWith("| restate | kit |"));
+    .filter((line) => line.startsWith("| cases/restate | kit |"));
   // One row for each none arm, and the arm is named: no row repeats another.
   expect(rows).toHaveLength(2);
   expect(rows[0]).toContain("| nil-a |");

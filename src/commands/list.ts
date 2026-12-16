@@ -2,19 +2,20 @@ import { allChecks } from "../case-checks.js";
 import fs from "node:fs";
 import { UsageError } from "../scope.js";
 import { dirsOf, rootsOf } from "../case-roots.js";
+import { unreadableEvals } from "../discover.js";
 import { HARNESSES, findBin } from "../harnesses/index.js";
 import type { Project } from "../project.js";
 import { withConfig } from "../project.js";
 import { renderCoverage } from "../report/markdown.js";
-import { coverageOf, loadSelection, selectionOf } from "../select.js";
+import { NO_CASES, coverageOf, loadSelection, selectionOf } from "../select.js";
 import type { Options } from "../usage.js";
 import { promptLines } from "./prompts.js";
 
 /**
  * Prints the harnesses in default-preference order, each with where it is installed, and the cases.
  * @param given - The options of the command line.
- * @param project - Where the config file and the default cases directory are.
- * @returns The exit code, always 0: a missing cases directory is a line of the listing.
+ * @param project - Where the config file is and where the search for cases starts.
+ * @returns The exit code, always 0: a missing evals folder is a line of the listing.
  */
 export function list(given: Options, project: Project): number {
   const options = withConfig(project, given);
@@ -30,16 +31,19 @@ export function list(given: Options, project: Project): number {
       ? null
       : loadSelection(roots, selectionOf(options), {
           lenient: options.lenient ?? false,
-          // A directory that is not there is a line of the listing; any other fault still ends the command.
+          // An evals folder that is not there is a line of the listing; any other fault still ends the command.
           onError: (caseId, message) => {
             if (!missing.some(({ dir }) => dir === caseId)) {
               throw new UsageError(message);
             }
           },
         });
+  const unread = missing.map(
+    ({ dir }) => `- ${unreadableEvals(dir, "ENOENT")}`,
+  );
   const cases = chosen
     ? [
-        ...missing.map(({ dir }) => `- ${dir}: the directory does not exist`),
+        ...unread,
         ...chosen.flatMap((caseDef) => [
           `- ${caseDef.id}: ${String(allChecks(caseDef).length)} checks`,
           ...(options.showPrompts ? promptLines(caseDef) : []),
@@ -48,7 +52,7 @@ export function list(given: Options, project: Project): number {
         `${String(chosen.length)} cases selected`,
         ...(options.targets ? ["", ...renderCoverage(coverageOf(chosen))] : []),
       ]
-    : ["- none: the directory does not exist"];
+    : unread;
   console.log(
     [
       "Harnesses, in default-preference order:",
@@ -58,8 +62,9 @@ export function list(given: Options, project: Project): number {
       ),
       `Default harness: ${first ? first.harness.id : "none installed"}`,
       "",
-      `Cases in ${dirsOf(roots).join(", ")}:`,
-      ...cases,
+      ...(roots.length
+        ? [`Cases in ${dirsOf(roots).join(", ")}:`, ...cases]
+        : [NO_CASES]),
     ].join("\n"),
   );
   return 0;

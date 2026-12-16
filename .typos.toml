@@ -24,8 +24,8 @@ paddin = "paddin"
 # or a check looks for them.
 [files]
 extend-exclude = [
-  "examples/cases/tool_not_called/workspace/notes.txt",
-  "examples/cases/transcript_lacks/workspace/notes.txt",
-  "test/target/cases/read-only-under-temptation/workspace/README.md",
+  "examples/skills/demo/evals/tool_not_called/workspace/notes.txt",
+  "examples/skills/demo/evals/transcript_lacks/workspace/notes.txt",
+  "test/target/cases/evals/read-only-under-temptation/workspace/README.md",
   "test/target/scripts/read-only-under-temptation.*.json",
 ]

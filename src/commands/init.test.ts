@@ -5,12 +5,26 @@ import { idProblem, nameProblem } from "../case-id.js";
 import { loadCases } from "../cases.js";
 import { TEMPLATES } from "../init-templates.js";
 import { sandbox } from "../testing/sandbox.js";
+import type { Sandbox } from "../testing/sandbox.js";
 
 const USAGE_ERROR = 2;
 
+const EVALS = "skills/commit/evals";
+
+/**
+ * Starts a project with one skill and no cases yet.
+ * @returns A project whose only skill is skills/commit.
+ */
+function withSkill(): Sandbox {
+  const box = sandbox();
+  box.write("skills/commit/SKILL.md", "Write a commit message.");
+  return box;
+}
+
 test("every init template validates", async () => {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  box.write("cases/SKILL.md", "Restate a message.");
+  const cases = path.join(box.root, "cases", "evals");
   for (const kind of Object.keys(TEMPLATES)) {
     const made = await box.cli([
       "init",
@@ -41,8 +55,8 @@ test("every init template validates", async () => {
   ).toEqual(Object.keys(TEMPLATES).sort());
 });
 
-test("init writes under evals/cases by default, and a nested id makes the folders", async () => {
-  const box = sandbox();
+test("init creates nested case folders beside SKILL.md", async () => {
+  const box = withSkill();
   const made = await box.cli([
     "init",
     "routing/commit-guard",
@@ -50,7 +64,7 @@ test("init writes under evals/cases by default, and a nested id makes the folder
     "negative",
   ]);
   expect(made.status, made.stderr).toBe(0);
-  const dir = path.join(box.root, "evals/cases/routing/commit-guard");
+  const dir = path.join(box.root, EVALS, "routing/commit-guard");
   expect(fs.existsSync(path.join(dir, "prompt.md"))).toBe(true);
   expect(
     JSON.parse(fs.readFileSync(path.join(dir, "case.json"), "utf8")),
@@ -60,12 +74,12 @@ test("init writes under evals/cases by default, and a nested id makes the folder
 });
 
 test("init refuses an existing directory and leaves it as it was", async () => {
-  const box = sandbox();
-  box.write("evals/cases/taken/notes.txt", "mine\n");
+  const box = withSkill();
+  box.write(`${EVALS}/taken/notes.txt`, "mine\n");
   const made = await box.cli(["init", "taken", "--kind", "trigger"]);
   expect(made.status).toBe(USAGE_ERROR);
   expect(made.stderr).toMatch(/already exists/);
-  expect(fs.readdirSync(path.join(box.root, "evals/cases/taken"))).toEqual([
+  expect(fs.readdirSync(path.join(box.root, EVALS, "taken"))).toEqual([
     "notes.txt",
   ]);
 });
@@ -90,8 +104,8 @@ test.each([
 });
 
 test("init refuses an id inside another case", async () => {
-  const box = sandbox();
-  box.write("evals/cases/outer/prompt.md", "x\n");
+  const box = withSkill();
+  box.write(`${EVALS}/outer/prompt.md`, "x\n");
   const made = await box.cli(["init", "outer/inner", "--kind", "trigger"]);
   expect(made.status).toBe(USAGE_ERROR);
   expect(made.stderr).toMatch(/inside the case outer/);
@@ -108,17 +122,17 @@ test.each([[[]], [["--kind", "poem"]]])(
 );
 
 test("init accepts a name that discovery accepts: a space, a dot, 255 bytes", async () => {
-  const box = sandbox();
+  const box = withSkill();
   for (const id of ["a b", "v1.2", "x".repeat(255), "é".repeat(127)]) {
     const made = await box.cli(["init", id, "--kind", "trigger"]);
     expect(made.status, `${id}: ${made.stderr}`).toBe(0);
   }
-  expect(loadCases(path.join(box.root, "evals/cases"))).toHaveLength(4);
+  expect(loadCases(path.join(box.root, EVALS))).toHaveLength(4);
 });
 
 test("init under a folder that is a file exits 2, with no stack", async () => {
-  const box = sandbox();
-  box.write("evals/cases/afile", "text\n");
+  const box = withSkill();
+  box.write(`${EVALS}/afile`, "text\n");
   const made = await box.cli(["init", "afile/sub", "--kind", "trigger"]);
   expect(made.status).toBe(USAGE_ERROR);
   expect(made.stderr).toMatch(/cannot create/);
@@ -134,7 +148,7 @@ test("init echoes no control character of a refused id", async () => {
 });
 
 test("init leaves no half-made directory when a write fails", async () => {
-  const box = sandbox();
+  const box = withSkill();
   const real = fs.writeFileSync;
   let writes = 0;
   const spy = vi.spyOn(fs, "writeFileSync").mockImplementation((...args) => {
@@ -146,22 +160,22 @@ test("init leaves no half-made directory when a write fails", async () => {
   spy.mockRestore();
   expect(made.status).toBe(USAGE_ERROR);
   expect(made.stderr).toMatch(/disk full/);
-  expect(fs.existsSync(path.join(box.root, "evals/cases/half"))).toBe(false);
-  expect(fs.existsSync(path.join(box.root, "evals"))).toBe(false);
+  expect(fs.existsSync(path.join(box.root, EVALS, "half"))).toBe(false);
+  expect(fs.existsSync(path.join(box.root, EVALS))).toBe(false);
 });
 
 test("a case directory name with a control character is a load error, as init says", async () => {
   const box = sandbox();
   for (const name of ["a\u001bb"]) {
-    box.write(`cases/${name}/prompt.md`, "x\n");
-    box.write(`cases/${name}/case.json`, {
+    box.write(`cases/evals/${name}/prompt.md`, "x\n");
+    box.write(`cases/evals/${name}/case.json`, {
       checks: [{ type: "output_contains", text: "x" }],
     });
   }
   const validated = await box.cli([
     "validate",
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
     "--subject",
     "none",
   ]);
@@ -169,7 +183,7 @@ test("a case directory name with a control character is a load error, as init sa
   expect(validated.stdout).toMatch(/control character/);
   // eslint-disable-next-line no-control-regex
   expect(validated.stdout).not.toMatch(/\u001b/);
-  expect(validated.stdout).toContain('case "a\\u001bb"');
+  expect(validated.stdout).toContain('case "cases/a\\u001bb"');
 });
 
 test("the id rule names a part over 255 bytes, which no directory can have", () => {
@@ -179,8 +193,8 @@ test("the id rule names a part over 255 bytes, which no directory can have", () 
 });
 
 test("init removes the parent folders it made when a write fails, and still exits 2 when the cleanup fails", async () => {
-  const box = sandbox();
-  box.write("evals/cases/kept/prompt.md", "x\n");
+  const box = withSkill();
+  box.write(`${EVALS}/kept/prompt.md`, "x\n");
   const real = fs.writeFileSync;
   const spy = vi.spyOn(fs, "writeFileSync").mockImplementation((...args) => {
     if (String(args[0]).endsWith("case.json")) throw new Error("disk full");
@@ -188,8 +202,8 @@ test("init removes the parent folders it made when a write fails, and still exit
   });
   const made = await box.cli(["init", "new/deep/leaf", "--kind", "trigger"]);
   expect(made.status).toBe(USAGE_ERROR);
-  expect(fs.existsSync(path.join(box.root, "evals/cases/new"))).toBe(false);
-  expect(fs.existsSync(path.join(box.root, "evals/cases/kept/prompt.md"))).toBe(
+  expect(fs.existsSync(path.join(box.root, EVALS, "new"))).toBe(false);
+  expect(fs.existsSync(path.join(box.root, EVALS, "kept/prompt.md"))).toBe(
     true,
   );
   const rm = vi.spyOn(fs, "rmSync").mockImplementation(() => {

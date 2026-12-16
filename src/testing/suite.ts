@@ -17,8 +17,9 @@ export const SUMMARY = {
  * @returns The absolute path of the cases directory.
  */
 export function plantSuite(box: Sandbox, ids: string[]): string {
-  for (const id of ids) writeCase(box, "suite", { id, checks: [SUMMARY] });
-  return path.join(box.root, "suite");
+  for (const id of ids)
+    writeCase(box, "suite/evals", { id, checks: [SUMMARY] });
+  return path.join(box.root, "suite", "evals");
 }
 
 /**

@@ -28,13 +28,13 @@ const SKIPPABLE = {
 async function onTwoHarnesses(planted: Record<string, unknown[]>) {
   const box = sandbox();
   for (const [id, checks] of Object.entries(planted)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, { checks });
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, { checks });
   }
   return box.cli(
     [
       ...["score", "--subject", "none", "--reps", "1"],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...["--harness", `${CLAUDE_CODE},pi`],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },
@@ -48,17 +48,17 @@ test("the common-set line says how many of its cases were scored with checks ski
     third: [PROMPT_SEEN, SKIPPABLE],
   });
   expect(some.stdout).toContain(
-    "Common set (3 cases: half, plain, third, 2 cases with skipped checks).",
+    "Common set (3 cases: cases/half, cases/plain, cases/third, 2 cases with skipped checks).",
   );
   const one = await onTwoHarnesses({
     plain: [PROMPT_SEEN],
     half: [PROMPT_SEEN, SKIPPABLE],
   });
   expect(one.stdout).toContain(
-    "Common set (2 cases: half, plain, 1 case with skipped checks).",
+    "Common set (2 cases: cases/half, cases/plain, 1 case with skipped checks).",
   );
   const none = await onTwoHarnesses({ plain: [PROMPT_SEEN] });
-  expect(none.stdout).toContain("Common set (1 cases: plain).");
+  expect(none.stdout).toContain("Common set (1 cases: cases/plain).");
 });
 
 test("identical inputs and seed give byte-identical reports", async () => {
@@ -82,7 +82,7 @@ test("identical inputs and seed give byte-identical reports", async () => {
     });
     const ran = await box.cli([
       ...["run", "--a", "none", "--b", "none", "--seed", seed],
-      ...["--cases", path.join(box.root, "suite"), "--reps", "4"],
+      ...["--cases", path.join(box.root, "suite", "evals"), "--reps", "4"],
       ...["--out", path.join(box.root, "results"), "--report", "md,json"],
     ]);
     const report = readJson(path.join(box.root, "results"), "report.json") as {
@@ -251,7 +251,7 @@ test("a serial run and its resumption at --jobs 4 give the same intervals from s
   const out = path.join(box.root, "results");
   const args = [
     ...["run", "--a", "none", "--b", "none", "--seed", "9", "--reps", "6"],
-    ...["--cases", path.join(box.root, "suite"), "--report", "json"],
+    ...["--cases", path.join(box.root, "suite", "evals"), "--report", "json"],
   ];
   const summary = (): string => {
     const report = readJson(out, "report.json") as {

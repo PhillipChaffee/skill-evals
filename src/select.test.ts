@@ -6,6 +6,8 @@ import type { Sandbox } from "./testing/sandbox.js";
 import { plant } from "./testing/nested.js";
 import { sandbox, tableRow } from "./testing/sandbox.js";
 
+const OTHER = "cases/other";
+
 const ROUTING_BUG = "routing/bug/first";
 const PRESSURE_A = "pressure/a";
 const PRESSURE_B = "pressure/b";
@@ -28,7 +30,7 @@ const listed = (stdout: string): string[] =>
  * @returns The command's result.
  */
 const list = (box: Sandbox, ...flags: string[]) =>
-  box.cli(["list", "--cases", path.join(box.root, "cases"), ...flags]);
+  box.cli(["list", "--cases", path.join(box.root, "cases", "evals"), ...flags]);
 
 test("--tag selects either, --tag-all needs both, --not-tag removes", async () => {
   const box = sandbox();
@@ -37,21 +39,21 @@ test("--tag selects either, --tag-all needs both, --not-tag removes", async () =
   plant(box, "c", { tags: ["smoke", "routing", "slow"] });
   plant(box, "d");
   expect(listed((await list(box, "--tag", "smoke,core")).stdout)).toEqual([
-    "a",
-    "b",
-    "c",
+    "cases/a",
+    "cases/b",
+    "cases/c",
   ]);
   expect(
     listed((await list(box, "--tag-all", "smoke,routing")).stdout),
-  ).toEqual(["c"]);
+  ).toEqual(["cases/c"]);
   expect(
     listed(
       (await list(box, "--tag", "smoke,core", "--not-tag", "slow")).stdout,
     ),
-  ).toEqual(["a", "b"]);
+  ).toEqual(["cases/a", "cases/b"]);
   expect(listed((await list(box, "--not-tag", "smoke")).stdout)).toEqual([
-    "b",
-    "d",
+    "cases/b",
+    "cases/d",
   ]);
 });
 
@@ -71,39 +73,41 @@ test("--case is repeatable, takes brace lists, and --not-case removes", async ()
   const chosen = await list(
     box,
     CASE,
-    "routing/**",
+    "cases/routing/**",
     CASE,
-    "pressure/{a,b}",
+    "cases/pressure/{a,b}",
     NOT_CASE,
     "**/slow-*",
   );
   expect(listed(chosen.stdout)).toEqual([
-    PRESSURE_A,
-    PRESSURE_B,
-    ROUTING_BUG,
-    "routing/feature/second",
+    `cases/${PRESSURE_A}`,
+    `cases/${PRESSURE_B}`,
+    `cases/${ROUTING_BUG}`,
+    "cases/routing/feature/second",
   ]);
-  const joined = await list(box, "--case", "pressure/{a,b},other");
-  expect(listed(joined.stdout)).toEqual(["other", PRESSURE_A, PRESSURE_B]);
+  const joined = await list(box, "--case", "cases/pressure/{a,b},cases/other");
+  expect(listed(joined.stdout)).toEqual([
+    OTHER,
+    `cases/${PRESSURE_A}`,
+    `cases/${PRESSURE_B}`,
+  ]);
   const none = await list(box, "--case", "missing/**");
   expect(none.status).toBe(2);
   expect(none.stderr).toMatch(/no case in .* matches "missing\/\*\*"/);
-  const several = await list(box, "--tag", "nothing", NOT_CASE, "other");
+  const several = await list(box, "--tag", "nothing", NOT_CASE, OTHER);
   expect(several.stderr).toMatch(
-    /no case in .* matches the selection \(--not-case other --tag nothing\)/,
+    /no case in .* matches the selection \(--not-case cases\/other --tag nothing\)/,
   );
 });
 
 test("--case on flat ids matches what it matched in 0.0.1", async () => {
   const box = sandbox();
   for (const id of ["rest-a", "rest-b", "other"]) plant(box, id);
-  expect(listed((await list(box, "--case", "rest*")).stdout)).toEqual([
-    "rest-a",
-    "rest-b",
+  expect(listed((await list(box, "--case", "cases/rest*")).stdout)).toEqual([
+    "cases/rest-a",
+    "cases/rest-b",
   ]);
-  expect(listed((await list(box, "--case", "other")).stdout)).toEqual([
-    "other",
-  ]);
+  expect(listed((await list(box, "--case", OTHER)).stdout)).toEqual([OTHER]);
 });
 
 test("a 400-case tree is selected by two tags, and the coverage table has a row per target", async () => {
@@ -137,12 +141,10 @@ test("a 400-case tree is selected by two tags, and the coverage table has a row 
   expect(expected).toBe(100);
   expect(result.stdout).toContain(`${String(expected)} cases selected`);
   expect(result.stdout).toContain("Coverage by target skill");
-  expect(result.stdout).toContain(
-    "| skill | cases | dev | held-out | guards |",
-  );
+  expect(result.stdout).toContain("| skill | cases | guards |");
   for (const skill of ["skill-0", "skill-1", "skill-2"]) {
     expect(tableRow(result.stdout, skill)).toMatch(
-      /^\| skill-\d \| \d+ \| \d+ \| 0 \| \d+ \|$/,
+      /^\| skill-\d \| \d+ \| \d+ \|$/,
     );
   }
   const total = ["skill-0", "skill-1", "skill-2"].reduce(
@@ -158,10 +160,8 @@ test("--targets is a switch of list only", async () => {
   plant(box, "b", { targets: ["bro", "magic-mode"] });
   plant(box, "c");
   const result = await list(box, "--targets");
-  expect(tableRow(result.stdout, "bro")).toBe("| bro | 2 | 1 | 0 | 1 |");
-  expect(tableRow(result.stdout, "magic-mode")).toBe(
-    "| magic-mode | 1 | 1 | 0 | 0 |",
-  );
+  expect(tableRow(result.stdout, "bro")).toBe("| bro | 2 | 1 |");
+  expect(tableRow(result.stdout, "magic-mode")).toBe("| magic-mode | 1 | 0 |");
   const plain = await list(box);
   expect(plain.stdout).not.toContain("Coverage by target skill");
   const wrong = await box.cli(["score", "--targets"]);
@@ -181,7 +181,7 @@ test("splitList splits on commas outside braces and drops empty items", () => {
 
 test("selectCases combines every part, and no part selects everything", () => {
   const make = (id: string, tags: string[]): Case =>
-    ({ id, base: id, heldout: false, tags }) as unknown as Case;
+    ({ id, base: id, tags }) as unknown as Case;
   const cases = [make("a/x", ["p"]), make("a/y", ["p", "q"]), make("b", [])];
   expect(selectCases(cases, {}).map((c) => c.id)).toEqual(["a/x", "a/y", "b"]);
   expect(
@@ -199,14 +199,14 @@ test("every list flag may be repeated, and an empty list is a usage error", asyn
   plant(box, "c", { tags: ["y"] });
   plant(box, "d");
   expect(
-    listed((await list(box, NOT_CASE, "a", NOT_CASE, "b")).stdout),
-  ).toEqual(["c", "d"]);
+    listed((await list(box, NOT_CASE, "cases/a", NOT_CASE, "cases/b")).stdout),
+  ).toEqual(["cases/c", "cases/d"]);
   expect(
     listed((await list(box, "--tag-all", "x", "--tag-all", "y")).stdout),
-  ).toEqual(["a"]);
+  ).toEqual(["cases/a"]);
   expect(
     listed((await list(box, "--not-tag", "x", "--not-tag", "y")).stdout),
-  ).toEqual(["d"]);
+  ).toEqual(["cases/d"]);
   for (const flag of ["--case", "--tag", "--not-tag"]) {
     for (const value of ["", ","]) {
       const bad = await list(box, flag, value);

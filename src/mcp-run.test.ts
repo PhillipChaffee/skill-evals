@@ -21,7 +21,7 @@ const NONE = "none";
 const SERVER = "tracker";
 const PI = "pi";
 const CLAUDE = "claude-code";
-const TOOL_FILE = "cases/c/mcp/tracker/get.json";
+const TOOL_FILE = "cases/evals/c/mcp/tracker/get.json";
 const CONFIG_FILE = "servers.json";
 const REPLIES_FILE = "replies.json";
 const STREAM_MCP = { capabilities: new Set(["mcp" as const]) };
@@ -68,7 +68,7 @@ test("under --isolated the registered mock servers are not unexpected, and any o
 function planted(text = "t") {
   const box = sandbox();
   box.write(TOOL_FILE, TOOL);
-  const root = path.join(box.root, "cases");
+  const root = path.join(box.root, "cases", "evals");
   const dir = path.join(root, "c");
   const source = loadCatalog(
     { dir, root, file: path.join(dir, "case.json") },

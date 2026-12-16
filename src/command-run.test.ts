@@ -44,7 +44,7 @@ test("a held-out grader that the workspace never held passes after the agent's f
   expect(fixed.results?.records[0]?.checks[0]?.score).toBe(1);
   expect(fixed.results?.invalid).toEqual([]);
   const stream = fs.readFileSync(
-    path.join(fixed.out, "claude-code/restate/subject1.stream.jsonl"),
+    path.join(fixed.out, "claude-code/cases/restate/subject1.stream.jsonl"),
     "utf8",
   );
   const found = stream
@@ -226,7 +226,7 @@ test("a run that is invalid does not run its commands, and its reason stays the 
 test("a grader directory inside workspace/ is a load error", async () => {
   const box = sandbox();
   const cases = plantCase(box, [{ type: "command", run: "true" }]);
-  box.write("cases/restate/workspace/grader/x.mjs", "x");
+  box.write("cases/evals/restate/workspace/grader/x.mjs", "x");
   const result = await box.cli(["validate", "--cases", cases]);
   expect(result.status).not.toBe(0);
   expect(result.stdout + result.stderr).toMatch(/workspace\/grader/);

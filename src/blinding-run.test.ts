@@ -17,7 +17,7 @@ test('a TMPDIR that contains "test" is reported before any run', async () => {
       "--subject",
       "none",
       "--cases",
-      `${box.root}/cases`,
+      `${box.root}/cases/evals`,
       "--out",
       out,
     ],
@@ -36,7 +36,7 @@ test("a variable name with a word, and a variable that names this tool, are repo
   box.write(CONFIG_FILE, { env: ["TEST_TOKEN", "OWN_SECRET"] });
   plant(box, "c", { file: { env: { CASE_NOTE: "made by skill-evals" } } });
   const ran = await box.cli(
-    ["score", "--subject", "none", "--cases", `${box.root}/cases`],
+    ["score", "--subject", "none", "--cases", `${box.root}/cases/evals`],
     { TEST_TOKEN: "x", OWN_SECRET: "skill-evals" },
   );
   expect(ran.status).toBe(USAGE_ERROR);
@@ -57,7 +57,7 @@ test("no variable visible to the agent names this tool", async () => {
   const out = path.join(box.root, "results");
   const ran = await box.cli(
     [
-      ...["score", "--subject", "none", "--cases", `${box.root}/cases`],
+      ...["score", "--subject", "none", "--cases", `${box.root}/cases/evals`],
       ...["--out", out, "--reps", "1"],
     ],
     { PASSED_ON: "yes" },
@@ -76,7 +76,7 @@ test("a run warns once for each case about the real workspace it started with", 
     files: { "workspace/notes.txt": "planted\n" },
   });
   const ran = await box.cli([
-    ...["score", "--subject", "none", "--cases", `${box.root}/cases`],
+    ...["score", "--subject", "none", "--cases", `${box.root}/cases/evals`],
     ...["--out", path.join(box.root, "r"), "--reps", "2"],
   ]);
   expect(ran.status, ran.stderr).toBe(0);
@@ -85,6 +85,6 @@ test("a run warns once for each case about the real workspace it started with", 
     .filter((line) => line.includes('holds "benchmark"'));
   expect(warned).toHaveLength(1);
   expect(warned[0]).toContain(
-    "skill-evals: warning: w: the workspace the run started with",
+    "skill-evals: warning: cases/w: the workspace the run started with",
   );
 });

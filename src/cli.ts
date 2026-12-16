@@ -103,7 +103,6 @@ export const COMMANDS: Record<string, Command> = {
       "tag",
       "tag-all",
       "not-tag",
-      "heldout",
     ],
   },
   rejudge: {
@@ -130,7 +129,7 @@ export const COMMANDS: Record<string, Command> = {
   },
   init: {
     description:
-      "Write prompt.md and case.json for a new case from a template of the given kind, under the cases directory. The id may be a path, such as routing/commit-guard. It refuses an id that no case could have and a directory that exists. Every template loads and passes validate; replace its placeholders before the first run.",
+      "Create a case beside a skill. For example, init greet/morning --kind outcome writes prompt.md and case.json in the evals/morning/ folder of the skill greet, wherever it is, such as skills/greet/ or .claude/skills/greet/. It refuses an id that no case could have and a directory that exists. Every template loads and passes validate; replace its placeholders before the first run.",
     handler: init,
     positionals: ["id"],
     flags: ["kind", "cases"],
@@ -167,7 +166,6 @@ export const COMMANDS: Record<string, Command> = {
       "tag",
       "tag-all",
       "not-tag",
-      "heldout",
       "targets",
       "show-prompts",
     ],

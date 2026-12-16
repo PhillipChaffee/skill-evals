@@ -2,7 +2,21 @@
 
 ## Unreleased
 
-- Breaking: every mock MCP case now selects its server directories in `mcp` and scripts ordered replies in `mcpResponses`. Tool files keep only `description` and `inputSchema`, regardless of whether they are local or shared. See [the MCP mock migration](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md#migrating-existing-mocks). Prior mock runs remain readable, but must be rerun under the new format to resume or rejudge them.
+- Keep each skill’s cases in `evals/` beside `SKILL.md`. The CLI discovers them automatically. For example, `skills/greet/evals/morning/` has the ID `greet/morning`. Use `skill-evals init greet/morning --kind outcome` to create it. The agent’s copy of the skill omits the cases. The CLI finds cases in every folder named `skills` in the project (`skills/`, `.claude/skills/`, `.cursor/skills/`, `plugins/<name>/skills/` and more), from any folder of a Git repository.
+
+- Breaking: held-out cases are gone: `--heldout`, `--heldout-cases`, the config key `heldoutCases`, the variant key `heldout`, the held-out guide, and the held-out and gap columns of the trigger table. The trigger table lists `skill`, `trigger recall` and `false-trigger rate`, and the coverage table shows `cases` and `guards`. In `report.json`, `trigger` entries hold `recall` in place of `recallDev`, `recallHeldout` and `gap`. Case hashes change, so `--resume` reruns cases recorded by earlier versions. In the API, `LoadOptions.prefix` takes only a string, so `prefix: null` no longer typechecks, and `LoadOptions.heldout`, `Case.heldout`, `EvaluateOptions.heldoutCases` and the `heldoutDirs` that `approve` received are removed.
+
+- Breaking: a `SKILL.md` at the project root is no longer a skill for cases or `init`. Put the skill in a folder named `skills`, such as `skills/greet/`.
+
+- Breaking: a project-level `evals/cases` folder is no longer read. Keep each case in its skill's `evals/` folder.
+
+- Breaking: every case ID starts with its skill's folder name, also with `--cases`. `--cases` and the config key `cases` take only skills' `evals/` folders.
+
+- Breaking: every mock MCP case now selects its server directories in `mcp` and scripts ordered replies in `mcpResponses`. Tool files keep only `description` and `inputSchema`, regardless of whether they are local or shared. Prior mock runs remain readable, but must be rerun under the new format to resume or rejudge them.
+
+- The package no longer ships the design notes in `docs/design`.
+
+- The MCP guide's answer checks accept `Failed.` and `Success.`, and the pipeline-status example now matches the guide and checks that the skill loaded.
 
 ## 0.1.0
 

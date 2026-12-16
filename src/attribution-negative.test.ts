@@ -39,7 +39,7 @@ test("a duration bound inside a tool matcher or a scope matcher needs toolDurati
   const needs = (checks: unknown[]) => {
     const box = sandbox();
     plantCase(box, checks);
-    const [loaded] = loadCases(path.join(box.root, "cases"));
+    const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
     return loaded && applicability(claude, loaded);
   };
   expect(

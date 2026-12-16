@@ -58,18 +58,18 @@ export function plantSeeded(
   id: string,
   planted: Planted = {},
 ): string {
-  box.write(`cases/${id}/prompt.md`, `${planted.prompt ?? `do ${id}`}\n`);
-  box.write(`cases/${id}/case.json`, {
+  box.write(`cases/evals/${id}/prompt.md`, `${planted.prompt ?? `do ${id}`}\n`);
+  box.write(`cases/evals/${id}/case.json`, {
     checks: [{ type: "output_contains", text: "history" }],
     ...planted.caseFile,
   });
   if (planted.history !== undefined) {
-    box.write(`cases/${id}/history.json`, planted.history);
+    box.write(`cases/evals/${id}/history.json`, planted.history);
   }
   if (planted.sessions !== undefined) {
-    box.write(`cases/${id}/sessions/sessions.json`, planted.sessions);
+    box.write(`cases/evals/${id}/sessions/sessions.json`, planted.sessions);
   }
-  return path.join(box.root, "cases");
+  return path.join(box.root, "cases", "evals");
 }
 
 /**
@@ -89,7 +89,7 @@ export async function scoreSeeded(
     [
       ...BASE,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...flags,
     ],
     env,

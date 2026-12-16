@@ -18,7 +18,7 @@ test("turn files and replies are scanned, and the skill name of an invocation is
     },
     files: { "turn-1.md": "go\n", "turn-3.md": "use the rubric\n" },
   });
-  fs.rmSync(`${box.root}/cases/t/prompt.md`);
+  fs.rmSync(`${box.root}/cases/evals/t/prompt.md`);
   const { lines } = await validated(box, [], { benchmark: "# b\n" });
   const text = lines.join("\n");
   expect(text).toContain('turn 2 (an invocation) holds "candidat"');
@@ -38,12 +38,12 @@ test.each(["local", "shared"])(
         properties: { candidate_id: { description: "which judge" } },
       },
     };
-    box.write(`cases/${dir}/run_test.json`, tool);
-    box.write(`cases/${dir}/status.json`, {
+    box.write(`cases/evals/${dir}/run_test.json`, tool);
+    box.write(`cases/evals/${dir}/status.json`, {
       description: "Return the evaluation",
       inputSchema: {},
     });
-    box.write("cases/_shared/unselected/read.json", {
+    box.write("cases/evals/_shared/unselected/read.json", {
       description: "unselected benchmark",
       inputSchema: {},
     });
@@ -114,7 +114,7 @@ test("the names of files under workspace, a fixture and home are scanned, not th
       "home/.config/benchmark.json": "{}",
     },
   });
-  box.write("cases/_shared/arena-map.txt", "x");
+  box.write("cases/evals/_shared/arena-map.txt", "x");
   const text = (await validated(box)).lines.join("\n");
   expect(text).toContain(
     'workspace/ holds "test" in 5 paths, which may tell the agent that it is being evaluated: tests, tests/a.ts, tests/b.ts and 2 more',
@@ -143,7 +143,7 @@ test("validate --deep runs setup and scans what it made; plain validate never ru
   const deep = await validated(box, ["--deep"]);
   expect(deep.status).toBe(0);
   expect(deep.lines.join("\n")).toContain(
-    'warning s: the workspace after setup holds "arena" in 2 paths',
+    'warning cases/s: the workspace after setup holds "arena" in 2 paths',
   );
   expect(fs.readFileSync(marker, "utf8")).toBe("ran\n");
   // Not the paths that the case's own files already had, which plain validate reports.
@@ -157,7 +157,7 @@ test("validate --deep says when a setup step fails, and when the case has none",
   const { status, lines } = await validated(box, ["--deep"]);
   expect(status).toBe(0);
   expect(lines.join("\n")).toMatch(
-    /warning bad: --deep could not scan the paths of setup: setup failed/,
+    /warning cases\/bad: --deep could not scan the paths of setup: setup failed/,
   );
   expect(lines.at(-1)).toBe("2 cases, 0 problems, 1 warnings");
 });

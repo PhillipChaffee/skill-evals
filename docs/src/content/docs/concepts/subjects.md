@@ -3,19 +3,21 @@ title: Subjects
 description: What a run loads, which is a plugin, a folder of skills, or nothing.
 ---
 
-A subject is what a run loads into the harness. You name it with `--subject`, `--a`, or `--b`.
+A subject is the version you test. `score --subject ./skills` tests the skills in one folder.
+
+By default, `run` compares your local `main` branch (A) with your working tree (B). Use `--a` and `--b` to choose other versions.
 
 | You pass                                                             | Kind     | What the run loads                                                                                        |
 | -------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | A directory, or a git ref of the project, that has a plugin manifest | `plugin` | The directory, the way each harness loads a local plugin. Hooks and rules that the plugin ships load too. |
 | Any other directory or git ref                                       | `skills` | Each skill in it, copied to the place where the harness discovers a user's skills.                        |
-| `none`                                                               | `none`   | Nothing. This is the baseline for "does the skill change anything".                                       |
+| `none`                                                               | `none`   | No skills or plugin from your project. Use `run --a none --b ./skills` to see what your skills add.       |
 
 - **Project.** The project is the git repository that holds the working directory, or the working directory itself when it is not in a repository. The default subject is the project folder, with its uncommitted changes.
 - **Directory.** A directory is copied as it is on disk, uncommitted changes included. A relative path resolves against the working directory. For a folder that is named `none`, write `./none`.
 - **Git ref.** Anything that is not a directory must be a git ref of the project. It is exported with `git archive` and `tar`, so a path that `.gitattributes` marks `export-ignore` is left out. There is no worktree. The report prints the commit, so a stale local `main` is visible. A missing `tar` is a usage error.
 - **Plugin manifest.** A directory is a plugin when its root has `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json`, `plugin.json`, `.opencode/plugins/`, or a `package.json` with a `pi` key. A plugin loads only in the harnesses it has packaging for.
-- **Skills folder.** The skills are every `<dir>/<name>/SKILL.md` and `<dir>/skills/<name>/SKILL.md`, and `<dir>/SKILL.md` itself, which is one skill named after the folder. The name of a skill is the name of its folder, and the `name` in its front matter must be the same. A folder with no skill is an error.
+- **Skills folder.** The skills are `<dir>/SKILL.md` itself, which is one skill named after the folder; every `<dir>/<name>/SKILL.md` and `<dir>/skills/<name>/SKILL.md`; and every skill in each folder of the working tree that holds a skill with cases, when that folder lies inside `<dir>`. A git ref uses the same folders, relative to the project root. The agent's copy never holds a skill's `evals/` folder. The name of a skill is the name of its folder, and the `name` in its front matter must be the same. A folder with no skill is an error.
 
 ## A run never loads the subject in place
 
@@ -24,7 +26,7 @@ Once per command, each subject is exported to a temp directory. Each run then ge
 The export always leaves out:
 
 - `.git` and `node_modules`, at any depth.
-- The cases directory, when it is inside the subject. A project that keeps its cases in `evals/cases` does not show them to the agent.
+- The `evals/` folder beside each `SKILL.md`. The agent gets the skill without the checks and expected answers. The export also omits any other case directories you select.
 - The output directory, when it is inside the subject.
 - The project's config file, `skill-evals.config.json`, when it is inside the subject.
 - Every glob in the `subjectExclude` key of the [config file](../reference/config.md). `*` matches within one directory, `**` matches any depth, `?` matches one character, and `{a,b}` matches either. A glob matches a whole path relative to the subject, and a directory that matches goes with everything in it.

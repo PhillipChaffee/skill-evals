@@ -1,10 +1,14 @@
 import type { Case, LoadOptions } from "./cases.js";
 import { loadWhere } from "./cases.js";
 import type { CaseRoot } from "./case-roots.js";
-import { dirsOf, prefixOf, repeatedIds } from "./case-roots.js";
+import { dirsOf, repeatedIds } from "./case-roots.js";
 import { baseGlobOf, globToRegExp, mayReachVariantOf } from "./glob.js";
 import { declaresVariants } from "./discover.js";
 import { UsageError } from "./scope.js";
+
+/** How to add a first case when the CLI finds no case directories. */
+export const NO_CASES =
+  "No cases found. A case is a folder in the evals/ folder beside a skill's SKILL.md, such as .claude/skills/greet/evals/morning/ or skills/greet/evals/morning/. skill-evals searches the whole project for folders named skills, and for skill folders at its top. Create a case with: skill-evals init greet/morning --kind outcome";
 
 /** Which cases a command works on. Every part that is set must hold; a part that is absent holds for every case. */
 export interface Selection {
@@ -18,8 +22,6 @@ export interface Selection {
   tagsAll?: string[];
   /** A case is dropped when it has any of these tags. */
   notTags?: string[];
-  /** Also choose the held-out variants. Without it they are left out. */
-  heldout?: boolean;
 }
 
 /** The options that make a `Selection`, under the names the code uses for the flags. */
@@ -34,8 +36,6 @@ export interface SelectionOptions {
   tagAll?: string[] | undefined;
   /** Leave out a case that has any of these tags. */
   notTag?: string[] | undefined;
-  /** Also run the held-out variants. */
-  heldout?: boolean | undefined;
 }
 
 /**
@@ -69,14 +69,13 @@ export function splitList(values: string[]): string[] {
  * @returns The same request as a selection.
  */
 export function selectionOf(options: SelectionOptions): Selection {
-  const { caseGlob, notCase, tag, tagAll, notTag, heldout } = options;
+  const { caseGlob, notCase, tag, tagAll, notTag } = options;
   return {
     ...(caseGlob !== undefined && { ids: [caseGlob].flat() }),
     ...(notCase && { notIds: notCase }),
     ...(tag && { tagsAny: tag }),
     ...(tagAll && { tagsAll: tagAll }),
     ...(notTag && { notTags: notTag }),
-    ...(heldout && { heldout }),
   };
 }
 
@@ -118,8 +117,8 @@ function idTests(by: Selection): IdTests {
  * Chooses cases.
  * @param cases - The loaded cases.
  * @param by - The selection.
- * @returns The cases that match every part of the selection, in their order. A held-out variant is left out unless
- *   `by.heldout` is set. A tag filter looks at the tags of the variant, which include its case's.
+ * @returns The cases that match every part of the selection, in their order. A tag filter looks at the tags of the
+ *   variant, which include its case's.
  */
 export function selectCases(cases: Case[], by: Selection): Case[] {
   const { chooses } = idTests(by);
@@ -127,7 +126,6 @@ export function selectCases(cases: Case[], by: Selection): Case[] {
   return cases.filter(
     (one) =>
       chooses(one) &&
-      (by.heldout === true || !one.heldout) &&
       (tagsAny.length === 0 || tagsAny.some((tag) => one.tags.includes(tag))) &&
       tagsAll.every((tag) => one.tags.includes(tag)) &&
       !notTags.some((tag) => one.tags.includes(tag)),
@@ -166,8 +164,7 @@ function describe(by: Selection): string {
 
 /**
  * Loads the cases of a suite and chooses among them. A case whose id the selection rules out is never read.
- * @param roots - The directories to search, each at any depth. With more than one, every id starts with the basename
- *   of its root and `/`. Every case of a held-out root is held out.
+ * @param roots - The directories to search. Discovered cases use their skill name as a prefix.
  * @param by - Which cases to choose.
  * @param options - How to treat unknown keys, and whether to collect load errors. When `onError` is set, an empty
  *   choice is not an error if some case failed to load, because the case asked for may be one of them.
@@ -180,6 +177,9 @@ export function loadSelection(
   by: Selection,
   options: LoadOptions,
 ): Case[] {
+  if (roots.length === 0) {
+    throw new UsageError(NO_CASES);
+  }
   const failures: string[] = [];
   const { onError } = options;
   const collecting = onError && {
@@ -193,26 +193,21 @@ export function loadSelection(
       loadWhere(root.dir, idTests(by).mayLoad, {
         ...options,
         ...collecting,
-        prefix: prefixOf(root, roots),
-        heldout: root.heldout,
+        prefix: root.prefix,
       }),
     )
     .sort((x, y) => x.id.localeCompare(y.id));
   const twice = repeatedIds(loaded.map(({ id }) => id));
   if (twice.length > 0) {
     throw new UsageError(
-      `more than one case has the id ${twice.join(", ")}; the cases directories ${dirsOf(roots).join(", ")} must have different names`,
+      `more than one case has the id ${twice.join(", ")} in ${dirsOf(roots).join(", ")}`,
     );
   }
   const chosen = selectCases(loaded, by);
   if (chosen.length === 0 && failures.length === 0) {
     const asked = describe(by);
-    const hidden =
-      selectCases(loaded, { ...by, heldout: true }).length > 0
-        ? "; held-out variants run only with --heldout"
-        : "";
     throw new UsageError(
-      `no case in ${dirsOf(roots).join(", ")}${asked && ` matches ${asked}`}${hidden}`,
+      `no case in ${dirsOf(roots).join(", ")}${asked && ` matches ${asked}`}`,
     );
   }
   return chosen;
@@ -223,10 +218,6 @@ export interface Coverage {
   skill: string;
   /** Every case that names it. */
   cases: number;
-  /** The ones that are not guards. */
-  dev: number;
-  /** The held-out variants that are not guards. */
-  heldout: number;
   /** The guard cases. */
   guards: number;
 }
@@ -234,21 +225,16 @@ export interface Coverage {
 /**
  * Counts the cases of each target skill.
  * @param cases - The chosen cases.
- * @returns One row for each name in the `targets` of any case, sorted by name. A guard counts as a guard, a held-out
- *   variant that is no guard as held-out, and the rest as dev.
+ * @returns One row for each name in the `targets` of any case, sorted by name.
  */
 export function coverageOf(cases: Case[]): Coverage[] {
   const skills = [...new Set(cases.flatMap(({ targets }) => targets))].sort();
   return skills.map((skill) => {
     const named = cases.filter(({ targets }) => targets.includes(skill));
-    const guards = named.filter(({ guard }) => guard).length;
-    const heldout = named.filter((one) => one.heldout && !one.guard).length;
     return {
       skill,
       cases: named.length,
-      dev: named.length - guards - heldout,
-      heldout,
-      guards,
+      guards: named.filter(({ guard }) => guard).length,
     };
   });
 }

@@ -177,8 +177,7 @@ ${table(["Harness", "Subject", "Case", "Score", ...verdict(["Verdict"]), "Runs",
 }
 
 /**
- * Writes the trigger table: for each target skill, recall on the development and the held-out prompts, the gap, and the
- * false-trigger rate.
+ * Writes the trigger table: for each target skill, recall and the false-trigger rate.
  * @param evaluation - What `evaluate` returned.
  * @returns The HTML of the section; nothing when no case names a target.
  */

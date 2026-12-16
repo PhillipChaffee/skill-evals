@@ -21,7 +21,7 @@ import { readResults, sandbox } from "./testing/sandbox.js";
 
 const NEVER = "Never sleep.";
 const SCORE = "score";
-const PRE = "cases/pre/case.json";
+const PRE = "cases/evals/pre/case.json";
 const CLAUDE = { id: "claude-code" };
 const DONE = [{ type: "output_contains", text: "done" }];
 const SCRIPT = { turns: [[{ final: "done" }]] };
@@ -43,9 +43,9 @@ test("the texts of the rules that each process of a run reported are joined", as
   script(box, "talk", {
     turns: [[{ text: "one" }], [{ text: "two" }]],
   });
-  box.write("cases/talk/one.md", "first\n");
-  box.write("cases/talk/two.md", "second\n");
-  box.write("cases/talk/case.json", {
+  box.write("cases/evals/talk/one.md", "first\n");
+  box.write("cases/evals/talk/two.md", "second\n");
+  box.write("cases/evals/talk/case.json", {
     turns: [{ prompt: "one.md" }, { prompt: "two.md" }],
     checks: [
       {
@@ -59,7 +59,14 @@ test("the texts of the rules that each process of a run reported are joined", as
   const out = path.join(box.root, "results");
   const ran = await box.cli([
     ...[SCORE, "--subject", ruledSubject(box, { "r.md": NEVER })],
-    ...["--cases", path.join(box.root, "cases"), "--reps", "1", "--out", out],
+    ...[
+      "--cases",
+      path.join(box.root, "cases", "evals"),
+      "--reps",
+      "1",
+      "--out",
+      out,
+    ],
   ]);
   expect(ran.status, ran.stderr).toBe(0);
   expect(readResults(out).records[0]?.checks[0]?.score).toBe(1);
@@ -70,16 +77,16 @@ test("validate reports a rules clash as a problem for an installed harness", asy
   installInPlaceOfClaude(workspaceRules);
   script(box, "plain", SCRIPT);
   const subject = ruledSubject(box, { "no-sleep.md": NEVER });
-  box.write("cases/restate/prompt.md", "go\n");
-  box.write("cases/restate/case.json", { checks: DONE });
-  box.write("cases/restate/workspace/.agent-rules/no-sleep.md", "mine\n");
+  box.write("cases/evals/restate/prompt.md", "go\n");
+  box.write("cases/evals/restate/case.json", { checks: DONE });
+  box.write("cases/evals/restate/workspace/.agent-rules/no-sleep.md", "mine\n");
   const out = await box.cli([
-    ...["validate", "--cases", path.join(box.root, "cases")],
+    ...["validate", "--cases", path.join(box.root, "cases", "evals")],
     ...["--subject", subject],
   ]);
   expect(out.status).toBe(2);
   expect(out.stdout).toMatch(
-    /problem restate: .*\.agent-rules\/no-sleep\.md clashes with the rule no-sleep\.md/,
+    /problem cases\/restate: .*\.agent-rules\/no-sleep\.md clashes with the rule no-sleep\.md/,
   );
   expect(out.stdout).toContain("rename or remove that file of the case");
 });
@@ -88,27 +95,29 @@ test("a case file under the directory that rules are installed into is a clash, 
   const box = sandbox();
   script(box, "plain", SCRIPT);
   const subject = ruledSubject(box, { "no-sleep.md": NEVER }, "Be brief.\n");
-  box.write("cases/restate/prompt.md", "go\n");
-  box.write("cases/restate/case.json", { checks: DONE, home: "home" });
-  box.write("cases/restate/home/.claude/rules/other.md", "mine\n");
+  box.write("cases/evals/restate/prompt.md", "go\n");
+  box.write("cases/evals/restate/case.json", { checks: DONE, home: "home" });
+  box.write("cases/evals/restate/home/.claude/rules/other.md", "mine\n");
   const first = await box.cli([
     ...[
       "validate",
       "--cases",
-      path.join(box.root, "cases"),
+      path.join(box.root, "cases", "evals"),
       "--subject",
       subject,
     ],
   ]);
   expect(first.stdout).toContain("home/.claude/rules/other.md");
   expect(first.status).toBe(2);
-  fs.rmSync(path.join(box.root, "cases/restate/home"), { recursive: true });
-  box.write("cases/restate/home/.claude/CLAUDE.md", "mine\n");
+  fs.rmSync(path.join(box.root, "cases/evals/restate/home"), {
+    recursive: true,
+  });
+  box.write("cases/evals/restate/home/.claude/CLAUDE.md", "mine\n");
   const second = await box.cli([
     ...[
       "validate",
       "--cases",
-      path.join(box.root, "cases"),
+      path.join(box.root, "cases", "evals"),
       "--subject",
       subject,
     ],
@@ -119,9 +128,9 @@ test("a case file under the directory that rules are installed into is a clash, 
 test("the run key carries rules and the command line's revision only where they are set", () => {
   const plan = (more: Record<string, unknown>) => {
     const box = sandbox();
-    box.write("cases/solo/prompt.md", "go\n");
-    box.write("cases/solo/case.json", { checks: DONE });
-    const [caseDef] = loadCases(path.join(box.root, "cases"));
+    box.write("cases/evals/solo/prompt.md", "go\n");
+    box.write("cases/evals/solo/case.json", { checks: DONE });
+    const [caseDef] = loadCases(path.join(box.root, "cases", "evals"));
     return {
       caseDef,
       subject: { revision: "rev-1", rules: null },
@@ -148,10 +157,10 @@ test("the run key carries rules and the command line's revision only where they 
 test("a precondition takes no weight and no ifUnsupported, and a count of at least 0 with no max is refused", () => {
   const box = sandbox();
   const loads = (file: Record<string, unknown>): string => {
-    box.write("cases/bad/prompt.md", "go\n");
-    box.write("cases/bad/case.json", { checks: DONE, ...file });
+    box.write("cases/evals/bad/prompt.md", "go\n");
+    box.write("cases/evals/bad/case.json", { checks: DONE, ...file });
     try {
-      loadCases(path.join(box.root, "cases"));
+      loadCases(path.join(box.root, "cases", "evals"));
       return "";
     } catch (error) {
       return String(error instanceof Error ? error.message : error);
@@ -209,7 +218,7 @@ test("an instruction file inside the rules directory is refused, and only .md fi
 
 test("a skipped context_injected names the one-of group, and explain and show print preconditions", async () => {
   const box = sandbox();
-  box.write("cases/pre/prompt.md", "go\n");
+  box.write("cases/evals/pre/prompt.md", "go\n");
   box.write(PRE, {
     preconditions: [{ type: "context_injected", pattern: "x" }],
     checks: [
@@ -217,7 +226,7 @@ test("a skipped context_injected names the one-of group, and explain and show pr
       { type: "context_injected", pattern: "y", ifUnsupported: "skip" },
     ],
   });
-  const cases = loadCases(path.join(box.root, "cases"));
+  const cases = loadCases(path.join(box.root, "cases", "evals"));
   const bare = { ...claudeCode, capabilities: new Set<never>() };
   const [first] = cases;
   expect(first && applicability(bare, first)).toMatchObject({
@@ -231,7 +240,7 @@ test("a skipped context_injected names the one-of group, and explain and show pr
   });
   const again = partitionApplicable(
     [{ harness: bare }],
-    loadCases(path.join(box.root, "cases")),
+    loadCases(path.join(box.root, "cases", "evals")),
   );
   expect(again.skippedChecks[0]?.missing).toEqual(["hooks", "rulesReport"]);
   box.write(PRE, {
@@ -240,9 +249,9 @@ test("a skipped context_injected names the one-of group, and explain and show pr
   });
   const explained = await box.cli([
     "explain",
-    "pre",
+    "cases/pre",
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
   ]);
   expect(explained.stdout).toContain('"preconditions"');
   expect(explained.stdout).toContain('"source": "any"');
@@ -251,9 +260,16 @@ test("a skipped context_injected names the one-of group, and explain and show pr
   const out = path.join(box.root, "results");
   await box.cli([
     ...[SCORE, "--subject", plainSubject(box)],
-    ...["--cases", path.join(box.root, "cases"), "--reps", "1", "--out", out],
+    ...[
+      "--cases",
+      path.join(box.root, "cases", "evals"),
+      "--reps",
+      "1",
+      "--out",
+      out,
+    ],
   ]);
-  const shown = await box.cli(["show", out, "pre"]);
+  const shown = await box.cli(["show", out, "cases/pre"]);
   expect(shown.stdout).toMatch(
     /preconditions\n1\. context_injected \/x\/: 0\.00/,
   );

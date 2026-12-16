@@ -32,9 +32,9 @@ export interface Plan {
 
 /** What the plan reads besides the earlier results. */
 interface Given {
-  /** Every case of the cases directory, held-out variants included. */
+  /** Every case of the cases directory. */
   all: Case[];
-  /** The `--case` options and the like; the held-out variants are always read. */
+  /** The `--case` options and the like. */
   selection: Selection;
   /** The harnesses that the earlier command ran. */
   harnesses: { harness: Harness }[];
@@ -81,9 +81,7 @@ const hashNow = (
 export function planRejudge(source: Results, given: Given): Plan {
   const byId = new Map(given.all.map((one) => [one.id, one]));
   const selected = new Set(
-    selectCases(given.all, { ...given.selection, heldout: true }).map(
-      (one) => one.id,
-    ),
+    selectCases(given.all, given.selection).map((one) => one.id),
   );
   const applied = appliedTo(source, given);
   const current = (record: RunRecord): Case | undefined =>

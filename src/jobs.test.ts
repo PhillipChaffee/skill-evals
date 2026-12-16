@@ -25,7 +25,7 @@ test(
     ) as [string, string, string];
     fs.writeFileSync(done, "");
     for (const [index, id] of names.entries()) {
-      writeCase(box, "suite", { id, checks: [SUMMARY] });
+      writeCase(box, "suite/evals", { id, checks: [SUMMARY] });
       // Each run notes how many runs are in flight when it starts: those started and not yet done. The early cases
       // take longest, so they end last.
       play(box, {
@@ -45,13 +45,15 @@ test(
         "--subject",
         "none",
         "--cases",
-        path.join(box.root, "suite"),
+        path.join(box.root, "suite", "evals"),
       ],
       ...["--reps", "1", "--jobs", "8", "--out", out],
     ]);
     expect(ran.status, ran.stderr).toBe(0);
     const { records } = readResults(out);
-    expect(records.map((record) => record.caseId)).toEqual(names);
+    expect(records.map((record) => record.caseId)).toEqual(
+      names.map((name) => `suite/${name}`),
+    );
     expect(records.every((record) => record.score === 1)).toBe(true);
     const flying = fs.readFileSync(seen, "utf8").trim().split("\n").map(Number);
     expect(flying).toHaveLength(20);
@@ -71,10 +73,17 @@ test(
 test("each job has its own home and workspace", async () => {
   const box = sandbox();
   const names = ids(6);
-  for (const id of names) writeCase(box, "suite", { id, checks: [SUMMARY] });
+  for (const id of names)
+    writeCase(box, "suite/evals", { id, checks: [SUMMARY] });
   const out = path.join(box.root, "results");
   const ran = await box.cli([
-    ...["score", "--subject", "none", "--cases", path.join(box.root, "suite")],
+    ...[
+      "score",
+      "--subject",
+      "none",
+      "--cases",
+      path.join(box.root, "suite", "evals"),
+    ],
     ...["--reps", "1", "--jobs", "6", "--out", out],
   ]);
   expect(ran.status, ran.stderr).toBe(0);
@@ -155,7 +164,9 @@ test("results.jsonl grows by one line per run and results.json is valid whenever
   );
   const last = readResults(out);
   expect(last.partial).toBeNull();
-  expect(last.records.map((record) => record.caseId)).toEqual(ids(4));
+  expect(last.records.map((record) => record.caseId)).toEqual(
+    ids(4).map((name) => `suite/${name}`),
+  );
   for (const line of linesIn(out)) {
     expect(JSON.parse(line)).toMatchObject({
       attempt: 1,

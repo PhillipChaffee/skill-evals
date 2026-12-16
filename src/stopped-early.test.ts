@@ -20,8 +20,18 @@ test("a command that stopped at its budget says so in the report and lists the r
   );
   const results = readResults(path.join(box.root, RESULTS));
   expect(results.notRun).toEqual([
-    { harness: "claude-code", caseId: "charlie", subject: "subject", rep: 1 },
-    { harness: "claude-code", caseId: "delta", subject: "subject", rep: 1 },
+    {
+      harness: "claude-code",
+      caseId: "suite/charlie",
+      subject: "subject",
+      rep: 1,
+    },
+    {
+      harness: "claude-code",
+      caseId: "suite/delta",
+      subject: "subject",
+      rep: 1,
+    },
   ]);
   // A command that ran to the end has no section and nothing in notRun.
   const whole = await box.cli(scoreArgs(box, "whole"));
@@ -34,7 +44,7 @@ test("a comparison whose sides finished different numbers of runs says so", asyn
   priced(box, ["only"], 0.3);
   const ran = await box.cli([
     ...["run", "--a", "none", "--b", "none", "--reps", "2"],
-    ...["--cases", path.join(box.root, "suite")],
+    ...["--cases", path.join(box.root, "suite", "evals")],
     ...["--out", path.join(box.root, RESULTS), MAX_COST, "0.7"],
   ]);
   expect(ran.status, ran.stderr).toBe(PARTIAL);

@@ -93,7 +93,10 @@ export async function asProcess<T>(
 /** A throwaway directory to build a project in, and a command line that runs there. */
 export interface Sandbox {
   root: string;
-  /** Writes a file under the root and returns its path. Content that is not text is written as JSON. */
+  /**
+   * Writes a file under the root and returns its path. Content that is not text is written as JSON. A path through
+   * `<folder>/evals/` also gets a stub `<folder>/SKILL.md` when it has none, since a case lives only beside a skill.
+   */
   write: (relative: string, content: unknown) => string;
   /** Runs `skill-evals` with these arguments, extra environment variables, and working directory (default: the root). */
   cli: (
@@ -180,6 +183,38 @@ function scratch(prefix: "runs-" | "runs-bin-"): string {
 }
 
 /**
+ * Writes a stub `SKILL.md` into a skill folder that has none.
+ * @param folder - The skill folder; its base name is the skill's name.
+ */
+export function plantSkill(folder: string): void {
+  const file = path.join(folder, "SKILL.md");
+  if (fs.existsSync(file)) return;
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(
+    file,
+    `---\nname: ${path.basename(folder)}\ndescription: A test skill.\n---\n`,
+  );
+}
+
+/**
+ * Writes a file under a sandbox's root without planting a skill, for an `evals` folder that no skill owns.
+ * @param box - The sandbox.
+ * @param relative - The path under its root.
+ * @param content - The text of the file.
+ * @returns Its path.
+ */
+export function writeRaw(
+  box: Pick<Sandbox, "root">,
+  relative: string,
+  content: string,
+): string {
+  const file = path.join(box.root, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+  return file;
+}
+
+/**
  * Makes a temp directory, removed when the test ends, with a `cli` that sees no installed harness but the fake one,
  * behind the Claude Code adapter.
  * @returns The sandbox. Its root is also the home directory of the command line.
@@ -188,6 +223,9 @@ export function sandbox(): Sandbox {
   const root = scratch("runs-");
   const write = (relative: string, content: unknown): string => {
     const file = path.join(root, relative);
+    const parts = relative.split("/");
+    const evals = parts.indexOf("evals");
+    if (evals > 0) plantSkill(path.join(root, ...parts.slice(0, evals)));
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,

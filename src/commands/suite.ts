@@ -56,12 +56,17 @@ export async function execute(
       `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
     );
   };
-  const formats = reportFormats(withConfig(project, given));
+  const configured = withConfig(project, given);
+  const formats = reportFormats(configured);
   const evaluation = await evaluate({
     ...given,
     onRun,
     // Before any harness starts: the prompts of a directory this machine has not seen run with full permissions.
-    approve: (what) => requireApproved(what, { yes: given.yes }),
+    approve: (what) =>
+      requireApproved(what, {
+        yes: given.yes,
+        automatic: configured.casesFrom !== "flag",
+      }),
     // Before summary.json, so that a report that cannot be written is an error that the summary says.
     onFinal: (done) => emitReports(done, formats),
   });

@@ -5,12 +5,19 @@ import { loadCases } from "./cases.js";
 import type { Evaluation } from "./evaluate.js";
 import { installInPlaceOfClaude, reportingRules } from "./testing/rules.js";
 import { sandbox } from "./testing/sandbox.js";
-import { CASES, TARGET, play, quickCases, scores } from "./testing/target.js";
+import {
+  CASES,
+  TARGET,
+  idOf,
+  play,
+  quickCases,
+  scores,
+} from "./testing/target.js";
 
-// The index of the twelve target cases of the design. Each has a directory under test/target/cases, one matching script
-// that scores 1, and for every check family it uses (the check's type) at least one non-matching script that fails a
-// check of that family. A miss lists what it scores, check by check, in the order of the case file; its zeros are the
-// checks it was written to fail. The per-feature tests keep the finer reasons.
+// The index of the twelve target cases of the design. Each has a directory under test/target/cases/evals, one matching
+// script that scores 1, and for every check family it uses (the check's type) at least one non-matching script that
+// fails a check of that family. A miss lists what it scores, check by check, in the order of the case file; its zeros
+// are the checks it was written to fail. The per-feature tests keep the finer reasons.
 
 type Score = number;
 /** A script that must fail: its name after the case id, what each check scores, and what it does wrong. */
@@ -192,7 +199,7 @@ function playTarget(target: Target, name: string) {
   return play(script);
 }
 
-test("the index holds the twelve target cases, each under test/target/cases", () => {
+test("the index holds the twelve target cases, each under test/target/cases/evals", () => {
   expect(TARGETS.map(({ n }) => n)).toEqual([
     1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12,
   ]);
@@ -257,7 +264,15 @@ test("target case 10, bootstrap-ablation: the full kit routes both skills and ev
     "none=none",
   ].join(",");
   const ran = await box.cli([
-    ...["run", "--subjects", subjects, "--cases", CASES, "--case", ABLATION],
+    ...[
+      "run",
+      "--subjects",
+      subjects,
+      "--cases",
+      CASES,
+      "--case",
+      idOf(ABLATION),
+    ],
     ...["--reps", "1", "--out", out],
   ]);
   expect(ran.status, ran.stderr).toBe(0);

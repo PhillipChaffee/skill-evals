@@ -16,9 +16,10 @@ import { EXIT } from "../exit-codes.js";
 import { installedOf } from "../harnesses/index.js";
 import type { Project } from "../project.js";
 import type { CaseRoot } from "../case-roots.js";
-import { dirsOf, prefixOf, rootsOf } from "../case-roots.js";
+import { dirsOf, repeatedIds, rootsOf } from "../case-roots.js";
 import { withConfig } from "../project.js";
 import { UsageError } from "../scope.js";
+import { NO_CASES } from "../select.js";
 import type { Options } from "../usage.js";
 
 const FENCE = "```";
@@ -26,10 +27,10 @@ const JSON_INDENT = 2;
 
 /**
  * Finds the cases that an id names: the case itself, or one variant of it.
- * @param roots - The cases directories; with more than one, an id starts with its directory's name.
+ * @param roots - The directories to search and their case ID prefixes.
  * @param id - A case id, or `<case id>@<variant id>`.
  * @param lenient - Whether a key that a case file does not take is dropped instead of an error.
- * @returns The case, or each of its variants, held-out ones included.
+ * @returns The case, or each of its variants.
  * @throws {UsageError} When no case has the id; the message lists the ids that exist.
  */
 function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
@@ -38,14 +39,19 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
     .flatMap((root) =>
       loadWhere(root.dir, (each) => each === base, {
         lenient,
-        prefix: prefixOf(root, roots),
-        heldout: root.heldout,
+        prefix: root.prefix,
       }),
     )
     .filter((one) => one.id === id || one.base === id);
+  const duplicates = repeatedIds(found.map((one) => one.id));
+  if (duplicates.length)
+    throw new UsageError(
+      `more than one case has the id ${duplicates.join(", ")}`,
+    );
   if (found.length > 0) return found;
+  if (roots.length === 0) throw new UsageError(NO_CASES);
   const known = roots
-    .flatMap((root) => discover(root.dir, prefixOf(root, roots)?.split("/")))
+    .flatMap((root) => discover(root.dir, [root.prefix]))
     .map((one) => one.id)
     .sort();
   throw new UsageError(
@@ -157,7 +163,7 @@ function section(
 ): string[] {
   const { casesDirs, harnesses, host } = context;
   return [
-    `## ${one.id}${one.heldout ? " (held out)" : ""}`,
+    `## ${one.id}`,
     "",
     `${FENCE}json`,
     JSON.stringify(resolved(one, casesDirs), null, JSON_INDENT),
@@ -180,7 +186,7 @@ function section(
 /**
  * The `explain` command: prints a case as a run reads it, as JSON in Markdown. It starts no harness: what is
  * installed comes from a lookup on `PATH`.
- * @param options - The command line's options: `cases`, `heldoutCases` and `lenient`.
+ * @param options - The command line's options: `cases` and `lenient`.
  * @param project - Where the config file and the default cases directory are.
  * @param args - The case id, or `<case id>@<variant id>`.
  * @returns The exit code, always 0; a fault throws.

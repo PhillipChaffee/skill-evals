@@ -1,72 +1,81 @@
 ---
-title: Re-judge stored runs and diff two results
-description: Score stored runs again after you rewrite a check, without starting the agent, and compare two sets of results.
+title: Compare saved runs
+description: Compare two sets of scores or apply new checks to saved answers.
 ---
 
-A run is expensive and a check is cheap. When you rewrite a pattern, a rubric or a command, you do not need the agent to answer again: its transcript and its files are already stored. `rejudge` scores the stored runs again against the cases as they are now. `diff` compares two sets of results and says what changed.
+If you change the skill, run the same cases again. If you change only a check, you can score saved answers again.
+
+## Compare two results
+
+Save each run in a separate folder with `--out`. [Write a case](write-a-case.md) uses `before` and `after`.
+
+```sh
+npx skill-evals diff before after
+```
+
+For each case, `diff` shows the change in score, cost, and duration. It lists valid and planned runs and the checks that started or stopped passing.
+
+- You can pass two folders or two `results.json` files.
+- `diff` compares subjects with matching labels. If no labels match, it compares the last subject from each run and warns you.
+- Checks match by description, then by position if several share a description. Only checks in both results count. A mean score of 0.50 or more counts as a pass for this list.
+
+After a skill edit, expect a warning that the revision differs. Other warnings cover changes to models, harnesses, tool versions, case hashes, subject labels, or subject options. A missing `meta` also triggers a warning.
+
+Use `--strict` when you expect both runs to use the same revision.
+
+```sh
+npx skill-evals diff before after --strict
+```
+
+`--strict` returns exit code 2 for any warning, even an intended change to the skill. A drop in score alone returns 0. To fail on a drop, [set a pass bar](pass-bars.md) with `run`.
+
+## Re-judge a directory
+
+If you change a check, apply it to the [quick start](../quick-start.md) result.
+
+```sh
+npx skill-evals rejudge results --case greet/morning
+```
+
+`rejudge` reads the current cases and the saved transcripts. It leaves `results.json` and `results.jsonl` in place and writes `results.rejudged.json`. It prints a Markdown report.
+
+| Option                                            | Effect                                                                     |
+| ------------------------------------------------- | -------------------------------------------------------------------------- |
+| `--case <globs>`                                  | Score only matching cases again. Keep the other records.                   |
+| `--out reviewed`                                  | Write `results.json`, `summary.json`, and reports to a separate directory. |
+| `--judge-model`, `--judge-api`, `--judge-harness` | Change the judge. This can require new calls.                              |
+
+Keep the original directory. The new reports still use its transcripts and archives. You cannot resume the new directory. Choose an output directory outside the original, with no `results.json` or `results.jsonl`.
+
+`rejudge` uses the original judge by default. It starts a judge only when `judge-cache.jsonl` has no answer. It can add entries to this cache. If you use a custom API endpoint, set `judgeUrl` again.
+
+The original `meta` supplies `lenient`, `isolated`, and the decision model. If the record lacks the decision model, the configuration supplies it. Results from 0.0.1 lack `meta`. Run those cases again.
+
+The [exit code](../reference/exit-codes.md) reflects the new scores. `rejudge` can finish skipped checks after a budget stop. Harness errors, isolation breaches, and changes to the source still count.
+
+### What is not re-scored
+
+- If the prompt or another input changes, `rejudge` keeps the whole case and reports `the case changed beyond its checks`. The `inputHash` excludes checks, rubrics, and `grader/`. If the original record lacks this hash, `rejudge` warns once and scores the run again.
+- If the case disappears, no longer applies to the harness, or has an unreadable transcript or archive, `rejudge` keeps the original scores.
+- If a check needs files and the run has no workspace archive, `rejudge` keeps the old score by description. A new check with no matching score makes the run invalid and gives exit code 3.
 
 ## Keep the files of a run
 
-The transcript of every run is always stored. The files are stored only when you ask for them. With `--keep-workspaces` (config key `keepWorkspaces`), the command archives each run after its checks, with the system `tar`:
+For file checks, commands, or judges that read files, save the workspace during the original run. You need `tar` on your `PATH`.
 
-```text
-skill-evals score --keep-workspaces --out results
+```sh
+npx skill-evals score --subject ./skills --keep-workspaces --out results
 ```
 
-The files are copied after the agent exits and before the checks run, so nothing a `command` check writes is in the archive, and a check that is scored again starts from the files it started from. The archive is `<run>.workspace.tar` in the output directory, for example `claude-code/restate/subject1.workspace.tar`. It holds four top-level directories, with fixed names:
+The archive captures the files after the agent exits and before checks run. For example, `claude-code/restate/subject1.workspace.tar` contains these directories.
 
 | Name         | Holds                                                                                          |
 | ------------ | ---------------------------------------------------------------------------------------------- |
-| `workspace/` | The workspace as the agent and the commands left it.                                           |
+| `workspace/` | The workspace after the agent exits.                                                           |
 | `seed/`      | The workspace as the agent started from it.                                                    |
 | `remotes/`   | The run's bare remotes and linked worktrees. It is there only when the run had that directory. |
 | `home/`      | The run's throwaway home, without the harness's login files.                                   |
 
-The archive also holds `home-seed.json`, the hashes of the home as the prompt found it, which `rejudge` needs to tell what the agent changed. The harness's login files are never in the archive, and neither is a copy of one, wherever the agent put it: a file with the same size and content as a login file of at least 32 bytes is left out, and `workspaceArchive.omitted` lists it, which `rejudge` warns about. Shorter logins are not matched by content, because an empty or `{}` file is an ordinary file too; a link in the home is archived as a link and is never followed. The grader's copy of your `grader/` directory is never in it. A system without `tar` on `PATH` gets a usage error from this flag, and from nothing else. `results.json` names each archive in the record's `workspaceArchive`, as `{ "path": ..., "bytes": ... }`, or `null`.
+`home-seed.json` records the original home file hashes. The archive excludes the grader, the harness login files, and matching copies of login files of at least 32 bytes. It never follows links in the home directory.
 
-Archives stay in the output directory. Delete them when you no longer need them: a workspace can be large.
-
-## Re-judge a directory
-
-```text
-skill-evals rejudge results --cases evals/cases
-```
-
-`rejudge` reads the output directory `results` under its lock and scores every run again against the cases in `--cases` as they are now. It never starts the agent's harness. A judge harness starts only for a judged check that the judge cache does not answer.
-
-- It leaves `results.json` and `results.jsonl` untouched. By default it writes `results.rejudged.json` beside them and prints the Markdown report.
-- `--out <other dir>` writes the full set into that directory instead: `results.json`, `summary.json` and the reports. It is a report, not something you can resume: its records still point at the transcripts and archives of the directory you re-judged. `--out` equal to that directory, or to a directory that already holds `results.json` or `results.jsonl`, is a usage error, and the directory is locked while it is written.
-- `--case <globs>` limits which cases are scored again; the others keep their records.
-- `--judge-model`, `--judge-api` and `--judge-harness` choose who judges. The default is the way the earlier command judged: `results.json` records it in `meta.judge` (the API or a harness, which harness, and which model; results without it say it in `judge`, which `rejudge` reads). A flag that changes it warns once, because the cache answers only the same judge. The judge cache is the `judge-cache.jsonl` of the directory, scoped to each run, so an unchanged rubric costs nothing; decision answers are cached in it too. It is a cache, so `rejudge` may add lines to that file in the directory it reads. The API's base URL is not recorded: set `judgeUrl` in the config when it is not the provider's own.
-- The exit code follows the [exit codes](../reference/exit-codes.md), applied to the new results. A run that the earlier command stopped before its judged checks (`skippedGraders`) is finished: it gets its scores, and a command that stopped only for that reason is no longer partial.
-
-`--lenient` and `--isolated` default to what the earlier command used (`meta.lenient`, `meta.isolated`), the cases are loaded that way too, and `--lenient` is accepted. The decision model is the one the earlier command recorded, else the config's. `--out` may not be inside the directory you re-judge. Results written by 0.0.1 have no `meta` and are refused with "score again".
-
-Only the checks change. A harness error, an isolation breach, a subject that did not load and a changed subject directory stay as the earlier command recorded them.
-
-### What is not re-scored
-
-`rejudge` tells you on standard error what it did not score again, and keeps those runs as they were:
-
-- `not re-scored: the case changed beyond its checks`. Each new record has an `inputHash`: the sha256 of what the agent saw, which is the prompt, `workspace/`, the shared fixtures, `fixture/`, `home/`, the setup steps, the harness, the model, `maxTurns` and the names of the case's `env`. The checks, the rubrics and `grader/` are not in it. A record whose hash differs from the case's now would score an answer to another question, so it is not scored again. A record from before `inputHash` existed has none: it is scored again, with one warning.
-- A case that is no longer in the cases directory, or no longer applies to the harness, keeps its records and is listed.
-- A run without a workspace archive. A check that needs the workspace or the home (a file check, a `command` check, or a judged check that sees `files`) keeps its old score, matched by description, and is listed as `not re-scored: no workspace archive`. A check that is new to the case, or rewritten so that its description changed, counts as new: it needs them and has no score, so the run is invalid and the exit code is 3. Run again with `--keep-workspaces` to avoid this.
-- A run whose transcript file or archive cannot be read.
-
-A case with any run whose `inputHash` changed keeps all its runs. A record whose `transcriptFile` or archive path leaves the output directory is not followed.
-
-## Compare two results
-
-```text
-skill-evals diff before after
-```
-
-`a` and `b` are output directories or `results.json` paths. The report has, for each case, the score change with the valid and planned runs on each side; the checks that started or stopped passing; and the change in cost and duration. It compares every subject label that both results have, one section each; a label that only one side has is a warning. When they share no label it compares the last subject of each, with a warning.
-
-A check passes for a case when its mean score over the valid runs is at least 0.5. Checks match by description; checks that share a description match by position. The report lists only checks that exist on both sides.
-
-A warning block comes first when the two results are not a fair pair: the models (`meta.models`), the harnesses, the tool version or any case hash differ, or a side has no `meta`. The block lists the cases whose hash differs. `diff` informs and exits 0. `--strict` turns any warning into exit 2, for a script that must refuse an unfair comparison.
-
-```text
-skill-evals diff before after --strict
-```
+`results.json` records each archive’s path and size in `workspaceArchive`. `workspaceArchive.omitted` lists files that the archive skipped. Keep the archives for as long as you need to score those files again.

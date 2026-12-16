@@ -21,10 +21,10 @@ interface Parts {
  * @param parts - The prompt, the keys of the case file, and the other files.
  */
 export function plantBlind(box: Sandbox, id: string, parts: Parts = {}): void {
-  box.write(`cases/${id}/prompt.md`, parts.prompt ?? "say it\n");
-  box.write(`cases/${id}/case.json`, { checks: [FINE], ...parts.file });
+  box.write(`cases/evals/${id}/prompt.md`, parts.prompt ?? "say it\n");
+  box.write(`cases/evals/${id}/case.json`, { checks: [FINE], ...parts.file });
   for (const [file, content] of Object.entries(parts.files ?? {})) {
-    box.write(`cases/${id}/${file}`, content);
+    box.write(`cases/evals/${id}/${file}`, content);
   }
 }
 
@@ -43,7 +43,7 @@ export async function validated(
   const subject = skillsFolder(box, "skills", skills);
   const ran = await box.cli([
     "validate",
-    ...["--subject", subject, "--cases", `${box.root}/cases`],
+    ...["--subject", subject, "--cases", `${box.root}/cases/evals`],
     ...more,
   ]);
   return { status: ran.status, lines: ran.stdout.trim().split("\n") };

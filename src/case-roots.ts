@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { CaseLocations } from "./skill-cases.js";
+import { skillOf } from "./skill-cases.js";
 import { nameProblem } from "./case-id.js";
 import { UsageError } from "./scope.js";
 
@@ -9,16 +11,8 @@ const ONE = 1;
 export interface CaseRoot {
   /** The absolute path. */
   dir: string;
-  /** True for a root from `--heldout-cases`: every case in it is held out. */
-  heldout: boolean;
-}
-
-/** The options that name case roots, after the config file was applied. */
-export interface RootOptions {
-  /** The absolute paths of the cases directories. */
-  cases: string[];
-  /** The absolute paths of the held-out cases directories. */
-  heldoutCases?: string[];
+  /** The skill's folder name, which starts the ID of each of its cases. */
+  prefix: string;
 }
 
 /**
@@ -55,63 +49,55 @@ function holds(outer: string, inner: string): boolean {
 
 /**
  * Names the roots of a command.
- * @param options - The cases directories and the held-out ones.
- * @returns The roots, the held-out ones last.
- * @throws {UsageError} When one root is, or holds, another (compared by real path, links included), because a case
- *   would be listed twice or a held-out case would be taken for a dev case; when two roots have the same basename,
- *   because their ids would clash; or, with more than one root, when a basename could not be a part of a case id.
- *   Each message names the directories.
+ * @param options - The skills' evals folders.
+ * @returns The roots, in the order of the folders.
+ * @throws {UsageError} When one evals folder is listed twice or holds another (compared by real path, links included),
+ *   because a case would be found twice; when two skills have the same folder name, because their ids would clash; or
+ *   when a skill's folder name could not be a part of a case id. Each message names the folders.
  */
-export function rootsOf(options: RootOptions): CaseRoot[] {
-  const roots = [
-    ...options.cases.map((dir) => ({ dir, heldout: false })),
-    ...(options.heldoutCases ?? []).map((dir) => ({ dir, heldout: true })),
-  ];
-  if (roots.length <= ONE) return roots;
+export function rootsOf(options: Pick<CaseLocations, "cases">): CaseRoot[] {
+  const roots = options.cases.map((dir) => ({ dir, prefix: skillOf(dir) }));
   const seen = new Map<string, string>();
-  roots.forEach(({ dir }, index) => {
-    const real = realOf(dir);
-    for (const other of roots.slice(index + ONE)) {
-      const there = realOf(other.dir);
-      if (holds(real, there) || holds(there, real)) {
+  const resolved = roots.map((root) => ({ ...root, real: realOf(root.dir) }));
+  resolved.forEach(({ dir, real }, index) => {
+    for (const other of resolved.slice(index + ONE)) {
+      if (!holds(real, other.real) && !holds(other.real, real)) continue;
+      if (real === other.real) {
+        const also = other.dir === dir ? "" : `, also as ${other.dir}`;
         throw new UsageError(
-          `the cases directories ${dir} and ${other.dir} overlap: one is, or holds, the other, so a case would be found twice or a held-out case taken for a dev case; name directories that are apart`,
+          `the evals folder ${dir} is listed twice${also}; name each skill's evals folder once`,
         );
       }
+      const [outer, inner] = holds(real, other.real)
+        ? [dir, other.dir]
+        : [other.dir, dir];
+      throw new UsageError(
+        `the evals folder ${inner} is inside the evals folder ${outer}, so its cases would be found twice; move the skill ${path.dirname(inner)} out of ${outer}`,
+      );
     }
   });
-  for (const { dir } of roots) {
-    const name = path.basename(dir);
+  for (const { dir, prefix: name } of roots) {
+    const skill = path.dirname(dir);
     const first = seen.get(name);
     if (first !== undefined) {
       throw new UsageError(
-        `the cases directories ${first} and ${dir} have the same name "${name}", so their case ids would clash; rename the directory`,
+        `two skills named "${name}" have cases, ${first} and ${skill}, so their case ids would clash; rename one skill folder, or choose one with --cases <skill>/evals or the config key cases`,
       );
     }
     const problem = nameProblem(name);
     if (problem !== null) {
       throw new UsageError(
-        `the cases directory ${dir} would start every case id with its name, and ${problem}; rename the directory`,
+        `the skill folder ${skill} starts every case id with its name, and ${problem}; rename the skill folder`,
       );
     }
-    seen.set(name, dir);
+    seen.set(name, skill);
   }
   return roots;
 }
 
 /**
- * Says what a root adds in front of the ids of its cases.
- * @param root - One of the roots.
- * @param roots - Every root of the command.
- * @returns The root's basename, when there is more than one root; else nothing, so that the ids of a single root do
- *   not change.
- */
-export const prefixOf = (root: CaseRoot, roots: CaseRoot[]): string | null =>
-  roots.length > ONE ? path.basename(root.dir) : null;
-
-/**
  * Lists the directories of the roots.
- * @param roots - Case roots, held-out ones included.
+ * @param roots - Case roots.
  * @returns The absolute path of each, in the order of the roots.
  */
 export const dirsOf = (roots: CaseRoot[]): string[] =>
