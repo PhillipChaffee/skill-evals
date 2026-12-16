@@ -1,10 +1,12 @@
 import path from "node:path";
 import { expect, test } from "vitest";
+import { captureCursor } from "../harnesses/cursor-stream.js";
+import type { CursorFrame } from "../harnesses/cursor-stream.js";
 import type { Dispatch } from "../harnesses/shared.js";
 import { skillsFolder } from "../testing/plant.js";
 import { play, scoreSubject, writeCase } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
-import { cursorEnd, lines, parseText } from "../testing/streams.js";
+import { lines, parseText } from "../testing/streams.js";
 import { CLAUDE_CODE } from "../testing/attribution.js";
 
 const NO_DISPATCH: Dispatch = { type: null, model: null, effort: null };
@@ -197,44 +199,37 @@ test.each([
   expect(call?.dispatch).toEqual(SHAPE);
 });
 
-test("cursor: synthetic v1 dispatch evidence carries the requested type and model", () => {
-  const parsed = parseText(
-    "cursor",
-    lines(
-      { v: 1, type: "step", step: 1 },
-      {
-        v: 1,
-        type: "event",
-        event: {
-          type: "tool_call",
-          role: "assistant",
-          turn: 1,
-          callId: "task-1",
-          name: "task",
-          kind: "subagent",
-          input: { prompt: "go" },
-          dispatch: { type: "planner", model: "fixture-model", effort: null },
-        },
-      },
-      {
-        v: 1,
-        type: "event",
-        event: {
-          type: "tool_result",
-          role: "tool",
-          turn: 1,
-          callId: "task-1",
-          name: "task",
-          kind: "subagent",
-          isError: false,
-        },
-      },
-      cursorEnd,
-    ),
-  );
+test.each([
+  {
+    args: { prompt: "go" },
+    dispatch: SHAPE,
+  },
+  {
+    args: {
+      prompt: "go",
+      subagentType: { kind: "custom", name: "planner" },
+      model: "fixture-model",
+    },
+    dispatch: { type: "planner", model: "fixture-model", effort: null },
+  },
+])("cursor derives dispatch evidence from $args", ({ args, dispatch }) => {
+  const frames: CursorFrame[] = [];
+  const capture = captureCursor(0, null, (frame) => frames.push(frame));
+  const call = { callId: "task-1", modelCallId: "model" };
+  const toolCall = { type: "task", args };
+  capture.update({ type: "step-started", stepId: 0 });
+  capture.update({ ...call, type: "tool-call-started", toolCall });
+  capture.update({
+    ...call,
+    type: "tool-call-completed",
+    toolCall: { ...toolCall, result: { status: "success", value: {} } },
+  });
+  capture.finish({ status: "finished", result: "done" }, "fixture-agent");
+  const parsed = parseText("cursor", lines(...frames));
   expect(parsed.error).toBeNull();
   expect(parsed.toolCalls[0]).toMatchObject({
     kind: "subagent",
-    dispatch: { type: "planner", model: "fixture-model", effort: null },
+    input: args,
+    dispatch,
   });
 });
