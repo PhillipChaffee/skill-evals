@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { skillFolders } from "./subject-skills.js";
+import { hasSkillFile, skillsIn } from "./subject-skills.js";
 import { UsageError } from "./scope.js";
 
 /** A skill with a directory in which it can keep its cases. */
@@ -35,10 +35,7 @@ export const skillOf = (casesDir: string): string =>
  */
 export function skillCases(dirs: string[], from: string): string[] {
   for (const dir of dirs) {
-    if (
-      path.basename(dir) !== "evals" ||
-      !fs.existsSync(path.join(path.dirname(dir), "SKILL.md"))
-    ) {
+    if (path.basename(dir) !== "evals" || !hasSkillFile(path.dirname(dir))) {
       throw new UsageError(
         `${from}: ${dir} is not a skill's evals folder; name the evals/ folder beside a skill's SKILL.md, such as skills/greet/evals`,
       );
@@ -47,24 +44,87 @@ export function skillCases(dirs: string[], from: string): string[] {
   return dirs;
 }
 
-const directory = (dir: string): boolean =>
-  fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true;
+const NEVER_SEARCHED = new Set([".git", "node_modules"]);
 
-const places = (project: string): Place[] =>
-  skillFolders(project, path.basename(project)).map(([name, skill]) => ({
-    name,
-    dir: path.join(skill, "evals"),
-  }));
+/**
+ * Finds the places a skill can live. The search follows no link, skips `.git`, `node_modules` and folders it cannot
+ * read, and enters no skill and no folder that holds `.git`, such as a nested checkout.
+ * @param root - The project folder.
+ * @returns The project folder, then every folder named `skills` below it, in path order.
+ */
+export function searchSkillsFolders(root: string): string[] {
+  const found = [root];
+  const walk = (folder: string): void => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(folder, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries.sort((x, y) => x.name.localeCompare(y.name))) {
+      if (!entry.isDirectory() || NEVER_SEARCHED.has(entry.name)) continue;
+      const child = path.join(folder, entry.name);
+      if (hasSkillFile(child) || fs.existsSync(path.join(child, ".git")))
+        continue;
+      if (entry.name === "skills") found.push(child);
+      walk(child);
+    }
+  };
+  walk(root);
+  return found;
+}
+
+const evalsOf = (skill: string): string => path.join(skill, "evals");
+
+const holdsCases = (skill: string): boolean =>
+  fs.lstatSync(evalsOf(skill), { throwIfNoEntry: false })?.isDirectory() ===
+  true;
 
 /**
  * Locates the cases of the working tree once for all versions under test.
  * @param root - The project root.
- * @returns The evals folders that exist.
+ * @returns The evals folder of every skill in a skills folder that has one, in path order.
  */
-export function discoverCases(root: string): string[] {
-  return places(root)
-    .map(({ dir }) => dir)
-    .filter(directory);
+export const discoverCases = (root: string): string[] =>
+  searchSkillsFolders(root)
+    .flatMap(skillsIn)
+    .map(([, skill]) => skill)
+    .filter(holdsCases)
+    .map(evalsOf);
+
+/**
+ * Names the folders that hold the skills with cases, which each subject also loads.
+ * @param cases - The skills' evals folders.
+ * @returns The real path of each skill's parent folder, once each, in the order of the cases.
+ */
+export function caseSkillsFolders(cases: readonly string[]): string[] {
+  const folders = cases.flatMap((dir) => {
+    try {
+      return [path.dirname(fs.realpathSync(path.dirname(dir)))];
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(folders)];
+}
+
+/**
+ * Picks the skills an init ID can name.
+ * @param project - The project root.
+ * @param options - The resolved case locations.
+ * @returns Each skill's name and evals folder: every skill of the search, or the skill of each given folder.
+ * @throws {UsageError} When the list of case directories was given and is empty.
+ */
+function initSkills(project: string, options: CaseLocations): Place[] {
+  if (options.casesFrom === "search") {
+    return searchSkillsFolders(project)
+      .flatMap(skillsIn)
+      .map(([name, skill]) => ({ name, dir: evalsOf(skill) }));
+  }
+  if (options.cases.length === 0) {
+    throw new UsageError("init cannot use an empty list of case directories");
+  }
+  return options.cases.map((dir) => ({ name: skillOf(dir), dir }));
 }
 
 /**
@@ -80,16 +140,23 @@ export function initTarget(
   options: CaseLocations,
   id: string,
 ): { cases: string; id: string } {
-  const skills =
-    options.casesFrom === "search"
-      ? places(project)
-      : options.cases.map((dir) => ({ name: skillOf(dir), dir }));
-  const named = skills.find(({ name }) => id.startsWith(name + "/"));
-  const skill = named ?? (skills.length === 1 ? skills[0] : undefined);
+  const skills = initSkills(project, options);
+  const named = skills.filter(({ name }) => id.startsWith(name + "/"));
+  const chosen =
+    named.length > 1
+      ? named.filter(({ dir }) => holdsCases(path.dirname(dir)))
+      : named;
+  if (named.length > 1 && chosen.length !== 1) {
+    const dirs = named.map(({ dir }) => path.dirname(dir)).join(", ");
+    throw new UsageError(
+      `init found more than one skill named "${named[0]?.name ?? ""}": ${dirs}; pass --cases <one of them>/evals to choose`,
+    );
+  }
+  const skill = chosen[0] ?? (skills.length === 1 ? skills[0] : undefined);
   if (!skill) {
     if (!skills.length) {
       throw new UsageError(
-        "init needs a skill. Create skills/greet/SKILL.md, then run skill-evals init greet/morning --kind outcome",
+        "init found no skill. Create one in a folder named skills, such as .claude/skills/greet/SKILL.md or skills/greet/SKILL.md, then run skill-evals init greet/morning --kind outcome",
       );
     }
     throw new UsageError(
@@ -100,5 +167,5 @@ export function initTarget(
   if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) {
     throw new UsageError(`init cannot write through the symbolic link ${dir}`);
   }
-  return { cases: dir, id: named ? id.slice(name.length + 1) : id };
+  return { cases: dir, id: chosen[0] ? id.slice(name.length + 1) : id };
 }

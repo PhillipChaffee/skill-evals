@@ -9,7 +9,7 @@ Run your skills in a real coding agent and check what the agent does. When you e
 
 ## Quick start
 
-Put each skill’s cases in `evals/` beside its `SKILL.md`.
+Put each skill’s cases in `evals/` beside its `SKILL.md`, in `skills/`, `.claude/skills/`, `.cursor/skills/` or any other folder named `skills`.
 
 ```text
 skills/

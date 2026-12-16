@@ -5,7 +5,10 @@ import type { Project } from "./project.js";
 import { UsageError } from "./scope.js";
 import type { Subject } from "./subject.js";
 import { resolveSubject } from "./subject.js";
+import { caseSkillsFolders, discoverCases } from "./skill-cases.js";
 import { gitRepo, sandbox } from "./testing/sandbox.js";
+
+const CLAUDE = ".claude/skills";
 
 const projectAt = (root: string, isGitRepo = false): Project => ({
   root,
@@ -225,3 +228,67 @@ test("a plugin subject carries the name of its manifest, and no other subject ha
     null,
   ]);
 });
+
+test("a subject also loads the skills of each folder with cases that lies inside it, also under a skills option", () => {
+  const box = sandbox();
+  box.write(`${CLAUDE}/greet/SKILL.md`, "g");
+  box.write(`${CLAUDE}/helper/SKILL.md`, "h");
+  box.write("skills/write/SKILL.md", "w");
+  box.write("other/skills/far/SKILL.md", "f");
+  const folders = [CLAUDE, "skills", "../elsewhere/skills"].map((folder) =>
+    path.join(box.root, folder),
+  );
+  const scope = { ...projectAt(box.root), skillsFolders: folders };
+  const resolved = (spec: string): string[] => {
+    const subject = resolveSubject("subject", spec, scope);
+    onTestFinished(subject.dispose);
+    return subject.skills;
+  };
+  expect(resolved(".")).toEqual(["greet", "helper", "write"]);
+  expect(resolved(".:skills=only:greet")).toEqual(["greet"]);
+  expect(resolved(CLAUDE)).toEqual(["greet", "helper"]);
+  const plain = resolveSubject("subject", ".", projectAt(box.root));
+  onTestFinished(plain.dispose);
+  expect(plain.skills).toEqual(["write"]);
+});
+
+/**
+ * Lists every path below a folder, relative to it.
+ * @param dir - The folder.
+ * @returns The relative paths, folders included.
+ */
+const below = (dir: string): string[] =>
+  fs.readdirSync(dir, { recursive: true, encoding: "utf8" });
+
+test.each([false, true])(
+  "the agent's copy holds no case in any layout (.claude/skills a link: %s)",
+  (linked) => {
+    const box = sandbox();
+    const claude = linked ? "skills" : CLAUDE;
+    for (const dir of [`${claude}/greet`, "plugins/a/skills/greet2"]) {
+      box.write(`${dir}/SKILL.md`, "Say hello.\n");
+      box.write(`${dir}/evals/morning/prompt.md`, "hi\n");
+      box.write(`${dir}/evals/morning/case.json`, { checks: [] });
+    }
+    if (linked) {
+      fs.mkdirSync(path.join(box.root, ".claude"));
+      fs.symlinkSync("../skills", path.join(box.root, CLAUDE));
+    }
+    const subject = resolveSubject("subject", ".", {
+      ...projectAt(box.root),
+      skillsFolders: caseSkillsFolders(discoverCases(box.root)),
+    });
+    onTestFinished(subject.dispose);
+    expect(subject.skills).toContain("greet");
+    expect(subject.skills).toContain("greet2");
+    const paths = below(subject.exported ?? "");
+    expect(
+      paths.filter((one) => one.split(path.sep).includes("evals")),
+    ).toEqual([]);
+    expect(
+      paths.filter((one) =>
+        ["prompt.md", "case.json"].includes(path.basename(one)),
+      ),
+    ).toEqual([]);
+  },
+);

@@ -63,9 +63,9 @@ test("duplicate skill names are refused, and the message names both skill folder
   const y = plantRoot(box, "y/cases", { two: { checks: loads("bro") } });
   const ran = await box.cli(["list", "--cases", x, "--cases", y]);
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toContain(path.dirname(x));
-  expect(ran.stderr).toContain(path.dirname(y));
-  expect(ran.stderr).toContain('two skills named "cases"');
+  expect(ran.stderr).toContain(
+    `two skills named "cases" have cases, ${path.dirname(x)} and ${path.dirname(y)}, so`,
+  );
 });
 
 test("duplicate ids are refused", () => {

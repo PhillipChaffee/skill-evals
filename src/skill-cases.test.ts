@@ -97,7 +97,9 @@ test("init refuses an explicit empty list of case directories", async () => {
   box.write(CONFIG, { cases: [] });
   const made = await box.cli(["init", ID, ...INIT]);
   expect(made.status).toBe(USAGE);
-  expect(made.stderr).toContain("init needs a skill");
+  expect(made.stderr).toContain(
+    "init cannot use an empty list of case directories",
+  );
 });
 
 test("init finds the named skill before it has any cases", async () => {
@@ -278,9 +280,18 @@ test("two skills of one name are refused", async () => {
     "--cases",
     "a/skills/greet/evals,b/skills/greet/evals",
   );
-  expect(stderr).toContain('two skills named "greet" have cases');
-  expect(stderr).toContain(path.join(box.root, "a/skills/greet"));
-  expect(stderr).toContain(path.join(box.root, "b/skills/greet"));
+  expect(stderr).toContain(
+    `two skills named "greet" have cases, ${path.join(box.root, "a/skills/greet")} and ${path.join(box.root, "b/skills/greet")}, so`,
+  );
+});
+
+test("a folder named SKILL.md does not make a skill", async () => {
+  const box = sandbox();
+  writeCase(box, "fake/evals", { id: "one", checks: CHECKS });
+  fs.rmSync(path.join(box.root, "fake", SKILL));
+  fs.mkdirSync(path.join(box.root, "fake", SKILL));
+  const stderr = await refused(box, "--cases", "fake/evals");
+  expect(stderr).toContain("is not a skill's evals folder");
 });
 
 test("a skill name that cannot start an id is refused", async () => {

@@ -7,6 +7,8 @@ import { loadCases } from "./cases.js";
 import { findBin, namedHarnesses } from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
 import { dirsOf, rootsOf } from "./case-roots.js";
+import type { CaseLocations } from "./skill-cases.js";
+import { caseSkillsFolders } from "./skill-cases.js";
 import type { Project } from "./project.js";
 import { withConfig } from "./project.js";
 import type { RunRecord } from "./run.js";
@@ -183,6 +185,31 @@ function loadSafely(dir: string, lenient: boolean): Case[] | string {
   }
 }
 
+/**
+ * Loads every case of the command for the host line, without letting a clash of skill names or a bad case stop the
+ * probe, which has already run.
+ * @param options - The options after the config file was applied.
+ * @returns The cases, or the reason they could not be read.
+ */
+function casesSafely(
+  options: Pick<CaseLocations, "cases"> & { lenient?: boolean | undefined },
+): Case[] | string {
+  let dirs: string[];
+  try {
+    dirs = dirsOf(rootsOf(options));
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    return error.message.replace(/\s+/g, " ").slice(0, SHOWN_ERROR_LENGTH);
+  }
+  const loaded = dirs
+    .filter((dir) => fs.existsSync(dir))
+    .map((dir) => loadSafely(dir, options.lenient ?? false));
+  return (
+    loaded.find((one) => typeof one === "string") ??
+    loaded.filter((one) => typeof one !== "string").flat()
+  );
+}
+
 /** What one probe run needs besides its harness. */
 interface ProbeRun {
   subject: Subject;
@@ -257,6 +284,7 @@ export async function check(
     rules: { rules: options.rules, instructionFile: options.instructionFile },
     // A harness that is not installed runs nothing, so it has no say in which options the subject may have.
     strippers: located.flatMap((entry) => (entry.bin ? [entry.harness] : [])),
+    skillsFolders: caseSkillsFolders(options.cases),
   });
   try {
     const outDir = located.some((entry) => entry.bin)
@@ -268,12 +296,7 @@ export async function check(
       model: options.model,
       pass: options.env,
     });
-    const loaded = dirsOf(rootsOf(options))
-      .filter((dir) => fs.existsSync(dir))
-      .map((dir) => loadSafely(dir, options.lenient ?? false));
-    const cases =
-      loaded.find((one) => typeof one === "string") ??
-      loaded.filter((one) => typeof one !== "string").flat();
+    const cases = casesSafely(options);
     const harnesses = located.map((entry) => entry.harness);
     console.log(
       options.json
