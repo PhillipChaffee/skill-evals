@@ -33,18 +33,22 @@ test("the page has a row for every capability, and names every harness it asks y
   }
 });
 
-test("every flag of every skill_evals command on the page is a flag that the command takes", () => {
+test("the verification commands only use flags each command takes", () => {
   const commands = [
-    ...page.matchAll(/skill_evals (\w+)((?:\\\n|[^\n])*)/g),
+    ...page.matchAll(/(?:skill_evals|"\$bin") (\w+)((?:\\\n|[^\n])*)/g),
   ].map((found) => ({
     name: found[1] ?? "",
     flags: [...(found[2] ?? "").matchAll(/--([a-z-]+)/g)].map(
       (one) => one[1] ?? "",
     ),
   }));
-  expect(commands.map((one) => one.name).sort()).toEqual(
-    ["check", "score", "validate"].sort(),
-  );
+  expect([...new Set(commands.map((one) => one.name))].sort()).toEqual([
+    "check",
+    "list",
+    "run",
+    "score",
+    "validate",
+  ]);
   for (const { name, flags } of commands) {
     const taken = COMMANDS[name]?.flags ?? [];
     for (const flag of flags) {
@@ -54,18 +58,29 @@ test("every flag of every skill_evals command on the page is a flag that the com
   }
 });
 
-test("the script, the three cases and the skill that the page names exist, and the cases load", () => {
+test("the documented capture script and case IDs match the checkout", () => {
   expect(fs.existsSync(path.join(root, "scripts/capture-streams.sh"))).toBe(
     true,
   );
   expect(
     fs.existsSync(path.join(root, "test/real/skills/greet/SKILL.md")),
   ).toBe(true);
-  const cases = loadCases(path.join(root, "test/real/skills/greet/evals"));
+  const cases = loadCases(
+    path.join(root, "test/real/skills/greet/evals"),
+    "**",
+    { prefix: "greet" },
+  );
   expect(cases.map((one) => one.id).sort()).toEqual([
-    "file-output",
-    "subagent",
-    "trigger",
+    "greet/file-output",
+    "greet/subagent",
+    "greet/trigger",
   ]);
-  for (const id of cases.map((one) => one.id)) expect(page).toContain(id);
+  const controls = loadCases(
+    path.join(root, "test/cursor/kit/issue-title/evals"),
+    "**",
+    { prefix: "issue-title" },
+  );
+  for (const { id } of [...cases, ...controls])
+    expect(page).toContain(`\`${id}\``);
+  expect(page).not.toContain("cursor-agent");
 });

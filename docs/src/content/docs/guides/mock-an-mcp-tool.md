@@ -159,6 +159,8 @@ The repository has both cases: [`poll`](https://github.com/PhillipChaffee/skill-
 
 A server can also live inside one case. [Local server example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/mcp-mocks)
 
-Cursor can run the local `demo/mcp-mocks` example. It registers only the case's staged servers and checks the SDK's MCP calls against the mock journal. Each server must complete discovery, even if the agent makes no calls. A missing receipt or a mismatch makes the run invalid.
+## Cursor
 
-The pipeline cases above also use `tool_output_matches`. That check requires the separate `toolOutputs` capability, which Cursor does not declare. Run those cases with Claude Code as shown.
+The packaged Cursor adapter passes `demo/mcp-mocks` with an offline SDK peer and a real staged mock server. It registers only the case's staged servers and checks the SDK's MCP calls and replies against the mock journal. Each server must complete discovery, even if the agent makes no calls. A missing receipt or a mismatch makes the run invalid.
+
+The tracker checks can pass without a skill, so a passing lookup does not prove activation. `pipeline-status/poll` and `pipeline-status/failed` also use `tool_output_matches`. That check requires `toolOutputs`, which Cursor does not declare. Run those cases with Claude Code as shown.

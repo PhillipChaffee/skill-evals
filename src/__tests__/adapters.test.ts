@@ -152,6 +152,13 @@ test("claude-code reports the skills it listed at startup, without a plugin pref
   });
 });
 
+test("the Cursor worker's successful result has no startup inventory or cost", () => {
+  const parsed = parse("cursor", CURSOR_STREAM);
+  expect(parsed.error).toBeNull();
+  expect(parsed.loaded).toEqual(NOT_REPORTED);
+  expect(parsed.costUsd).toBeNull();
+});
+
 test("claude-code reports its plugins with names, and the agents and MCP servers when the init event has them", () => {
   const init = {
     type: "system",

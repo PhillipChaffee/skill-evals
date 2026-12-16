@@ -45,7 +45,7 @@ The mechanism of Claude Code was read from the binary's strings, not from a real
 
 For Cursor, each `.md` rule keeps its path under the rules directory and gets an `alwaysApply: true` header. Cursor gets the instruction file unchanged as `AGENTS.md`. These files go in after setup and before the seed snapshot and command-check seed copy. The files are part of the starting workspace; only subsequent edits to them count as changes. If setup leaves a conflict, the run is invalid and the actor does not start.
 
-The Cursor SDK reads project settings for actor prompts only when the run installed at least one workspace rule or instruction file. The adapter disables parent rule discovery and refuses a competing `.cursor/mcp.json` in the workspace or home. Cursor judges load no settings or tools.
+The adapter enables Cursor SDK project settings for actor prompts only when the run installed at least one workspace rule or instruction file. It passes `loadParentRules: false` and refuses a competing `.cursor/mcp.json` in the workspace or home. Cursor judges load no settings or tools.
 
 ## Read the hooks that ran
 

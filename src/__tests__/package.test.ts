@@ -9,6 +9,7 @@ import {
   expectPackedCursor,
   supportsCursor,
 } from "../testing/packed-cursor.js";
+import { expectCursorAcceptance } from "../testing/packed-cursor-acceptance.js";
 import { expectPackedJudge } from "../testing/packed-cursor-judge.js";
 import { expectPackedMcp } from "../testing/packed-cursor-mcp.js";
 import { fakeHarness, fixture } from "../testing/sandbox.js";
@@ -286,6 +287,18 @@ test(
       expectPackedJudge(project, run);
       expectPackedMcp(project, run);
     }
+  },
+  TIMEOUT_MS,
+);
+
+test.skipIf(!supportsCursor)(
+  "the packed adapter distinguishes the two arms",
+  () => {
+    const { project, run, files } = installed();
+    expect(files).not.toContain("test/cursor/skill-evals.config.json");
+    installCursorPeer(project, "1.6.0");
+    const bin = path.join(project, "node_modules/.bin/skill-evals");
+    expectCursorAcceptance(packageDir, project, (...args) => run(bin, ...args));
   },
   TIMEOUT_MS,
 );

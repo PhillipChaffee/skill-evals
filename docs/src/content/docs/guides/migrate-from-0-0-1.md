@@ -3,7 +3,13 @@ title: Migrate from 0.0.1
 description: What changes for a suite written for 0.0.1, and what stays unproven on real harnesses.
 ---
 
-A suite written for 0.0.1 still loads in 0.1.0, and most of its scores do not move. Eight changes can make a command fail or a score change. Read them first. Items 2, 3 and 7 change what a 0.0.1 suite scores; the others make a command fail or exit with a different code.
+Move a 0.0.1 suite to the skill-local layout first. Then review the checks and flags below for changes that affect scores or exit codes.
+
+## Move to skill-local cases and the Cursor SDK
+
+- Move project-wide cases into each skill's `evals/` folder beside `SKILL.md`. Moving `morning` under `skills/greet/evals/` gives it the ID `greet/morning`. Update filters and stored-result lookups to use that ID. `--cases` takes the skill's `evals/` path, and `--case` filters by the prefixed ID even when `--cases` names only one directory.
+- For Cursor, install `@cursor/sdk@1.6.0` alongside `skill-evals` and use Node 22.13 or later. Set `CURSOR_API_KEY` and an explicit model. A Cursor CLI login is not used. Earlier CLI results and judge votes are not reused for SDK runs.
+- Change a Cursor plugin comparison to a skills-directory comparison or use a harness that supports plugin subjects. Cursor does not have a startup load report or report cost, so `--isolated` and `--max-cost` are refused. A Cursor judge needs its own explicit model choice or the command's model as a fallback. See [Judged checks](judged-checks.md).
 
 ## What you must check
 
@@ -37,5 +43,5 @@ An adapter declares a capability only when a test proves it on a stream. A case 
 - `compact` (compacting the conversation between turns): Claude Code was tested with a real model; Cursor was tested with an offline SDK fixture.
 - `historyNative` (a conversation written into the harness's own session store and resumed from it): only Claude Code declares it, confirmed with a real model.
 - `sessionStore` (sessions in files that a run can read after it ends): only Claude Code declares it, confirmed with a real model.
-- `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, so a case that needs it does not apply on Claude Code today.
-- Codex, Cursor, OpenCode and Pi: every capability beyond what a fixture shows. Codex, OpenCode and Pi ran through a scripted endpoint and no real model. Cursor stopped at its login check. [What was verified](../agents/verified.md) says how each adapter was proven.
+- `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, even when it can install rules.
+- Codex, OpenCode, and Pi ran through scripted endpoints. Cursor's SDK path ran with an offline test peer and a staged mock server. [What was verified](../agents/verified.md) distinguishes that evidence from real model results.

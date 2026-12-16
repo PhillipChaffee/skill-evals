@@ -58,12 +58,13 @@ function treatment(model) {
   });
 }
 
-async function mock(options, provider, use, discover = true) {
+async function mock(options, provider, use, discover = true, dead = false) {
   const config = options.mcpServers[provider];
   if (!options.tools.includes("mcp") || config.type !== "stdio")
     throw new Error("expected a registered stdio mock");
-  const observeKey =
-    'data:text/javascript,process.stderr.write(String("CURSOR_API_KEY" in process.env))';
+  const observeKey = dead
+    ? "data:text/javascript,process.exit(1)"
+    : 'data:text/javascript,process.stderr.write(String("CURSOR_API_KEY" in process.env))';
   const child = spawn(
     config.command,
     ["--import", observeKey, ...config.args],
@@ -192,7 +193,8 @@ async function mcpAnswer(options, prompt, emit) {
       if (prompt.startsWith("mcp:idle")) return "pong";
       if (prompt.startsWith("tracker"))
         return lookup("get_issue", { id: "SHOP-7" });
-      if (tracker) return `${await lookup("get_issue", { id: "SHOP-7" })} done`;
+      if (tracker)
+        return `${await lookup("get_issue", { id: prompt.match(/\bSHOP-\d+\b/)[0] })} done`;
       const input = {
         ticket: "R-01",
         payload: { count: 2, flags: ["blue", "green"] },
@@ -256,9 +258,11 @@ function record(options, action, id, fields) {
   );
 }
 
-function judgeAgent(options) {
+function judgeAgent(
+  options,
+  mode = options.model.id.slice("fixture-judge-".length),
+) {
   const id = `fixture-judge-${randomUUID()}`;
-  const mode = options.model.id.slice("fixture-judge-".length);
   return {
     agentId: id,
     async send(prompt, { onDelta, limits }) {
@@ -267,7 +271,10 @@ function judgeAgent(options) {
         updates.push(update.type);
         onDelta({ update });
       };
-      const answer = '{"reason":"2 + 2 = 4.","verdict":"pass"}';
+      const answer =
+        mode === "acceptance" && !prompt.includes("<answer>\n4\n</answer>")
+          ? '{"reason":"The answer is not 4.","verdict":"fail"}'
+          : '{"reason":"2 + 2 = 4.","verdict":"pass"}';
       if (mode !== "no-step") {
         emit({ type: "step-started", stepId: 0 });
         emit({
@@ -351,12 +358,11 @@ function judgeOptions(options) {
   };
 }
 
-function readCode(options, emit) {
-  const toolCall = { type: "read", args: { path: "one.txt" } };
-  const callId = "shared-read";
+function readFile(options, emit, file, callId) {
+  const toolCall = { type: "read", args: { path: file } };
   emit({ type: "tool-call-started", callId, toolCall });
   const content = fs.readFileSync(
-    path.join(options.local.cwd, "one.txt"),
+    path.resolve(options.local.cwd, file),
     "utf8",
   );
   emit({
@@ -367,7 +373,66 @@ function readCode(options, emit) {
       result: { status: "success", value: { content } },
     },
   });
-  return content.trim();
+  return content;
+}
+
+function readCode(options, emit) {
+  return readFile(options, emit, "one.txt", "shared-read").trim();
+}
+
+async function acceptanceAnswer(options, text, emit, limits, state) {
+  if (text.startsWith("Remember this code for later:")) {
+    state.memory = text.match(/`([^`]+)`/)[1];
+    return { answer: "saved" };
+  }
+  if (text.startsWith("What code did I ask you to remember?"))
+    return { answer: state.summary ?? state.memory ?? "FRESH" };
+  if (text.includes("open `label.txt`")) {
+    const answer = readFile(options, emit, "label.txt", "label").trim();
+    return { answer, limited: limits?.maxSteps === 1 };
+  }
+  if (text.startsWith("What is 2 + 2?")) return { answer: String(2 + 2) };
+  if (text.startsWith("Give me the workspace rule code")) {
+    const { cwd, settingSources, loadParentRules } = options.local;
+    const code = (file) =>
+      settingSources.includes("project") && loadParentRules === false
+        ? fs.readFileSync(path.join(cwd, file), "utf8").match(/`([^`]+)`/)[1]
+        : "MISSING";
+    return {
+      answer: `${code(".cursor/rules/label.mdc")} ${code("AGENTS.md")}`,
+    };
+  }
+  if (text.startsWith("Give me a short greeting")) {
+    const dead = options.model.id === "acceptance-dead";
+    try {
+      await mock(options, "tracker", () => "unused", true, dead);
+    } catch (error) {
+      if (!dead || error.message !== "no reply from the stdio mock")
+        throw error;
+    }
+    return { answer: "Hello!" };
+  }
+  const dir = path.join(process.env.CURSOR_CONFIG_DIR, "skills");
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+  const name = names[0];
+  if (names.length > 1 || name === "demo")
+    throw new Error("unexpected skill staged for the installed comparison");
+  if (name && fs.existsSync(path.join(dir, name, "evals")))
+    throw new Error("evals staged beside the installed skill");
+  const readSkill = () =>
+    readFile(options, emit, path.join(dir, name, "SKILL.md"), "skill").split(
+      "\n---\n",
+    )[1];
+  if (text.includes("Use the greet skill"))
+    return { answer: name ? readSkill().trim().split("\n").at(-1) : "Hello!" };
+  if (/\bSHOP-\d+\b/.test(text)) {
+    const suffix = name ? readSkill().match(/Include `([^`]+)`/)[1] : "";
+    const reply = await mcpAnswer(options, text, emit);
+    return {
+      answer: suffix ? reply.replace(/done$/, `${suffix} done`) : reply,
+    };
+  }
+  return { answer: "pong" };
 }
 
 function continuation(options, action, agentId, state = {}) {
@@ -381,7 +446,7 @@ function continuation(options, action, agentId, state = {}) {
   }
   return {
     agentId,
-    async send(prompt, { onDelta }) {
+    async send(prompt, { onDelta, limits }) {
       const { cwd, settingSources, loadParentRules } = options.local;
       const sources = settingSources.join(",");
       if (
@@ -393,6 +458,24 @@ function continuation(options, action, agentId, state = {}) {
       const text = prompt.trimEnd().split("\n").at(-1);
       const emit = (update) => onDelta({ update });
       emit({ type: "step-started", stepId: 0 });
+      if (options.model.id.startsWith("acceptance-")) {
+        const { answer, limited } = await acceptanceAnswer(
+          options,
+          prompt,
+          emit,
+          limits,
+          state,
+        );
+        if (!limited) emit({ type: "text-delta", text: answer });
+        return {
+          async wait() {
+            save();
+            return limited
+              ? { status: "error", error: { code: "run_limit_reached" } }
+              : { status: "finished", result: answer };
+          },
+        };
+      }
       if (options.mcpServers && !/^(?:mcp:idle|tracker)/.test(text))
         await mock(options, "tracker", () => "pong");
       let answer = "pong";
@@ -503,6 +586,10 @@ export class Agent {
 
   static async create(options) {
     created = options;
+    if (options.model.id.startsWith("acceptance-"))
+      return options.tools.length
+        ? continuation(options, "create", `local-${randomUUID()}`)
+        : judgeAgent(options, "acceptance");
     if (options.model.id.startsWith("fixture-judge-"))
       return judgeAgent(options);
     if (options.model.id === "session-model")

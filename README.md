@@ -21,7 +21,7 @@ skills/
         case.json
 ```
 
-The CLI finds the cases automatically. [Choose a model](#configure) and run one case. Omit `--case` to run them all.
+The CLI finds the cases automatically. [Choose a model](#configure) and run one case. `--case` filters by ID. `--cases skills/greet/evals` selects that skill's folder instead of auto-discovery; the ID is still `greet/morning`.
 
 ```sh
 npx skill-evals list
@@ -123,6 +123,12 @@ Set defaults in `skill-evals.config.json`. Each case runs five times per version
 ## Harnesses
 
 Use `--harness` to choose Pi (`pi`), Claude Code (`claude-code`), Cursor (`cursor`), OpenCode (`opencode`), or Codex (`codex`).
+
+For Cursor, install `@cursor/sdk@1.6.0` alongside `skill-evals`. This optional peer needs Node 22.13 or later. Set `CURSOR_API_KEY` and pass `--harness cursor --model <model-id>`. Cursor uses the local SDK, not the Cursor CLI.
+
+Cursor supports skill directories, `none`, local mock MCP, workspace rules, multi-turn cases, and tool-free judging. It has no startup load report or cost, so it refuses `--isolated` and `--max-cost`. Its tracker example checks a lookup, not skill activation. Both pipeline-status cases need full tool outputs and do not apply on Cursor.
+
+The Cursor SDK adapter was tested offline and remains unverified with a real model. [Verify the installed SDK](docs/src/content/docs/agents/verify-on-your-machine.md#verify-the-installed-cursor-sdk) for the live procedure.
 
 If a harness cannot observe a check, the report marks it as `not applicable`. [See what we tested with a real model](docs/src/content/docs/agents/verified.md).
 

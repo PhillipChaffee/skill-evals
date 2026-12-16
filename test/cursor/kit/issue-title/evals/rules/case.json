@@ -1,0 +1,7 @@
+{
+  "requires": ["rules"],
+  "checks": [
+    { "type": "output_contains", "text": "BLUE-COVE" },
+    { "type": "output_contains", "text": "SAIL-17" }
+  ]
+}

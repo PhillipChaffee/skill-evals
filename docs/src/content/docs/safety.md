@@ -8,7 +8,7 @@ description: What a run is allowed to do on your machine, what runs outside the 
 
 ## What a run can reach
 
-Each run starts the harness in a new, empty home directory and a new workspace. Your login is copied in. Your settings and the skills you installed globally are not. [What one run does](concepts/one-run.md) has every step, and says which environment variables the harness gets.
+Each run starts the harness in a new, empty home directory and a new workspace. The runner supplies the harness's login as files or environment variables. Your settings and the skills you installed globally are not copied in. [What one run does](concepts/one-run.md) has every step and lists the environment variables the harness gets.
 
 The harness also gets only an allowlist of your environment variables, so a secret in your shell, such as a cloud key or a token, is not in its environment unless you name it in `env` in the config file. That keeps your own configuration out of the measurement. It does not confine the agent: without `--sandbox` the harness runs as you, with full permissions, so a prompt can still make it read or change anything you can.
 
@@ -28,6 +28,8 @@ A held-out `grader/` folder is copied out only after the agent has exited, into 
 
 A `judge` check can read instructions in the agent's answer, files, or transcript. Claude Code gets `--tools ""` and `--max-turns 1`. Cursor starts a fresh local SDK session with an empty tool allowlist, no settings, no subject, and no MCP servers. It runs at most one main model step. A tool event, extra step, step-limit stop, or unusable result cannot count as a vote.
 
+The Cursor SDK judge needs an explicit model and `CURSOR_API_KEY`. The worker passes the key to the SDK and removes it from the process environment before loading the SDK, so tool subprocesses do not inherit it through that environment. These controls are not an OS sandbox or proof of loaded settings.
+
 Other harnesses keep their tools. A judged check on one of them stops the command before any run starts (exit 2), unless you use `--sandbox` or `--judge-api`. The sandbox also wraps the judge process, with the network open so the judge can reach its model. `rejudge` has no `--sandbox`. It can use Claude Code, Cursor, or the API, but Cursor cannot prove what it loaded and cannot judge a run or archive made with `--isolated`.
 
 An API judge starts no harness process. A `decision` check also makes no harness call.
@@ -41,6 +43,8 @@ A `setup` step runs the same way: as you, in the workspace, before the agent sta
 A case with mock MCP servers adds processes of its own. Claude Code starts a copy of the mock server for each server of the case, from a temporary directory outside the workspace and the home. The agent can read that directory like any other file it can reach, so it can read the specs: the tools, the arguments each response waits for, and the text each one returns. Do not put anything in a mock spec that the agent must not see.
 
 The servers answer from the case's files and call nothing real. A run that reports any other MCP server is invalid. A logged-in headless Claude Code would otherwise sync your claude.ai connectors, so a mock case sets `ENABLE_CLAUDEAI_MCP_SERVERS=false` for it.
+
+Cursor supplies only the staged stdio servers to the SDK. It rejects a competing `.cursor/mcp.json` before starting the SDK and requires proof of discovery from each mock on each applicable prompt, even if the agent makes no calls. This evidence does not establish a startup inventory of skills or plugins, so Cursor refuses `--isolated`.
 
 The servers are sealed: the tool hashes every file they run from before the harness starts, and again when it ends. An agent that edits a server, or adds a file to its directory, makes the run invalid. An agent that writes into the servers' log cannot change a score either: the log must agree with the stream, or the run is invalid.
 
@@ -120,4 +124,4 @@ A canary is not a guard. It records that a write happened, after the fact, and i
 
 ## Requirements
 
-`skill-evals` needs Node 22 or later and at least one of the five harnesses installed. It has no dependencies. It runs on macOS and Linux. Windows is not supported.
+`skill-evals` runs on macOS and Linux with Node 22 or later and at least one [supported harness](agents/harnesses.md). Cursor needs Node 22.13 or later and the optional `@cursor/sdk@1.6.0` peer installed alongside `skill-evals`. Other harnesses do not need that SDK. Windows is not supported.
