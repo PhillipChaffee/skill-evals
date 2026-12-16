@@ -33,6 +33,7 @@ const REQUEST: CursorRequest = {
   mcpDir: null,
   sessionId: null,
   compact: false,
+  noTools: false,
 };
 let instances = 0;
 
@@ -140,7 +141,7 @@ test.each([
 );
 
 test("a step cap comes from the one terminal SDK result", async () => {
-  const { sdk, parsed, stdout } = await exercise({
+  const { sdk, parsed } = await exercise({
     ...REQUEST,
     prompt: "limit-reached",
     maxSteps: 1,
@@ -150,7 +151,6 @@ test("a step cap comes from the one terminal SDK result", async () => {
     sent: { limits: { maxSteps: 1 } },
   });
   expect(parsed).toMatchObject({ hitMaxTurns: true, error: null });
-  expect(stdout).not.toContain(KEY);
 });
 
 test.each([

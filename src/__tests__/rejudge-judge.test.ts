@@ -1,13 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { EXIT } from "../exit-codes.js";
+import * as runtime from "../harnesses/cursor-runtime.js";
 import { CONFIG_FILE } from "../project.js";
 import { choice, decisionServer, yesNo } from "../testing/decision-server.js";
 import { PASS } from "../testing/judged.js";
 import { plantCase, plugin } from "../testing/plant.js";
 import {
   FIXED,
+  KEEP,
   REJUDGED,
   judged,
   onlyRecord,
@@ -22,6 +24,7 @@ const CLAUDE = "claude-code";
 const RUBRIC = "It names the fix.";
 const DIFFERS = "the judge differs";
 const JUDGE_HARNESS = "--judge-harness";
+const JUDGE_MODEL = "--judge-model";
 const STORED = "results/results.json";
 
 test("the recorded decision model serves both the cache key and the request, whatever the config says", async () => {
@@ -79,7 +82,7 @@ test("a source scored with --lenient is rejudged with it, cases included", async
 test("a source judged by a named harness is rejudged by it, recorded or parsed", async () => {
   const scored = await scoredWith([judged(RUBRIC)], {
     replies: [PASS],
-    flags: [JUDGE_HARNESS, CLAUDE, "--judge-model", "judge-one"],
+    flags: [JUDGE_HARNESS, CLAUDE, JUDGE_MODEL, "judge-one"],
   });
   expect(resultsIn(scored.out).meta.judge).toMatchObject({
     via: "harness",
@@ -105,7 +108,7 @@ test("a source judged by a named harness is rejudged by it, recorded or parsed",
 test("naming the harness under test as the judge is no change, and keeps the recorded model", async () => {
   const scored = await scoredWith([judged(RUBRIC)], {
     replies: [PASS],
-    flags: ["--judge-model", "judge-one"],
+    flags: [JUDGE_MODEL, "judge-one"],
   });
   const before = startsOf(scored.box);
   const ran = await scored.rejudge([JUDGE_HARNESS, CLAUDE]);
@@ -157,4 +160,65 @@ test("rejudge refuses a judge harness that keeps its tools, and names --judge-ap
   expect(ran.stderr).toContain("--judge-api");
   expect(ran.stderr).toContain("no --sandbox");
   expect(startsOf(scored.box)).toBe(before);
+});
+
+test("a different judge cannot inherit the isolation of a Claude archive", async () => {
+  const scored = await scoredWith([judged(RUBRIC)], {
+    replies: [PASS],
+    flags: ["--isolated", KEEP],
+  });
+  const record = onlyRecord(scored.out);
+  expect(record.caseId).toBe("cases/restate");
+  expect(record.workspaceArchive).toBeDefined();
+  expect(record.score).toBe(1);
+  expect(resultsIn(scored.out).meta.isolated).toBe(true);
+
+  const installed = vi.spyOn(runtime, "cursorRuntime").mockReturnValue({
+    url: "file:///unused",
+    version: "1.6.0",
+  });
+  try {
+    const before = startsOf(scored.box);
+    const { status, stderr } = await scored.rejudge(
+      [JUDGE_HARNESS, "cursor", JUDGE_MODEL, "grader"],
+      {
+        SKILL_EVALS_BIN_CURSOR:
+          scored.box.env["SKILL_EVALS_BIN_CLAUDE_CODE"] ?? "",
+      },
+    );
+    const judgeStarts = startsOf(scored.box) - before;
+    expect(status, stderr).toBe(EXIT.usage);
+    expect(stderr).toContain(
+      "--isolated cannot run with the judge harness cursor",
+    );
+    expect(judgeStarts).toBe(0);
+    expect(fs.existsSync(path.join(scored.out, REJUDGED))).toBe(false);
+  } finally {
+    installed.mockRestore();
+  }
+});
+
+test("rejudge needs an effective model before a Cursor judge can start", async () => {
+  const scored = await scoredWith([judged(RUBRIC)], {
+    replies: [PASS],
+    extra: { model: "case-actor-model" },
+  });
+  const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue({
+    url: "file:///unused",
+    version: "1.6.0",
+  });
+  try {
+    const before = startsOf(scored.box);
+    const ran = await scored.rejudge([JUDGE_HARNESS, "cursor"], {
+      SKILL_EVALS_BIN_CURSOR:
+        scored.box.env["SKILL_EVALS_BIN_CLAUDE_CODE"] ?? "",
+    });
+    expect(ran.status).toBe(EXIT.usage);
+    expect(ran.stderr).toContain(
+      "cases/restate: the Cursor SDK judge needs an explicit model",
+    );
+    expect(startsOf(scored.box)).toBe(before);
+  } finally {
+    peer.mockRestore();
+  }
 });

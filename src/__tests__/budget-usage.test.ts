@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import * as runtime from "../harnesses/cursor-runtime.js";
 import { priced, scoreArgs } from "../testing/budget.js";
 import { fakeBwrap } from "../testing/os-sandbox.js";
 import { writeCase } from "../testing/runs.js";
@@ -10,12 +11,17 @@ import { plantSuite, SUMMARY, startsOf } from "../testing/suite.js";
 const PARTIAL = 4;
 const USAGE = 2;
 const RESULTS = "results";
+const CASES = "suite/evals";
 const MAX_COST = "--max-cost";
 const MAX_DURATION = "--max-duration";
 const DURATION_MESSAGE = "maxDuration must be a positive number of minutes";
 const NOT_DECIMAL = "is not a decimal number";
 const RETRIES_MESSAGE = "retries must be a non-negative integer";
 const COST_MESSAGE = "maxCost must be a positive number of US dollars";
+const JUDGED_CASE = {
+  id: "judged",
+  checks: [SUMMARY, { type: "judge", rubric: "Says done." }],
+};
 
 test("--max-cost is a usage error for a harness that reports no cost", async () => {
   const box = sandbox();
@@ -49,10 +55,7 @@ test("--max-cost is a usage error for a harness that reports no cost", async () 
 
 test("--max-cost is a usage error when the judge or a decision check cannot report a cost", async () => {
   const box = sandbox();
-  writeCase(box, "suite/evals", {
-    id: "judged",
-    checks: [SUMMARY, { type: "judge", rubric: "Says done." }],
-  });
+  writeCase(box, CASES, JUDGED_CASE);
   const cost = [MAX_COST, "1"];
   const api = await box.cli(
     scoreArgs(box, RESULTS, ...cost, "--judge-api", "anthropic"),
@@ -72,7 +75,7 @@ test("--max-cost is a usage error when the judge or a decision check cannot repo
   );
 
   const other = sandbox();
-  writeCase(other, "suite/evals", {
+  writeCase(other, CASES, {
     id: "decided",
     checks: [
       SUMMARY,
@@ -94,6 +97,38 @@ test("--max-cost is a usage error when the judge or a decision check cannot repo
   expect(decision.status).toBe(USAGE);
   expect(decision.stderr).toContain("maxCost cannot count decision checks");
   expect(startsOf(box) + startsOf(other)).toBe(0);
+});
+
+test("--max-cost is refused when only the judge uses Cursor", async () => {
+  const box = sandbox();
+  writeCase(box, CASES, JUDGED_CASE);
+  const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue({
+    url: "file:///unused",
+    version: "1.6.0",
+  });
+  try {
+    const ran = await box.cli(
+      scoreArgs(
+        box,
+        RESULTS,
+        "--harness",
+        "claude-code",
+        "--judge-harness",
+        "cursor",
+        "--judge-model",
+        "grader",
+        MAX_COST,
+        "1",
+      ),
+    );
+    expect(ran.status).toBe(USAGE);
+    expect(ran.stderr).toContain(
+      "maxCost cannot count the judge: cursor reports no cost",
+    );
+    expect(startsOf(box)).toBe(0);
+  } finally {
+    peer.mockRestore();
+  }
 });
 
 test.each([

@@ -20,6 +20,7 @@ export type CursorRequest = {
   mcpDir: string | null;
   sessionId: string | null;
   compact: boolean;
+  noTools: boolean;
 };
 
 const INVALID_REQUEST = "invalid Cursor SDK request";
@@ -96,13 +97,25 @@ const integerAtLeast = (value: unknown, min: number): value is number =>
  */
 function isRequest(value: unknown): value is CursorRequest {
   if (!isObject(value)) return false;
-  const { v, model, prompt, turnIndex, maxSteps, mcpDir, sessionId, compact } =
-    value;
+  const {
+    v,
+    model,
+    prompt,
+    turnIndex,
+    maxSteps,
+    mcpDir,
+    sessionId,
+    compact,
+    noTools,
+  } = value;
   return (
     v === 1 &&
     typeof model === "string" &&
     typeof prompt === "string" &&
     typeof compact === "boolean" &&
+    typeof noTools === "boolean" &&
+    (!noTools ||
+      (turnIndex === 0 && !compact && sessionId === null && mcpDir === null)) &&
     (sessionId === null || typeof sessionId === "string") &&
     integerAtLeast(turnIndex, 0) &&
     (maxSteps === null || integerAtLeast(maxSteps, 1)) &&
@@ -184,14 +197,18 @@ async function execute(
   emit: Emit,
 ): Promise<void> {
   const { request, apiKey, tmp } = input;
-  const { compact, mcpDir, sessionId, turnIndex, prompt, maxSteps } = request;
+  const { compact, mcpDir, sessionId, turnIndex, prompt, noTools } = request;
+  const maxSteps = noTools ? 1 : request.maxSteps;
   const servers = !compact && mcpDir ? cursorServers(mcpDir, turnIndex) : {};
   const agent = await openLocalAgent(sdk, { ...request, apiKey, tmp }, servers);
   if (agent === null) {
     fail(emit, NO_CHECKPOINT);
     return;
   }
-  const capture = captureCursor({ turnIndex, maxSteps, servers }, emit);
+  const capture = captureCursor(
+    { turnIndex, maxSteps, servers, noTools },
+    emit,
+  );
   const outcome = await usingAgent(agent, async () => {
     if (sessionId !== null && agent.agentId !== sessionId) return null;
     if (compact) return summarize(agent);

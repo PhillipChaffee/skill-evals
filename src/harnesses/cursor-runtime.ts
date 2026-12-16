@@ -23,6 +23,26 @@ export const CURSOR_MODEL_ERROR =
 export const cursorIdentity = (id: string): string | undefined =>
   id === "cursor" ? CURSOR_RUNTIME : undefined;
 
+/**
+ * Versions SDK judge evidence independently of the actor.
+ * @param harness - The judge's harness and its invocation revision.
+ * @param harness.id - Determines whether this is an SDK judge.
+ * @param harness.argvRevision - The revision that distinguishes launch behavior.
+ * @returns The Cursor judge identity, absent for every other harness.
+ */
+export function cursorJudgeIdentity({
+  id,
+  argvRevision,
+}: {
+  id: string;
+  argvRevision: number;
+}): string | undefined {
+  const runtime = cursorIdentity(id);
+  return runtime === undefined
+    ? undefined
+    : `${id}:${runtime}:${String(argvRevision)}`;
+}
+
 const resolvePeer = () => import.meta.resolve(PEER);
 
 /**

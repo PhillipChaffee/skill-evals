@@ -121,6 +121,7 @@ async function workerRequest(
           mcpDir: null,
           sessionId: null,
           compact: false,
+          noTools: false,
           ...request,
         },
         frames.push.bind(frames),

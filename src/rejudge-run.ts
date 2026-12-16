@@ -7,13 +7,14 @@ import { describeCheck, isJudged } from "./checks/index.js";
 import type { DecisionService } from "./decision.js";
 import { decisionFor } from "./evaluate-setup.js";
 import { judgeText } from "./finish.js";
-import { HARNESSES, findBin } from "./harnesses/index.js";
+import { HARNESSES, findBin, requireIsolation } from "./harnesses/index.js";
 import type { Located } from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
 import type { JudgeApi } from "./judge-api.js";
 import {
   judgeHarnessOf,
   judgeSetup,
+  requireCursorJudgeModel,
   requireJudgeWithoutTools,
 } from "./judge-config.js";
 import { QUESTION_CHECKS } from "./question.js";
@@ -170,12 +171,12 @@ function judgingOf(source: Source, cases: Case[], options: Merged): Judging {
 }
 
 /**
- * Checks that a judged check that a harness session will answer has a harness to start.
+ * Checks that every resolved harness judge can judge the source under its safety requirements.
  * @param source - The earlier command's results, which name each run's harness.
  * @param plan - What to do with each run.
  * @param judging - Who judges.
- * @throws {UsageError} When a re-scored case has a judged check, no judge API or judge harness is set, and the harness
- *   of the run is not installed.
+ * @throws {UsageError} When a required judge is not installed, cannot run under the source's safety requirements,
+ *   or needs an explicit model that is not set.
  */
 function requireJudge(source: Source, plan: Plan, judging: Judging): void {
   if (judging.judgeApi !== null) return;
@@ -183,13 +184,21 @@ function requireJudge(source: Source, plan: Plan, judging: Judging): void {
     const verdict = plan.verdicts[index];
     if (verdict?.kind !== "rescore") continue;
     if (!verdict.caseDef.checks.some(isJudged)) continue;
-    const harness = judging.judgeHarness?.harness ?? harnessOf(record.harness);
-    if (judging.judgeHarness === undefined && findBin(harness) === null) {
-      throw new UsageError(
-        `a judged check needs the harness ${harness.id}, which is not installed; pass --judge-harness or --judge-api`,
-      );
+    let judge = judging.judgeHarness;
+    if (judge === undefined) {
+      const harness = harnessOf(record.harness);
+      const bin = findBin(harness);
+      if (bin === null)
+        throw new UsageError(
+          `a judged check needs the harness ${harness.id}, which is not installed; pass --judge-harness or --judge-api`,
+        );
+      judge = { harness, bin };
     }
-    requireJudgeWithoutTools([harness], null);
+    if (source.results.meta.isolated)
+      requireIsolation([judge], "the judge harness");
+    requireJudgeWithoutTools([judge.harness], null);
+    if (judge.harness.id === "cursor")
+      requireCursorJudgeModel(verdict.caseDef, judging.judgeModel);
   }
 }
 

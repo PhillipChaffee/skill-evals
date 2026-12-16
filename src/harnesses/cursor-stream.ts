@@ -2,7 +2,14 @@ import { isObject } from "../scope.js";
 import type { EventInput } from "../transcript.js";
 import { callsOf, lifecyclePart, numbered, textPart } from "../transcript.js";
 import type { End } from "./cursor-end.js";
-import { count, endFrame, isEnd, nonempty, stepNumber } from "./cursor-end.js";
+import {
+  count,
+  endFrame,
+  isEnd,
+  judgeEnd,
+  nonempty,
+  stepNumber,
+} from "./cursor-end.js";
 import { cursorTool, isCursorToolEvent } from "./cursor-tools.js";
 import type { Parsed, TurnState } from "./shared.js";
 import { jsonLine, NOT_REPORTED } from "./shared.js";
@@ -21,6 +28,7 @@ type CaptureOptions = {
   turnIndex: number;
   maxSteps: number | null;
   servers?: Readonly<Record<string, unknown>>;
+  noTools?: boolean;
 };
 
 const START = "tool-call-started";
@@ -29,6 +37,20 @@ const TOOL_CALL = "tool_call";
 const TEXT_FIELD_COUNT = 4;
 const LIFECYCLE_FIELD_COUNT = 3;
 const BAD_STREAM = "invalid or incomplete Cursor SDK evidence";
+const TOOL_UPDATES = new Set([
+  START,
+  COMPLETED,
+  "partial-tool-call",
+  "tool-call-delta",
+  "shell-tool-call-delta",
+  "shell-output-delta",
+]);
+const toolActivity = (type: string, calls: unknown): boolean =>
+  TOOL_UPDATES.has(type) || (type === "tool-requests-listed" && calls !== 0);
+
+const writeEvent = (emit: Emit, event: EventInput): void => {
+  emit({ v: 1, type: "event", event });
+};
 
 /**
  * Reports compaction only when the summary and its run both succeeded.
@@ -160,21 +182,18 @@ function toolEvent(
  * @returns Call `update` with `onDelta`'s inner update and `finish` with the result of `wait()`.
  */
 export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
-  const { turnIndex, maxSteps, servers = {} } = options;
+  const { turnIndex, maxSteps, servers = {}, noTools = false } = options;
   const state = evidence();
   const steps = new Map<number, number>();
   let text = "";
   let closed = false;
 
-  const fail = (): void => {
+  const fail = (error = BAD_STREAM): void => {
     closed = true;
-    emit({ ...endFrame(null, null, null), error: BAD_STREAM });
-  };
-  const writeEvent = (event: EventInput): void => {
-    emit({ v: 1, type: "event", event });
+    emit({ ...endFrame(null, null, null), error });
   };
   const flush = (): void => {
-    if (text) writeEvent(textPart(text, { turn: state.step }));
+    if (text) writeEvent(emit, textPart(text, { turn: state.step }));
     text = "";
   };
   const onStep = (type: unknown, id: unknown): void => {
@@ -182,6 +201,8 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
     else if (type === "step-completed") {
       if (!steps.has(id)) fail();
       else if (steps.get(id) === state.step) flush();
+    } else if (noTools && state.step > 0) {
+      fail("Cursor SDK judge started a second step");
     } else if (!steps.has(id)) {
       flush();
       steps.set(id, ++state.step);
@@ -196,12 +217,14 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
         return;
       }
       const { type, stepId, text: fragment } = delta;
-      if (type === "step-started" || type === "step-completed")
+      if (noTools && toolActivity(type, delta["callCount"]))
+        fail("Cursor SDK judge reported tool activity");
+      else if (type === "step-started" || type === "step-completed")
         onStep(type, stepId);
       else if (type === START || type === COMPLETED) {
         flush();
         const part = toolEvent(delta, turnIndex, { state, servers });
-        if (part && accept(state, part)) writeEvent(part);
+        if (part && accept(state, part)) writeEvent(emit, part);
         else fail();
       } else if (type === "text-delta") {
         if (typeof fragment !== "string" || state.step === 0) fail();
@@ -213,7 +236,8 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
       flush();
       closed = true;
       const end = endFrame(result, agentId, maxSteps);
-      emit(end.error && safeError ? { ...end, error: safeError } : end);
+      if (end.error && safeError) emit({ ...end, error: safeError });
+      else emit(noTools ? judgeEnd(end, state.step) : end);
     },
   };
 }

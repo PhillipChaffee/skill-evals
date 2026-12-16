@@ -28,7 +28,7 @@ const READY = "ready R-01";
 const BLOCKED = "blocked R-01";
 const SINGLE = "mcp:single";
 const REPEAT = "mcp:repeat";
-const FRESH_PROMPT = { sessionId: null, compact: false };
+const FRESH_PROMPT = { sessionId: null, compact: false, noTools: false };
 const SETTINGS_ROOT = {
   home: "home/.cursor",
   config: "config",

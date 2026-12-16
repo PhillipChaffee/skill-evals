@@ -29,6 +29,7 @@ const cursor: Harness = {
   argvRevision: 2,
   status: "unverified",
   reportsCost: false,
+  noTools: true,
   isRateLimit: looksRateLimited,
   parse: parseCursor,
   countTurns: countCursorTurns,
@@ -45,6 +46,7 @@ const cursor: Harness = {
     maxTurns,
     mcpDir,
     session,
+    noTools = false,
   }) {
     const config = path.join(home, ".cursor");
     const request: CursorRequest = {
@@ -56,11 +58,13 @@ const cursor: Harness = {
       mcpDir: mcpDir ?? null,
       sessionId: session,
       compact: turn.event === "compact",
+      noTools,
     };
     return {
-      ...(turn.index === 0 && {
-        placed: placeSkills(subject, path.join(config, "skills")),
-      }),
+      ...(!noTools &&
+        turn.index === 0 && {
+          placed: placeSkills(subject, path.join(config, "skills")),
+        }),
       args: [worker],
       stdin: JSON.stringify(request),
       env: { CURSOR_CONFIG_DIR: config },

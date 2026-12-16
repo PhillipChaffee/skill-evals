@@ -39,6 +39,7 @@ import { requireExposable } from "./sandbox-masks.js";
 import {
   judgeHarnessOf,
   judgeSetup,
+  requireCursorJudgeModels,
   requireSafeJudge,
 } from "./judge-config.js";
 import type { Config, Project } from "./project.js";
@@ -162,30 +163,6 @@ const loaded = (options: Context["options"], same: boolean): Case[] =>
   );
 
 /**
- * Settles who judges, and refuses a judge that keeps its tools.
- * @param cases - The selected cases.
- * @param options - The options after the config file was applied.
- * @param selection - The harnesses under test.
- * @param selection.chosen - The harnesses that run.
- * @returns The judge API (null for a harness session) and the judge's model.
- * @throws {UsageError} When the judge is not set up for a case that needs it, or keeps its tools and is neither
- *   sandboxed nor reached over the API.
- */
-function judgeOf(
-  cases: Case[],
-  options: Context["options"],
-  selection: { chosen: Located[] },
-) {
-  const judging = judgeSetup(cases, options);
-  requireSafeJudge({
-    ...{ cases, chosen: selection.chosen, judgeApi: judging.judgeApi },
-    judgeHarness: judgeHarnessOf(options),
-    sandboxed: options.sandbox === true,
-  });
-  return judging;
-}
-
-/**
  * Settles everything that can be wrong with a command line before any harness starts or any file is written.
  * @param given - The options of `run` or `score`, as `evaluate` takes them.
  * @param look - How the command uses the output directory.
@@ -222,25 +199,25 @@ export function prepare(
   const cases = loaded(options, same);
   const delta = requireDeltaSetup(options, { subjects: pairs.length, same });
   requireSubjectsFit({ names, pairs, barSubject, delta, cases });
-  const { judgeApi, judgeModel } = judgeOf(cases, options, selection);
+  const judging = { ...judgeSetup(cases, options), judgeHarness };
+  const spending = { cases, chosen: selection.chosen, ...judging };
+  requireSafeJudge({ ...spending, sandboxed: options.sandbox === true });
   const decision = decisionFor(cases, options);
   const blindingWords = blindingOf(options, look, {
-    ...{ cases, selection, judgeApi, decision },
-  });
-  const limits = requireLimits(options, {
-    chosen: selection.chosen,
-    judgeHarness,
-    judgeApi,
+    ...judging,
     cases,
+    selection,
+    decision,
   });
+  const limits = requireLimits(options, spending);
+  const parts = partitionApplicable(selection.chosen, cases, settings);
+  requireCursorJudgeModels(parts.ran, judging);
   const context: Context = {
     options,
     decision,
     decisionModel: options.decisionModel,
     selection,
-    judgeHarness,
-    judgeModel,
-    judgeApi,
+    ...judging,
     model: options.model,
     minScore: same ? undefined : options.minScore,
     delta,
@@ -253,7 +230,7 @@ export function prepare(
     resumed,
     cwd,
     cases,
-    parts: partitionApplicable(selection.chosen, cases, settings),
+    parts,
   };
   return { context, project, pairs, named: names !== undefined };
 }

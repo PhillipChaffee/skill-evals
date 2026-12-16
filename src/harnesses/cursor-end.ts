@@ -78,6 +78,29 @@ export function endFrame(
 }
 
 /**
+ * Keeps only a finished judge result backed by one observed step.
+ * @param end - The normalized terminal frame from the SDK.
+ * @param steps - The number of main steps observed.
+ * @returns The usable ending, or an error without a verdict.
+ */
+export function judgeEnd(end: End, steps: number): End {
+  if (end.hitMaxTurns)
+    return {
+      ...end,
+      finalText: "",
+      hitMaxTurns: false,
+      error: "Cursor SDK judge reached its step limit",
+    };
+  if (end.error === null && (steps !== 1 || !end.finalText.trim()))
+    return {
+      ...end,
+      finalText: "",
+      error: "Cursor SDK judge returned no usable result",
+    };
+  return end;
+}
+
+/**
  * Checks the part of the end frame that can change scoring, in particular the error/limit combination.
  * @param frame - An untrusted JSON object from the private stream.
  * @returns Whether it states a valid ending.

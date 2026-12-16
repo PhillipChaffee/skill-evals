@@ -101,6 +101,54 @@ export function judgeSetup(
 }
 
 /**
+ * Requires an effective model before a Cursor harness judge can be asked.
+ * @param caseDef - The applicable case, whose model override wins.
+ * @param judgeModel - The fallback model from judge setup, not the case's actor model.
+ * @throws {UsageError} When this case needs a judge and its judge model is missing.
+ */
+export function requireCursorJudgeModel(
+  caseDef: Case,
+  judgeModel: string | undefined,
+): void {
+  if (
+    caseDef.checks.some(isJudged) &&
+    !(caseDef.judgeModel ?? judgeModel)?.trim()
+  ) {
+    throw new UsageError(
+      `${caseDef.id}: the Cursor SDK judge needs an explicit model; set --judge-model, --model or the case judgeModel`,
+    );
+  }
+}
+
+/**
+ * Requires a model only for applicable checks a Cursor judge would score.
+ * @param applied - The applicable cases on each actor harness.
+ * @param judging - The judge setup for the command.
+ * @param judging.judgeApi - The API path, or null when using a harness.
+ * @param judging.judgeHarness - The named judge, if one was selected.
+ * @param judging.judgeModel - The fallback model from judge setup.
+ * @throws {UsageError} When an applicable case has no effective Cursor judge model.
+ */
+export function requireCursorJudgeModels(
+  applied: Record<string, Case[]>,
+  {
+    judgeApi,
+    judgeHarness,
+    judgeModel,
+  }: {
+    judgeApi: JudgeApi | null;
+    judgeHarness: Located | undefined;
+    judgeModel: string | undefined;
+  },
+): void {
+  if (judgeApi !== null) return;
+  for (const [actor, cases] of Object.entries(applied)) {
+    if ((judgeHarness?.harness.id ?? actor) !== "cursor") continue;
+    for (const caseDef of cases) requireCursorJudgeModel(caseDef, judgeModel);
+  }
+}
+
+/**
  * Refuses a judge that keeps its tools, since it reads text that the agent wrote, unless something else confines it.
  * @param judges - The harnesses that would judge.
  * @param sandboxed - Whether the judge process runs in the OS sandbox; null for a command that has no `--sandbox`.
