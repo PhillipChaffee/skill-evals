@@ -2,6 +2,7 @@ import type { Parsed } from "./harnesses/shared.js";
 import type { Ending } from "./retry.js";
 import type { RunEnd } from "./session-end.js";
 import type { Attempt, Prior } from "./session-attempt.js";
+import type { Ran } from "./session-process.js";
 import type { ChangedFiles, Snapshot } from "./snapshot.js";
 import { mergeTurns } from "./turn-merge.js";
 import type { TurnRecord } from "./turn-outcome.js";
@@ -11,12 +12,6 @@ export const NO_CHANGES: ChangedFiles = {
   modified: [],
   deleted: [],
 };
-
-/** A harness process that ran for a turn, and how the turn ended. */
-export interface Ran {
-  attempt: Attempt;
-  end: RunEnd;
-}
 
 /** What one turn left. */
 export interface Step {
