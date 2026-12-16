@@ -7,6 +7,7 @@ import { tempDir } from "./scope.js";
 import type { RunEnd } from "./session-end.js";
 import { inputOf } from "./session-attempt.js";
 import type { Dirs, SessionInput, SessionResult } from "./session-attempt.js";
+import { withPreamble } from "./history.js";
 import type { Seeded } from "./history-plant.js";
 import { UNSEEDED, plantHistory } from "./history-plant.js";
 import type { RulesInstalled } from "./rules-install.js";
@@ -85,7 +86,18 @@ async function single(
   run: SessionInput,
   where: { dirs: Dirs; failure: string | null; seeded: Seeded },
 ): Promise<Done> {
-  const made = await runProcess(run, inputOf(run, where), {
+  const message = withPreamble(where.seeded.preamble, run.prompt);
+  const input = {
+    ...inputOf(run, where.dirs, {
+      prompt: message,
+      turn: { index: 0, message, invoke: null, event: null },
+      session: where.seeded.session,
+    }),
+    // Only the judge asks for no tools, and it sends a single prompt.
+    ...(run.noTools === true &&
+      run.harness.noTools === true && { noTools: true }),
+  };
+  const made = await runProcess(run, input, {
     failure: where.failure,
     prior: null,
   });

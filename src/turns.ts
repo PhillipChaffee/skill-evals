@@ -2,6 +2,7 @@ import type { RunInput } from "./harnesses/shared.js";
 import { messageOf } from "./scope.js";
 import { MS_PER_SECOND } from "./seconds.js";
 import type { RunEnd } from "./session-end.js";
+import { inputOf } from "./session-attempt.js";
 import type { Dirs, SessionInput } from "./session-attempt.js";
 import type { Ran } from "./session-process.js";
 import { runProcess } from "./session-process.js";
@@ -81,10 +82,7 @@ function inputFor(run: SessionInput, place: Place): RunInput {
     index === 0 && "prompt" in turn && sent !== null
       ? withPreamble(place.preamble, sent)
       : sent;
-  return {
-    subject: run.subject,
-    home: place.dirs.home,
-    workspace: place.dirs.workspace,
+  return inputOf(run, place.dirs, {
     prompt: message ?? "",
     turn: {
       index,
@@ -93,11 +91,7 @@ function inputFor(run: SessionInput, place: Place): RunInput {
       event: "event" in turn && turn.event === "compact" ? "compact" : null,
     },
     session: state.session,
-    model: run.model,
-    maxTurns: run.maxTurns,
-    isolated: run.isolated,
-    mcpDir: place.dirs.mcp,
-  };
+  });
 }
 
 /**
