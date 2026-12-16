@@ -3,26 +3,12 @@ import path from "node:path";
 import { readHistory, readSessions } from "./history-spec.js";
 import type { History, PriorSession } from "./history-types.js";
 import { requireLinksInside } from "./isolate.js";
-import { isWithin } from "./paths.js";
+import { isWithin, present } from "./paths.js";
 import { UsageError, messageOf } from "./scope.js";
 
 const HISTORY_FILE = "history.json";
 const SESSIONS_DIR = "sessions";
 const SESSIONS_FILE = "sessions.json";
-
-/**
- * Tells whether a path exists, a link to nothing included.
- * @param file - The path.
- * @returns True when something, even a dangling link, is there.
- */
-function present(file: string): boolean {
-  try {
-    fs.lstatSync(file);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Reads a JSON file of the case, under the rules of the case's other files: a link must lead to a file inside the case,
