@@ -13,7 +13,7 @@ import {
 } from "../matchers.js";
 import type { Outcome, RuledCheck, Spec, Verdict } from "./index.js";
 import { checkBounds, checkLineBounds, checkOpenMin } from "./bounds.js";
-import { PASS } from "./rules.js";
+import { PASS, ruled } from "./rules.js";
 import { callNeeds, unseenAgent } from "./by-needs.js";
 
 const TOOL_FIELDS = {
@@ -210,7 +210,7 @@ export const TOOL_CHECKS = {
     implied: NOT_CALLED,
     rule: (check, outcome) => counted(check, outcome, NOT_CALLED),
   },
-  first_tool: {
+  first_tool: ruled({
     fields: ["matches"],
     optional: ["ignoring"],
     needs: callNeeds,
@@ -218,10 +218,6 @@ export const TOOL_CHECKS = {
       "The first tool call, once the calls that fit `ignoring` are dropped, fits `matches`.",
     note: "A subagent's calls are in the list too, unless `matches` or an `ignoring` matcher says `by`: `matches` with `by: \"main\"` fails when a subagent's call comes first.",
     rule: (check, outcome) =>
-      firstCallFits(
-        outcome.toolCalls,
-        check.matches as ToolMatcher,
-        check.ignoring ?? [],
-      ),
-  },
+      firstCallFits(outcome.toolCalls, check.matches, check.ignoring ?? []),
+  }),
 } satisfies Record<string, Spec>;

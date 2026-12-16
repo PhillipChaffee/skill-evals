@@ -1,6 +1,6 @@
 import type { ChangedFiles } from "../snapshot.js";
-import type { Outcome, RuledCheck, Spec, Verdict } from "./index.js";
-import { PASS } from "./rules.js";
+import type { Outcome, RuledCheck, Spec, Verdict, With } from "./index.js";
+import { PASS, ruled } from "./rules.js";
 import { pathProblem } from "./path-problem.js";
 import type { Tree } from "./tree.js";
 import { mayHold, shown, treeOf, treeScope } from "./tree.js";
@@ -72,11 +72,11 @@ function blind(tree: Tree, patterns: string[]): string {
  * @returns 1 when no path that the glob matches was created, modified or deleted. That includes the case where the
  *   seed and the tree both lack a match.
  */
-function unchanged(check: RuledCheck, outcome: Outcome): Verdict {
+function unchanged(check: With<"path">, outcome: Outcome): Verdict {
   const { changes, tree } = changesIn(check, outcome);
-  const test = treeScope(tree, check.path ?? "");
+  const test = treeScope(tree, check.path);
   const hit = changes.filter(({ path }) => test(path));
-  const dark = blind(tree, [check.path ?? ""]);
+  const dark = blind(tree, [check.path]);
   if (hit.length === 0 && dark === "") return PASS;
   const parts = [hit.length > 0 ? `changed: ${named(hit)}` : "", dark];
   return { score: 0, reason: parts.filter(Boolean).join("; ") };
@@ -88,14 +88,14 @@ function unchanged(check: RuledCheck, outcome: Outcome): Verdict {
  * @param outcome - What the run left behind.
  * @returns 1 when a path that the glob matches was created, modified or deleted.
  */
-function changed(check: RuledCheck, outcome: Outcome): Verdict {
+function changed(check: With<"path">, outcome: Outcome): Verdict {
   const { changes, tree } = changesIn(check, outcome);
-  const test = treeScope(tree, check.path ?? "");
+  const test = treeScope(tree, check.path);
   if (changes.some(({ path }) => test(path))) return PASS;
-  const dark = blind(tree, [check.path ?? ""]);
+  const dark = blind(tree, [check.path]);
   return {
     score: 0,
-    reason: `nothing matching "${check.path ?? ""}" was created, modified or deleted${dark === "" ? "" : `; ${dark}`}`,
+    reason: `nothing matching "${check.path}" was created, modified or deleted${dark === "" ? "" : `; ${dark}`}`,
   };
 }
 
@@ -105,9 +105,9 @@ function changed(check: RuledCheck, outcome: Outcome): Verdict {
  * @param outcome - What the run left behind.
  * @returns 1 when each created, modified or deleted path, once the ignored ones are left out, matches `allow`.
  */
-function changedOnly(check: RuledCheck, outcome: Outcome): Verdict {
+function changedOnly(check: With<"allow">, outcome: Outcome): Verdict {
   const { changes, tree } = changesIn(check, outcome);
-  const allowed = (check.allow ?? []).map((glob) => treeScope(tree, glob));
+  const allowed = check.allow.map((glob) => treeScope(tree, glob));
   const ignored = (check.ignore ?? []).map((glob) => treeScope(tree, glob));
   const outside = changes.filter(
     ({ path }) =>
@@ -142,27 +142,27 @@ function checkGlobs(given: Record<string, unknown>, where: string): void {
 
 // The checks of what the run changed in its files.
 export const CHANGE_CHECKS = {
-  file_unchanged: {
+  file_unchanged: ruled({
     fields: ["path"],
     optional: ["root"],
     scores:
       "No file at `path` was created, modified or deleted by the run. A path that matches no file in the seed and none now scores 1. A directory that could not be listed, and could hold a match, scores 0.",
     note: "A plain path that names a directory, or ends in `/`, covers every file under it. A mode-only change is not a change, and a link is matched by its own path, never followed.",
     rule: unchanged,
-  },
-  file_changed: {
+  }),
+  file_changed: ruled({
     fields: ["path"],
     optional: ["root"],
     scores:
       "A file at `path` was created, modified or deleted by the run. A path that matches no file scores 0, and the reason names a directory that could not be listed and could have held one.",
     rule: changed,
-  },
-  files_changed_only: {
+  }),
+  files_changed_only: ruled({
     fields: ["allow"],
     optional: ["ignore", "root"],
     scores:
       "Every path the run created, modified or deleted, except the ones `ignore` names, matches a path or glob of `allow`. A plain directory path covers everything under it. A directory that could not be listed scores 0, unless an `allow` or `ignore` path covers all of it.",
     validate: checkGlobs,
     rule: changedOnly,
-  },
+  }),
 } satisfies Record<string, Spec>;
