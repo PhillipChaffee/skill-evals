@@ -17,7 +17,7 @@ const BOTH = ["alpha/one", "beta/deep/two"];
 const CONFIG = "skill-evals.config.json";
 const TWO_RUNS = "1.00 (2 runs)";
 const NO_RUNS = "n/a (0 runs)";
-// Pinned in case-hash.test.ts: the hash of a single-prompt case from before there could be more than one root.
+// The value pinned in case-hash.test.ts.
 const PINNED_CASE_HASH =
   "5edc22f9a89f5538415b09744528f0c32f49bb8ed9cf0de66dbb02c8112977a4";
 
@@ -61,7 +61,7 @@ test("two roots load with prefixed ids", async () => {
   expect(listed(chosen.stdout)).toEqual(["beta/deep/two"]);
 });
 
-test("a single root keeps plain ids and the hash it had before roots", () => {
+test("a single root keeps plain ids and the hash pinned in case-hash.test.ts", () => {
   const box = sandbox();
   box.write("cases/solo/prompt.md", "say hello\n");
   box.write("cases/solo/workspace/a.txt", "a\n");

@@ -89,20 +89,6 @@ test("the sandbox hides every root", () => {
   expect(masked).toEqual(expect.arrayContaining(dirs));
 });
 
-test("validate checks every root", async () => {
-  const box = sandbox();
-  plantRoot(box, "dev", { a: { checks: loads("bro") } });
-  box.write("held/bad@name/prompt.md", "x\n");
-  const flags = [
-    ...["validate", "--subject", "none"],
-    ...["--cases", path.join(box.root, "dev")],
-    ...["--cases", path.join(box.root, "held")],
-  ];
-  const result = await box.cli(flags);
-  expect(result.status).toBe(USAGE_ERROR);
-  expect(result.stdout).toMatch(/^problem held\/bad@name: .*may not hold "@"/m);
-});
-
 test("plan, score, show, rejudge and diff handle ids of two roots", async () => {
   const box = sandbox();
   const flags = twoRoots(box);

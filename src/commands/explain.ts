@@ -39,7 +39,6 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
       loadWhere(root.dir, (each) => each === base, {
         lenient,
         prefix: prefixOf(root, roots),
-        skip: root.skip,
       }),
     )
     .filter((one) => one.id === id || one.base === id);
@@ -50,9 +49,7 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
     );
   if (found.length > 0) return found;
   const known = roots
-    .flatMap((root) =>
-      discover(root.dir, prefixOf(root, roots)?.split("/"), root),
-    )
+    .flatMap((root) => discover(root.dir, prefixOf(root, roots)?.split("/")))
     .map((one) => one.id)
     .sort();
   throw new UsageError(

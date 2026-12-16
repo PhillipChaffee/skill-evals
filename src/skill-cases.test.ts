@@ -43,20 +43,14 @@ async function listed(box: Sandbox, ...flags: string[]): Promise<string[]> {
   );
 }
 
-test("skill IDs stay stable as skills and existing project cases are combined", async () => {
+test("skill IDs stay stable as skills are combined", async () => {
   const box = sandbox();
   skill(box, GREET);
   box.write("not-a-skill/evals/broken/case.json", "{");
   expect(await listed(box)).toEqual([ID]);
   skill(box, WRITE);
   skill(box, "format", "nested/text");
-  writeCase(box, LEGACY, { id: "existing", checks: CHECKS });
-  expect(await listed(box)).toEqual([
-    "existing",
-    "format/nested/text",
-    ID,
-    WRITE_ID,
-  ]);
+  expect(await listed(box)).toEqual(["format/nested/text", ID, WRITE_ID]);
   expect(await listed(box, "--case", "greet/*")).toEqual([ID]);
   const shown = await box.cli(["explain", ID]);
   expect(shown.status, shown.stderr).toBe(0);
@@ -65,19 +59,17 @@ test("skill IDs stay stable as skills and existing project cases are combined", 
   expect(unknown.stderr).toContain(ID);
 });
 
-test("a standalone skill can also keep its previously recorded cases", async () => {
+test("a project-level evals/cases folder is not read", async () => {
   const box = sandbox();
-  gitRepo(box.root);
-  skill(box, ".");
-  const id = path.basename(box.root) + "/morning";
-  expect(await listed(box)).toEqual([id]);
-  writeCase(box, LEGACY, { id: "existing", checks: CHECKS });
-  expect(await listed(box)).toEqual(
-    [id, "existing"].sort((a, b) => a.localeCompare(b)),
-  );
-  const nested = path.join(box.root, "evals/morning");
-  const run = await box.cli(["list"], {}, nested);
-  expect(run.stdout).toContain(id);
+  writeCase(box, LEGACY, { id: "hello", checks: CHECKS });
+  skill(box, GREET);
+  expect(await listed(box)).toEqual([ID]);
+  const alone = sandbox();
+  writeCase(alone, LEGACY, { id: "hello", checks: CHECKS });
+  const run = await alone.cli(["list"]);
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.stdout).toContain("No cases found");
+  expect(run.stdout).not.toContain("hello");
 });
 
 test("explicit case directories take precedence over discovery and configuration", async () => {
@@ -91,38 +83,12 @@ test("explicit case directories take precedence over discovery and configuration
   expect(await listed(box)).toEqual(["one", "two"]);
 });
 
-test("an existing case cannot silently shadow a skill case", async () => {
-  const box = sandbox();
-  skill(box, GREET);
-  writeCase(box, LEGACY, { id: ID, checks: CHECKS });
-  for (const args of [
-    ["list"],
-    ["explain", ID],
-    ["score", "--subject", "none"],
-  ]) {
-    const result = await box.cli(args);
-    expect(result.status).toBe(USAGE);
-    expect(result.stderr).toContain("more than one case has the id " + ID);
-  }
-});
-
 test("init asks for a skill before creating the first case in an empty project", async () => {
   const box = sandbox();
   const made = await box.cli(["init", ID, ...INIT]);
   expect(made.status).toBe(USAGE);
   expect(made.stderr).toContain("skills/greet/SKILL.md");
   expect(fs.existsSync(path.join(box.root, "evals"))).toBe(false);
-});
-
-test("init can extend an existing project suite and add cases to a named skill", async () => {
-  const box = sandbox();
-  writeCase(box, LEGACY, { id: "existing", checks: CHECKS });
-  box.write(GREET + "/SKILL.md", INSTRUCTIONS);
-  for (const id of ["more", ID]) {
-    const made = await box.cli(["init", id, ...INIT]);
-    expect(made.status, made.stderr).toBe(0);
-  }
-  expect(await listed(box)).toEqual(["existing", ID, "more"]);
 });
 
 test("init refuses an explicit empty list of case directories", async () => {
@@ -201,10 +167,11 @@ test("the command in the approval prompt works for multiple skill folders", asyn
   expect(await listed(box, "--show-prompts")).toEqual([ID, WRITE_ID]);
 });
 
-test("local and existing suites can each use their own MCP definition and replies", async () => {
+test("two skills can each use their own MCP definition and replies", async () => {
   const box = sandbox();
   box.write("skills/pipeline/SKILL.md", "Look up the status.");
-  for (const dir of ["skills/pipeline/evals", LEGACY]) {
+  box.write("skills/other/SKILL.md", "Look up the status.");
+  for (const dir of ["skills/pipeline/evals", "skills/other/evals"]) {
     box.write(`${dir}/_shared/mcp/ci/status.json`, {
       description: "Read a status.",
       inputSchema: { type: "object" },
@@ -218,7 +185,12 @@ test("local and existing suites can each use their own MCP definition and replie
       });
     }
   }
-  const ids = ["failed", "pipeline/failed", "pipeline/running", "running"];
+  const ids = [
+    "other/failed",
+    "other/running",
+    "pipeline/failed",
+    "pipeline/running",
+  ];
   expect(await listed(box)).toEqual(ids);
   const result = await box.cli(["validate"]);
   expect(result.status, result.stdout).toBe(0);

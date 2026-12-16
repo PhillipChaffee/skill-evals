@@ -25,17 +25,13 @@ const places = (project: string): Place[] =>
     dir: path.join(skill, "evals"),
   }));
 
-const projectCases = (root: string): string =>
-  path.join(root, "evals", "cases");
-
 /**
  * Locates the cases of the working tree once for all versions under test.
  * @param root - The project root.
  * @returns Existing roots, with a stable skill prefix even for a single skill.
  */
 export function discoverCases(root: string): CaseLocations {
-  const legacy = projectCases(root);
-  const cases = fs.existsSync(legacy) ? [legacy] : [];
+  const cases: string[] = [];
   const skillNames = new Map<string, string>();
   for (const { name, dir } of places(root)) {
     if (!directory(dir)) continue;
@@ -66,8 +62,6 @@ export function initTarget(
   }
   const skills = places(project);
   const named = skills.find(({ name }) => id.startsWith(name + "/"));
-  if (!named && first && !options.skillNames.has(first))
-    return { cases: first, id };
   const skill = named ?? (skills.length === 1 ? skills[0] : undefined);
   if (!skill) {
     if (!skills.length) {

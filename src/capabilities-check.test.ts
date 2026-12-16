@@ -7,7 +7,7 @@ const PROMPT_SEEN = { type: "output_contains", text: "prompt" };
 const MISSING_BIN = "bin:definitely-missing";
 const SKILLS_FILE = "skills/greet/SKILL.md";
 const SAY_HELLO = "Say hello.\n";
-const CASE_FILE = "evals/cases/a/case.json";
+const CASE_FILE = "skills/greet/evals/a/case.json";
 
 test("check prints each harness's capabilities and status, and the host set of the loaded cases", async () => {
   const none = sandbox();
@@ -21,7 +21,7 @@ test("check prints each harness's capabilities and status, and the host set of t
 
   const box = sandbox();
   box.write(SKILLS_FILE, SAY_HELLO);
-  box.write("evals/cases/a/prompt.md", "x\n");
+  box.write("skills/greet/evals/a/prompt.md", "x\n");
   box.write(CASE_FILE, {
     requires: ["bin:git"],
     checks: [{ ...PROMPT_SEEN, requires: [MISSING_BIN] }],
@@ -34,7 +34,7 @@ test("check prints each harness's capabilities and status, and the host set of t
 test("check names what the host lacks, and survives a case file it cannot read", async () => {
   const box = sandbox();
   box.write(SKILLS_FILE, SAY_HELLO);
-  box.write("evals/cases/a/prompt.md", "x\n");
+  box.write("skills/greet/evals/a/prompt.md", "x\n");
   box.write(CASE_FILE, {
     requires: [MISSING_BIN],
     checks: [PROMPT_SEEN],

@@ -13,7 +13,7 @@ test("a run cannot read cases committed inside the subject", async () => {
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   box.write(SKILL, "original\n");
-  writeCase(box, "kit/evals/cases", {
+  writeCase(box, "kit/skills/x/evals", {
     id: "restate",
     checks: [
       { type: "file_matches", path: "found.txt", pattern: "^$" },
@@ -21,7 +21,7 @@ test("a run cannot read cases committed inside the subject", async () => {
       { type: "file_matches", path: "evals.txt", pattern: "^0\\s*$" },
     ],
   });
-  box.write("kit/evals/cases/restate/grader/secret.txt", "answer");
+  box.write("kit/skills/x/evals/restate/grader/secret.txt", "answer");
   play(box, {
     name: "look",
     id: "restate",
@@ -32,7 +32,7 @@ test("a run cannot read cases committed inside the subject", async () => {
     ],
   });
 
-  const cases = path.join(kit, "evals/cases");
+  const cases = path.join(kit, "skills/x/evals");
   const { status, stderr, records } = await scoreSubject(box, {
     subject: kit,
     cases,
