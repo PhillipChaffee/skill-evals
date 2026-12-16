@@ -305,11 +305,7 @@ async function record(
       legacySkillLoads: plan.lenient ?? false,
       ...files,
       command: commandContext(ran, caseDef.env, transcript.files),
-      subject: {
-        dir: copy?.loaded.dir ?? null,
-        mutated: changes ? allChanged(changes) : [],
-        observed,
-      },
+      subject: { mutated: changes ? allChanged(changes) : [], observed },
     },
     invalidReason({ ...base, judgeProblem: null, checks: [] }) === null,
   );

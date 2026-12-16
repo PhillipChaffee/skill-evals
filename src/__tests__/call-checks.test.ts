@@ -23,7 +23,7 @@ const score = (check: Omit<RuledCheck, "weight">, calls: ToolCall[]) =>
       loaded: NOT_REPORTED,
       workspace: "",
       ...NO_FILES,
-      subject: { dir: null, mutated: [] },
+      subject: { mutated: [] },
     },
   );
 const RESEARCHER = { kind: "subagent", inputMatches: "researcher" } as const;

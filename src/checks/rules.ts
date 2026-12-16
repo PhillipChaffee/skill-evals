@@ -107,9 +107,9 @@ export interface Outcome {
   homeChanged: ChangedFiles;
   /** The directories of the home that could not be listed, before the run or after it. */
   homeUnlisted: string[];
-  /** The per-run copy of the subject the harness loaded, and the paths of it that the run changed. `observed` is false
-   * when the copy the agent saw could not be watched, which no check may read as "unchanged". */
-  subject: { dir: string | null; mutated: string[]; observed?: boolean };
+  /** The paths of the per-run copy of the subject the harness loaded that the run changed. `observed` is false when
+   * the copy the agent saw could not be watched, which no check may read as "unchanged". */
+  subject: { mutated: string[]; observed?: boolean };
   /** Where a `command` check runs and what it may read. */
   command: CommandContext;
   /** One slice for each turn of a case with `turns`, in order; a check with a `turn` reads that slice. */

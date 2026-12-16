@@ -45,7 +45,7 @@ const score = (check: Omit<RuledCheck, "weight">) => {
       loaded: NOT_REPORTED,
       workspace: "",
       ...NO_FILES,
-      subject: { dir: null, mutated: [] },
+      subject: { mutated: [] },
     },
   );
 };
