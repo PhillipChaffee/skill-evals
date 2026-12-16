@@ -47,8 +47,6 @@ export interface EvaluateOptions extends SelectionOptions {
   harness?: string | undefined;
   /** Override automatic discovery with one directory or a list. By default, `skills/greet/evals/morning/` has the ID `greet/morning`. */
   cases?: string | string[] | undefined;
-  /** Directories whose every case is held out: they load only with `heldout`. */
-  heldoutCases?: string | string[] | undefined;
   /** Names of variables the harness gets besides the allowlist. Default: `env` of the config file. */
   env?: string[] | undefined;
   /** Globs, relative to the subject, of what a run never gets. Default: `subjectExclude` of the config file. */
@@ -95,7 +93,6 @@ export interface EvaluateOptions extends SelectionOptions {
   approve?:
     | ((what: {
         casesDirs: string[];
-        heldoutDirs: string[];
         count: number;
         configFile: string;
       }) => Promise<void>)
@@ -377,7 +374,6 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
   const roots = rootsOf(prepared.context.options);
   await approve?.({
     casesDirs: dirsOf(roots),
-    heldoutDirs: dirsOf(roots.filter(({ heldout }) => heldout)),
     count: prepared.context.cases.length,
     configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
   });

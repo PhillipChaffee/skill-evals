@@ -189,15 +189,6 @@ test("skill tests stay out of directory and git exports even with no configured 
   }
 });
 
-test("a skill's held-out and ordinary cases keep separate IDs", async () => {
-  const box = sandbox();
-  skill(box, GREET);
-  writeCase(box, GREET + "/holdout", { id: "test", checks: CHECKS });
-  box.write(CONFIG, { heldoutCases: GREET + "/holdout" });
-  expect(await listed(box)).toEqual([ID]);
-  expect(await listed(box, "--heldout")).toEqual([ID, "holdout/test"]);
-});
-
 test("the command in the approval prompt works for multiple skill folders", async () => {
   const box = sandbox();
   skill(box, GREET);

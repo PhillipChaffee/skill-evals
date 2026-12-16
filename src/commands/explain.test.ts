@@ -136,12 +136,12 @@ test("explain lists the variants of a case, and takes one by its full id", async
     checks: [{ type: "file_exists", path: "a" }],
     variants: [
       { id: "plain", promptAppend: "now" },
-      { id: "secret", prompt: "hidden", heldout: true },
+      { id: "secret", prompt: "hidden" },
     ],
   });
   const all = await box.cli(["explain", "vary"]);
   expect(all.stdout).toContain("2 variants: `vary@plain`, `vary@secret`");
-  expect(all.stdout).toContain("## vary@secret (held out)");
+  expect(all.stdout).toContain("## vary@secret");
   const one = await box.cli(["explain", "vary@plain"]);
   expect(one.stdout).not.toContain("vary@secret");
 });

@@ -12,9 +12,9 @@ const USAGE_ERROR = 2;
 const HELD_QUIET = "held/quiet";
 
 /**
- * Plants a dev root and a held-out root, each with one case.
+ * Plants two roots, each with one case.
  * @param box - The sandbox.
- * @returns The flags that name both roots, and ask for the held-out one.
+ * @returns The flags that name both roots.
  */
 function twoRoots(box: ReturnType<typeof sandbox>): string[] {
   plantRoot(box, "dev", {
@@ -25,7 +25,7 @@ function twoRoots(box: ReturnType<typeof sandbox>): string[] {
   });
   return [
     ...["--cases", path.join(box.root, "dev")],
-    ...["--heldout-cases", path.join(box.root, "held"), "--heldout"],
+    ...["--cases", path.join(box.root, "held")],
   ];
 }
 
@@ -33,14 +33,16 @@ test("both roots are excluded from the subject export", () => {
   const box = sandbox();
   box.write("kit/skills/bro/SKILL.md", "bro\n");
   box.write("kit/evals/dev/a/prompt.md", "dev prompt\n");
-  box.write("kit/evals/held/b/prompt.md", "held-out prompt\n");
+  box.write("kit/evals/held/b/prompt.md", "second prompt\n");
   const project = { root: box.root, isGitRepo: false, cwd: box.root };
   const subject = resolveSubject("subject", path.join(box.root, "kit"), {
     ...project,
     left: exclusionsOf(
       {
-        cases: [path.join(box.root, "kit/evals/dev")],
-        heldoutCases: [path.join(box.root, "kit/evals/held")],
+        cases: [
+          path.join(box.root, "kit/evals/dev"),
+          path.join(box.root, "kit/evals/held"),
+        ],
       },
       box.root,
     ),
@@ -53,14 +55,14 @@ test("both roots are excluded from the subject export", () => {
   expect(files).toEqual([path.join("skills", "bro", "SKILL.md")]);
 });
 
-test("a held-out root that is or contains the subject is a usage error", () => {
+test("a root that is or contains the subject is a usage error", () => {
   const box = sandbox();
   box.write("kit/skills/bro/SKILL.md", "bro\n");
   const project = { root: box.root, isGitRepo: false, cwd: box.root };
   expect(() =>
     resolveSubject("subject", path.join(box.root, "kit"), {
       ...project,
-      left: exclusionsOf({ cases: [], heldoutCases: [box.root] }, box.root),
+      left: exclusionsOf({ cases: [box.root] }, box.root),
     }),
   ).toThrow(/the cases directory .* is, or contains, the subject directory/);
 });
@@ -87,14 +89,14 @@ test("the sandbox hides every root", () => {
   expect(masked).toEqual(expect.arrayContaining(dirs));
 });
 
-test("validate checks a held-out root whether or not --heldout is given", async () => {
+test("validate checks every root", async () => {
   const box = sandbox();
   plantRoot(box, "dev", { a: { checks: loads("bro") } });
   box.write("held/bad@name/prompt.md", "x\n");
   const flags = [
     ...["validate", "--subject", "none"],
     ...["--cases", path.join(box.root, "dev")],
-    ...["--heldout-cases", path.join(box.root, "held")],
+    ...["--cases", path.join(box.root, "held")],
   ];
   const result = await box.cli(flags);
   expect(result.status).toBe(USAGE_ERROR);
@@ -139,13 +141,12 @@ test("explain finds a case by its prefixed id, and init writes under the first r
   const flags = twoRoots(box).slice(0, 4);
   const explained = await box.cli(["explain", HELD_QUIET, ...flags]);
   expect(explained.status, explained.stderr).toBe(0);
-  expect(explained.stdout).toContain("## held/quiet (held out)");
+  expect(explained.stdout).toContain("## held/quiet");
   const missing = await box.cli(["explain", "quiet", ...flags]);
   expect(missing.status).toBe(USAGE_ERROR);
   expect(missing.stderr).toContain(HELD_QUIET);
   const made = await box.cli([
-    ...["init", "fresh", "--kind", "trigger", ...flags.slice(0, 2)],
-    ...["--cases", path.join(box.root, "held")],
+    ...["init", "fresh", "--kind", "trigger", ...flags],
   ]);
   expect(made.status, made.stderr).toBe(0);
   expect(fs.existsSync(path.join(box.root, "dev/fresh/case.json"))).toBe(true);
@@ -176,4 +177,39 @@ test("the json and html reports carry the trigger table, and summary.json does n
   expect(html).toContain("<td>1.00 (1 run)</td>");
   const summary = fs.readFileSync(path.join(out, "summary.json"), "utf8");
   expect(summary).not.toContain("trigger");
+});
+
+test("the held-out flags are gone", async () => {
+  const box = sandbox();
+  plantRoot(box, "dev", { a: { checks: loads("bro") } });
+  for (const flags of [["--heldout"], ["--heldout-cases", "x"]]) {
+    const ran = await box.cli(["list", ...flags]);
+    expect(ran.status).toBe(USAGE_ERROR);
+    expect(ran.stderr).toMatch(/Unknown option '--heldout/);
+  }
+});
+
+test("a config with heldoutCases is refused", async () => {
+  const box = sandbox();
+  box.write("skill-evals.config.json", { heldoutCases: "x" });
+  const ran = await box.cli(["list"]);
+  expect(ran.status).toBe(USAGE_ERROR);
+  expect(ran.stderr).toContain('unknown key "heldoutCases"');
+});
+
+test("a variant with heldout is refused", async () => {
+  const box = sandbox();
+  box.write("cases/tone/prompt.md", "x\n");
+  box.write("cases/tone/case.json", {
+    checks: loads("bro"),
+    variants: [{ id: "v", promptAppend: "x", heldout: true }],
+  });
+  const ran = await box.cli([
+    ...["validate", "--subject", "none"],
+    ...["--cases", path.join(box.root, "cases")],
+  ]);
+  expect(ran.status).not.toBe(0);
+  expect(ran.stdout + ran.stderr).toContain(
+    'unknown key "heldout" for a variant',
+  );
 });

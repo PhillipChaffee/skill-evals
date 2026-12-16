@@ -108,9 +108,8 @@ function cellOf(tally: Tally | undefined, share: boolean): TriggerCell {
 }
 
 /**
- * Works out the trigger table: for each target skill, how often its skill is loaded when it should be, and
- * how often it is loaded when it should not be. The runs are those of
- * the subject under test, which the pass bars apply to.
+ * Works out the trigger table: for each target skill, how often its skill is loaded when it should be, and how often
+ * it is loaded when it should not be. The runs are those of the subject under test, which the pass bars apply to.
  * @param evaluation - What `evaluate` returned.
  * @returns One row for each harness and target skill, sorted by harness and skill; empty when no case names a target.
  */

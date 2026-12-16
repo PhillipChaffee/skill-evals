@@ -17,14 +17,6 @@
         { "type": "array", "items": { "type": "string", "minLength": 1 } }
       ]
     },
-    "heldoutCases": {
-      "title": "heldoutCases",
-      "description": "Directories whose every case is held out: its cases load only with --heldout, and the agent never sees the directory. Repeat the flag or separate directories with commas. When more than one directory is in use in all, ids are prefixed as for --cases.",
-      "anyOf": [
-        { "type": "string", "minLength": 1 },
-        { "type": "array", "items": { "type": "string", "minLength": 1 } }
-      ]
-    },
     "harness": {
       "title": "harness",
       "description": "Comma-separated harness ids.",

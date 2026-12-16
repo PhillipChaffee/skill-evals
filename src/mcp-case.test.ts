@@ -141,7 +141,7 @@ test("variants inherit the same selected servers and replies", () => {
     mcp: ["./mcp/s", "../_shared/other"],
     variants: [
       { id: "one", promptAppend: "one" },
-      { id: "two", promptAppend: "two", heldout: true },
+      { id: "two", promptAppend: "two" },
     ],
   });
   const variants = loadCases(path.join(box.root, "cases"));

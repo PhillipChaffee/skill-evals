@@ -170,21 +170,8 @@ Each variant runs as its own case, with the id `<case id>@<variant id>`, such as
 - A variant has exactly one of `prompt`, `promptAppend` and `turns`. `turns` is the variant's own list of [turns](multi-turn.md), in place of the case's. `prompt` is the whole prompt. `promptAppend` is added to the case's `prompt.md`, after a blank line, so the case needs a `prompt.md`. A case whose variants all have a `prompt` needs none, and then an empty `prompt.md` is fine; only `promptAppend` needs a `prompt.md` with text. A `prompt` or `promptAppend` of only whitespace is a load error.
 - A variant's `tags` are added to the case's tags for that variant, and `--tag`, `--tag-all` and `--not-tag` see the merged tags.
 - A `--case` or `--not-case` glob matches a variant by its full id or by the case's id, so `--case commit-message/routing/commit-help` selects every variant and `--case "**@hurry"` selects one kind. A glob with a wildcard and no `@`, such as `to*lite`, can also match a variant's full id, so the command reads every case that declares `variants` and whose path starts with the glob's text before its first wildcard. A glob that starts with a wildcard, such as `*lite`, therefore reads every case that declares variants, and a fault in one of them is an error.
-- Keys of a variant other than `id`, `prompt`, `promptAppend`, `turns`, `heldout` and `tags` are load errors, unless they start with `x-`.
+- Keys of a variant other than `id`, `prompt`, `promptAppend`, `turns` and `tags` are load errors, unless they start with `x-`.
 
 The same rule about words applies as for any prompt: keep `eval`, `test`, `judge`, `benchmark` and the others from [Write a case](write-a-case.md) out of a variant's prompt.
 
-`results.json` keys `caseMeta` by the full id, and each entry also has `base` (the case's id), `variant` (the variant's id, or null) and `heldout`.
-
-## Held-out variants
-
-When you tune a skill against a suite, the suite stops being a fair test of the skill. Mark a variant `"heldout": true` to keep it out of that loop. A held-out variant is left out of `run`, `score` and `list` until you pass `--heldout`, and then it runs in addition to the others:
-
-```sh
-skill-evals run                 # tuning: the dev variants only
-skill-evals run --heldout       # the check you do not tune against
-```
-
-To hold out a whole directory of cases, and to read how far a skill does worse on held-out prompts, see [Held-out prompts](held-out.md).
-
-A case whose variants are all held out is neither listed nor run without `--heldout`. If you select only such a case, the command fails with the usual "no case matches" error, and says that held-out variants need the flag. The coverage table counts the held-out variants that are not guards in its `held-out` column. A held-out variant of a `guard: true` case counts under `guards`, because a guard is a guard first, and every other variant that is not a guard counts in `dev`.
+`results.json` keys `caseMeta` by the full id, and each entry also has `base` (the case's id), `variant` (the variant's id, or null).

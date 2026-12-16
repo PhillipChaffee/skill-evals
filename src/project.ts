@@ -56,7 +56,6 @@ export const CONFIG_KEYS: Record<
   "string" | "number" | "boolean" | "string[]" | typeof TEXT_OR_LIST
 > = {
   cases: TEXT_OR_LIST,
-  heldoutCases: TEXT_OR_LIST,
   harness: "string",
   reps: "number",
   jobs: "number",
@@ -98,8 +97,6 @@ export const CONFIG_KEYS: Record<
 export interface Config {
   /** The directories that hold the cases, one path or a list. By default, each skill supplies its own `evals/` directory. */
   cases?: string | string[];
-  /** The directories whose every case is held out, one path or a list. */
-  heldoutCases?: string | string[];
   harness?: string;
   reps?: number;
   /** How many runs may be in flight at once, a positive integer. Default: 1. */
@@ -238,7 +235,7 @@ function checkEntries(file: string, key: string, list: string[]): void {
     reportFormats({ report: list }, at);
   } else if (key === "blindingWords") {
     requireBlindingWords(list, at);
-  } else if (key !== "cases" && key !== "heldoutCases") {
+  } else if (key !== "cases") {
     requireEnvNames(list, at);
   }
 }
@@ -304,13 +301,6 @@ function loadConfig(root: string): Config {
     ...(config.cases === undefined
       ? {}
       : { cases: listOf(config.cases).map((dir) => path.resolve(root, dir)) }),
-    ...(config.heldoutCases === undefined
-      ? {}
-      : {
-          heldoutCases: listOf(config.heldoutCases).map((dir) =>
-            path.resolve(root, dir),
-          ),
-        }),
     ...(config.noise === undefined
       ? {}
       : { noise: path.resolve(root, config.noise) }),
@@ -321,21 +311,15 @@ function loadConfig(root: string): Config {
  * Layers the options a command works with.
  * @param project - Where the config file and the default cases directory are.
  * @param options - What the caller set; a property that is undefined counts as not set.
- * @returns The built-in default for `cases`, then the config file, then every option that is set. `cases` and
- *   `heldoutCases` are lists of absolute paths; the second is empty when nothing sets it.
+ * @returns The built-in default for `cases`, then the config file, then every option that is set. `cases` is a list of absolute paths.
  */
 export function withConfig<Options extends object>(
   project: Project,
   options: Options & {
     cases?: string | string[] | undefined;
-    heldoutCases?: string | string[] | undefined;
     noise?: string | undefined;
   },
-): Omit<Config, "cases" | "heldoutCases"> &
-  Omit<Options, "cases" | "heldoutCases"> &
-  CaseLocations & {
-    heldoutCases: string[];
-  } {
+): Omit<Config, "cases"> & Omit<Options, "cases"> & CaseLocations {
   const set = Object.fromEntries(
     Object.entries(options).filter(([, value]) => value !== undefined),
   ) as typeof options;
@@ -350,10 +334,6 @@ export function withConfig<Options extends object>(
       : config.cases !== undefined
         ? { cases: listOf(config.cases) }
         : discoverCases(project.root)),
-    heldoutCases:
-      set.heldoutCases === undefined
-        ? listOf(config.heldoutCases)
-        : absolute(set.heldoutCases, project.cwd),
     ...(set.noise === undefined
       ? {}
       : { noise: path.resolve(project.cwd, set.noise) }),

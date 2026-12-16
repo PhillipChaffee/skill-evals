@@ -95,9 +95,7 @@ test("variants: exactly one prompt source, a valid id, strict keys", () => {
   const variant = (more: Json) =>
     problems({ checks: [check], variants: [{ id: "a", ...more }] });
   expect(variant({ prompt: "x" })).toEqual([]);
-  expect(
-    variant({ promptAppend: "x", heldout: true, tags: ["t"], "x-n": 1 }),
-  ).toEqual([]);
+  expect(variant({ promptAppend: "x", tags: ["t"], "x-n": 1 })).toEqual([]);
   expect(variant({})).not.toEqual([]);
   expect(variant({ prompt: "x", promptAppend: "y" })).not.toEqual([]);
   expect(variant({ prompt: "x", color: 1 })).not.toEqual([]);

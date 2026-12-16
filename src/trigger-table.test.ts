@@ -58,7 +58,7 @@ test("with more than one harness the table has a row for each, and a case with n
   ];
   const table = triggerTable(evaluationOf(["h1", "h2"], cases, records));
   expect(table?.head[0]).toBe("harness");
-  expect(table?.body.map(([harness, , dev]) => [harness, dev])).toEqual([
+  expect(table?.body.map(([harness, , recall]) => [harness, recall])).toEqual([
     ["h1", ONE_RUN],
     ["h2", "0.50 (1 run)"],
   ]);
@@ -68,28 +68,26 @@ test("with more than one harness the table has a row for each, and a case with n
 });
 
 test("roots are named by the cases directories first, and a single one needs no prefix", () => {
-  expect(rootsOf({ cases: ["/a/one"] })).toEqual([
-    { dir: "/a/one", heldout: false },
-  ]);
-  expect(rootsOf({ cases: ["/a/one"], heldoutCases: ["/b/two"] })).toEqual([
-    { dir: "/a/one", heldout: false },
-    { dir: "/b/two", heldout: true },
+  expect(rootsOf({ cases: ["/a/one"] })).toEqual([{ dir: "/a/one" }]);
+  expect(rootsOf({ cases: ["/a/one", "/b/two"] })).toEqual([
+    { dir: "/a/one" },
+    { dir: "/b/two" },
   ]);
   expect(exclusionsOf({ cases: ["/a/one"] }, "/").cases).toEqual(["/a/one"]);
 });
 
-test("the approval prompt names every root, and shows a held-out root with its own flag", async () => {
+test("the approval prompt names every root", async () => {
   const box = sandbox();
   const dev = plantRoot(box, "dev", { a: { checks: loads("bro") } });
   const held = plantRoot(box, "held", { b: { checks: loads("bro") } });
   const env = { SKILL_EVALS_STATE_DIR: path.join(box.root, "state") };
   const terminal = { interactive: false, ask: () => Promise.resolve("") };
   const refused = requireApproved(
-    { casesDirs: [dev, held], heldoutDirs: [held], count: 2 },
+    { casesDirs: [dev, held], count: 2 },
     { terminal, env },
   );
   await expect(refused).rejects.toThrow(
-    `skill-evals list --cases ${dev} --heldout-cases ${held} --heldout --show-prompts`,
+    `skill-evals list --cases ${dev} --cases ${held} --show-prompts`,
   );
   await expect(refused).rejects.toThrow(
     `${dev}, ${held} has not been approved`,

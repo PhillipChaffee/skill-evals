@@ -88,7 +88,6 @@ export default defineConfig({
             "guides/read-the-report",
             "guides/ci",
             "guides/organise-a-suite",
-            "guides/held-out",
             "guides/multi-turn",
             "guides/mock-an-mcp-tool",
             "guides/rules-hooks-preconditions",

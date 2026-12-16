@@ -8,7 +8,7 @@ import { UsageError } from "./scope.js";
 export interface Exclusions {
   /** Globs relative to the root of the subject, from the config key `subjectExclude`. */
   globs: string[];
-  /** The cases directories, held-out ones included. None may be, or contain, a subject. Empty when no command has one. */
+  /** The cases directories. None may be, or contain, a subject. Empty when no command has one. */
   cases: string[];
   /** The output directory. It may not be a subject. Null when it is a temp directory, which is never inside one. */
   out: string | null;
@@ -21,7 +21,6 @@ export const NO_EXCLUSIONS: Exclusions = { globs: [], cases: [], out: null };
  * Gathers what the export of every subject of a command leaves out.
  * @param options - The command's options after the config file was applied.
  * @param options.cases - The absolute paths of the cases directories.
- * @param options.heldoutCases - The absolute paths of the held-out cases directories.
  * @param options.subjectExclude - The config key of the same name.
  * @param options.outDir - The output directory as the user gave it; absent for a temp directory.
  * @param cwd - What a relative output directory resolves against.
@@ -30,7 +29,6 @@ export const NO_EXCLUSIONS: Exclusions = { globs: [], cases: [], out: null };
 export function exclusionsOf(
   options: {
     cases: string[];
-    heldoutCases?: string[];
     subjectExclude?: string[] | undefined;
     outDir?: string | undefined;
   },
@@ -38,7 +36,7 @@ export function exclusionsOf(
 ): Exclusions {
   return {
     globs: options.subjectExclude ?? [],
-    cases: [...options.cases, ...(options.heldoutCases ?? [])],
+    cases: options.cases,
     out: options.outDir ? path.resolve(cwd, options.outDir) : null,
   };
 }

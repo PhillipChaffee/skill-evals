@@ -27,11 +27,11 @@ export interface Run {
 /**
  * Makes a case with only what the trigger table reads.
  * @param id - What the run records name the case by.
- * @param more - Any of its kind, its targets and its held-out flag.
+ * @param more - Any of its kind and its targets.
  * @returns A case that has the given keys and is otherwise empty.
  */
 export const caseOf = (id: string, more: Partial<Case>): Case =>
-  ({ id, targets: [], heldout: false, ...more }) as Case;
+  ({ id, targets: [], ...more }) as Case;
 
 /**
  * Makes a run record, valid unless `error` is set.
