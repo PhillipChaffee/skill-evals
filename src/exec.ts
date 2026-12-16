@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
 import { onDispose } from "./scope.js";
+import { MS_PER_SECOND } from "./seconds.js";
 
-const MS_PER_SECOND = 1000;
 // How much of a failed command's standard error goes into the failure text.
 const SHOWN_STDERR_LENGTH = 400;
 

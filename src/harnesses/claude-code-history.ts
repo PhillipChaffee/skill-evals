@@ -7,6 +7,7 @@ import type {
   PriorSession,
   Seeding,
 } from "../history-types.js";
+import { MS_PER_SECOND } from "../seconds.js";
 
 /**
  * What the format below was read from: the strings of `/opt/claude-code/bin/claude` 2.1.330, with `grep -a`. A real
@@ -20,7 +21,6 @@ const HASH_BASE = 36;
 const HASH_MULTIPLIER = 31;
 // How many characters of a hash make a message id or a call id.
 const ID_LENGTH = 24;
-const MS_PER_SECOND = 1000;
 const MS_PER_HOUR = 3_600_000;
 const OWNER_ONLY = 0o600;
 // A history has no times, so its messages are a second apart from a fixed start.

@@ -1,5 +1,6 @@
 import type { RunInput } from "./harnesses/shared.js";
 import { messageOf } from "./scope.js";
+import { MS_PER_SECOND } from "./seconds.js";
 import type { RunEnd } from "./session-end.js";
 import { endOf } from "./session-end.js";
 import { attempt, notStarted, parseStream } from "./session-attempt.js";
@@ -16,8 +17,6 @@ import { NO_CHANGES, assemble } from "./turn-result.js";
 import type { TurnRecord } from "./turn-outcome.js";
 import type { Turn } from "./turn-spec.js";
 import { describeTurn } from "./turn-spec.js";
-
-const MS = 1000;
 
 /** Where a turn is: the run's directories, the turn, its place and where the run stands. */
 interface Place {
@@ -192,7 +191,7 @@ const lackOf = (state: State): string | null =>
  *   is less; 0 when none is left.
  */
 function secondsLeft(run: SessionInput, state: State): number {
-  const left = state.cap - state.spent / MS;
+  const left = state.cap - state.spent / MS_PER_SECOND;
   return Math.max(0, Math.min(run.timeoutSeconds, left));
 }
 

@@ -3,7 +3,8 @@ import type { Evaluation } from "../evaluate.js";
 import type { RunRecord } from "../run.js";
 import { invalidReason } from "../run.js";
 import { plannedRuns } from "../not-run.js";
-const MS_PER_SECOND = 1000;
+import { MS_PER_SECOND } from "../seconds.js";
+
 // The flag that each reason of a stopped command names; the other reasons are not stops by a limit.
 const LIMIT_FLAGS: Record<string, string | undefined> = {
   budget: "--max-cost",

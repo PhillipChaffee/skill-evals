@@ -1,6 +1,7 @@
 import { median } from "../stats.js";
 import type { RunRecord } from "../run.js";
 import { costOf } from "../run-cost.js";
+import { MS_PER_SECOND } from "../seconds.js";
 
 /** A run of the plan, by the pair that the estimate is made for. */
 interface Pair {
@@ -60,7 +61,6 @@ export function estimateOf(
   };
 }
 
-const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const SECOND_DIGITS = 2;
 const CENT_DIGITS = 2;

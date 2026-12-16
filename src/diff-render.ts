@@ -1,8 +1,8 @@
 import type { CheckChange } from "./diff-checks.js";
 import type { CaseDiff, Diff, Section, SideCase, Totals } from "./diff.js";
 import { formatScore } from "./score.js";
+import { MS_PER_SECOND } from "./seconds.js";
 
-const MS_PER_SECOND = 1000;
 const COST_DECIMALS = 4;
 const SECOND_DECIMALS = 1;
 
