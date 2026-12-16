@@ -60,15 +60,15 @@ test("--max-cost is a usage error when the judge or a decision check cannot repo
   );
   expect(api.status).toBe(USAGE);
   expect(api.stderr).toContain("maxCost cannot count the judge API");
-  // Cursor's judge keeps its tools, so the run needs --sandbox to get as far as the cost.
+  // Codex keeps its tools, so the run needs --sandbox to get as far as the cost.
   fakeBwrap(box);
   const harness = await box.cli(
-    scoreArgs(box, RESULTS, ...cost, "--judge-harness", "cursor", "--sandbox"),
-    { SKILL_EVALS_BIN_CURSOR: fakeHarness },
+    scoreArgs(box, RESULTS, ...cost, "--judge-harness", "codex", "--sandbox"),
+    { SKILL_EVALS_BIN_CODEX: fakeHarness },
   );
   expect(harness.status).toBe(USAGE);
   expect(harness.stderr).toContain(
-    "maxCost cannot count the judge: cursor reports no cost",
+    "maxCost cannot count the judge: codex reports no cost",
   );
 
   const other = sandbox();

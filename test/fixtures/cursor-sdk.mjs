@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import process from "node:process";
 import { setImmediate } from "node:timers/promises";
 
@@ -20,6 +22,20 @@ export class JsonlLocalAgentStore {
   }
 }
 
+function treatment(model) {
+  const dir = path.join(process.env.CURSOR_CONFIG_DIR, "skills");
+  const placedNames = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+  const skill = path.join(dir, "greet");
+  return JSON.stringify({
+    model,
+    placedNames,
+    installedEvals: fs.existsSync(path.join(skill, "evals")),
+    skill: fs.existsSync(path.join(skill, "SKILL.md"))
+      ? fs.readFileSync(path.join(skill, "SKILL.md"), "utf8")
+      : null,
+  });
+}
+
 export class Agent {
   static async create(options) {
     created = options;
@@ -31,6 +47,10 @@ export class Agent {
       agentId: "fixture-agent",
       async send(prompt, { onDelta, limits }) {
         sent = { prompt, limits };
+        const answer =
+          prompt === "inspect the treatment"
+            ? treatment(options.model.id)
+            : "pong";
         keySeenByChild = execFileSync(
           process.execPath,
           ["-p", "JSON.stringify(process.env.CURSOR_API_KEY ?? null)"],
@@ -40,7 +60,7 @@ export class Agent {
         await onDelta({
           update: {
             type: "text-delta",
-            text: prompt === "bad-delta" ? null : "pong",
+            text: prompt === "bad-delta" ? null : answer,
           },
         });
         if (prompt === "send-error" || prompt === "bad-delta")
@@ -67,7 +87,7 @@ export class Agent {
                   error: { code, message: `HTTP 429 ${options.apiKey}` },
                   usage: { inputTokens: 6, outputTokens: 1 },
                 }
-              : { status: "finished", result: "pong" };
+              : { status: "finished", result: answer };
           },
         };
       },

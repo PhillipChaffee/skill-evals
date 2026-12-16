@@ -90,8 +90,8 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | `multiTurn`     | no   | yes           | no       | no         | no      |
 | `userInvoke`    | no   | yes           | no       | no         | no      |
 | `toolOutputs`   | yes  | yes           | no       | yes        | yes     |
-| `assistantText` | yes  | yes           | no       | yes        | yes     |
-| `turnGrouping`  | yes  | yes           | no       | yes        | no      |
+| `assistantText` | yes  | yes           | yes      | yes        | yes     |
+| `turnGrouping`  | yes  | yes           | yes      | yes        | no      |
 | `childCalls`    | no   | yes           | no       | no         | no      |
 | `childText`     | no   | yes           | no       | no         | no      |
 | `rules`         | no   | yes           | no       | no         | no      |

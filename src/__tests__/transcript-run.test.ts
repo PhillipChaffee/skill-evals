@@ -77,7 +77,7 @@ test("red before green: a run that never passes fails the last check only", asyn
   expect(await play([RUN_STEP, RUN_STEP, { final: "done" }])).toEqual([1, 0]);
 });
 
-test("a check that needs tool outputs or assistant text is not applicable where the stream has none", () => {
+test("Cursor declares assistant text but not tool outputs", () => {
   const box = sandbox();
   const cursor = HARNESSES.find((one) => one.id === "cursor") as Harness;
   const needs = (check: object) =>
@@ -94,8 +94,7 @@ test("a check that needs tool outputs or assistant text is not applicable where 
     missing: ["toolOutputs"],
   });
   expect(needs({ type: "transcript_matches", pattern: "a" })).toMatchObject({
-    applicable: false,
-    missing: ["assistantText"],
+    applicable: true,
   });
   expect(
     needs({ type: "transcript_matches", pattern: "a", where: "tool_input" }),

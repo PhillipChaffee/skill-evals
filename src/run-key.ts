@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Case } from "./cases.js";
+import { cursorIdentity } from "./harnesses/cursor-runtime.js";
 import { recordedMode } from "./history.js";
 import { mcpHash } from "./mcp/hash.js";
 import type { RunPlan } from "./run-plan.js";
@@ -105,11 +106,13 @@ const passedEnv = (
  */
 export function runKey(plan: RunPlan): string {
   const { judgeApi, judge } = plan;
+  const runtime = cursorIdentity(plan.harness.id);
   return sha256(
     canonical({
       caseHash: caseHash(plan.caseDef),
       subjectRevision: plan.subject.revision,
       harness: plan.harness.id,
+      ...(runtime !== undefined && { runtime }),
       // Only a revision above the first has the key, so that the key of an earlier run stays what it was.
       ...(plan.harness.argvRevision > 1 && {
         argvRevision: plan.harness.argvRevision,

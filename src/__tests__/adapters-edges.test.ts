@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { lines, parseText } from "../testing/streams.js";
+import { cursorEnd, lines, parseText } from "../testing/streams.js";
 
 const CLAUDE_CODE = "claude-code";
 const TOOL_CALL = "tool_call";
@@ -210,36 +210,48 @@ test("pi reads a result's text, its error flag and the text of an assistant mess
   expect(parsed.sessionId).toBe("pi-1");
 });
 
-test("cursor reads a completed call's result, and a result with no call that started", () => {
+test("cursor reads a paired shell failure and rejects an orphan result", () => {
+  const start = {
+    v: 1,
+    type: "event",
+    event: {
+      type: TOOL_CALL,
+      role: "assistant",
+      turn: 1,
+      callId: "k",
+      name: "shell",
+      kind: "shell",
+      input: { command: "x" },
+    },
+  };
+  const result = {
+    v: 1,
+    type: "event",
+    event: {
+      type: TOOL_RESULT,
+      role: "tool",
+      turn: 1,
+      callId: "k",
+      name: "shell",
+      kind: "shell",
+      output: "o",
+      isError: true,
+    },
+  };
+  const step = { v: 1, type: "step", step: 1 };
   const parsed = parseText(
     "cursor",
-    lines(
-      {
-        type: TOOL_CALL,
-        subtype: "started",
-        call_id: "k",
-        tool_call: { shellToolCall: { args: { command: "x" } } },
-      },
-      {
-        type: TOOL_CALL,
-        subtype: "completed",
-        call_id: "k",
-        tool_call: {
-          shellToolCall: { args: {}, result: { success: { stdout: "o" } } },
-        },
-      },
-      {
-        type: TOOL_CALL,
-        subtype: "completed",
-        call_id: "m",
-        tool_call: { function: { name: "fn", arguments: "{}" } },
-      },
-      { type: "result", subtype: "success", result: "done" },
-    ),
+    lines(step, start, result, { ...cursorEnd, finalText: "done" }),
   );
-  expect(parsed.transcript.map((e) => [e.type, e.name, e.output])).toEqual([
-    [TOOL_CALL, "shell", undefined],
-    [TOOL_RESULT, "shell", '{"success":{"stdout":"o"}}'],
-    [TOOL_RESULT, "fn", undefined],
+  expect(parsed.error).toBeNull();
+  expect(
+    parsed.transcript.map((e) => [e.type, e.name, e.output, e.isError]),
+  ).toEqual([
+    [TOOL_CALL, "shell", undefined, undefined],
+    [TOOL_RESULT, "shell", "o", true],
   ]);
+  expect(parseText("cursor", lines(step, result, cursorEnd))).toMatchObject({
+    error: "invalid or incomplete Cursor SDK evidence",
+    transcript: [],
+  });
 });

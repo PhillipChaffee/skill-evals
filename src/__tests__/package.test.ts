@@ -5,11 +5,16 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test } from "vitest";
 import { parseCursor } from "../harnesses/cursor-stream.js";
+import {
+  expectPackedCursor,
+  supportsCursor,
+} from "../testing/packed-cursor.js";
 import { fakeHarness, fixture } from "../testing/sandbox.js";
 
 const packageDir = path.resolve(import.meta.dirname, "../..");
 // Packing compiles the sources first, and installing unpacks the result.
 const TIMEOUT_MS = 120_000;
+const DUMMY_KEY = "fixture-key";
 
 const npm = (cwd: string, ...args: string[]): string =>
   execFileSync("npm", args, {
@@ -45,16 +50,18 @@ function installed() {
     false,
   );
   expect(fs.existsSync(path.join(project, "node_modules/@cursor"))).toBe(false);
+  const env = {
+    PATH: process.env["PATH"],
+    HOME: root,
+    CURSOR_API_KEY: DUMMY_KEY,
+    SKILL_EVALS_BIN_CLAUDE_CODE: fakeHarness,
+    SKILL_EVALS_STATE_DIR: path.join(root, "state"),
+  };
   const run = (command: string, ...args: string[]) =>
     spawnSync(command, args, {
       cwd: project,
       encoding: "utf8",
-      env: {
-        ...process.env,
-        SKILL_EVALS_BIN_CLAUDE_CODE: fakeHarness,
-        // Never the operator's own state directory.
-        SKILL_EVALS_STATE_DIR: path.join(root, "state"),
-      },
+      env,
     });
   return { project, files, run };
 }
@@ -73,6 +80,8 @@ function installCursorPeer(dir: string, version: string): void {
     JSON.stringify({
       name: "@cursor/sdk",
       version,
+      type: "module",
+      engines: { node: ">=22.13" },
       exports: { ".": { import: "./index.mjs", require: "./missing.cjs" } },
     }),
   );
@@ -100,7 +109,7 @@ function expectCursorWorker(project: string, cwd: string): void {
     const result = spawnSync(process.execPath, [worker], {
       input,
       cwd,
-      env: { ...process.env, CURSOR_API_KEY: key, TMPDIR: cwd },
+      env: { PATH: process.env["PATH"], CURSOR_API_KEY: key, TMPDIR: cwd },
       encoding: "utf8",
     });
     expect(result.status, result.stderr).toBe(0);
@@ -115,7 +124,9 @@ function expectCursorWorker(project: string, cwd: string): void {
   installCursorPeer(project, "1.5.0");
   expect(run().error).toMatch(/unavailable/i);
   installCursorPeer(project, "1.6.0");
-  expect(run()).toMatchObject({ finalText: "pong", error: null });
+  if (supportsCursor)
+    expect(run()).toMatchObject({ finalText: "pong", error: null });
+  else expect(run().error).toMatch(/unavailable/i);
   expect(run(JSON.stringify(null)).error).toMatch(/invalid.*request/i);
   expect(run(`not JSON ${key}`).error).toMatch(/invalid.*request/i);
   expect(
@@ -207,9 +218,9 @@ test(
 
     expectMockServer(project);
 
-    const caseDir = path.join(project, "skills/greet/evals/hello");
+    const caseDir = path.join(project, "skills/say/evals/hello");
     fs.mkdirSync(caseDir, { recursive: true });
-    fs.writeFileSync(path.join(project, "skills/greet/SKILL.md"), "Say hello.");
+    fs.writeFileSync(path.join(project, "skills/say/SKILL.md"), "Say hello.");
     fs.writeFileSync(path.join(caseDir, "prompt.md"), "say hello\n");
     const checks = [{ type: "file_exists", path: "out/summary.txt" }];
     fs.writeFileSync(
@@ -241,7 +252,10 @@ test(
     expect(imported.stdout.trim(), imported.stderr).toBe(
       "EXIT,HARNESSES,evaluate,exitCodeOf,loadCases",
     );
-    expectCursorWorker(project, caseDir);
+    expectPackedCursor({ project, run, bin }, () => {
+      expectCursorWorker(project, caseDir);
+      fs.rmSync(path.join(project, "skills/say"), { recursive: true });
+    });
   },
   TIMEOUT_MS,
 );

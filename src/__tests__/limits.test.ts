@@ -210,19 +210,19 @@ test("a harness that cannot start is stoppedBy agent", async () => {
 
 test("a harness without turn counting records maxTurnsEnforced false and a report note", async () => {
   const box = sandbox();
-  const cursor = box.write(
-    "bin/fake-cursor.mjs",
-    `#!/usr/bin/env node\nimport fs from "node:fs";\nprocess.stdout.write(fs.readFileSync(${JSON.stringify(fixture("cursor.stream.jsonl"))}));\n`,
+  const codex = box.write(
+    "bin/fake-codex.mjs",
+    `#!/usr/bin/env node\nimport fs from "node:fs";\nprocess.stdout.write(fs.readFileSync(${JSON.stringify(fixture("codex.stream.jsonl"))}));\n`,
   );
-  fs.chmodSync(cursor, 0o755);
+  fs.chmodSync(codex, 0o755);
   const { result, record } = await scored(box, {
-    env: { SKILL_EVALS_BIN_CURSOR: cursor },
+    env: { SKILL_EVALS_BIN_CODEX: codex },
     caseFile: { maxTurns: 3 },
-    flags: ["--harness", "cursor"],
+    flags: ["--harness", "codex"],
   });
 
   expect(record).toMatchObject({
-    harness: "cursor",
+    harness: "codex",
     ok: true,
     stoppedBy: "agent",
     maxTurnsEnforced: false,
@@ -230,7 +230,7 @@ test("a harness without turn counting records maxTurnsEnforced false and a repor
   });
   expect(result.stdout).toContain("## Limits not enforced");
   expect(result.stdout).toContain(
-    "- cursor `cases/hello`: maxTurns 3 is not enforced: the harness cannot count turns (no turnGrouping)",
+    "- codex `cases/hello`: maxTurns 3 is not enforced: the harness cannot count turns (no turnGrouping)",
   );
 });
 

@@ -25,6 +25,10 @@ import type { DeltaSetup } from "./evaluate-setup.js";
 import { exclusionsOf } from "./exclusions.js";
 import { requireLimits } from "./evaluate-limits.js";
 import type { Limits } from "./gate.js";
+import {
+  CURSOR_MODEL_ERROR,
+  CURSOR_PLUGIN_ERROR,
+} from "./harnesses/cursor-runtime.js";
 import type { Located } from "./harnesses/index.js";
 import type { HistoryMode } from "./history-types.js";
 import { requireIsolatedRun, selectHarnesses } from "./harnesses/index.js";
@@ -46,7 +50,7 @@ import { requireFresh } from "./store.js";
 import { modesOf } from "./run.js";
 import { withheld } from "./run-plan.js";
 import type { PlanBase } from "./run-loop.js";
-import { requireSupportedPlatform } from "./scope.js";
+import { requireSupportedPlatform, UsageError } from "./scope.js";
 import type { Label, Subject } from "./subject.js";
 import { barSubjectOf, requireSubjectsFit } from "./subject-labels.js";
 import { resolveSubject } from "./subject.js";
@@ -317,6 +321,10 @@ function requireUsableOut(
 export function resolveAll(prepared: Prepared, into: Subject[]): void {
   const { context, project, pairs } = prepared;
   const { options, cwd } = context;
+  for (const caseDef of context.parts.ran["cursor"] ?? []) {
+    if (!(caseDef.model ?? options.model)?.trim())
+      throw new UsageError(`${caseDef.id}: ${CURSOR_MODEL_ERROR}`);
+  }
   const left = exclusionsOf(
     { ...options, outDir: context.resumed ?? options.outDir },
     cwd,
@@ -342,6 +350,11 @@ export function resolveAll(prepared: Prepared, into: Subject[]): void {
       }),
     );
   }
+  const cursorChosen = context.selection.chosen.some(
+    ({ harness }) => harness.id === "cursor",
+  );
+  if (cursorChosen && into.some(({ kind }) => kind === "plugin"))
+    throw new UsageError(CURSOR_PLUGIN_ERROR);
   requireNoRulesClash(
     context.selection.chosen.map(({ harness }) => ({
       harness,

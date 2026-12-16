@@ -87,9 +87,12 @@ test.each([
   ["opencode", "opencode.stream.jsonl", ["bro"]],
   ["codex", "codex.stream.jsonl", ["bro"]],
   ["cursor", "cursor.stream.jsonl", []],
-])("%s: the captured stream loads the skills %j", (id, name, expected) => {
-  expect(skillsLoadedBy(id, name)).toEqual(expected);
-});
+])(
+  "%s: the fixture provides evidence of the skills %j",
+  (id, name, expected) => {
+    expect(skillsLoadedBy(id, name)).toEqual(expected);
+  },
+);
 
 test.each([
   [CLAUDE_CODE, { file_path: "/a/SKILL.md" }, "/a/SKILL.md"],

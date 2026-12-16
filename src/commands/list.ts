@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { UsageError } from "../scope.js";
 import { dirsOf, rootsOf } from "../case-roots.js";
 import { unreadableEvals } from "../discover.js";
-import { HARNESSES, findBin } from "../harnesses/index.js";
+import { HARNESSES, findBin, installationOf } from "../harnesses/index.js";
 import type { Project } from "../project.js";
 import { withConfig } from "../project.js";
 import { renderCoverage } from "../report/markdown.js";
@@ -58,7 +58,7 @@ export function list(given: Options, project: Project): number {
       "Harnesses, in default-preference order:",
       ...installed.map(
         ({ harness, bin }) =>
-          `- ${harness.id}: ${bin ? `installed (${bin})` : `not installed ("${harness.bin}" not found)`}`,
+          `- ${harness.id}: ${bin ? `installed (${bin})` : `not installed (${installationOf(harness)})`}`,
       ),
       `Default harness: ${first ? first.harness.id : "none installed"}`,
       "",

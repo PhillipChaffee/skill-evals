@@ -3,6 +3,7 @@ import { findOnPath, isExecutable } from "../capabilities.js";
 import { UsageError } from "../scope.js";
 import claudeCode from "./claude-code.js";
 import codex from "./codex.js";
+import { CURSOR_REQUIREMENTS, cursorRuntime } from "./cursor-runtime.js";
 import cursor from "./cursor.js";
 import opencode from "./opencode.js";
 import pi from "./pi.js";
@@ -31,6 +32,16 @@ export const overrideVar = (harness: Harness): string =>
   `SKILL_EVALS_BIN_${harness.id.toUpperCase().replaceAll("-", "_")}`;
 
 /**
+ * Explains what must be installed for a harness that could not be located.
+ * @param harness - The missing harness.
+ * @returns The binary or runtime requirements, without a leading status.
+ */
+export const installationOf = (harness: Harness): string =>
+  harness.id === "cursor"
+    ? `requires ${CURSOR_REQUIREMENTS}; ${overrideVar(harness)} overrides the Node launcher only`
+    : `"${harness.bin}" not found`;
+
+/**
  * Looks for a harness on this machine.
  * @param harness - The harness to find.
  * @param env - Where `PATH` and the harness's `SKILL_EVALS_BIN_<ID>` override are read from.
@@ -40,7 +51,12 @@ export function findBin(
   harness: Harness,
   env: Env = process.env,
 ): string | null {
-  const bin = env[overrideVar(harness)] || harness.bin;
+  const override = env[overrideVar(harness)];
+  if (harness.id === "cursor") {
+    if (!cursorRuntime()) return null;
+    if (!override) return process.execPath;
+  }
+  const bin = override || harness.bin;
   if (!bin.includes(path.sep)) return findOnPath(bin, env);
   return isExecutable(path.resolve(bin)) ? path.resolve(bin) : null;
 }
@@ -105,16 +121,15 @@ export function selectHarnesses(
     harness,
     bin: findBin(harness, env),
   }));
-  const installed = installedOf(
-    located.map(({ harness }) => harness),
-    env,
+  const installed = located.flatMap(({ harness, bin }) =>
+    bin ? [{ harness, bin }] : [],
   );
   if (spec && spec !== "all") {
     const missing = located
       .filter((entry) => !entry.bin)
       .map(
         ({ harness }) =>
-          `${harness.id} (no "${harness.bin}" on PATH; set ${overrideVar(harness)})`,
+          `${harness.id} (${harness.id === "cursor" ? installationOf(harness) : `no "${harness.bin}" on PATH; set ${overrideVar(harness)}`})`,
       );
     if (missing.length) {
       throw new UsageError(`harness not installed: ${missing.join("; ")}`);

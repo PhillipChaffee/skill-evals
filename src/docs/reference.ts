@@ -266,7 +266,7 @@ const harnessesPage = (): ReferencePage => ({
     "src/harnesses/index.ts",
   )}
 
-A harness is a coding agent's command-line program. ${code("run")} and ${code("score")} use the first installed harness in this order when you do not name one with ${code("--harness")}.
+A harness runs a coding agent through a command-line program or a local SDK. ${code("run")} and ${code("score")} use the first installed harness in this order when you do not name one with ${code("--harness")}.
 
 ${table(
   ["Order", "Id", "Executable", "Variable that names another executable"],

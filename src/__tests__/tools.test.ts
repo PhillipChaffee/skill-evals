@@ -2,7 +2,13 @@ import { expect, test } from "vitest";
 import type { RuledCheck } from "../checks/index.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
 import { legacySkillLoads } from "../skill-events.js";
-import { lines, parse, parseText, withoutAgent } from "../testing/streams.js";
+import {
+  cursorEnd,
+  lines,
+  parse,
+  parseText,
+  withoutAgent,
+} from "../testing/streams.js";
 import { NO_FILES, scoredNow } from "../testing/outcome.js";
 
 const CODEX_STREAM = "codex.stream.jsonl";
@@ -62,8 +68,8 @@ const score = (id: string, name: string, check: Omit<RuledCheck, "weight">) =>
 const CALLED = [
   { kind: "shell", found: [1, 1, 0] },
   { kind: "read", found: [1, 0, 1] },
-  { kind: "write", found: [1, 0, 1] },
-  { kind: "edit", found: [1, 0, 0] },
+  { kind: "write", found: [1, 0, 0] },
+  { kind: "edit", found: [1, 0, 1] },
   { kind: "web", found: [1, 0, 0] },
   { kind: "subagent", found: [1, 0, 0] },
   { kind: "search", found: [0, 0, 0] },
@@ -143,27 +149,41 @@ test("codex reads every kind of tool item, and no other item, as a tool call", (
   ]);
 });
 
-test("cursor reads an MCP tool call, whose arguments are JSON text when they parse", () => {
-  const call = (body: object) => ({
+test("cursor rejects legacy CLI MCP frames and arguments that are not objects", () => {
+  const cli = {
     type: "tool_call",
     subtype: "started",
-    tool_call: body,
-  });
-  const fn = (args: string) =>
-    call({ function: { name: "lookup", arguments: args } });
+    tool_call: {
+      function: { name: "lookup", arguments: '{"q":1}' },
+    },
+  };
+  const malformed = {
+    v: 1,
+    type: "event",
+    event: {
+      type: "tool_call",
+      role: "assistant",
+      turn: 1,
+      callId: "a",
+      name: "read",
+      kind: "read",
+      input: '{"path":"README.md"}',
+    },
+  };
+  for (const frame of [cli, malformed]) {
+    expect(
+      parseText(
+        "cursor",
+        lines({ v: 1, type: "step", step: 1 }, frame, cursorEnd),
+      ),
+    ).toMatchObject({
+      error: "invalid or incomplete Cursor SDK evidence",
+      toolCalls: [],
+    });
+  }
   const parsed = parseText(
     "cursor",
-    lines(
-      fn('{"q":1}'),
-      fn("not json"),
-      { type: "tool_call", subtype: "completed", tool_call: {} },
-      { type: "result", subtype: "success", result: "all of it" },
-    ),
+    lines({ ...cursorEnd, finalText: "all of it" }),
   );
-  expect(withoutAgent(parsed.toolCalls)).toEqual([
-    { name: "lookup", kind: "other", input: { q: 1 } },
-    { name: "lookup", kind: "other", input: "not json" },
-  ]);
   expect(parsed.finalText, "with no assistant event").toBe("all of it");
-  expect(() => parseText("cursor", lines(call({})))).toThrow(TypeError);
 });

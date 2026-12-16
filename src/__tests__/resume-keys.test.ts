@@ -1,11 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
+import * as runtime from "../harnesses/cursor-runtime.js";
+import cursor from "../harnesses/cursor.js";
 import { apiCase } from "../testing/judged.js";
-import { reply } from "../testing/judge-server.js";
+import { judgeServer, reply } from "../testing/judge-server.js";
 import { plugin } from "../testing/plant.js";
 import { exec, play, writeCase } from "../testing/runs.js";
 import { gitRepo, readResults, sandbox } from "../testing/sandbox.js";
+import { cursorEnd } from "../testing/streams.js";
 import {
   SUMMARY,
   keepStarts,
@@ -17,6 +20,102 @@ import {
 const ids = ["alpha", "bravo", "charlie"];
 const RUNS = "results.jsonl";
 const REUSED = /\(reused\)/g;
+
+/**
+ * Plants a Cursor slot whose legacy and SDK runs return the same answer.
+ * @returns The run directory, stand-in judge, and a scorer for the slot.
+ */
+async function cursorHistory() {
+  const box = sandbox();
+  const cases = "greet/evals";
+  writeCase(box, cases, {
+    id: "trigger",
+    checks: [{ type: "judge", rubric: "It says hello" }],
+  });
+  const api = await judgeServer([
+    reply('{"score": 0.5, "reason": "old"}'),
+    reply('{"score": 1, "reason": "new"}'),
+  ]);
+  const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue({
+    url: "file:///unused/sdk/index.mjs",
+    version: "1.6.0",
+  });
+  onTestFinished(() => {
+    peer.mockRestore();
+  });
+  const launcher = box.write(
+    "bin/node-stand-in",
+    `#!/usr/bin/env node
+import fs from "node:fs";
+fs.appendFileSync(${JSON.stringify(box.started)}, "started\\n");
+console.log(${JSON.stringify(JSON.stringify({ ...cursorEnd, finalText: "hello" }))});
+`,
+  );
+  fs.chmodSync(launcher, 0o755);
+  const env = {
+    CURSOR_API_KEY: "fixture-key",
+    ANTHROPIC_API_KEY: "fixture-key",
+    SKILL_EVALS_BIN_CURSOR: launcher,
+  };
+  const out = path.join(box.root, "results");
+  const slot = ["--subject", "none", "--harness", "cursor", "--cases", cases];
+  const judge = ["--judge-api", "anthropic", "--judge-url", api.url];
+  const score = (...flags: string[]) =>
+    box.cli(
+      [
+        "score",
+        ...slot,
+        "--model",
+        "gemini-4-neon",
+        "--reps",
+        "1",
+        ...judge,
+        ...flags,
+      ],
+      env,
+    );
+  return { box, out, api, score };
+}
+
+test("a matching SDK slot discards the CLI run and its judge cache, then resumes itself", async () => {
+  const { box, out, api, score } = await cursorHistory();
+  const argv = cursor.argvRevision;
+  // Use the pre-cutover key and input fields with the same normalized reply and judge question.
+  const marker = vi.spyOn(runtime, "cursorIdentity").mockReturnValue(undefined);
+  cursor.argvRevision = 1;
+  let first;
+  try {
+    first = await score("--out", out);
+  } finally {
+    marker.mockRestore();
+    cursor.argvRevision = argv;
+  }
+  expect(first.status, first.stderr).toBe(0);
+  const [old] = readResults(out).records;
+  expect(old).toMatchObject({ caseId: "greet/trigger", score: 0.5 });
+  const resume = () => score("--resume", out);
+  const resumed = await resume();
+  expect(resumed.status, resumed.stderr).toBe(0);
+  const [sdk] = readResults(out).records;
+  expect(sdk).toMatchObject({ caseId: "greet/trigger", score: 1 });
+  expect(sdk?.inputHash).not.toBe(old?.inputHash);
+  const again = await resume();
+  expect(again.status, again.stderr).toBe(0);
+  const reused = [resumed, again].map(({ stderr }) =>
+    stderr.includes("(reused)"),
+  );
+  expect(reused).toEqual([false, true]);
+  // With the run record removed, its identical SDK judge answer is still reusable.
+  fs.writeFileSync(path.join(out, RUNS), "");
+  const cacheOnly = await resume();
+  expect(cacheOnly.status, cacheOnly.stderr).toBe(0);
+  expect(readResults(out).records[0]?.judge).toMatchObject({
+    calls: 0,
+    cacheHits: 1,
+  });
+  expect(api.received).toHaveLength(2);
+  expect(startsOf(box)).toBe(3);
+});
 
 test("a resume into an output directory inside the subject reuses runs, and the agent never sees the results", async () => {
   const box = sandbox();

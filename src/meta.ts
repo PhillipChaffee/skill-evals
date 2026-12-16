@@ -1,3 +1,4 @@
+import { cursorRuntime } from "./harnesses/cursor-runtime.js";
 import { execFileSync } from "node:child_process";
 import { exec } from "./exec.js";
 import fs from "node:fs";
@@ -123,7 +124,12 @@ export async function harnessVersions(
   const asked = await Promise.all(
     [...unique].map(
       async ([id, entry]) =>
-        [id, await versionOf(entry.bin, timeoutMs)] as const,
+        [
+          id,
+          id === "cursor"
+            ? (cursorRuntime()?.version ?? null)
+            : await versionOf(entry.bin, timeoutMs),
+        ] as const,
     ),
   );
   return Object.fromEntries(asked);
