@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeMcpConfig } from "../mcp/stdio.js";
+import { cursorRulesTargets, installCursorRules } from "./cursor-rules.js";
 import { countCursorTurns, parseCursor } from "./cursor-stream.js";
 import type { CursorRequest } from "./cursor-worker.js";
 import { looksRateLimited } from "./rate-limit.js";
@@ -25,8 +26,9 @@ const cursor: Harness = {
     "resume",
     "clear",
     "compact",
+    "rules",
   ]),
-  argvRevision: 2,
+  argvRevision: 3,
   status: "unverified",
   reportsCost: false,
   noTools: true,
@@ -36,6 +38,8 @@ const cursor: Harness = {
   registerMcp: writeMcpConfig,
   mcpCalls: "stream",
   mcpDiscovery: "journal",
+  rulesTargets: cursorRulesTargets,
+  installRules: installCursorRules,
 
   invocation({
     subject,
@@ -47,6 +51,7 @@ const cursor: Harness = {
     mcpDir,
     session,
     noTools = false,
+    projectRules = false,
   }) {
     const config = path.join(home, ".cursor");
     const request: CursorRequest = {
@@ -59,6 +64,7 @@ const cursor: Harness = {
       sessionId: session,
       compact: turn.event === "compact",
       noTools,
+      projectRules: !noTools && projectRules,
     };
     return {
       ...(!noTools &&

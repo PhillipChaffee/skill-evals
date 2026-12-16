@@ -17,7 +17,8 @@ type AgentOptions = {
   local: {
     cwd: string;
     store: JsonlStore;
-    settingSources: ["user"] | [];
+    settingSources: ["user", "project"] | ["user"] | [];
+    loadParentRules: false;
     enableAgentRetries: false;
     subagentInherit: Record<string, never>;
   };
@@ -76,6 +77,7 @@ export function loadedSdk(value: unknown): CursorSdk | undefined {
  * @param input.sessionId - The validated local ID to resume, or null to create.
  * @param input.compact - Whether to disable settings discovery for a summary-only process.
  * @param input.noTools - Whether this is a fresh judge, with no tool or settings access.
+ * @param input.projectRules - Whether the run installed rules into this workspace.
  * @param mcpServers - Only this prompt's registered stdio servers, if any.
  * @returns The agent owned by this worker; null if a named conversation was not saved.
  */
@@ -88,10 +90,12 @@ export async function openLocalAgent(
     sessionId: string | null;
     compact: boolean;
     noTools: boolean;
+    projectRules: boolean;
   },
   mcpServers: ReturnType<typeof cursorServers>,
 ): Promise<LocalAgent | null> {
-  const { apiKey, model, tmp, sessionId, compact, noTools } = input;
+  const { apiKey, model, tmp, sessionId, compact, noTools, projectRules } =
+    input;
   const store = new sdk.JsonlLocalAgentStore(path.join(tmp, "sessions"));
   const hasMcp = !noTools && Object.keys(mcpServers).length > 0;
   const options: AgentOptions = {
@@ -101,7 +105,9 @@ export async function openLocalAgent(
     ...(hasMcp && { mcpServers }),
     local: {
       cwd: process.cwd(),
-      settingSources: compact || noTools ? [] : ["user"],
+      settingSources:
+        compact || noTools ? [] : projectRules ? ["user", "project"] : ["user"],
+      loadParentRules: false,
       enableAgentRetries: false,
       subagentInherit: {},
       store,

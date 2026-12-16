@@ -47,20 +47,40 @@ function copyAuthFiles(authFiles: string[], home: string): void {
 }
 
 /**
- * Builds the workspace the case describes. Setup runs before the login files are in the home, so no step can read them.
- * @param run - The case's layers, and whether the run is kept.
+ * Builds the workspace and installs workspace-only rules before taking the seed.
+ * @param run - The case's layers, the selected rules and whether the run is kept.
  * @param dirs - The run's empty workspace and throwaway home.
  * @param dirs.workspace - The directory that the case's files are copied into.
  * @param dirs.home - The throwaway home that the setup steps get as `HOME`.
- * @returns The prepared run; null when the session has no case.
+ * @returns Preparation, which has no case copies when there are no layers, and the workspace rules it installed.
  */
-const prepareOf = (
+async function prepareOf(
   run: SessionInput,
-  dirs: { workspace: string; home: string },
-): Promise<PreparedRun | null> =>
-  run.layers
-    ? prepareRun(run.layers, dirs, { keepSeed: run.keepSeed ?? false })
-    : Promise.resolve(null);
+  dirs: Dirs,
+): Promise<{
+  prepared: PreparedRun | null;
+  failure: string | null;
+  workspaceRules: RulesInstalled | null;
+}> {
+  const { harness, rules } = run;
+  const targets = rules && harness.rulesTargets?.(rules);
+  let workspaceRules: RulesInstalled | null = null;
+  const beforeSeed =
+    rules && targets?.length && targets.every((one) => one.root === "workspace")
+      ? () => {
+          workspaceRules = installRulesFor(harness, rules, dirs);
+          return workspaceRules.failure;
+        }
+      : undefined;
+  const prepared = run.layers
+    ? await prepareRun(run.layers, dirs, {
+        keepSeed: run.keepSeed ?? false,
+        ...(beforeSeed && { beforeSeed }),
+      })
+    : null;
+  const failure = prepared ? prepared.failure : (beforeSeed?.() ?? null);
+  return { prepared, failure, workspaceRules };
+}
 
 /** What a session made of its prompt or its turns, before the workspace is read. */
 type Done = Pick<
@@ -84,11 +104,17 @@ type Done = Pick<
  * @param where.dirs - Where the run is.
  * @param where.failure - Why the harness never starts; null when it does.
  * @param where.seeded - What planting the case's history left.
+ * @param where.projectRules - Whether the session staged rules in the workspace.
  * @returns What the process left, and how it ended.
  */
 async function single(
   run: SessionInput,
-  where: { dirs: Dirs; failure: string | null; seeded: Seeded },
+  where: {
+    dirs: Dirs;
+    failure: string | null;
+    seeded: Seeded;
+    projectRules: boolean;
+  },
 ): Promise<Done> {
   const { home } = where.dirs;
   const ran =
@@ -236,17 +262,15 @@ export async function session<T>(
   let prepared: PreparedRun | null = null;
   let mcp: McpStarted | null = null;
   try {
-    prepared = await prepareOf(input, {
-      workspace: workspace.dir,
-      home: home.dir,
-    });
-    const seed = prepared?.seed ?? snapshot(workspace.dir);
-    copyAuthFiles(harness.authFiles, home.dir);
-    // The order is: setup steps, login files, mock servers, history and sessions, then the harness. A failed step means it never starts.
-    const setupFailure = prepared?.failure ?? null;
     const place = { home: home.dir, workspace: workspace.dir };
+    const preparation = await prepareOf(input, place);
+    prepared = preparation.prepared;
+    const seed = prepared?.seed ?? snapshot(workspace.dir);
+    // Setup runs before the login files are in the home, so no step can read them.
+    copyAuthFiles(harness.authFiles, home.dir);
+    const prepFailure = preparation.failure;
     mcp =
-      setupFailure === null && input.mcp
+      prepFailure === null && input.mcp
         ? startMcp(harness, input.mcp, place)
         : null;
     const dirs = { ...place, ...(mcp && { mcp: mcp.staged.dir }) };
@@ -255,18 +279,21 @@ export async function session<T>(
       remote: prepared?.remoteDir,
       log: mcp?.staged.log,
     });
-    const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
-    // The rules go in once, before the first process, so that every turn of the case reads them.
+    const seeded = prepFailure === null ? plantHistory(run, dirs) : UNSEEDED;
     const rules =
-      setupFailure === null && seeded.failure === null && run.rules
+      preparation.workspaceRules ??
+      (prepFailure === null && seeded.failure === null && run.rules
         ? installRulesFor(harness, run.rules, dirs)
-        : null;
+        : null);
     const failure =
-      setupFailure ?? seeded.failure ?? rules?.failure ?? mcp?.failure ?? null;
+      prepFailure ?? seeded.failure ?? rules?.failure ?? mcp?.failure ?? null;
+    const projectRules =
+      (preparation.workspaceRules?.installed.length ?? 0) > 0;
+    const start = { dirs, failure, seeded, projectRules };
     const watched = run.canaries ? watchCanaries(run.canaries) : null;
     const done = run.turns
-      ? await runTurns(run, { dirs, seed, failure, seeded })
-      : await single(run, { dirs, failure, seeded });
+      ? await runTurns(run, { ...start, seed })
+      : await single(run, start);
     const canaryChanges = watched?.() ?? null;
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
     // run's own temp directory, never in the shared one that a sibling run's agent can list.

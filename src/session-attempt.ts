@@ -1,7 +1,6 @@
 import path from "node:path";
 import { childEnv } from "./env.js";
-import type { ExecResult } from "./exec.js";
-import { exec } from "./exec.js";
+import { exec, type ExecResult } from "./exec.js";
 import { CURSOR_REQUIREMENTS } from "./harnesses/cursor-runtime.js";
 import type {
   Harness,
@@ -432,11 +431,12 @@ export function parseStream(harness: Harness, stdout: string): Parsed {
  * @param where - The run's directories, and what was planted in them.
  * @param where.dirs - The run's throwaway home and workspace.
  * @param where.seeded - What planting the case's history left: the block in front of the prompt, or the session to resume.
+ * @param where.projectRules - Whether the session staged rules in the workspace.
  * @returns The input of `invocation`.
  */
 export const inputOf = (
   run: SessionInput,
-  where: { dirs: Dirs; seeded: Seeded },
+  where: { dirs: Dirs; seeded: Seeded; projectRules?: boolean | undefined },
 ): RunInput => {
   const message = withPreamble(where.seeded.preamble, run.prompt);
   return {
@@ -450,6 +450,7 @@ export const inputOf = (
     maxTurns: run.maxTurns,
     isolated: run.isolated,
     mcpDir: where.dirs.mcp,
+    projectRules: where.projectRules,
     ...(run.noTools === true &&
       run.harness.noTools === true && { noTools: true }),
   };

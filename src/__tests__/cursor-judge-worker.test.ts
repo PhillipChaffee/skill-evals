@@ -19,6 +19,7 @@ const REQUEST: CursorRequest = {
   sessionId: null,
   compact: false,
   noTools: true,
+  projectRules: false,
 };
 const TOOL_ACTIVITY = "reported tool activity";
 const NO_RESULT = "returned no usable result";
@@ -123,6 +124,8 @@ test.each([
   { mcpDir: "/staged" },
   { turnIndex: 1 },
   { compact: true },
+  { projectRules: true },
+  { projectRules: undefined },
 ])(
   "the judge rejects a contradictory request before loading the SDK: %j",
   async (change) => {

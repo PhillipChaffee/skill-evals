@@ -382,9 +382,12 @@ function continuation(options, action, agentId, state = {}) {
   return {
     agentId,
     async send(prompt, { onDelta }) {
+      const { cwd, settingSources, loadParentRules } = options.local;
+      const sources = settingSources.join(",");
       if (
-        options.local.settingSources.join(",") !== "user" ||
-        !options.tools.includes("read")
+        !options.tools.includes("read") ||
+        (sources !== "user" &&
+          !(sources === "user,project" && loadParentRules === false))
       )
         throw new Error("prompt options were not restored");
       const text = prompt.trimEnd().split("\n").at(-1);
@@ -403,6 +406,8 @@ function continuation(options, action, agentId, state = {}) {
         answer = state.summary ?? "FRESH";
       } else if (text === "session:fresh") {
         answer = state.memory ?? state.summary ?? "FRESH";
+      } else if (text === "rules:edit") {
+        fs.appendFileSync(path.join(cwd, "AGENTS.md"), "Actor edited this.\n");
       } else if (text.startsWith("mcp:idle") || text.startsWith("tracker")) {
         answer = await mcpAnswer(options, text, emit);
         if (text === "mcp:idle:broken-stale")
@@ -411,7 +416,11 @@ function continuation(options, action, agentId, state = {}) {
       const firstTry =
         text === "tracker retry" &&
         !actions().some((row) => row.prompt === prompt);
-      record(options, action, agentId, { prompt, answer });
+      record(options, action, agentId, {
+        prompt,
+        answer,
+        local: { settingSources, loadParentRules },
+      });
       emit({ type: "text-delta", text: answer });
       return {
         async wait() {

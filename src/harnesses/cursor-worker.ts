@@ -21,6 +21,7 @@ export type CursorRequest = {
   sessionId: string | null;
   compact: boolean;
   noTools: boolean;
+  projectRules: boolean;
 };
 
 const INVALID_REQUEST = "invalid Cursor SDK request";
@@ -107,6 +108,7 @@ function isRequest(value: unknown): value is CursorRequest {
     sessionId,
     compact,
     noTools,
+    projectRules,
   } = value;
   return (
     v === 1 &&
@@ -114,8 +116,13 @@ function isRequest(value: unknown): value is CursorRequest {
     typeof prompt === "string" &&
     typeof compact === "boolean" &&
     typeof noTools === "boolean" &&
+    typeof projectRules === "boolean" &&
     (!noTools ||
-      (turnIndex === 0 && !compact && sessionId === null && mcpDir === null)) &&
+      (turnIndex === 0 &&
+        !compact &&
+        !projectRules &&
+        sessionId === null &&
+        mcpDir === null)) &&
     (sessionId === null || typeof sessionId === "string") &&
     integerAtLeast(turnIndex, 0) &&
     (maxSteps === null || integerAtLeast(maxSteps, 1)) &&
@@ -279,6 +286,7 @@ export async function runCursor(
       fail(emit, BAD_SESSION);
       return;
     }
+    // Project settings enable their MCP config independently of the tool allowlist.
     if (hasCursorMcpSettings()) {
       fail(emit, MCP_CONFLICT);
       return;

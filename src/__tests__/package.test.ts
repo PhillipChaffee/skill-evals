@@ -127,6 +127,7 @@ function expectCursorWorker(project: string, cwd: string): void {
     sessionId: null,
     compact: false,
     noTools: false,
+    projectRules: false,
   };
   const env = workerEnv(project);
   const run = (input = JSON.stringify(request)) => {
