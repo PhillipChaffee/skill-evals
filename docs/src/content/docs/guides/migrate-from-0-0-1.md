@@ -31,10 +31,10 @@ These do not need a change in most suites. The [changelog](../project/changelog.
 
 ## Not yet confirmed on real harnesses
 
-An adapter declares a capability only when a test proves it on a stream. A case that needs a capability the harness does not declare is reported "not applicable", never a pass and never a zero. These capabilities stay undeclared on a harness until a real model has shown them there. [Capabilities](../concepts/capabilities.md) has the table.
+An adapter declares a capability only when a test proves it on a stream. A case that needs a capability the harness does not declare is reported "not applicable", never a pass and never a zero. A declaration does not mean the harness was tested with a real model. [Capabilities](../concepts/capabilities.md) has the table.
 
 - `userInvoke` (a slash command that starts a skill): only Claude Code declares it, confirmed with a real model.
-- `compact` (compacting the conversation between turns): only Claude Code declares it, confirmed with a real model.
+- `compact` (compacting the conversation between turns): Claude Code was tested with a real model; Cursor was tested with an offline SDK fixture.
 - `historyNative` (a conversation written into the harness's own session store and resumed from it): only Claude Code declares it, confirmed with a real model.
 - `sessionStore` (sessions in files that a run can read after it ends): only Claude Code declares it, confirmed with a real model.
 - `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, so a case that needs it does not apply on Claude Code today.

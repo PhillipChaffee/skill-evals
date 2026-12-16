@@ -1,13 +1,71 @@
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test, vi } from "vitest";
 import * as runtime from "../harnesses/cursor-runtime.js";
 import cursor from "../harnesses/cursor.js";
 import { findBin, selectHarnesses } from "../harnesses/index.js";
+import { supportsCursor } from "../testing/packed-cursor.js";
 import { sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
 
 const peer = { url: "file:///unused/sdk/index.mjs", version: "1.6.0" };
 const MODEL = ["--model", "m"];
+
+test.skipIf(!supportsCursor)(
+  "SDK detection verifies the owning manifest without running the entry",
+  () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "peer-"));
+    onTestFinished(() => {
+      fs.rmSync(root, { recursive: true, force: true });
+    });
+    const dir = path.join(root, "dist/esm");
+    fs.mkdirSync(dir, { recursive: true });
+    const entry = path.join(dir, "index.js");
+    const url = pathToFileURL(entry).href;
+    const resolve = () => url;
+    expect(runtime.cursorRuntime(() => pathToFileURL(dir).href)).toBeNull();
+    expect(runtime.cursorRuntime(resolve)).toBeNull();
+
+    fs.writeFileSync(
+      entry,
+      "throw new Error('SDK import during detection');\n",
+    );
+    const manifest = path.join(root, "package.json");
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({ name: "unrelated", version: "1.6.0" }),
+    );
+    expect(runtime.cursorRuntime(resolve)).toBeNull();
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({ name: "@cursor/sdk", version: "1.5.0" }),
+    );
+    expect(runtime.cursorRuntime(resolve)).toBeNull();
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({ name: "@cursor/sdk", version: "1.6.0" }),
+    );
+    expect(runtime.cursorRuntime(resolve)).toEqual({ url, version: "1.6.0" });
+    fs.writeFileSync(path.join(dir, "package.json"), "{bad-manifest");
+    expect(runtime.cursorRuntime(resolve)).toBeNull();
+  },
+);
+
+test.each(["21.99.0", "22.12.0"])(
+  "Node %s cannot use the optional SDK",
+  (node) => {
+    const previous = process.versions.node;
+    Object.defineProperty(process.versions, "node", { value: node });
+    onTestFinished(() => {
+      Object.defineProperty(process.versions, "node", { value: previous });
+    });
+    const resolve = vi.fn<() => string>();
+    expect(runtime.cursorRuntime(resolve)).toBeNull();
+    expect(resolve).not.toHaveBeenCalled();
+  },
+);
 
 test("the Cursor override selects Node only when the adjacent SDK is available", () => {
   const resolved = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(null);

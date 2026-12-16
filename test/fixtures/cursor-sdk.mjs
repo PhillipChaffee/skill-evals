@@ -1,10 +1,12 @@
 import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { createInterface } from "node:readline";
 import { setImmediate } from "node:timers/promises";
+import { URL } from "node:url";
 
 export const keySeenAtImport = process.env.CURSOR_API_KEY;
 export let created;
@@ -23,6 +25,22 @@ export class RateLimitError extends Error {}
 export class JsonlLocalAgentStore {
   constructor(rootDir) {
     this.rootDir = rootDir;
+    const file = path.join(rootDir, "agents.jsonl");
+    this.agents = {
+      get: async ({ agentId }) =>
+        fs.existsSync(file)
+          ? (fs
+              .readFileSync(file, "utf8")
+              .trim()
+              .split("\n")
+              .map((line) => JSON.parse(line))
+              .findLast((row) => row.agentId === agentId) ?? null)
+          : null,
+    };
+    this.save = (row) => {
+      fs.mkdirSync(rootDir, { recursive: true });
+      fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
+    };
   }
 }
 
@@ -98,7 +116,10 @@ async function mock(options, provider, use, discover = true) {
 }
 
 async function mcpAnswer(options, prompt, emit) {
-  const tracker = prompt.includes("SHOP-7") || prompt.startsWith("mcp:idle");
+  const tracker =
+    prompt.startsWith("tracker") ||
+    prompt.includes("SHOP-7") ||
+    prompt.startsWith("mcp:idle");
   const provider = tracker ? "tracker" : "river-desk";
   return mock(
     options,
@@ -169,6 +190,8 @@ async function mcpAnswer(options, prompt, emit) {
         return raw.content.map(({ text }) => text).join("");
       };
       if (prompt.startsWith("mcp:idle")) return "pong";
+      if (prompt.startsWith("tracker"))
+        return lookup("get_issue", { id: "SHOP-7" });
       if (tracker) return `${await lookup("get_issue", { id: "SHOP-7" })} done`;
       const input = {
         ticket: "R-01",
@@ -210,13 +233,174 @@ async function mcpAnswer(options, prompt, emit) {
       const third = await lookup("lookup", { ticket: "R-02", word });
       return [first, second, third].join("\n");
     },
-    prompt !== "mcp:idle:broken",
+    !prompt.startsWith("mcp:idle:broken"),
+  );
+}
+
+const actionLog = new URL("./actions.jsonl", import.meta.url);
+
+function actions() {
+  return fs.existsSync(actionLog)
+    ? fs
+        .readFileSync(actionLog, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line))
+    : [];
+}
+
+function record(options, action, id, fields) {
+  fs.appendFileSync(
+    actionLog,
+    `${JSON.stringify({ action, id, pid: process.pid, model: options.model.id, ...fields })}\n`,
+  );
+}
+
+function readCode(options, emit) {
+  const toolCall = { type: "read", args: { path: "one.txt" } };
+  const callId = "shared-read";
+  emit({ type: "tool-call-started", callId, toolCall });
+  const content = fs.readFileSync(
+    path.join(options.local.cwd, "one.txt"),
+    "utf8",
+  );
+  emit({
+    type: "tool-call-completed",
+    callId,
+    toolCall: {
+      ...toolCall,
+      result: { status: "success", value: { content } },
+    },
+  });
+  return content.trim();
+}
+
+function continuation(options, action, agentId, state = {}) {
+  function save() {
+    if (state.mode === "missing-row") return;
+    options.local.store.save({
+      agentId,
+      latestCheckpoint: state.mode === "missing-checkpoint" ? null : state,
+      fixtureCredential: options.apiKey,
+    });
+  }
+  return {
+    agentId,
+    async send(prompt, { onDelta }) {
+      if (
+        options.local.settingSources.join(",") !== "user" ||
+        !options.tools.includes("read")
+      )
+        throw new Error("prompt options were not restored");
+      const text = prompt.trimEnd().split("\n").at(-1);
+      const emit = (update) => onDelta({ update });
+      emit({ type: "step-started", stepId: 0 });
+      if (options.mcpServers && !/^(?:mcp:idle|tracker)/.test(text))
+        await mock(options, "tracker", () => "pong");
+      let answer = "pong";
+      if (text.startsWith("session:save")) {
+        state = { memory: readCode(options, emit), mode: text.split(":")[2] };
+        answer = "saved";
+      } else if (text === "session:follow") {
+        answer =
+          readCode(options, emit) === state.memory ? state.memory : "FRESH";
+      } else if (text === "session:recall") {
+        answer = state.summary ?? "FRESH";
+      } else if (text === "session:fresh") {
+        answer = state.memory ?? state.summary ?? "FRESH";
+      } else if (text.startsWith("mcp:idle") || text.startsWith("tracker")) {
+        answer = await mcpAnswer(options, text, emit);
+        if (text === "mcp:idle:broken-stale")
+          await mockWithStaleDiscovery(options);
+      }
+      const firstTry =
+        text === "tracker retry" &&
+        !actions().some((row) => row.prompt === prompt);
+      record(options, action, agentId, { prompt, answer });
+      emit({ type: "text-delta", text: answer });
+      return {
+        async wait() {
+          save();
+          if (firstTry) throw new RateLimitError("fixture retry");
+          return { status: "finished", result: answer };
+        },
+      };
+    },
+    async summarize() {
+      if (
+        options.local.settingSources.length ||
+        options.mcpServers ||
+        options.tools.includes("mcp")
+      )
+        throw new Error("compaction can start MCP");
+      record(options, "summarize", agentId, {});
+      return {
+        async *stream() {
+          yield { type: "system", agent_id: agentId, run_id: "summary-run" };
+          const base = {
+            type: "summary",
+            agent_id: agentId,
+            run_id: "summary-run",
+          };
+          yield { ...base, status: "running" };
+          if (state.mode === "absent-summary") return;
+          if (state.mode === "failed-summary")
+            yield { ...base, status: "error" };
+          else
+            yield {
+              ...base,
+              status: "completed",
+              ...(state.mode === "fallback-summary" && { fallback: true }),
+              ...(state.mode === "reported-usage" && { fallback: false }),
+            };
+        },
+        async wait() {
+          state = { summary: state.memory, mode: state.mode };
+          save();
+          return {
+            status: state.mode === "failed-wait" ? "error" : "finished",
+            result: `PRIVATE SUMMARY: ${state.summary}`,
+            ...(state.mode === "reported-usage" && {
+              usage: { inputTokens: 7, outputTokens: 2 },
+            }),
+          };
+        },
+      };
+    },
+    async [Symbol.asyncDispose]() {},
+    close() {},
+  };
+}
+
+function mockWithStaleDiscovery(options) {
+  const config = options.mcpServers.tracker;
+  return mock(
+    {
+      ...options,
+      mcpServers: {
+        tracker: { ...config, env: { ...config.env, DISCOVERY_TURN: "0" } },
+      },
+    },
+    "tracker",
+    () => "pong",
   );
 }
 
 export class Agent {
+  static async resume(id, options) {
+    const row = await options.local.store.agents.get({ agentId: id });
+    const checkpoint = row?.latestCheckpoint;
+    const agentId =
+      checkpoint?.mode === "different-id" ? "fixture-replacement" : id;
+    if (!checkpoint || id.startsWith("bc-"))
+      record(options, "invalid-resume", id, {});
+    return continuation(options, "resume", agentId, checkpoint ?? {});
+  }
+
   static async create(options) {
     created = options;
+    if (options.model.id === "session-model")
+      return continuation(options, "create", `local-${randomUUID()}`);
     if (options.model.id === "bad-model")
       throw new ConfigurationError(options.apiKey);
     if (options.model.id === "unauthorized")

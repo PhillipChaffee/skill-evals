@@ -28,7 +28,7 @@ const READY = "ready R-01";
 const BLOCKED = "blocked R-01";
 const SINGLE = "mcp:single";
 const REPEAT = "mcp:repeat";
-let instances = 0;
+const FRESH_PROMPT = { sessionId: null, compact: false };
 const SETTINGS_ROOT = {
   home: "home/.cursor",
   config: "config",
@@ -80,7 +80,6 @@ async function exercise(
   const box = sandbox();
   const dir = path.join(box.root, "case");
   const home = path.join(box.root, "home");
-  const config = path.join(box.root, "config");
   box.write("case/river-desk/lookup.json", {
     description: "Look up a ticket",
     inputSchema: {},
@@ -100,9 +99,9 @@ async function exercise(
   vi.stubEnv("CURSOR_API_KEY", "fixture-key");
   vi.stubEnv("TMPDIR", os.tmpdir());
   vi.stubEnv("HOME", home);
-  vi.stubEnv("CURSOR_CONFIG_DIR", config);
+  vi.stubEnv("CURSOR_CONFIG_DIR", path.join(box.root, "config"));
   const url = pathToFileURL(fixture("cursor-sdk.mjs"));
-  url.searchParams.set("mcp", String(++instances));
+  url.searchParams.set("mcp", box.root);
   let sdk: unknown;
   const load = vi.fn(async () => {
     sdk = (await import(url.href)) as unknown;
@@ -118,6 +117,7 @@ async function exercise(
         turnIndex: 0,
         maxSteps: null,
         mcpDir: started.staged.dir,
+        ...FRESH_PROMPT,
       },
       frames.push.bind(frames),
       load,

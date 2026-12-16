@@ -1,13 +1,14 @@
 import fs from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { isObject } from "../scope.js";
+import type { CursorSdk, LocalAgent } from "./cursor-local.js";
+import { loadedSdk, openLocalAgent, usingAgent } from "./cursor-local.js";
 import { cursorServers, hasCursorMcpSettings } from "./cursor-mcp.js";
 import { CURSOR_RUNTIME, cursorRuntime } from "./cursor-runtime.js";
 import type { Emit } from "./cursor-stream.js";
-import { captureCursor } from "./cursor-stream.js";
+import { captureCursor, finishCursorCompaction } from "./cursor-stream.js";
 import { jsonLine } from "./shared.js";
 
 export type CursorRequest = {
@@ -17,47 +18,20 @@ export type CursorRequest = {
   turnIndex: number;
   maxSteps: number | null;
   mcpDir: string | null;
-};
-
-type JsonlStore = object;
-type AgentOptions = {
-  apiKey: string;
-  model: { id: string };
-  tools: string[];
-  mcpServers?: ReturnType<typeof cursorServers>;
-  local: {
-    cwd: string;
-    store: JsonlStore;
-    settingSources: ["user"];
-    enableAgentRetries: false;
-    subagentInherit: Record<string, never>;
-  };
-};
-type Agent = {
-  agentId: string;
-  send(
-    prompt: string,
-    options: {
-      onDelta: (delta: { update: unknown }) => void;
-      limits?: { maxSteps: number };
-    },
-  ): Promise<{ wait(): Promise<unknown> }>;
-  close(): void;
-  [Symbol.asyncDispose](): Promise<void>;
-};
-type CursorSdk = Record<string, unknown> & {
-  Agent: { create(options: AgentOptions): Promise<Agent> };
-  JsonlLocalAgentStore: new (rootDir: string) => JsonlStore;
+  sessionId: string | null;
+  compact: boolean;
 };
 
 const INVALID_REQUEST = "invalid Cursor SDK request";
 const CONFIGURATION = "Cursor SDK configuration error";
 const MCP_CONFLICT = `${CONFIGURATION}: conflicting .cursor/mcp.json`;
+const BAD_SESSION = `${CONFIGURATION}: expected a local session id`;
+const NO_CHECKPOINT = `${CONFIGURATION}: no local session checkpoint`;
+const WRONG_SESSION = `${CONFIGURATION}: unexpected local session id`;
 const PERMISSION = "Cursor SDK permission denied";
 const RATE_LIMIT = "Cursor SDK HTTP 429: rate limit reached";
 const FAILED = "Cursor SDK worker failed";
 const UNAVAILABLE = `Cursor SDK unavailable: requires ${CURSOR_RUNTIME} and Node >=22.13`;
-const TOOLS = ["read", "edit", "delete", "grep", "glob", "ls", "shell", "task"];
 const HTTP_ERRORS = new Map(
   Object.entries({
     400: CONFIGURATION,
@@ -122,33 +96,18 @@ const integerAtLeast = (value: unknown, min: number): value is number =>
  */
 function isRequest(value: unknown): value is CursorRequest {
   if (!isObject(value)) return false;
-  const { v, model, prompt, turnIndex, maxSteps, mcpDir } = value;
+  const { v, model, prompt, turnIndex, maxSteps, mcpDir, sessionId, compact } =
+    value;
   return (
     v === 1 &&
     typeof model === "string" &&
     typeof prompt === "string" &&
+    typeof compact === "boolean" &&
+    (sessionId === null || typeof sessionId === "string") &&
     integerAtLeast(turnIndex, 0) &&
     (maxSteps === null || integerAtLeast(maxSteps, 1)) &&
     (mcpDir === null || (typeof mcpDir === "string" && path.isAbsolute(mcpDir)))
   );
-}
-
-/**
- * Narrows the pinned SDK at the dynamic import boundary.
- * @param value - The module namespace from the optional peer.
- * @returns The local agent surface the worker calls, if exposed.
- */
-function loadedSdk(value: unknown): CursorSdk | undefined {
-  if (!isObject(value)) return undefined;
-  const { Agent, JsonlLocalAgentStore } = value;
-  if (
-    (typeof Agent === "function" || isObject(Agent)) &&
-    "create" in Agent &&
-    typeof Agent["create"] === "function" &&
-    typeof JsonlLocalAgentStore === "function"
-  )
-    return value as CursorSdk;
-  return undefined;
 }
 
 /**
@@ -194,64 +153,72 @@ function fail(emit: Emit, error: string): void {
 }
 
 /**
- * Starts the exact local model and keeps session files inside the attempt.
- * @param sdk - The pinned SDK that implements the local agent.
- * @param input - The model ID and the credential removed from the environment.
- * @param input.model - The caller's model ID, without a fallback.
- * @param input.apiKey - The single-use API credential.
- * @param mcpServers - Only this attempt's registered stdio servers, if any.
- * @returns The agent owned by this worker.
+ * Finds the terminal outcome of exactly one compaction, without using its body.
+ * @param agent - The resumed local agent.
+ * @returns The last streamed summary status and the result of waiting for the run.
  */
-function createAgent(
-  sdk: CursorSdk,
-  input: { model: string; apiKey: string },
-  mcpServers: ReturnType<typeof cursorServers>,
-): Promise<Agent> {
-  const hasMcp = Object.keys(mcpServers).length > 0;
-  return sdk.Agent.create({
-    apiKey: input.apiKey,
-    model: { id: input.model },
-    tools: hasMcp ? [...TOOLS, "mcp"] : [...TOOLS],
-    ...(hasMcp && { mcpServers }),
-    local: {
-      cwd: process.cwd(),
-      settingSources: ["user"],
-      enableAgentRetries: false,
-      subagentInherit: {},
-      store: new sdk.JsonlLocalAgentStore(path.join(tmpdir(), "sessions")),
-    },
-  });
+async function summarize(agent: LocalAgent) {
+  const run = await agent.summarize();
+  let completed = false;
+  for await (const message of run.stream()) {
+    if (isObject(message) && message["type"] === "summary")
+      completed =
+        message["status"] === "completed" &&
+        (message["fallback"] === undefined || message["fallback"] === false);
+  }
+  return { completed, result: await run.wait() };
 }
 
 /**
- * Sends one prompt and closes the agent, even if sending or waiting fails.
- * @param agent - The local SDK agent owned by this worker.
- * @param request - The prompt and configured step limit.
- * @param update - Where the SDK's inner delta goes.
- * @returns The one terminal result, without interpreting transcript fields here.
+ * Runs a turn in its existing local agent, or creates one for a fresh prompt.
+ * @param sdk - The pinned SDK exposing the local store and agent.
+ * @param input - The worker request and its process-local configuration.
+ * @param input.request - The prompt or compaction and its session.
+ * @param input.apiKey - The credential removed from the environment.
+ * @param input.tmp - The attempt's private temp directory.
+ * @param emit - The worker's protocol sink.
  */
-async function send(
-  agent: Agent,
-  request: CursorRequest,
-  update: (delta: unknown) => void,
-): Promise<unknown> {
-  const { prompt, maxSteps } = request;
-  try {
+async function execute(
+  sdk: CursorSdk,
+  input: { request: CursorRequest; apiKey: string; tmp: string },
+  emit: Emit,
+): Promise<void> {
+  const { request, apiKey, tmp } = input;
+  const { compact, mcpDir, sessionId, turnIndex, prompt, maxSteps } = request;
+  const servers = !compact && mcpDir ? cursorServers(mcpDir, turnIndex) : {};
+  const agent = await openLocalAgent(sdk, { ...request, apiKey, tmp }, servers);
+  if (agent === null) {
+    fail(emit, NO_CHECKPOINT);
+    return;
+  }
+  const capture = captureCursor({ turnIndex, maxSteps, servers }, emit);
+  const outcome = await usingAgent(agent, async () => {
+    if (sessionId !== null && agent.agentId !== sessionId) return null;
+    if (compact) return summarize(agent);
     const run = await agent.send(prompt, {
-      onDelta: (delta) => {
-        update(delta.update);
+      onDelta: ({ update }) => {
+        capture.update(update);
       },
       ...(maxSteps === null ? {} : { limits: { maxSteps } }),
     });
-    return await run.wait();
-  } finally {
-    try {
-      // SDK 1.6.0's close() starts releasing the lease without awaiting it.
-      await agent[Symbol.asyncDispose]();
-    } finally {
-      agent.close();
-    }
+    return { completed: false, result: await run.wait() };
+  });
+  if (outcome === null) {
+    fail(emit, WRONG_SESSION);
+    return;
   }
+  const { result, completed } = outcome;
+  const safeError =
+    isObject(result) && result["status"] === "error"
+      ? category(result["error"], sdk)
+      : undefined;
+  if (compact)
+    finishCursorCompaction(
+      result,
+      { agentId: agent.agentId, completed, safeError },
+      emit,
+    );
+  else capture.finish(result, agent.agentId, safeError);
 }
 
 /**
@@ -285,31 +252,29 @@ export async function runCursor(
       fail(emit, CONFIGURATION);
       return;
     }
+    const { sessionId } = request;
+    // The pinned SDK routes bc- IDs to its cloud API even with local options.
+    if (
+      sessionId === null
+        ? request.compact
+        : !sessionId.trim() || sessionId.startsWith("bc-")
+    ) {
+      fail(emit, BAD_SESSION);
+      return;
+    }
     if (hasCursorMcpSettings()) {
       fail(emit, MCP_CONFLICT);
       return;
     }
-    const { mcpDir, turnIndex, model } = request;
-    const mcpServers = mcpDir ? cursorServers(mcpDir, turnIndex) : {};
     sdk = loadedSdk(await load());
     if (!sdk) {
       fail(emit, UNAVAILABLE);
       return;
     }
-    const capture = captureCursor(
-      { ...request, servers: mcpServers },
-      (frame) => {
-        if (frame.type === "end") terminal.emitted = true;
-        emit(frame);
-      },
-    );
-    const agent = await createAgent(sdk, { model, apiKey }, mcpServers);
-    const result = await send(agent, request, capture.update);
-    const safeError =
-      isObject(result) && result["status"] === "error"
-        ? category(result["error"], sdk)
-        : undefined;
-    capture.finish(result, agent.agentId, safeError);
+    await execute(sdk, { request, apiKey, tmp }, (frame) => {
+      if (frame.type === "end") terminal.emitted = true;
+      emit(frame);
+    });
   } catch (error) {
     if (!terminal.emitted) fail(emit, category(error, sdk) ?? FAILED);
   }

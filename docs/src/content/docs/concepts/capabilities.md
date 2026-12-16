@@ -87,7 +87,7 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | Capability      | `pi` | `claude-code` | `cursor` | `opencode` | `codex` |
 | --------------- | ---- | ------------- | -------- | ---------- | ------- |
 | `subagents`     | no   | yes           | yes      | yes        | yes     |
-| `multiTurn`     | no   | yes           | no       | no         | no      |
+| `multiTurn`     | no   | yes           | yes      | no         | no      |
 | `userInvoke`    | no   | yes           | no       | no         | no      |
 | `toolOutputs`   | yes  | yes           | no       | yes        | yes     |
 | `assistantText` | yes  | yes           | yes      | yes        | yes     |
@@ -102,9 +102,9 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | `askUser`       | no   | no            | no       | no         | no      |
 | `toolDurations` | no   | no            | no       | yes        | no      |
 | `sessionStore`  | no   | yes           | no       | no         | no      |
-| `compact`       | no   | yes           | no       | no         | no      |
-| `clear`         | no   | yes           | no       | no         | no      |
-| `resume`        | no   | yes           | no       | no         | no      |
+| `compact`       | no   | yes           | yes      | no         | no      |
+| `clear`         | no   | yes           | yes      | no         | no      |
+| `resume`        | no   | yes           | yes      | no         | no      |
 | `mcp`           | no   | yes           | yes      | no         | no      |
 | `skillListing`  | no   | yes           | no       | no         | no      |
 | `loadedReport`  | no   | yes           | no       | no         | no      |
