@@ -150,10 +150,10 @@ Suppose the new version checks again but reports `success` for every finished pi
 
 | Case                     | `main` | Your edits |
 | ------------------------ | -----: | ---------: |
-| `pipeline-status/poll`   |   0.00 |       1.00 |
+| `pipeline-status/poll`   |   0.25 |       1.00 |
 | `pipeline-status/failed` |   1.00 |       0.67 |
 
-The average rose from 0.50 to 0.83. In `failed`, the tool returned `failed`, but the answer said `success`. Only two of the three checks passed. [Protect this case in CI](ci.md).
+The average rose from 0.63 to 0.83. In `failed`, the tool returned `failed`, but the answer said `success`. Only two of the three checks passed. [Protect this case in CI](ci.md).
 
 The repository has both cases: [`poll`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/poll/case.json) and [`failed`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/failed/case.json). Each also has a `skill_loaded` check, so a run that answers without the skill scores lower.
 
