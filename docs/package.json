@@ -13,5 +13,9 @@
     "@astrojs/starlight": "0.43.1",
     "astro": "7.4.13"
   },
+  "overrides": {
+    "css-what": "8.1.0"
+  },
+  "//": "css-what is overridden to 8.1.0 because osv-scanner fails the advisories gate on 7.x (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), and svgo 4.1.0, through astro, still asks for css-what ^7 and css-select ^6. 8.x keeps the 7.x API and drops only the CommonJS build. Drop the override when svgo moves to css-what 8.1 or later.",
   "description": "The docs site of skill-evals. Not published: the npm package holds none of it."
 }
