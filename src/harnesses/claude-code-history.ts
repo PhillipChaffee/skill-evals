@@ -10,7 +10,7 @@ import type {
 
 /**
  * What the format below was read from: the strings of `/opt/claude-code/bin/claude` 2.1.330, with `grep -a`. A real
- * model on 2.1.335 resumed a history and sessions written this way (`docs/design/multi-turn-and-history.md`).
+ * model on 2.1.335 resumed a history and sessions written this way.
  */
 const FORMAT_FROM = "2.1.330";
 

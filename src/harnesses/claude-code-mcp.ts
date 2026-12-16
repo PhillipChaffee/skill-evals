@@ -8,7 +8,7 @@ const INDENT = 2;
 
 /**
  * Writes the MCP config that Claude Code reads with `--mcp-config`: `{ "mcpServers": { <name>: { type, command, args,
- * env } } }`, the file form of the flag (`docs/design/mcp-mocks.md`).
+ * env } } }`, the file form of the flag.
  * @param servers - The mock servers, each with the command that starts it and the environment only it gets.
  * @param input - The run's mock directory, where the file goes.
  */

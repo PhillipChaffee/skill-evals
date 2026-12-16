@@ -196,7 +196,7 @@ const claudeCode: Harness = {
     "rules",
     // Confirmed with a real model on 2.1.335: `--mcp-config` with the mock server's `{ "mcpServers": { <name>: { command,
     // args, env } } }` file; the init event lists each server as `connected`, and the call `mcp__<server>__<tool>`
-    // parses as the kind `mcp` (`docs/design/mcp-mocks.md`).
+    // parses as the kind `mcp`.
     "mcp",
     // Confirmed with a real model on 2.1.335: a `/greet` prompt in a `-p` process expanded the skill, and `/notes v2.1`
     // on a skill with `disable-model-invocation: true` expanded with `$ARGUMENTS` set to `v2.1`. The stream shows no
@@ -261,7 +261,7 @@ const claudeCode: Harness = {
         CLAUDE_CONFIG_DIR: configDir,
         ...(isolated && ISOLATION.env),
         // The binary names this variable as one way to turn off the loading of claude.ai connectors, which a logged-in
-        // headless run would otherwise sync; a mock case must reach no real service (`docs/design/mcp-mocks.md`).
+        // headless run would otherwise sync; a mock case must reach no real service.
         ...mcpEnv(mcpDir),
       },
     };

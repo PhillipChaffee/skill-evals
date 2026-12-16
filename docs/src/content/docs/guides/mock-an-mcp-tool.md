@@ -157,4 +157,4 @@ The average rose from 0.63 to 0.83. In `failed`, the tool returned `failed`, but
 
 The repository has both cases: [`poll`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/poll/case.json) and [`failed`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/failed/case.json). Each also has a `skill_loaded` check, so a run that answers without the skill scores lower.
 
-A server can also live inside one case. [Local server example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/mcp-mocks) · [Mock server protocol and migration](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md)
+A server can also live inside one case. [Local server example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/mcp-mocks)
