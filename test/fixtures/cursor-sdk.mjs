@@ -55,16 +55,16 @@ export class Agent {
             if (prompt === "wait-error") throw new Error(options.apiKey);
             if (prompt === "rate-limit")
               throw new RateLimitError(options.apiKey);
-            const code = {
-              "limit-reached": "run_limit_reached",
-              "terminal-throttle": "resource_exhausted",
-              "terminal-permission": "permission_denied",
-              "terminal-config": "invalid_argument",
-            }[prompt];
+            const code =
+              prompt === "limit-reached"
+                ? "run_limit_reached"
+                : prompt.startsWith("terminal:")
+                  ? prompt.slice("terminal:".length)
+                  : undefined;
             return code
               ? {
                   status: "error",
-                  error: { code, message: options.apiKey },
+                  error: { code, message: `HTTP 429 ${options.apiKey}` },
                   usage: { inputTokens: 6, outputTokens: 1 },
                 }
               : { status: "finished", result: "pong" };

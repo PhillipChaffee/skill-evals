@@ -8,11 +8,13 @@ import type { CursorFrame } from "../harnesses/cursor-stream.js";
 import { parseCursor } from "../harnesses/cursor-stream.js";
 import type { CursorRequest } from "../harnesses/cursor-worker.js";
 import { runCursor } from "../harnesses/cursor-worker.js";
+import { looksRateLimited } from "../harnesses/rate-limit.js";
 import { fixture } from "../testing/sandbox.js";
 import { lines } from "../testing/streams.js";
 
 const KEY = "fixture-key";
 const FAILED = "Cursor SDK worker failed";
+const NOT_FINISHED = "Cursor SDK run did not finish successfully";
 const THROTTLED = "Cursor SDK HTTP 429: rate limit reached";
 const CONFIGURATION = "Cursor SDK configuration error";
 const PERMISSION = "Cursor SDK permission denied";
@@ -152,19 +154,36 @@ test.each([
 );
 
 test.each([
-  { prompt: "terminal-throttle", error: THROTTLED },
-  { prompt: "terminal-permission", error: PERMISSION },
-  { prompt: "terminal-config", error: CONFIGURATION },
+  { code: "resource_exhausted", error: THROTTLED },
+  { code: "permission_denied", error: PERMISSION },
+  { code: "invalid_argument", error: CONFIGURATION },
+  { code: "RATE_LIMITED", error: THROTTLED },
+  { code: "GENERIC_RATE_LIMIT_EXCEEDED", error: THROTTLED },
+  { code: "API_KEY_RATE_LIMIT", error: THROTTLED },
+  { code: "NOT_HIGH_ENOUGH_PERMISSIONS", error: PERMISSION },
+  { code: "AUTH_TOKEN_EXPIRED", error: PERMISSION },
+  { code: "BAD_MODEL_NAME", error: CONFIGURATION },
+  { code: "BAD_API_KEY", error: CONFIGURATION },
+  { code: "TIMEOUT", error: NOT_FINISHED },
+  { code: "RATE_LIMITED_OTHER", error: NOT_FINISHED },
+  { code: "rate_limited", error: NOT_FINISHED },
 ])(
-  "wait errors keep usage but discard details: $prompt",
-  async ({ prompt, error }) => {
-    const { stdout, parsed } = await exercise({ ...REQUEST, prompt });
+  "wait errors keep usage but discard details: $code",
+  async ({ code, error }) => {
+    const { stdout, parsed, frames } = await exercise({
+      ...REQUEST,
+      prompt: `terminal:${code}`,
+    });
     expect(parsed).toMatchObject({
       error,
       sessionId: "fixture-agent",
       tokens: { input: 6, output: 1 },
+      hitMaxTurns: false,
     });
+    expect(looksRateLimited(parsed.error ?? "")).toBe(error === THROTTLED);
+    expect(frames.filter((frame) => frame.type === "end")).toHaveLength(1);
     expect(stdout).not.toContain(KEY);
+    expect(stdout).not.toContain(code);
   },
 );
 
