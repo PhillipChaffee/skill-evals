@@ -33,6 +33,26 @@ export const stepNumber = (value: unknown): value is number =>
 export const nonempty = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0;
 
+/**
+ * Checks whether a stream's ending agrees with its observed activity.
+ * @param end - The terminal frame, or null for an interrupted stream.
+ * @param compact - Whether the stream showed a compact lifecycle event.
+ * @param steps - The number of main steps witnessed before the ending.
+ * @returns Whether the ending can be used or left to the runner's stop policy.
+ */
+export const coherentEnding = (
+  end: End | null,
+  compact: boolean,
+  steps: number,
+): boolean =>
+  compact
+    ? end !== null &&
+      end.error === null &&
+      !end.hitMaxTurns &&
+      nonempty(end.sessionId) &&
+      end.finalText === ""
+    : end === null || end.error !== null || steps > 0;
+
 const tokensOf = (usage: unknown): Tokens | null =>
   isObject(usage) && count(usage["inputTokens"]) && count(usage["outputTokens"])
     ? { input: usage["inputTokens"], output: usage["outputTokens"] }

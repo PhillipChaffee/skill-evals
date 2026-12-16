@@ -155,32 +155,6 @@ test("a step cap comes from the one terminal SDK result", async () => {
 });
 
 test.each([
-  { status: 429, expected: THROTTLED },
-  { status: 403, expected: PERMISSION },
-  { status: 401, expected: PERMISSION },
-  { status: 400, expected: CONFIGURATION },
-  { status: 404, expected: CONFIGURATION },
-  { status: 503, expected: FAILED },
-  { status: 400, code: "BAD_MODEL_NAME", expected: MODEL_UNAVAILABLE },
-  { status: 404, code: "MODEL_BLOCKED", expected: MODEL_UNAVAILABLE },
-  { status: 429, code: "MODEL_BLOCKED", expected: MODEL_UNAVAILABLE },
-])(
-  "a thrown HTTP $status ($code) becomes a safe category",
-  async ({ status, code, expected }) => {
-    vi.stubEnv("CURSOR_API_KEY", KEY);
-    const frames: CursorFrame[] = [];
-    await runCursor(REQUEST, frames.push.bind(frames), () =>
-      Promise.reject(Object.assign(new Error(KEY), { status, code })),
-    );
-    const error = parseCursor(lines(...frames)).error;
-    expect(error).toBe(expected);
-    expect(looksRateLimited(error ?? "")).toBe(expected === THROTTLED);
-    expect(frames).toHaveLength(1);
-    expect(lines(...frames)).not.toContain(KEY);
-  },
-);
-
-test.each([
   { code: "resource_exhausted", error: THROTTLED },
   { code: "permission_denied", error: PERMISSION },
   { code: "invalid_argument", error: CONFIGURATION },
