@@ -49,13 +49,29 @@ const outermost = (paths: string[]): string[] => {
 };
 
 /**
+ * Tells whether binding a real path would restore a protected root.
+ * @param dir - The candidate source path.
+ * @param roots - Canonical directories that must stay masked.
+ * @returns True for a root itself or one of its ancestors.
+ */
+const coversRoot = (dir: string, roots: string[]): boolean => {
+  const prefix = dir.endsWith(path.sep) ? dir : dir + path.sep;
+  return roots.some((root) => root === dir || root.startsWith(prefix));
+};
+
+/**
  * Finds what a harness's executable needs to start: where it really is, and the package around it when it is an npm
  * package.
  * @param bin - The executable as the run names it.
  * @param pathVariable - The value of `PATH` that a bare name is looked up in.
- * @returns The real path of the executable's directory, widened to its package root.
+ * @param protectedRoots - The project and case directories that must stay hidden.
+ * @returns The executable's directory or package root, or just its file if that directory covers a protected root.
  */
-function installOf(bin: string, pathVariable: string | undefined): string[] {
+function installOf(
+  bin: string,
+  pathVariable: string | undefined,
+  protectedRoots: string[],
+): string[] {
   const found = path.isAbsolute(bin)
     ? bin
     : findOnPath(bin, { PATH: pathVariable });
@@ -65,13 +81,13 @@ function installOf(bin: string, pathVariable: string | undefined): string[] {
     const parts = real.split(path.sep);
     const at = parts.lastIndexOf("node_modules");
     const scoped = parts[at + 1]?.startsWith("@") === true;
-    return [
+    const dir =
       at < 0
         ? path.dirname(real)
         : parts
             .slice(0, at + (scoped ? SCOPED_PARTS : PLAIN_PARTS))
-            .join(path.sep),
-    ];
+            .join(path.sep);
+    return [coversRoot(dir, protectedRoots) ? real : dir];
   } catch {
     return [];
   }
@@ -88,6 +104,8 @@ interface Where {
   casesDirs?: string[] | undefined;
   outDir: string;
   projectRoot?: string | undefined;
+  /** Do not bind the project or any case root back for the Cursor worker. */
+  keepInputsMasked?: boolean;
   bin: string;
   subjectDir?: string | undefined;
   /** The config's `env`: variables whose values are files that the harness reads. */
@@ -228,10 +246,15 @@ export function maskingOf(where: Where): Masking {
       (dir): dir is string => dir !== null && dir !== path.parse(dir).root,
     );
   const masked = outermost(roots);
+  const protectedRoots = where.keepInputsMasked
+    ? [where.projectRoot, ...(where.casesDirs ?? [])].flatMap(
+        (one) => realDir(one) ?? [],
+      )
+    : [];
   const pathVariable = process.env["PATH"];
   const resolver = realOrNull(where.resolvConf ?? RESOLV_CONF);
   const wanted = [
-    ...installOf(where.bin, pathVariable),
+    ...installOf(where.bin, pathVariable, protectedRoots),
     ...nodeOf(pathVariable),
     ...directoriesOnPath(pathVariable, new Set(roots)),
     ...namedByVariables(where.pass),
@@ -241,6 +264,10 @@ export function maskingOf(where: Where): Masking {
   ]
     .map((one) => realOrNull(one))
     .filter((one): one is string => one !== null)
-    .filter((one) => masked.some((dir) => within(one, dir)));
+    .filter(
+      (one) =>
+        !coversRoot(one, protectedRoots) &&
+        masked.some((dir) => within(one, dir)),
+    );
   return { masked, exposed: outermost(wanted) };
 }

@@ -124,6 +124,7 @@ function judgeSandbox(plan: ScoringPlan): Confinement | undefined {
       outDir,
       bin: plan.judge.bin,
       expose: plan.sandboxExpose,
+      keepInputsMasked: plan.judge.harness.id === "cursor",
     }),
   };
 }

@@ -14,7 +14,7 @@ const NO_TOOL = "no-such-tool";
 const GONE = "/nonexistent";
 
 test.skipIf(process.platform !== "linux")(
-  "a masked Cursor worker fails without an unconfined launch",
+  "a project-local Cursor launcher does not expose the project or relaunch unconfined",
   async () => {
     const box = sandbox();
     const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue({
@@ -27,7 +27,7 @@ test.skipIf(process.platform !== "linux")(
     box.write("greet/evals/trigger/prompt.md", "say hello");
     box.write("greet/evals/trigger/case.json", { checks: [SUMMARY] });
     const launcher = box.write(
-      "bin/node-stand-in",
+      "node-stand-in",
       `#!/usr/bin/env node
 import fs from "node:fs";
 fs.appendFileSync(${JSON.stringify(box.started)}, "unconfined\\n");
@@ -43,32 +43,26 @@ import fs from "node:fs";
 const at = process.argv.indexOf("--");
 if (at < 0) process.exit(0);
 const worker = process.argv[at + 2];
-fs.appendFileSync(${JSON.stringify(wrapped)}, "confined\\n");
+fs.appendFileSync(${JSON.stringify(wrapped)}, JSON.stringify(process.argv.slice(2, at)) + "\\n");
 console.error("Error: Cannot find module '" + worker + "'");
 process.exitCode = 1;
 `,
       { mode: EXECUTABLE },
     );
+    const flags = ["--model", "m", "--reps", "1", "--sandbox"];
     const result = await box.cli(
-      [
-        "score",
-        "--subject",
-        "none",
-        "--harness",
-        "cursor",
-        "--model",
-        "m",
-        "--reps",
-        "1",
-        "--sandbox",
-      ],
+      ["score", "--subject", "none", "--harness", "cursor", ...flags],
       { CURSOR_API_KEY: "fixture-key", SKILL_EVALS_BIN_CURSOR: launcher },
     );
     expect(result.status).toBe(3);
     expect(result.stderr).toMatch(
       /Cursor SDK worker installation.*--sandbox.*@cursor\/sdk/,
     );
-    expect(fs.readFileSync(wrapped, "utf8")).toBe("confined\n");
+    const args = JSON.parse(fs.readFileSync(wrapped, "utf8")) as string[];
+    expect(args).toContain("--tmpfs");
+    const bound = args.filter((_, index) => args[index - 1] === "--ro-bind");
+    expect(bound).not.toContain(box.root);
+    expect(bound).toContain(launcher);
     const unconfinedStarts = startsOf(box);
     expect(unconfinedStarts).toBe(0);
   },
@@ -127,6 +121,37 @@ test("the sandbox hides the home, the temp directories, /run, the cases, the out
   expect(masked).not.toContain("/");
   expect(new Set(masked).size).toBe(masked.length);
 });
+
+test.each(["proj", "home/kit/evals", "home/kit"])(
+  "Cursor binds only the launcher instead of exposing %s",
+  (layout) => {
+    const box = machine();
+    const launcherDir = box.at(layout);
+    const cases = box.at("home/kit/evals");
+    const linkedCases = box.at("linked-evals");
+    const binDir = path.join(launcherDir, "bin");
+    const launcher = path.join(launcherDir, "launcher");
+    const bin = box.at("node-link");
+    fs.mkdirSync(cases, { recursive: true });
+    fs.mkdirSync(binDir);
+    fs.writeFileSync(launcher, "", { mode: EXECUTABLE });
+    fs.writeFileSync(path.join(binDir, "node"), "", { mode: EXECUTABLE });
+    fs.symlinkSync(cases, linkedCases);
+    fs.symlinkSync(launcher, bin);
+    vi.stubEnv("PATH", `${binDir}:/usr/bin`);
+    const where = {
+      outDir: box.at("proj/out"),
+      projectRoot: box.at("proj"),
+      casesDirs: [linkedCases],
+      bin,
+    };
+    expect(maskingOf(where).exposed).toContain(launcherDir);
+    const { exposed, masked } = maskingOf({ ...where, keepInputsMasked: true });
+    expect(masked).toContain(box.home);
+    expect(exposed).not.toContain(launcherDir);
+    expect(exposed).toContain(launcher);
+  },
+);
 
 test("what the harness needs is bound back: its package, its directory on PATH, and the subject, but only inside a hidden directory", () => {
   const box = machine();

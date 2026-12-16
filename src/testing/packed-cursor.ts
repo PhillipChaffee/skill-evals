@@ -8,6 +8,7 @@ import { gitRepo, readResults, writeRaw } from "./sandbox.js";
 
 type Run = (command: string, ...args: string[]) => SpawnSyncReturns<string>;
 type Cli = (...args: string[]) => SpawnSyncReturns<string>;
+type Install = { project: string; run: Run; bin: string };
 const HARNESS = ["--harness", "cursor"];
 const MODEL = ["--model", "gemini-4-neon"];
 const SINGLE = ["--reps", "1", "--yes"];
@@ -17,6 +18,7 @@ const COMMITTED = "committed hello";
 const EDITED = "working-tree hello";
 const SDK_NODE_MAJOR = 22;
 const SDK_NODE_MINOR = 13;
+const EXECUTABLE = 0o755;
 
 export const supportsCursor = (() => {
   const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
@@ -137,12 +139,35 @@ function expectSubjects(project: string, cli: Cli): void {
 }
 
 /**
- * Checks that planning never imports the peer and that Linux masks fail closed.
- * @param project - The packed tarball's install directory.
- * @param cli - The installed CLI with an offline peer.
- * @param bin - The packed skill-evals executable.
+ * Starts the packed CLI with a Node launcher that refuses to run if the project leaks.
+ * @param kit - The packed tarball's installation details.
+ * @returns The CLI with the project-local override.
  */
-function expectConfinement(project: string, cli: Cli, bin: string): void {
+function localNodeCli(kit: Install): Cli {
+  const { project, run, bin } = kit;
+  const launcher = writeRaw(
+    { root: project },
+    "local-node",
+    `#!/bin/sh
+if test -e ${JSON.stringify(path.join(project, "package.json"))}; then
+  echo "Cursor launcher saw the masked project" >&2
+  exit 1
+fi
+exec ${JSON.stringify(process.execPath)} "$@"
+`,
+  );
+  fs.chmodSync(launcher, EXECUTABLE);
+  return (...args) =>
+    run("/usr/bin/env", `SKILL_EVALS_BIN_CURSOR=${launcher}`, bin, ...args);
+}
+
+/**
+ * Checks that planning never imports the peer and that Linux masks fail closed.
+ * @param kit - The packed tarball's installation details.
+ * @param cli - The installed CLI with an offline peer.
+ */
+function expectConfinement(kit: Install, cli: Cli): void {
+  const { project, bin } = kit;
   const peer = path.join(project, "node_modules/@cursor/sdk");
   const started = path.join(peer, "started");
   fs.appendFileSync(
@@ -161,8 +186,8 @@ function expectConfinement(project: string, cli: Cli, bin: string): void {
   } catch {
     return;
   }
-  const score = (out: string, ...more: string[]) =>
-    cli(
+  const score = (out: string, run: Cli, ...more: string[]) =>
+    run(
       "score",
       ...flags,
       ...SINGLE,
@@ -170,11 +195,11 @@ function expectConfinement(project: string, cli: Cli, bin: string): void {
       path.resolve(project, `../${out}`),
       ...more,
     );
-  const open = score("open");
+  const open = score("open", cli);
   expect(open.status, open.stderr).toBe(0);
   expect(fs.readFileSync(started, "utf8")).toBe("started\n");
 
-  const hidden = score("hidden-worker", "--sandbox");
+  const hidden = score("hidden-worker", localNodeCli(kit), "--sandbox");
   expect(hidden.status, hidden.stderr).toBe(EXIT.invalid);
   expect(hidden.stderr).toMatch(
     /Cursor SDK worker installation.*--sandbox.*@cursor\/sdk/,
@@ -188,7 +213,7 @@ function expectConfinement(project: string, cli: Cli, bin: string): void {
     "skill-evals.config.json",
     JSON.stringify({ sandboxExpose: [dist] }),
   );
-  const peerHidden = score("hidden-peer", "--sandbox");
+  const peerHidden = score("hidden-peer", cli, "--sandbox");
   expect(peerHidden.status, peerHidden.stderr).toBe(EXIT.invalid);
   expect(peerHidden.stderr).toMatch(
     /Cursor SDK unavailable.*@cursor\/sdk@1\.6\.0.*Node >=22\.13/,
@@ -205,7 +230,7 @@ function expectConfinement(project: string, cli: Cli, bin: string): void {
  * @param installPeer - Exercises the packed worker and leaves a valid peer beside the runner.
  */
 export function expectPackedCursor(
-  kit: { project: string; run: Run; bin: string },
+  kit: Install,
   installPeer: () => void,
 ): void {
   const { project, run, bin } = kit;
@@ -230,6 +255,6 @@ export function expectPackedCursor(
   expect(older).toMatchObject({ installed: false, ran: null });
   if (supportsCursor) {
     expectSubjects(project, cli);
-    expectConfinement(project, cli, bin);
+    expectConfinement(kit, cli);
   }
 }
