@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeMcpConfig } from "../mcp/stdio.js";
 import { countCursorTurns, parseCursor } from "./cursor-stream.js";
 import type { CursorRequest } from "./cursor-worker.js";
 import { looksRateLimited } from "./rate-limit.js";
@@ -19,6 +20,7 @@ const cursor: Harness = {
     "history",
     "assistantText",
     "turnGrouping",
+    "mcp",
   ]),
   argvRevision: 2,
   status: "unverified",
@@ -26,8 +28,11 @@ const cursor: Harness = {
   isRateLimit: looksRateLimited,
   parse: parseCursor,
   countTurns: countCursorTurns,
+  registerMcp: writeMcpConfig,
+  mcpCalls: "stream",
+  mcpDiscovery: "journal",
 
-  invocation({ subject, home, prompt, model, turn, maxTurns }) {
+  invocation({ subject, home, prompt, model, turn, maxTurns, mcpDir }) {
     const config = path.join(home, ".cursor");
     const request: CursorRequest = {
       v: 1,
@@ -35,6 +40,7 @@ const cursor: Harness = {
       prompt,
       turnIndex: turn.index,
       maxSteps: maxTurns ?? null,
+      mcpDir: mcpDir ?? null,
     };
     return {
       ...(turn.index === 0 && {

@@ -93,9 +93,8 @@ export interface Harness extends HistoryAdapter {
   placedAfterSetup?: (input: RunInput) => Record<string, string>;
   /**
    * Tells the harness about the mock MCP servers of a case, for an adapter with the `mcp` capability, which declares it
-   * only once the registration mechanism is confirmed from the CLI. Called once per run, before the harness starts. It
-   * writes what the harness reads into `dir`, and `invocation` then adds the flag that names it when it is given
-   * `mcpDir`.
+   * only once registration is verified. Called once per run before the harness starts. It writes the config into
+   * `dir`, and `invocation` passes that directory to the harness as `mcpDir`.
    * @param servers - The servers, each with the command that starts it and the environment only that server gets.
    * @param input - The run's mock directory, which is outside the workspace and the home, and the run's home and workspace.
    * @throws {Error} When the config cannot be written; the run is then invalid.
@@ -107,6 +106,8 @@ export interface Harness extends HistoryAdapter {
    * invalid. `log`: the stream cannot show them, so the runner merges the mock log into the transcript.
    */
   mcpCalls?: "stream" | "log";
+  /** Requires per-prompt discovery receipts and complete MCP call evidence from the stream. */
+  mcpDiscovery?: "journal";
   /**
    * The harness's own name of an MCP tool, which a call that only the mock log shows gets as its `native` name, as the
    * stream would have named it. Absent: such a call has no native name.

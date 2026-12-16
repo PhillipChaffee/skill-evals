@@ -4,6 +4,7 @@ import path from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { isObject } from "../scope.js";
+import { cursorServers, hasCursorMcpSettings } from "./cursor-mcp.js";
 import { CURSOR_RUNTIME, cursorRuntime } from "./cursor-runtime.js";
 import type { Emit } from "./cursor-stream.js";
 import { captureCursor } from "./cursor-stream.js";
@@ -15,6 +16,7 @@ export type CursorRequest = {
   prompt: string;
   turnIndex: number;
   maxSteps: number | null;
+  mcpDir: string | null;
 };
 
 type JsonlStore = object;
@@ -22,6 +24,7 @@ type AgentOptions = {
   apiKey: string;
   model: { id: string };
   tools: string[];
+  mcpServers?: ReturnType<typeof cursorServers>;
   local: {
     cwd: string;
     store: JsonlStore;
@@ -49,10 +52,12 @@ type CursorSdk = Record<string, unknown> & {
 
 const INVALID_REQUEST = "invalid Cursor SDK request";
 const CONFIGURATION = "Cursor SDK configuration error";
+const MCP_CONFLICT = `${CONFIGURATION}: conflicting .cursor/mcp.json`;
 const PERMISSION = "Cursor SDK permission denied";
 const RATE_LIMIT = "Cursor SDK HTTP 429: rate limit reached";
 const FAILED = "Cursor SDK worker failed";
 const UNAVAILABLE = `Cursor SDK unavailable: requires ${CURSOR_RUNTIME} and Node >=22.13`;
+const TOOLS = ["read", "edit", "delete", "grep", "glob", "ls", "shell", "task"];
 const HTTP_ERRORS = new Map(
   Object.entries({
     400: CONFIGURATION,
@@ -117,13 +122,14 @@ const integerAtLeast = (value: unknown, min: number): value is number =>
  */
 function isRequest(value: unknown): value is CursorRequest {
   if (!isObject(value)) return false;
-  const { v, model, prompt, turnIndex, maxSteps } = value;
+  const { v, model, prompt, turnIndex, maxSteps, mcpDir } = value;
   return (
     v === 1 &&
     typeof model === "string" &&
     typeof prompt === "string" &&
     integerAtLeast(turnIndex, 0) &&
-    (maxSteps === null || integerAtLeast(maxSteps, 1))
+    (maxSteps === null || integerAtLeast(maxSteps, 1)) &&
+    (mcpDir === null || (typeof mcpDir === "string" && path.isAbsolute(mcpDir)))
   );
 }
 
@@ -190,19 +196,23 @@ function fail(emit: Emit, error: string): void {
 /**
  * Starts the exact local model and keeps session files inside the attempt.
  * @param sdk - The pinned SDK that implements the local agent.
- * @param model - The caller's model ID, without a fallback.
- * @param apiKey - The credential removed from the worker environment.
+ * @param input - The model ID and the credential removed from the environment.
+ * @param input.model - The caller's model ID, without a fallback.
+ * @param input.apiKey - The single-use API credential.
+ * @param mcpServers - Only this attempt's registered stdio servers, if any.
  * @returns The agent owned by this worker.
  */
 function createAgent(
   sdk: CursorSdk,
-  model: string,
-  apiKey: string,
+  input: { model: string; apiKey: string },
+  mcpServers: ReturnType<typeof cursorServers>,
 ): Promise<Agent> {
+  const hasMcp = Object.keys(mcpServers).length > 0;
   return sdk.Agent.create({
-    apiKey,
-    model: { id: model },
-    tools: ["read", "edit", "delete", "grep", "glob", "ls", "shell", "task"],
+    apiKey: input.apiKey,
+    model: { id: input.model },
+    tools: hasMcp ? [...TOOLS, "mcp"] : [...TOOLS],
+    ...(hasMcp && { mcpServers }),
     local: {
       cwd: process.cwd(),
       settingSources: ["user"],
@@ -245,24 +255,12 @@ async function send(
 }
 
 /**
- * Runs one evaluation turn in a worker process, keeping its key out of the SDK environment.
- * @param request - The versioned prompt, model and turn identity.
- * @param emit - Writes one versioned protocol frame.
- * @param load - Loads the pinned SDK only once this process has removed the key.
- */
-export const runCursor: (
-  request: CursorRequest,
-  emit: Emit,
-  load: () => Promise<unknown>,
-) => Promise<void> = runRequest;
-
-/**
  * Validates and executes a wire request with the worker's single-use credential.
  * @param request - The decoded but untrusted request.
  * @param emit - Writes one versioned protocol frame.
  * @param load - Resolves the local SDK after validation and key removal.
  */
-async function runRequest(
+export async function runCursor(
   request: unknown,
   emit: Emit,
   load: () => Promise<unknown>,
@@ -274,48 +272,44 @@ async function runRequest(
     return;
   }
   let sdk: CursorSdk | undefined;
-  const terminal: { emitted: boolean; error?: string | undefined } = {
-    emitted: false,
-  };
-  const capture = captureCursor(
-    request.turnIndex,
-    request.maxSteps,
-    (frame) => {
-      if (frame.type === "end") {
-        terminal.emitted = true;
-        if (frame.error && terminal.error)
-          frame = { ...frame, error: terminal.error };
-      }
-      emit(frame);
-    },
-  );
+  const terminal = { emitted: false };
   try {
     const tmp = process.env["TMPDIR"];
     if (
       !request.model.trim() ||
       !apiKey?.trim() ||
       !tmp ||
-      !path.isAbsolute(tmp)
+      !path.isAbsolute(tmp) ||
+      !fs.statSync(tmp, { throwIfNoEntry: false })?.isDirectory()
     ) {
       fail(emit, CONFIGURATION);
       return;
     }
-    if (!fs.statSync(tmp, { throwIfNoEntry: false })?.isDirectory()) {
-      fail(emit, CONFIGURATION);
+    if (hasCursorMcpSettings()) {
+      fail(emit, MCP_CONFLICT);
       return;
     }
+    const { mcpDir, turnIndex, model } = request;
+    const mcpServers = mcpDir ? cursorServers(mcpDir, turnIndex) : {};
     sdk = loadedSdk(await load());
     if (!sdk) {
       fail(emit, UNAVAILABLE);
       return;
     }
-    const agent = await createAgent(sdk, request.model, apiKey);
-    const result = await send(agent, request, (delta) => {
-      capture.update(delta);
-    });
-    if (isObject(result) && result["status"] === "error")
-      terminal.error = category(result["error"], sdk);
-    capture.finish(result, agent.agentId);
+    const capture = captureCursor(
+      { ...request, servers: mcpServers },
+      (frame) => {
+        if (frame.type === "end") terminal.emitted = true;
+        emit(frame);
+      },
+    );
+    const agent = await createAgent(sdk, { model, apiKey }, mcpServers);
+    const result = await send(agent, request, capture.update);
+    const safeError =
+      isObject(result) && result["status"] === "error"
+        ? category(result["error"], sdk)
+        : undefined;
+    capture.finish(result, agent.agentId, safeError);
   } catch (error) {
     if (!terminal.emitted) fail(emit, category(error, sdk) ?? FAILED);
   }
@@ -354,7 +348,7 @@ async function main(): Promise<void> {
   process.stdout.write = sink.write.bind(sink);
   process.stderr.write = sink.write.bind(sink);
   try {
-    await runRequest(
+    await runCursor(
       jsonLine(fs.readFileSync(0, "utf8").trim()),
       emit,
       async () => {

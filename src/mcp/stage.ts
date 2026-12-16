@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Harness, Parsed } from "../harnesses/shared.js";
-import { messageOf, tempDir } from "../scope.js";
+import type { Harness, Parsed, TranscriptEvent } from "../harnesses/shared.js";
+import { isObject, messageOf, tempDir } from "../scope.js";
 import { snapshot } from "../snapshot.js";
 import { resultsByCall } from "../transcript.js";
 import { canonical, sha256 } from "../tree-hash.js";
@@ -172,16 +172,17 @@ function tally(names: string[]): Map<string, number> {
  * Compares the calls the stream shows with the calls the mock servers logged.
  * @param parsed - What the adapter read from the stream.
  * @param calls - What the mock servers logged.
- * @param servers - The names of the registered servers; the stream's other calls are not compared.
+ * @param servers - Legacy adapters compare only these servers. Null requires complete evidence for every MCP call.
  * @returns The count or content discrepancies, independent of concurrent completion order.
  */
 function disagreement(
   parsed: Parsed,
   calls: McpCall[],
-  servers: readonly string[],
+  servers: readonly string[] | null,
 ): string[] {
   const observed = parsed.toolCalls.flatMap((call, index) =>
-    call.kind === "mcp" && servers.some((s) => call.name.startsWith(`${s}.`))
+    call.kind === "mcp" &&
+    (servers === null || servers.some((s) => call.name.startsWith(`${s}.`)))
       ? [{ ...call, index }]
       : [],
   );
@@ -195,48 +196,86 @@ function disagreement(
         `${name}: the stream shows ${String(seen.get(name) ?? 0)}, the log ${String(logged.get(name) ?? 0)}`,
     );
   if (differing.length === 0) {
-    differing.push(...answerDifferences(parsed, calls, observed));
+    differing.push(
+      ...answerDifferences(parsed, calls, {
+        observed,
+        strict: servers === null,
+      }),
+    );
   }
   return differing.length === 0
     ? []
     : [`the mock log and the stream disagree: ${differing.join("; ")}`];
 }
 
+const completeMcpEvidence = (
+  input: unknown,
+  result: TranscriptEvent | undefined,
+): boolean =>
+  isObject(input) &&
+  typeof result?.output === "string" &&
+  !result.truncated &&
+  typeof result.isError === "boolean";
+
+/**
+ * Builds a signature at each level of completeness seen by the adapter.
+ * @param call - The qualified name and arguments.
+ * @param output - The complete text if observed.
+ * @param isError - The observed outcome if present.
+ * @returns Canonical signatures for the evidence that can be compared.
+ */
+function signatures(
+  call: unknown[],
+  output?: string,
+  isError?: boolean,
+): string[] {
+  const rows = [call];
+  if (output !== undefined) {
+    rows.push([...call, output]);
+    if (isError !== undefined) rows.push([...call, output, isError]);
+  }
+  return rows.map(canonical);
+}
+
 /**
  * Compares input and answer multisets at each level the stream can observe.
  * @param parsed - The parsed harness events.
  * @param calls - The journal's verified calls.
- * @param observed - The stream's calls to registered servers and their transcript call positions.
+ * @param comparison - Which calls to compare and whether all evidence is mandatory.
+ * @param comparison.observed - The stream's calls and their transcript call positions.
+ * @param comparison.strict - Whether the stream must show the exact input, output and outcome.
  * @returns The qualified names whose observed inputs or replies cannot be accounted for.
  */
 function answerDifferences(
   parsed: Parsed,
   calls: McpCall[],
-  observed: { name: string; input: unknown; index: number }[],
+  comparison: {
+    observed: { name: string; input: unknown; index: number }[];
+    strict: boolean;
+  },
 ): string[] {
   const available = tally(
-    calls.flatMap(({ server, tool, input, response }) => {
-      const key = [toolKey(server, tool), input];
-      return [
-        key,
-        [...key, response.text],
-        [...key, response.text, response.isError],
-      ].map(canonical);
-    }),
+    calls.flatMap(({ server, tool, input, response }) =>
+      signatures(
+        [toolKey(server, tool), input],
+        response.text,
+        response.isError,
+      ),
+    ),
   );
   const results = resultsByCall(parsed.transcript);
   const differing = new Set<string>();
-  for (const { name, input, index } of observed) {
-    const key = [name, input ?? {}];
+  for (const { name, input, index } of comparison.observed) {
     const result = results.get(index);
-    const observedKeys = [key];
-    if (result?.output !== undefined && !result.truncated) {
-      observedKeys.push([...key, result.output]);
-      if (result.isError !== undefined)
-        observedKeys.push([...key, result.output, result.isError]);
+    if (comparison.strict && !completeMcpEvidence(input, result)) {
+      differing.add(name);
+      continue;
     }
-    for (const row of observedKeys) {
-      const signature = canonical(row);
+    for (const signature of signatures(
+      [name, input ?? {}],
+      result?.truncated ? undefined : result?.output,
+      result?.isError,
+    )) {
       const left = available.get(signature) ?? 0;
       if (left === 0) differing.add(name);
       else available.set(signature, left - 1);
@@ -264,15 +303,22 @@ export interface MockLogRead {
  * @param harness - The adapter.
  * @param parsed - What the adapter read from the stream.
  * @param started - The run's mock servers; null for a case with none.
+ * @param requiredTurns - Prompt indices requiring a discovery receipt from every staged server.
  * @returns The log's text, the stream (merged or not), and the problems.
  */
+// The optional fourth argument preserves callers that do not require receipts.
+// eslint-disable-next-line max-params
 export function withMockLog(
-  harness: Pick<Harness, "capabilities" | "mcpCalls" | "mcpToolName">,
+  harness: Pick<
+    Harness,
+    "capabilities" | "mcpCalls" | "mcpToolName" | "mcpDiscovery"
+  >,
   parsed: Parsed,
   started: McpStarted | null,
+  requiredTurns?: readonly number[],
 ): MockLogRead {
   if (started === null) return { parsed, mcpLog: null, mcpProblems: [] };
-  const { calls, problems } = checkedJournal(started);
+  const { calls, problems } = checkedJournal(started, requiredTurns);
   const mcpLog = calls.map((call) => `${JSON.stringify(call)}\n`).join("");
   if (
     started.failure === null &&
@@ -292,7 +338,11 @@ export function withMockLog(
     mcpLog,
     mcpProblems: [
       ...problems,
-      ...disagreement(parsed, calls, started.source.servers),
+      ...disagreement(
+        parsed,
+        calls,
+        harness.mcpDiscovery === "journal" ? null : started.source.servers,
+      ),
     ],
   };
 }
@@ -300,9 +350,13 @@ export function withMockLog(
 /**
  * Reads attempt state from the private journal, which must exist even with no calls.
  * @param started - The journal to read and the original playback snapshot.
+ * @param requiredTurns - The prompt indices requiring discovery receipts.
  * @returns The publicly exportable call rows and any reason the journal cannot be trusted.
  */
-function checkedJournal(started: McpStarted): ReturnType<typeof finishJournal> {
+function checkedJournal(
+  started: McpStarted,
+  requiredTurns?: readonly number[],
+): ReturnType<typeof finishJournal> {
   let raw: string;
   try {
     if (!fs.lstatSync(started.staged.log).isFile()) {
@@ -318,5 +372,5 @@ function checkedJournal(started: McpStarted): ReturnType<typeof finishJournal> {
       problems: [`could not read the mock journal: ${messageOf(error)}`],
     };
   }
-  return finishJournal(raw, started.source);
+  return finishJournal(raw, started.source, requiredTurns);
 }

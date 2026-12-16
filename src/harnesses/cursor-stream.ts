@@ -22,8 +22,13 @@ export type CursorFrame =
 
 export type Emit = (frame: CursorFrame) => void;
 export type Capture = {
-  update(delta: unknown): void;
-  finish(result: unknown, agentId: string): void;
+  update: (delta: unknown) => void;
+  finish(result: unknown, agentId: string, safeError?: string): void;
+};
+type CaptureOptions = {
+  turnIndex: number;
+  maxSteps: number | null;
+  servers?: Readonly<Record<string, unknown>>;
 };
 
 const START = "tool-call-started";
@@ -117,9 +122,9 @@ function accept(state: Evidence, part: EventInput): boolean {
   )
     return false;
   if (
-    !part.isError &&
     part.output === undefined &&
-    (call.kind === "read" || call.kind === "shell")
+    (call.kind === "mcp" ||
+      (!part.isError && (call.kind === "read" || call.kind === "shell")))
   )
     return false;
   state.open.delete(callId);
@@ -149,14 +154,17 @@ function matchesReadPath(
  * Narrows an SDK tool delta and keeps any raw decoding errors inside the worker.
  * @param delta - An SDK committed update, whether valid or malformed.
  * @param turnIndex - The user turn that namespaces the tool identity.
- * @param state - The ledger that remembers the requesting step.
+ * @param context - The requesting step ledger and permitted MCP servers.
+ * @param context.state - The ledger that remembers the requesting step.
+ * @param context.servers - The staged servers provided to the local SDK.
  * @returns The translated event, or null when it cannot supply evidence.
  */
 function toolEvent(
   delta: Record<string, unknown>,
   turnIndex: number,
-  state: Evidence,
+  context: { state: Evidence; servers: Readonly<Record<string, unknown>> },
 ): EventInput | null {
+  const { state, servers } = context;
   const id = delta["callId"];
   if (!nonempty(id)) return null;
   const callId = `${String(turnIndex)}:${id}`;
@@ -166,7 +174,7 @@ function toolEvent(
   if (!stepNumber(turn)) return null;
   if (call?.name === "read" && !matchesReadPath(call, delta)) return null;
   try {
-    return cursorTool(delta, callId, turn);
+    return cursorTool(delta, callId, { call, servers, turn });
   } catch {
     return null;
   }
@@ -174,16 +182,12 @@ function toolEvent(
 
 /**
  * Captures the main loop in arrival order, sharing tool identities across start and completion.
- * @param turnIndex - The zero-based user turn; another worker may reuse an SDK call ID.
- * @param maxSteps - The configured SDK cap, or null when the run is uncapped.
+ * @param options - The user turn, step cap and permitted MCP providers.
  * @param emit - Writes one private frame synchronously.
  * @returns Call `update` with `onDelta`'s inner update and `finish` with the result of `wait()`.
  */
-export function captureCursor(
-  turnIndex: number,
-  maxSteps: number | null,
-  emit: Emit,
-): Capture {
+export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
+  const { turnIndex, maxSteps, servers = {} } = options;
   const state = evidence();
   const steps = new Map<number, number>();
   let text = "";
@@ -223,7 +227,7 @@ export function captureCursor(
         onStep(type, stepId);
       else if (type === START || type === COMPLETED) {
         flush();
-        const part = toolEvent(delta, turnIndex, state);
+        const part = toolEvent(delta, turnIndex, { state, servers });
         if (part && accept(state, part)) writeEvent(part);
         else fail();
       } else if (type === "text-delta") {
@@ -231,11 +235,12 @@ export function captureCursor(
         else text += fragment;
       }
     },
-    finish(result, agentId) {
+    finish(result, agentId, safeError) {
       if (closed) return;
       flush();
       closed = true;
-      emit(endFrame(result, agentId, maxSteps));
+      const end = endFrame(result, agentId, maxSteps);
+      emit(end.error && safeError ? { ...end, error: safeError } : end);
     },
   };
 }

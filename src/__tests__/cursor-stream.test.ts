@@ -63,13 +63,13 @@ const file = (id: string, result?: unknown) =>
  */
 function collect(turnIndex = 0, maxSteps: number | null = null) {
   const frames: CursorFrame[] = [];
-  const capture = captureCursor(turnIndex, maxSteps, frames.push.bind(frames));
+  const wire = captureCursor({ turnIndex, maxSteps }, frames.push.bind(frames));
   return {
     finish: (result: unknown = FINISHED) => {
-      capture.finish(result, SESSION);
+      wire.finish(result, SESSION);
     },
     feed: (...updates: unknown[]) => {
-      for (const delta of updates) capture.update(delta);
+      for (const delta of updates) wire.update(delta);
     },
     stdout: () => lines(...frames),
   };

@@ -177,7 +177,7 @@ function discoveryCoverage(
       return [...pending].flatMap(([server, missing]) =>
         [...missing].map(
           (turn) =>
-            `missing discovery receipt for "${server}" on turn ${String(turn)}`,
+            `the mock server "${server}" is missing a discovery receipt on turn ${String(turn)}`,
         ),
       );
     },

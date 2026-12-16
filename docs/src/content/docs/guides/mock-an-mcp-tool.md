@@ -158,3 +158,7 @@ The average rose from 0.63 to 0.83. In `failed`, the tool returned `failed`, but
 The repository has both cases: [`poll`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/poll/case.json) and [`failed`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/failed/case.json). Each also has a `skill_loaded` check, so a run that answers without the skill scores lower.
 
 A server can also live inside one case. [Local server example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/mcp-mocks)
+
+Cursor can run the local `demo/mcp-mocks` example. It registers only the case's staged servers and checks the SDK's MCP calls against the mock journal. Each server must complete discovery, even if the agent makes no calls. A missing receipt or a mismatch makes the run invalid.
+
+The pipeline cases above also use `tool_output_matches`. That check requires the separate `toolOutputs` capability, which Cursor does not declare. Run those cases with Claude Code as shown.

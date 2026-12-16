@@ -43,7 +43,10 @@ test.each([false, true])(
   "conflicting read paths cannot score (terminal: %s)",
   (terminal) => {
     const frames: CursorFrame[] = [];
-    const capture = captureCursor(0, null, frames.push.bind(frames));
+    const capture = captureCursor(
+      { turnIndex: 0, maxSteps: null },
+      frames.push.bind(frames),
+    );
     const ids = { callId: "x", modelCallId: "model" };
     capture.update({ type: "step-started", stepId: 0 });
     capture.update({
