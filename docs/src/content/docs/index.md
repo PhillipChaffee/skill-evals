@@ -7,7 +7,7 @@ Test your skill on the tasks you wrote it for. Check the agent’s answer, the f
 
 Put an `evals/` folder beside each `SKILL.md`, in `skills/`, `.claude/skills/`, `.cursor/skills/` or any other folder named `skills`. The CLI finds the cases automatically.
 
-[Test your first skill](quick-start.md) with Claude Code. For Pi, Cursor, OpenCode, and Codex, see [Supported harnesses](agents/harnesses.md).
+[Test your first skill](quick-start.md) with Claude Code or the local Cursor SDK. Cursor needs the optional `@cursor/sdk@1.6.0` peer. See [Supported harnesses](agents/harnesses.md) for all five adapters and [What was verified](agents/verified.md) for the limits of their evidence.
 
 > [!WARNING]
 > Each run is unattended and has full permissions in its harness. The agent can run commands and write files without asking, so only run prompts you wrote or read. Add `--sandbox` to run each agent in an OS sandbox. [Safety](safety.md)

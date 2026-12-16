@@ -32,6 +32,8 @@ Replace `skills/greet/evals/named/case.json` with a check for `Good morning, Mir
 
 ## Run both cases before the edit
 
+Use `--case` to filter by case ID and `--cases` to choose which skill `evals/` folders to read. For example, `--cases skills/greet/evals --case 'greet/*'` still selects `greet/morning` and `greet/named`. The prefix is the skill folder name, even when only one folder is selected.
+
 ```sh
 npx skill-evals validate --case 'greet/*'
 npx skill-evals score --subject ./skills/greet --case 'greet/*' \
@@ -65,6 +67,8 @@ To test whether the agent chooses `greet` on its own, give it a separate prompt 
 ```json
 { "checks": [{ "type": "skill_loaded", "skill": "greet", "resolved": true }] }
 ```
+
+For Cursor, a read of the subject's own `SKILL.md` can supply activation evidence. Cursor does not report what it loaded at startup. A passing output or tool check does not show activation on its own: both arms can pass the [mock tracker lookup](mock-an-mcp-tool.md#cursor) even when only one arm reads a skill.
 
 ## Examples by task
 

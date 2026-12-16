@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cursor now uses the local SDK instead of the Cursor CLI. Install the optional `@cursor/sdk@1.6.0` peer alongside `skill-evals` and use Node 22.13 or later, `CURSOR_API_KEY`, and an explicit model. Offline installed tests cover skills-directory comparisons, staged mock MCP, limits, judges, workspace rules, and multi-turn sessions. The adapter remains unverified with a real model.
+
+- Cursor supports `none` and skills subjects, not plugin subjects. It does not report startup loading or costs and refuses `--isolated` and `--max-cost`. A scored tracker lookup does not prove a skill loaded. The two pipeline-status cases still need `toolOutputs` and are not applicable. Old Cursor CLI runs and cached judge votes are not reused for SDK runs.
+
 - Keep each skill’s cases in `evals/` beside `SKILL.md`. The CLI discovers them automatically. For example, `skills/greet/evals/morning/` has the ID `greet/morning`. Use `skill-evals init greet/morning --kind outcome` to create it. The agent’s copy of the skill omits the cases. The CLI finds cases in every folder named `skills` in the project (`skills/`, `.claude/skills/`, `.cursor/skills/`, `plugins/<name>/skills/` and more), from any folder of a Git repository.
 
 - Breaking: held-out cases are gone: `--heldout`, `--heldout-cases`, the config key `heldoutCases`, the variant key `heldout`, the held-out guide, and the held-out and gap columns of the trigger table. The trigger table lists `skill`, `trigger recall` and `false-trigger rate`, and the coverage table shows `cases` and `guards`. In `report.json`, `trigger` entries hold `recall` in place of `recallDev`, `recallHeldout` and `gap`. Case hashes change, so `--resume` reruns cases recorded by earlier versions. In the API, `LoadOptions.prefix` takes only a string, so `prefix: null` no longer typechecks, and `LoadOptions.heldout`, `Case.heldout`, `EvaluateOptions.heldoutCases` and the `heldoutDirs` that `approve` received are removed.

@@ -1,0 +1,6 @@
+{
+  "maxTurns": 1,
+  "checks": [
+    { "type": "tool_called", "kind": "read", "inputMatches": "label\\.txt" }
+  ]
+}

@@ -230,6 +230,22 @@ test("the tracker mock applies to Cursor but the pipeline cases also need tool o
   expect(pipelineMissing).toEqual([["toolOutputs"], ["toolOutputs"]]);
 });
 
+test("the released claims match the evidence", () => {
+  expect([...cursor.capabilities].sort()).toEqual([
+    "assistantText",
+    "clear",
+    "compact",
+    "history",
+    "mcp",
+    "multiTurn",
+    "resume",
+    "rules",
+    "subagents",
+    "turnGrouping",
+  ]);
+  expect(cursor.status).toBe("unverified");
+});
+
 test("the documented example case needs git, and skips its subagent check where subagents are not seen", () => {
   const examples = path.resolve(
     import.meta.dirname,

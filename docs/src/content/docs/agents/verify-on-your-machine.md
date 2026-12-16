@@ -3,23 +3,112 @@ title: Verify the other harnesses on your machine
 description: Step-by-step instructions to run Codex, Cursor, OpenCode and Pi once with a real model, capture their streams, remove what is private, and send back what you saw.
 ---
 
-Only Claude Code was run with a real model. [What was verified](verified.md) lists what the other four harnesses were not shown to do. This page is how you close that gap on a machine that has `codex`, `cursor-agent`, `opencode` and `pi` installed and logged in. It is the part of Task 29 of the implementation plan that needs your machine.
+Only Claude Code was run with a real model. [What was verified](verified.md) separates live evidence from offline tests. Cursor uses the SDK procedure below. For Codex, OpenCode, and Pi, skip to [Verify CLI harnesses](#verify-cli-harnesses).
 
-You run each harness on three small cases at one rep each, so the cost is a handful of short model calls for each harness. Nothing on this page needs more than that. You do not need to understand the parsers. You collect files and fill in tables.
+## Verify the installed Cursor SDK
 
-What you send back becomes parser fixtures and decides which capabilities each adapter may declare. A capability stays undeclared until a real run confirms it. This holds for `userInvoke`, `compact`, `historyNative`, `sessionStore` and `rulesReport` in particular; Claude Code was confirmed for the first four on 2.1.335.
+Use Node 22.13 or later and Bash on a disposable machine without real integrations. Start at the root of a clean checkout of the candidate commit with `npm ci` already run. Read the listed prompts before running inference. Do not edit the fixtures or switch models to turn a failed gate into a pass.
 
-## Before you start
+### Install the candidate and check selection
+
+This block does not start inference or need a key. Run it in Bash. Keep the same shell for the next block.
+
+```bash
+set -eu
+repo=$PWD
+work=$(mktemp -d /tmp/cursor-verify.XXXXXXXX)
+unset SKILL_EVALS_BIN_CURSOR
+export SKILL_EVALS_STATE_DIR="$work/state"
+npm run build
+archive=$(npm pack --silent --ignore-scripts --pack-destination "$work")
+npm install --prefix "$work" --ignore-scripts --no-audit --no-fund "$work/$archive" @cursor/sdk@1.6.0
+cp -R test/cursor "$work/project"
+bin="$work/node_modules/.bin/skill-evals"
+real="$repo/test/real/skills/greet/evals"
+shipped="$work/node_modules/skill-evals/examples/skills"
+tracker=(--cases "$shipped/demo/evals" --case demo/mcp-mocks)
+model=gemini-4-neon
+flags=(--harness cursor --model "$model" --reps 1 --jobs 1 --retries 0 --max-invalid 0 --yes)
+
+"$bin" list --cases "$real" --show-prompts
+"$bin" list "${tracker[@]}" --show-prompts
+(
+  cd "$work/project"
+  "$bin" list --show-prompts
+  "$bin" validate --subject kit
+)
+
+dry=(score "${flags[@]}" --subject none "${tracker[@]}" --dry-run)
+"$bin" "${dry[@]}"
+rc=0
+"$bin" "${dry[@]}" --isolated || rc=$?
+test "$rc" -eq 2
+rc=0
+"$bin" "${dry[@]}" --max-cost 1 || rc=$?
+test "$rc" -eq 2
+```
+
+The project copy is outside Git so the CLI finds its own config. `--cases` selects a skill's `evals/` folder. `--case` filters by a stable ID prefixed with the skill folder name. Before spending, confirm:
+
+- The first listing selects `greet/file-output`, `greet/subagent`, and `greet/trigger`.
+- The second selects only `demo/mcp-mocks`. The plain dry run plans one Cursor run for that case.
+- The standalone project selects `issue-title/idle`, `issue-title/judged`, `issue-title/limited`, `issue-title/rules`, and `issue-title/talk`. Validation reports five cases and zero problems. A warning about the judged check's weight is expected: this control exists to test one judge vote.
+- The two refusals name `--isolated cannot run with cursor` and `maxCost needs every harness to report its cost, and cursor does not`. A missing SDK or a bad case root is not the expected refusal.
+
+### Run the live checks
+
+Only continue when you have configured `CURSOR_API_KEY` in the shell on the disposable machine. Do not print the key. Stop if access is denied or the model is unavailable. A missing harness can return exit 0 from `check`, so verify its JSON row before proceeding.
+
+```bash
+test -n "${CURSOR_API_KEY:-}"
+"$bin" check --harness cursor --model "$model" --subject none --json --out "$work/check" > "$work/check.json"
+node -e 'const [r]=require(process.argv[1]); if(r?.installed!==true||r.ran!==true||r.error!==null) process.exit(1)' "$work/check.json"
+"$bin" score "${flags[@]}" --subject test/real/skills --cases "$real" --out "$work/real"
+"$bin" run "${flags[@]}" --a none --b test/real/skills --cases "$real" --case greet/trigger --out "$work/greet"
+"$bin" run "${flags[@]}" --a none --b "$work/project/kit" "${tracker[@]}" --out "$work/tracker"
+(
+  cd "$work/project"
+  "$bin" score "${flags[@]}" --subject none --not-case issue-title/rules --out "$work/controls"
+  "$bin" run "${flags[@]}" --case issue-title/rules --a kit:rules=off --b kit:rules=on --out "$work/rules"
+)
+```
+
+Read `results.json` in each output directory. Require the exact record counts below. Each record must be valid with no missing or skipped check. Sort each comparison by `subject` (`a`, then `b`).
+
+- `real`: Three records, all scoring 1. `greet`: Two records with scores `[0, 1]`.
+- `tracker`: Two records, each with check scores `[1, 1, 1]` and `subjectLoaded` and `costUsd` both null. A stages no skill and has no `skillEvents`. B stages only `issue-title`, with a resolved `file_read` at index 0. Check that the actual `SKILL.md` read returns the body containing `TIDAL_MARBLE_52`, and only B includes that marker in its final answer. Neither arm stages `demo`.
+- In `tracker/cursor/demo/mcp-mocks/`, compare `a1` and `b1` artifacts. Each transcript must contain exactly one MCP call, `tracker.get_issue` with `{"id":"SHOP-7"}`, and its matching result. Each `.mock-log.jsonl` must contain one call with the same input and reply. No hidden call or `add_comment` is allowed. A passing lookup on both arms says nothing about skill activation.
+- `controls`: Four records, all scoring 1. `idle` passes with a discovered server and no MCP calls. `limited` reads `label.txt` and has `stoppedBy: "maxTurns"`; its final wording does not matter. `judged` has one usable vote (`judge.calls: 1` and a passing judge check). `talk` has `resume`, `compact`, and `clear`, and answers exactly `IRIS-451` on turn 4 and `FRESH` on turn 6.
+- `rules`: Two records with scores `[0, 1]`. Check that the off arm installs neither file and that the on arm installs both and answers with `BLUE-COVE` and `SAIL-17`.
+
+### Review the capture before promotion
+
+Keep the raw output and archive out of Git. Sanitize the B arm's worker stream into a new file:
+
+```bash
+scripts/capture-streams.sh "$work/greet/cursor/greet/trigger/b1.stream.jsonl" > "$work/cursor.review.jsonl"
+scripts/capture-streams.sh --check "$work/cursor.review.jsonl"
+```
+
+Read the sanitized stream. Check the successful read and its content, the assistant answer, and the termination frame. Remove any private data the script missed. A failed, missing, or skipped observation blocks promotion. If all observations pass, replace `test/fixtures/cursor.stream.jsonl` with the reviewed stream, run `scripts/capture-streams.sh --check test/fixtures/cursor.stream.jsonl`, and update the parser tests and fixture origin before changing the adapter to `real-model`. One repetition demonstrates behavior, not statistical lift. This procedure does not qualify full `toolOutputs` or `--isolated`.
+
+## Verify CLI harnesses
+
+Run each installed CLI harness on three small cases at one repetition each. Collect the files and fill in the tables.
+
+The results can become parser fixtures and establish which capabilities each adapter can demonstrate with a real model. Claude Code demonstrated `userInvoke`, `compact`, `historyNative`, and `sessionStore` on 2.1.335.
+
+### Before you start
 
 You need:
 
 - Node 22 or later, `git`, `tar`, and `bash`.
-- `codex`, `cursor-agent`, `opencode` and `pi` on your `PATH`, each able to answer one prompt in print mode.
-- A model name for each harness, and a way to log in that survives a new home directory. Each run starts in an empty home, so a login that lives in the system keychain may not follow it. If a harness fails with a login error, set its key variable and run the step again: `OPENAI_API_KEY` for Codex, `CURSOR_API_KEY` for Cursor, and the key of your provider for OpenCode and Pi. Write down which harnesses needed the variable. The table at the end has a place for it.
+- `codex`, `opencode`, and `pi` on your `PATH`, each able to answer one prompt in print mode.
+- A model name for each harness, and a way to log in that survives a new home directory. If a harness fails with a login error, set `OPENAI_API_KEY` for Codex or your provider's key for OpenCode or Pi. Record which harnesses needed the variable.
 
 A harness that is not installed is skipped everywhere below. Write "not installed" for it and go on.
 
-## Step 0: set up
+### Step 0: set up
 
 Clone the repository, check out the branch you were given, and build it:
 
@@ -38,13 +127,11 @@ export REPO="$PWD"
 skill_evals() { node "$REPO/dist/bin.js" "$@"; }
 export OUT="$HOME/skill-evals-captures"
 export MODEL_CODEX="<model id for codex>"
-export MODEL_CURSOR="<model id for cursor>"
 export MODEL_OPENCODE="<model id for opencode>"
 export MODEL_PI="<model id for pi>"
 model_for() {
   case $1 in
     codex) echo "$MODEL_CODEX" ;;
-    cursor) echo "$MODEL_CURSOR" ;;
     opencode) echo "$MODEL_OPENCODE" ;;
     pi) echo "$MODEL_PI" ;;
   esac
@@ -62,7 +149,7 @@ skill_evals validate --cases test/real/skills/greet/evals --subject test/real/sk
 
 It must print `3 cases, 0 problems, 0 warnings`. If it does not, stop and send back its output.
 
-## What the three cases are
+### What the three cases are
 
 The cases are in `test/real/skills/greet/evals`. Do not edit them. The skill that the first one needs is in `test/real/skills/greet`.
 
@@ -74,12 +161,12 @@ The cases are in `test/real/skills/greet/evals`. Do not edit them. The skill tha
 
 Pi has no subagents, so the tool reports `subagent` as not applicable for it and runs two cases. That is the expected answer. Write it in the table and do not try to change it.
 
-## Step 1: run `check --json` for each harness
+### Step 1: run `check --json` for each harness
 
 This starts each harness once with a small prompt and prints what its adapter reports, as JSON:
 
 ```bash
-for h in codex cursor opencode pi; do
+for h in codex opencode pi; do
   mkdir -p "$OUT/$h"
   skill_evals check --harness "$h" --model "$(model_for "$h")" \
     --subject test/real/skills --json --out "$OUT/$h/check-run" \
@@ -89,20 +176,20 @@ done
 
 Then read each file. The entry has these keys, and you need each in the tables below: `installed`, `ran` and `error` (did the probe run, and if not, why), `adapterStatus`, `capabilities` (one boolean for each capability: what the adapter declares today), `loaded` (what the harness reported as loaded), `pluginLoaded`, and the counts of skills, agents, rules, hooks and MCP servers that it saw. A `null` means that the harness cannot report it.
 
-Also record the version of each program. The programs are named `codex`, `cursor-agent`, `opencode` and `pi`:
+Record the version of each CLI:
 
 ```bash
-for p in codex cursor-agent opencode pi; do
+for p in codex opencode pi; do
   echo "$p: $("$p" --version 2>&1 | head -n 1)"
 done | tee "$OUT/versions.txt"
 ```
 
-## Step 2: run the three cases for each harness
+### Step 2: run the three cases for each harness
 
 One rep, and the workspace and the throwaway home kept so that you can read them. `--yes` answers the question that the tool asks about a cases directory it has not seen. `--max-duration 30` stops the command after 30 minutes; the cases take a few minutes at most:
 
 ```bash
-for h in codex cursor opencode pi; do
+for h in codex opencode pi; do
   skill_evals score --harness "$h" --model "$(model_for "$h")" \
     --subject test/real/skills --cases test/real/skills/greet/evals \
     --reps 1 --keep-workspaces --yes --max-duration 30 \
@@ -112,7 +199,7 @@ done
 
 Read the exit code of each. 0 and 1 are normal, because a case that fails is a result. 3 means a run was invalid. That is a result too, and the reason is in `report.md`. 2 means that nothing ran: read the message, fix it (a missing key variable is the usual reason) and run that harness again. Do not retry a harness more than once.
 
-## Step 3: capture the streams and the transcript files
+### Step 3: capture the streams and the transcript files
 
 Every run leaves these files under `$OUT/<harness>/run/<harness>/greet/<case>/`. The first label is `subject`, and the rep is 1:
 
@@ -153,7 +240,7 @@ mkdir -p "$OUT/send/codex/trigger/session"
 cp "$OUT/unpacked/codex/trigger/<path from home-files.txt>" "$OUT/send/codex/trigger/session/"
 ```
 
-## Step 4: remove what is private
+### Step 4: remove what is private
 
 Run the sanitizer on the copies in `$OUT/send`, never on the originals in `$OUT/<harness>/run`. It replaces ids with `id-001`, `id-002` and so on, replaces home and temp directory paths with `/home/u`, and replaces anything that looks like a key or a token with `REDACTED`. It needs only `bash` and `node`. `-i` rewrites each file in place. A file that it has nothing to change stays as it was:
 
@@ -172,7 +259,7 @@ grep -rniE "${USER:-no-user-name}|$(hostname)|@[a-z0-9.-]+\.[a-z]{2,}|password|s
 
 The first command must print `nothing left to change`. Read what the `grep` prints: your user name, your machine name, an email address, or a word such as `secret`. Anything that you would not post in public, remove with an editor, and run the first command again.
 
-## Step 5: fill in the tables
+### Step 5: fill in the tables
 
 Make a copy of these tables in a file, and fill in one set for each harness. Use only these answers: `yes`, `no`, or `not exercised` (the three cases cannot show it). Always add the evidence: the file, and the event or line that shows it.
 
@@ -221,7 +308,7 @@ Second, one row for each capability. The "Declared today" column is the value in
 
 Do not guess. When a row says `not exercised`, leave it so. It is an honest answer, and a later run can fill it in.
 
-## Step 6: send it back
+### Step 6: send it back
 
 Send these, and nothing else:
 

@@ -110,7 +110,7 @@ test("every adapter reports no session id for a stream that has none", () => {
   }
 });
 
-test("only the adapters whose fixtures show them declare the transcript capabilities", () => {
+test("the adapters declare transcript capabilities without treating partial Cursor results as full tool outputs", () => {
   const has = (capability: "assistantText" | "toolOutputs" | "toolDurations") =>
     HARNESSES.filter((h) => h.capabilities.has(capability))
       .map((h) => h.id)

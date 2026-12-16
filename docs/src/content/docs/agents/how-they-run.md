@@ -23,6 +23,10 @@ The worker runs with the same Node executable as `skill-evals` by default. `SKIL
 
 Cursor supports `none` and skills subjects. It does not support plugin subjects, `--isolated`, or `--max-cost`. If `--sandbox` hides the worker or SDK, the run fails without trying again outside the sandbox. Earlier Cursor CLI runs and their cached judge answers are not reused for SDK runs.
 
+The SDK adapter recognizes reads of staged skill files, not a startup inventory. An observed `SKILL.md` read can count as a load, but `subjectLoaded` stays null. `maxTurns` limits main SDK steps. For mock MCP, the runner requires server discovery even when the prompt needs no tool calls, and compares calls and replies with the mock journal.
+
+The adapter passes `loadParentRules: false` to the SDK. It enables project settings for actor prompts only when it installs workspace rules or an instruction file. That does not prove which rules the model saw. [What was verified](verified.md#cursor-sdk-160-offline) explains the offline evidence.
+
 ## Check a harness on your machine
 
 `skill-evals check` runs one small prompt in each installed harness. It reports whether the harness ran, whether it reported the subject as loaded, which skills the agent loaded, and which record fields the adapter filled. A harness that fails, for example because it has no login, gets its own error message in its row, and the next harness still runs.

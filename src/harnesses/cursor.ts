@@ -29,6 +29,7 @@ const cursor: Harness = {
     "rules",
   ]),
   argvRevision: 3,
+  // The installed offline tests use a fake SDK peer, not a live model.
   status: "unverified",
   reportsCost: false,
   noTools: true,

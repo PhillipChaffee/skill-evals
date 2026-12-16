@@ -1,0 +1,5 @@
+{
+  "cases": "kit/issue-title/evals",
+  "rules": "rules",
+  "instructionFile": "AGENTS.md"
+}

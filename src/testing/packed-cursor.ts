@@ -241,7 +241,13 @@ export function expectPackedCursor(
   const present = probe(cli);
   expect(present).toMatchObject(
     supportsCursor
-      ? { installed: true, ran: true, skills: null }
+      ? {
+          installed: true,
+          ran: true,
+          error: null,
+          skills: null,
+          adapterStatus: "unverified",
+        }
       : { installed: false, ran: null },
   );
   const preload = writeRaw(

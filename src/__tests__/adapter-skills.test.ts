@@ -81,6 +81,7 @@ function skillsLoadedBy(id: string, name: string): string[] {
   );
 }
 
+// The synthetic Cursor fixture reads a project README, not a staged skill. The packed comparison tests a skill read.
 test.each([
   [CLAUDE_CODE, "claude-code.stream.jsonl", ["bro"]],
   ["pi", "pi.stream.jsonl", ["bro"]],

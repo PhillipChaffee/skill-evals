@@ -63,6 +63,8 @@ A [variant](organise-a-suite.md#variants) may give its own `turns`, in place of 
 - Tokens, cost and duration are summed over the turns. A cost is stated only when every turn stated one. `firstOutputMs` is the first turn's.
 - The transcript is one file. Each event carries its turn number as `userTurn`, from 1, and calls are numbered through the whole run (`call #3` in a reason is the third call of the session).
 
+Cursor uses the local SDK to resume a saved checkpoint and to compact it. A missing checkpoint or failed compaction invalidates the run. `clear` starts a new conversation for the next prompt. The offline `issue-title/talk` control checks recall after `resume` and `compact`, and checks that the code is gone after `clear`. This is not support for a user slash command, `historyNative`, or a user-supplied `sessions/` store.
+
 ## What a turn's checks see
 
 A check at case level sees the whole session. A check in a turn sees that turn:
