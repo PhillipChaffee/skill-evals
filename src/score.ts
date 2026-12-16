@@ -3,6 +3,7 @@
 // - run score: the weighted mean of the run's check scores; an invalid run has none
 // - case score: the mean of the run scores over the reps, for one harness and one subject
 // - suite score: the weighted mean of the case scores, for one harness and one subject
+import { runsByCell } from "./run-cells.js";
 
 /** How many runs stand behind a score: the valid ones and the ones the plan holds. */
 export interface RunCount {
@@ -95,7 +96,7 @@ export function weightedMean(
   return items.length === 0 ? null : weighted / total;
 }
 
-const caseScore = (records: ScoredRun[]): number | null =>
+const caseScore = (records: readonly ScoredRun[]): number | null =>
   weightedMean(
     records
       .filter((record) => record.score !== null)
@@ -141,14 +142,14 @@ export function scoreSuites(run: {
     score: (label: string) => number | null,
   ): Record<string, number | null> =>
     Object.fromEntries(run.labels.map((label) => [label, score(label)]));
+  const runsOf = runsByCell(run.records);
   return run.harnesses.map((harness) => {
-    const mine = run.records.filter((record) => record.harness === harness);
     const ids = run.applicable?.[harness];
     const scored = run.cases
       .filter(({ id }) => ids?.includes(id) ?? true)
       .map(({ id, weight, minScore, reps }) => {
-        const of = (label: string): ScoredRun[] =>
-          mine.filter((r) => r.caseId === id && r.subject === label);
+        const of = (label: string): readonly ScoredRun[] =>
+          runsOf({ harness, caseId: id, subject: label });
         return {
           id,
           weight,

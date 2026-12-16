@@ -1,6 +1,8 @@
 import type { Case } from "./cases.js";
 import type { NoiseFile } from "./noise.js";
 import type { RunRecord } from "./run.js";
+import type { RunsOf } from "./run-cells.js";
+import { runsByCell } from "./run-cells.js";
 import { formatDelta } from "./delta-format.js";
 import { missesBar } from "./score.js";
 import type { DeltaVerdict, Interval, Stratum } from "./stats.js";
@@ -110,7 +112,7 @@ export interface CompareInput {
 
 /**
  * Takes the valid run scores of one case, harness and side.
- * @param records - Every run.
+ * @param runsOf - Every run, by harness, case and subject label.
  * @param key - The harness, case and subject label.
  * @param key.harness - The harness id.
  * @param key.id - The case id.
@@ -118,16 +120,11 @@ export interface CompareInput {
  * @returns The scores of the runs that have one, in plan order.
  */
 const scoresOf = (
-  records: RunRecord[],
+  runsOf: RunsOf<RunRecord>,
   key: { harness: string; id: string; label: string },
 ): number[] =>
-  records.flatMap((record) =>
-    record.harness === key.harness &&
-    record.caseId === key.id &&
-    record.subject === key.label &&
-    record.score !== null
-      ? [record.score]
-      : [],
+  runsOf({ harness: key.harness, caseId: key.id, subject: key.label }).flatMap(
+    (record) => (record.score !== null ? [record.score] : []),
   );
 
 /**
@@ -262,11 +259,13 @@ interface Runs {
  * Reads the discrimination of one case from the runs of its arms.
  * @param input - The comparison's input, which names the labels and the kinds.
  * @param runs - The case's runs.
+ * @param runsOf - Every run, by harness, case and subject label, for the none arm when it is neither side.
  * @returns The label; null when the comparison has no none arm.
  */
 function discriminationOf(
   input: CompareInput,
   runs: Runs,
+  runsOf: RunsOf<RunRecord>,
 ): Discrimination | null {
   const labels = input.labels ?? { a: "a", b: "b" };
   const arms = armsOf(
@@ -293,7 +292,7 @@ function discriminationOf(
       enough: Math.min(a.length, b.length) >= MIN_RUNS_FOR_VERDICT,
     });
   }
-  const none = scoresOf(input.records, { harness, id, label: arms.none });
+  const none = scoresOf(runsOf, { harness, id, label: arms.none });
   return discriminate({
     means: { none: meanOf(none), subject: meanOf(b) },
     towards: bootstrapDelta(none, b, runs.options(id)),
@@ -306,12 +305,17 @@ function discriminationOf(
  * Compares the two subjects on every case of one harness, and on its suite.
  * @param input - What the comparison is made from.
  * @param harness - The harness id.
+ * @param runsOf - The runs of `input`, by harness, case and subject label.
  * @returns The harness's comparison. A case is judged against its own `p95AbsDelta` in the noise file, the suite
  *   against `p95AbsDelta`. The suite delta is stratified: the runs are resampled within each case that has a valid run
  *   on both sides.
  */
-function harnessDelta(input: CompareInput, harness: string): HarnessDelta {
-  const { records, seed } = input;
+function harnessDelta(
+  input: CompareInput,
+  harness: string,
+  runsOf: RunsOf<RunRecord>,
+): HarnessDelta {
+  const { seed } = input;
   const labels = input.labels ?? { a: "a", b: "b" };
   // A noise file measures one harness, and says nothing about another.
   const noise = input.noise?.harness === harness ? input.noise : null;
@@ -322,8 +326,8 @@ function harnessDelta(input: CompareInput, harness: string): HarnessDelta {
   const strata: Stratum[] = [];
   const cases = (input.applied[harness] ?? []).map((caseDef): CaseDelta => {
     const { id } = caseDef;
-    const a = scoresOf(records, { harness, id, label: labels.a });
-    const b = scoresOf(records, { harness, id, label: labels.b });
+    const a = scoresOf(runsOf, { harness, id, label: labels.a });
+    const b = scoresOf(runsOf, { harness, id, label: labels.b });
     const bound = noise?.perCase[id]?.p95AbsDelta ?? null;
     const enough = Math.min(a.length, b.length) >= MIN_RUNS_FOR_VERDICT;
     const found = bootstrapDelta(a, b, options(id));
@@ -342,7 +346,11 @@ function harnessDelta(input: CompareInput, harness: string): HarnessDelta {
       ...mine,
       discrimination: caseDef.guard
         ? null
-        : discriminationOf(input, { harness, id, a, b, found, bound, options }),
+        : discriminationOf(
+            input,
+            { harness, id, a, b, found, bound, options },
+            runsOf,
+          ),
     };
   });
   const suiteBound = noise?.suite.p95AbsDelta ?? null;
@@ -367,9 +375,14 @@ function harnessDelta(input: CompareInput, harness: string): HarnessDelta {
  * @param input - What the comparison is made from.
  * @returns One entry for each harness. The same runs, seed and noise file always give the same entries.
  */
-export const compare = (input: CompareInput): Comparison => ({
-  harnesses: input.harnesses.map((harness) => harnessDelta(input, harness)),
-});
+export function compare(input: CompareInput): Comparison {
+  const runsOf = runsByCell(input.records);
+  return {
+    harnesses: input.harnesses.map((harness) =>
+      harnessDelta(input, harness, runsOf),
+    ),
+  };
+}
 
 /**
  * Lists the delta bars that the subject under test did not reach: `--min-delta` for each suite, and the `minDelta` of

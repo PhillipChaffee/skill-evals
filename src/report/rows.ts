@@ -7,7 +7,10 @@ import { formatDelta } from "../delta-format.js";
 import type { DeltaVerdict } from "../stats.js";
 import type { Results } from "../evaluate.js";
 import { overBudget } from "../exit-codes.js";
+import type { RunRecord } from "../run.js";
 import { invalidReason } from "../run.js";
+import type { RunsOf } from "../run-cells.js";
+import { runsByCell } from "../run-cells.js";
 import type { CaseScore, SuiteScore } from "../score.js";
 import { formatScore, missesBar } from "../score.js";
 
@@ -65,6 +68,8 @@ interface Slot {
   suite: SuiteScore;
   scored: CaseScore;
   label: string;
+  /** The runs of `results`, by harness, case and subject label. */
+  runsOf: RunsOf<RunRecord>;
 }
 
 /**
@@ -73,13 +78,14 @@ interface Slot {
  * @returns One entry for each invalid run that ran. A run whose graders a limit skipped did not run and is left out.
  */
 function invalidReasons(slot: Slot): string[] {
-  return slot.results.records.flatMap((record) => {
+  const runs = slot.runsOf({
+    harness: slot.suite.harness,
+    caseId: slot.scored.id,
+    subject: slot.label,
+  });
+  return runs.flatMap((record) => {
     const reason = invalidReason(record);
-    const mine =
-      record.harness === slot.suite.harness &&
-      record.caseId === slot.scored.id &&
-      record.subject === slot.label;
-    return !mine || reason === null || record.skippedGraders === true
+    return reason === null || record.skippedGraders === true
       ? []
       : [`rep ${String(record.rep)}: ${reason}`];
   });
@@ -211,6 +217,7 @@ const pick = (
  *   applicable.
  */
 export function caseRows(results: Results): CaseRow[] {
+  const runsOf = runsByCell(results.records);
   return results.suites.flatMap((suite) =>
     results.subjects.flatMap(({ label }) => [
       ...suite.cases.map((scored): CaseRow => ({
@@ -220,8 +227,8 @@ export function caseRows(results: Results): CaseRow[] {
         score: scored.scores[label] ?? null,
         validRuns: scored.runs[label]?.valid ?? 0,
         plannedRuns: scored.runs[label]?.planned ?? 0,
-        ...pick(deltaOf({ results, suite, scored, label })),
-        ...statusOf({ results, suite, scored, label }),
+        ...pick(deltaOf({ results, suite, scored, label, runsOf })),
+        ...statusOf({ results, suite, scored, label, runsOf }),
       })),
       ...results.notApplicable
         .filter((entry) => entry.harness === suite.harness)

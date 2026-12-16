@@ -19,6 +19,8 @@ import { noteSections } from "./notes.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
 import type { RunRecord } from "../run.js";
 import { invalidReason } from "../run.js";
+import type { RunsOf } from "../run-cells.js";
+import { runsByCell } from "../run-cells.js";
 import type { SuiteScore } from "../score.js";
 import { formatScore } from "../score.js";
 import type { Coverage } from "../select.js";
@@ -35,6 +37,8 @@ interface Section {
   cases: Case[];
   /** The runs of this harness. */
   records: RunRecord[];
+  /** Every run, by harness, case and subject label. */
+  runsOf: RunsOf<RunRecord>;
   labels: string[];
   /** The comparison of this harness for each subject after the first; empty with one subject. */
   deltas: { subject: string; baseline: string; delta: HarnessDelta }[];
@@ -49,17 +53,16 @@ interface Section {
  * @returns A markdown table row: the case score, each check's rate, and the median of each metric over the valid runs.
  */
 function caseRow(caseDef: Case, section: Section): string {
-  const { suite, records, labels } = section;
+  const { suite, runsOf, labels } = section;
   const tag = (label: string): string =>
     labels.length > 1 ? `${label.toUpperCase()} ` : "";
   const valid = labels.map((label) => ({
     label,
-    runs: records.filter(
-      (record) =>
-        record.caseId === caseDef.id &&
-        record.subject === label &&
-        !invalidReason(record),
-    ),
+    runs: runsOf({
+      harness: suite.harness,
+      caseId: caseDef.id,
+      subject: label,
+    }).filter((record) => !invalidReason(record)),
   }));
   const scored = suite.cases.find((one) => one.id === caseDef.id);
   const checks = allChecks(caseDef).map((check, index) => {
@@ -326,6 +329,7 @@ export function renderReport(evaluation: Evaluation): string {
   const { subjects, cases, records, belowBar, reps } = evaluation;
   const compared = subjects.length > 1;
   const labels = subjects.map((subject) => subject.label);
+  const runsOf = runsByCell(records);
   const judged = cases.some((caseDef) => caseDef.checks.some(isJudged));
   const discrimination = discriminationRows(evaluation);
   const sections = evaluation.suites.map((suite) =>
@@ -345,6 +349,7 @@ export function renderReport(evaluation: Evaluation): string {
       // The cases as this harness ran them, so that a dropped check does not shift the lines of the others.
       cases: evaluation.applied[suite.harness] ?? [],
       records: records.filter((record) => record.harness === suite.harness),
+      runsOf,
       labels,
     }),
   );
