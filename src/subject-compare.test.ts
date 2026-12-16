@@ -133,7 +133,7 @@ test("--subjects cannot be combined with --a, --b or --subject", async () => {
   expect(withA.ran.stderr).toContain("cannot be combined with --a, --b");
   const plan = await box.cli([
     ...["plan", "--subjects", TWO, "--subject", "none"],
-    ...["--cases", path.join(box.root, "cases")],
+    ...["--cases", path.join(box.root, "cases", "evals")],
   ]);
   expect(plan.status).toBe(2);
   expect(plan.stderr).toContain(
@@ -148,7 +148,7 @@ test("a label equal to a variant id is a usage error", async () => {
   const { ran } = await compared(box, "terse=none,y=none");
   expect(ran.status).toBe(2);
   expect(ran.stderr).toContain(
-    'subject label "terse" is also the id of a variant of the case restate',
+    'subject label "terse" is also the id of a variant of the case cases/restate',
   );
   const fine = await compared(box, TWO);
   expect(fine.ran.status, fine.ran.stderr).toBe(0);
@@ -161,7 +161,7 @@ test("a 0.0.1 two-subject results.json shape is unchanged for a and b", async ()
   const out = path.join(box.root, "results");
   const ran = await box.cli([
     ...["run", "--a", "none", "--b", kit, "--reps", "5", "--out", out],
-    ...["--cases", path.join(box.root, "cases")],
+    ...["--cases", path.join(box.root, "cases", "evals")],
   ]);
   expect(ran.status, ran.stderr).toBe(0);
   const results = readResults(out);

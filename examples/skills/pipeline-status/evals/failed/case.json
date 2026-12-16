@@ -1,0 +1,21 @@
+{
+  "guard": true,
+  "mcp": ["../_shared/mcp/gitlab-user"],
+  "mcpResponses": {
+    "gitlab-user.get_pipeline": [
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"status\":\"failed\"}"
+      }
+    ]
+  },
+  "checks": [
+    { "type": "skill_loaded", "skill": "pipeline-status" },
+    {
+      "type": "tool_output_matches",
+      "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
+      "pattern": "\"status\":\"failed\""
+    },
+    { "type": "output_matches", "pattern": "\\bfailed\\b", "flags": "i" }
+  ]
+}

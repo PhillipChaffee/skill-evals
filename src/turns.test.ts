@@ -21,15 +21,15 @@ const SHELL_PATH = "/usr/local/bin:/usr/bin:/bin";
  * @returns The cases directory.
  */
 function twoTurns(box: Sandbox, more: Record<string, unknown> = {}): string {
-  box.write("cases/talk/one.md", "do talk, first\n");
-  box.write("cases/talk/two.md", "now the follow-up\n");
-  box.write("cases/talk/workspace/src/a.txt", "a\n");
-  box.write("cases/talk/case.json", {
+  box.write("cases/evals/talk/one.md", "do talk, first\n");
+  box.write("cases/evals/talk/two.md", "now the follow-up\n");
+  box.write("cases/evals/talk/workspace/src/a.txt", "a\n");
+  box.write("cases/evals/talk/case.json", {
     checks: [{ type: "tool_called", kind: "edit" }],
     turns: [{ prompt: "one.md" }, { prompt: "two.md" }],
     ...more,
   });
-  return path.join(box.root, "cases");
+  return path.join(box.root, "cases", "evals");
 }
 
 /**
@@ -40,7 +40,7 @@ function twoTurns(box: Sandbox, more: Record<string, unknown> = {}): string {
 const score = (box: Sandbox) =>
   scoreSubject(box, {
     subject: "none",
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     env: { PATH: `${String(box.env["PATH"])}:${SHELL_PATH}` },
   });
 

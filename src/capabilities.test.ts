@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { play } from "./testing/runs.js";
 import { readResults, sandbox, tableRow } from "./testing/sandbox.js";
 
+const PLAIN_ID = "cases/plain";
+
 const CLAUDE_CODE = "claude-code";
 const NEEDS_REPORT = "needs-rules-report";
 const SUBJECT_FLAGS = ["score", "--subject", "none", "--reps", "1"];
@@ -32,15 +34,15 @@ async function scored(
 ) {
   const box = sandbox();
   for (const [id, keys] of Object.entries(planted)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, keys);
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, keys);
   }
   const out = path.join(box.root, "results");
   const ran = await box.cli(
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases"), ...flags],
+      ...["--cases", path.join(box.root, "cases", "evals"), ...flags],
     ],
     env,
   );
@@ -54,12 +56,12 @@ test("a case that requires a missing capability has no run and no score", async 
     [NEEDS_REPORT]: { requires: [UNDECLARED], checks: [PROMPT_SEEN] },
   });
   expect(ran.status, ran.stderr).toBe(0);
-  expect(results?.records.map((record) => record.caseId)).toEqual(["plain"]);
+  expect(results?.records.map((record) => record.caseId)).toEqual([PLAIN_ID]);
   expect(results?.notApplicable).toHaveLength(1);
   expect(results?.notApplicable[0]?.missing).toEqual([UNDECLARED]);
-  expect(results?.notApplicable[0]?.caseId).toBe(NEEDS_REPORT);
+  expect(results?.notApplicable[0]?.caseId).toBe(`cases/${NEEDS_REPORT}`);
   expect(results?.suites[0]?.suite["subject"]).toBe(0.5);
-  expect(results?.suites[0]?.cases.map((c) => c.id)).toEqual(["plain"]);
+  expect(results?.suites[0]?.cases.map((c) => c.id)).toEqual([PLAIN_ID]);
   expect(ran.stdout).toMatch(
     /## Not applicable[\s\S]*needs-rules-report[\s\S]*rulesReport/,
   );
@@ -95,13 +97,13 @@ test("a missing executable makes the case not applicable, and the name is the re
   });
   expect(ran.status, ran.stderr).toBe(0);
   expect(results?.notApplicable.map((entry) => entry.caseId)).toEqual([
-    "tooled",
+    "cases/tooled",
   ]);
   expect(results?.notApplicable[0]?.missing).toEqual([MISSING_BIN]);
   expect(results?.notApplicable[0]?.reason).toMatch(/bin:definitely-missing/);
   expect(results?.records.map((record) => record.caseId).sort()).toEqual([
-    "git",
-    "plain",
+    "cases/git",
+    PLAIN_ID,
   ]);
 });
 
@@ -117,13 +119,13 @@ test("ifUnsupported skip drops one check, re-normalizes, and is reported", async
   expect(results?.skippedChecks).toEqual([
     {
       harness: CLAUDE_CODE,
-      caseId: "two",
+      caseId: "cases/two",
       checks: ['output_contains "no such text"'],
       missing: [UNDECLARED],
     },
   ]);
   expect(results?.notApplicable.map((entry) => entry.caseId)).toEqual([
-    "all-skipped",
+    "cases/all-skipped",
   ]);
   expect(ran.stdout).toMatch(/## Ran with checks skipped[\s\S]*two/);
   expect(ran.stdout).toContain('output_contains "no such text"');
@@ -136,7 +138,7 @@ test("a skipped first check leaves the per-check lines of the report aligned", a
   expect(results?.records[0]?.checks.map((check) => check.score)).toEqual([
     1, 0,
   ]);
-  const row = tableRow(ran.stdout, "three");
+  const row = tableRow(ran.stdout, "cases/three");
   expect(row).toContain('`output_contains "prompt"` 1/1');
   expect(row).toContain('`output_contains "no such text"` 0/1');
 });
@@ -162,7 +164,7 @@ test("harnesses without a note is a load error, and the note is the reason elsew
   });
   expect(results?.notApplicable[0]).toEqual({
     harness: CLAUDE_CODE,
-    caseId: "only",
+    caseId: "cases/only",
     missing: [],
     reason: "pi has the only fixture",
   });
@@ -201,15 +203,15 @@ test("two harnesses with different applicable sets get a common-set score", asyn
     children: { requires: ["childCalls"], checks: [PROMPT_SEEN] },
   };
   for (const [id, keys] of Object.entries(planted)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, keys);
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, keys);
   }
   const out = path.join(box.root, "results");
   const ran = await box.cli(
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...["--harness", `${CLAUDE_CODE},pi`],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },
@@ -222,7 +224,7 @@ test("two harnesses with different applicable sets get a common-set score", asyn
   expect(byHarness[CLAUDE_CODE]).toMatchObject({ applicable: 3, total: 3 });
   expect(byHarness["pi"]).toMatchObject({ applicable: 2, total: 3 });
   expect(results.commonSet).toEqual({
-    cases: ["half", "plain"],
+    cases: ["cases/half", PLAIN_ID],
     suite: {
       [CLAUDE_CODE]: { subject: 0.75 },
       pi: { subject: 0.75 },
@@ -232,14 +234,16 @@ test("two harnesses with different applicable sets get a common-set score", asyn
       pi: { subject: { valid: 2, planned: 2 } },
     },
   });
-  expect(ran.stdout).toMatch(/Common set \(2 cases: half, plain\)/);
+  expect(ran.stdout).toMatch(
+    /Common set \(2 cases: cases\/half, cases\/plain\)/,
+  );
   expect(ran.stdout).toMatch(/Suite score: .* \(2 of 3 cases, 2 of 2 runs\)/);
 });
 
 test("a harness with no applicable case gets a report line and no score, and one harness alone has no common set", async () => {
   const box = sandbox();
-  box.write("cases/children/prompt.md", "do children\n");
-  box.write("cases/children/case.json", {
+  box.write("cases/evals/children/prompt.md", "do children\n");
+  box.write("cases/evals/children/case.json", {
     requires: ["childCalls"],
     checks: [PROMPT_SEEN],
   });
@@ -248,7 +252,7 @@ test("a harness with no applicable case gets a report line and no score, and one
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...["--harness", `${CLAUDE_CODE},pi`, "--min-score", "0.5"],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },
@@ -267,8 +271,8 @@ test("a harness with no applicable case gets a report line and no score, and one
 
 test("the pi-shaped fake plays scripts, so a scripted call is seen in both harnesses", async () => {
   const box = sandbox();
-  box.write("cases/ran/prompt.md", "do ran\n");
-  box.write("cases/ran/case.json", {
+  box.write("cases/evals/ran/prompt.md", "do ran\n");
+  box.write("cases/evals/ran/case.json", {
     checks: [
       { type: "tool_called", name: "^[Bb]ash$" },
       { type: "output_contains", text: "done" },
@@ -287,7 +291,7 @@ test("the pi-shaped fake plays scripts, so a scripted call is seen in both harne
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...["--harness", `${CLAUDE_CODE},pi`],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },

@@ -14,16 +14,16 @@ const FIRST = "do talk, first\n";
  * @returns The command's result and what it wrote.
  */
 async function isolated(subject: string, box: ReturnType<typeof sandbox>) {
-  box.write("cases/talk/one.md", FIRST);
-  box.write("cases/talk/two.md", "the follow-up\n");
-  box.write("cases/talk/case.json", {
+  box.write("cases/evals/talk/one.md", FIRST);
+  box.write("cases/evals/talk/two.md", "the follow-up\n");
+  box.write("cases/evals/talk/case.json", {
     checks: [{ type: "output_contains", text: "two" }],
     turns: [{ prompt: "one.md" }, { prompt: "two.md" }],
   });
   const out = path.join(box.root, "results");
   const result = await box.cli([
     ...["score", "--subject", subject, "--reps", "1", "--isolated"],
-    ...["--cases", path.join(box.root, "cases"), "--out", out],
+    ...["--cases", path.join(box.root, "cases", "evals"), "--out", out],
   ]);
   return { result, ...readResults(out) };
 }

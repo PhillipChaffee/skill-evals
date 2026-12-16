@@ -1,7 +1,7 @@
 import type { Flag } from "./flags.js";
 
 /** The flags that name the directories of cases, which most commands take together. */
-export const ROOT_FLAGS: Flag[] = ["cases", "heldout-cases"];
+export const ROOT_FLAGS: Flag[] = ["cases"];
 
 /** The flags of the commands that run a suite: `run`, `score`, `plan` and `calibrate`. */
 export const SUITE_FLAGS: Flag[] = [
@@ -11,7 +11,6 @@ export const SUITE_FLAGS: Flag[] = [
   "tag",
   "tag-all",
   "not-tag",
-  "heldout",
   ...ROOT_FLAGS,
   "reps",
   "jobs",

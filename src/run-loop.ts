@@ -49,7 +49,7 @@ export interface PlanBase {
   limits: Limits;
   /** What the machine's sandbox can enforce; null or absent without `--sandbox`. */
   sandbox?: SandboxCapability | null | undefined;
-  /** The cases directories, held-out ones included, which the sandbox hides from the agent. */
+  /** The cases directories, which the sandbox hides from the agent. */
   casesDirs?: string[] | undefined;
   /** The config's `sandboxExpose`. */
   sandboxExpose?: string[] | undefined;

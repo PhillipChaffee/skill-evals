@@ -81,7 +81,7 @@ export interface RunPlan {
   judgeApi?: JudgeApi | undefined;
   /** Set under `--sandbox`: the harness process runs in the sandbox, with the case's `network`. */
   sandbox?: SandboxCapability | undefined;
-  /** The cases directories, held-out ones included, which the sandbox hides from the agent. */
+  /** The cases directories, which the sandbox hides from the agent. */
   casesDirs?: string[] | undefined;
   /** The config's `sandboxExpose`: paths the sandbox binds back read-only. */
   sandboxExpose?: string[] | undefined;

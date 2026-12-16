@@ -6,7 +6,7 @@ import { loadCases } from "./cases.js";
 import { copyForRun, exportSubject } from "./isolate.js";
 import { NO_EXCLUSIONS } from "./exclusions.js";
 import { resolveSubject } from "./subject.js";
-import { gitRepo, sandbox } from "./testing/sandbox.js";
+import { gitRepo, sandbox, writeRaw } from "./testing/sandbox.js";
 
 /**
  * Exports a directory.
@@ -129,7 +129,10 @@ test("a git program that cannot start is a usage error that names it", () => {
 });
 
 test("the documented example case loads", () => {
-  const examples = path.resolve(import.meta.dirname, "../examples/cases");
+  const examples = path.resolve(
+    import.meta.dirname,
+    "../examples/skills/demo/evals",
+  );
   const [loaded] = loadCases(examples, "subject_unchanged");
   expect(loaded?.checks.map((check) => check.type)).toEqual([
     "subject_unchanged",
@@ -151,7 +154,7 @@ test.each([
 
 test("a directory that is empty only because of an exclusion is not left behind, and one that was empty stays", () => {
   const box = sandbox();
-  box.write("src/evals/cases/one/case.json", "{}");
+  writeRaw(box, "src/evals/cases/one/case.json", "{}");
   box.write("src/a/b/c/secret.txt", "s");
   box.write("src/keep.txt", "k");
   fs.mkdirSync(path.join(box.root, "src/was-empty"));
@@ -169,7 +172,7 @@ test("a commit export drops the directories that its exclusions emptied", () => 
   const box = sandbox();
   const repo = path.join(box.root, "repo");
   fs.mkdirSync(repo);
-  box.write("repo/evals/cases/one/case.json", "{}");
+  writeRaw(box, "repo/evals/cases/one/case.json", "{}");
   box.write("repo/keep.txt", "k");
   const git = gitRepo(repo);
   git("add", "-A");

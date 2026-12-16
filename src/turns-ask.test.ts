@@ -30,16 +30,16 @@ const REPLY = (when: string) => ({
  * @param file - The keys of the case file.
  */
 function plant(box: Sandbox, id: string, file: Record<string, unknown>) {
-  box.write(`cases/${id}/one.md`, `do ${id}`);
-  box.write(`cases/${id}/answer.md`, "Use postgres.");
-  box.write(`cases/${id}/three.md`, "And then tidy up.");
-  box.write(`cases/${id}/case.json`, file);
+  box.write(`cases/evals/${id}/one.md`, `do ${id}`);
+  box.write(`cases/evals/${id}/answer.md`, "Use postgres.");
+  box.write(`cases/evals/${id}/three.md`, "And then tidy up.");
+  box.write(`cases/evals/${id}/case.json`, file);
 }
 
 const score = (box: Sandbox) =>
   scoreSubject(box, {
     subject: "none",
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     env: { PATH: `${String(box.env["PATH"])}:/usr/local/bin:/usr/bin:/bin` },
   });
 
@@ -89,7 +89,8 @@ test("a reply turn is sent only when the agent asked", async () => {
   plantAsking(box);
   const { status, stderr, records } = await score(box);
   expect(status, stderr).toBe(0);
-  const by = (id: string) => records.find(({ caseId }) => caseId === id);
+  const by = (id: string) =>
+    records.find(({ caseId }) => caseId === `cases/${id}`);
   // The agent asked, and the question matches: the reply is sent, its checks scored.
   expect(by("asks")?.userTurns?.map(({ skipped }) => skipped)).toEqual([
     null,
@@ -176,8 +177,8 @@ test("ended_awaiting_user passes when the run stops on a question", async () => 
   };
   const scripted = (id: string) => ({ name: id, id, steps: cases[id] ?? [] });
   for (const id of Object.keys(cases)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, { checks });
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, { checks });
     script(box, id, {
       match: { prompt: `do ${id}` },
       turns: [[...scripted(id).steps]],
@@ -188,27 +189,32 @@ test("ended_awaiting_user passes when the run stops on a question", async () => 
   const scores = Object.fromEntries(
     records.map(({ caseId, score: value }) => [caseId, value]),
   );
-  expect(scores).toEqual({ stops: 1, "goes-on": 0, sub: 0, chats: 0 });
+  expect(scores).toEqual({
+    "cases/stops": 1,
+    "cases/goes-on": 0,
+    "cases/sub": 0,
+    "cases/chats": 0,
+  });
   // The adapter reports a stop for input only when the refused question is the one the run ended on.
   const asked = Object.fromEntries(
     records.map(({ caseId, askedUser }) => [caseId, askedUser]),
   );
   expect(asked).toEqual({
-    stops: true,
-    "goes-on": false,
-    sub: false,
-    chats: false,
+    "cases/stops": true,
+    "cases/goes-on": false,
+    "cases/sub": false,
+    "cases/chats": false,
   });
   expect(
-    records.find(({ caseId }) => caseId === "chats")?.checks[0]?.reason,
+    records.find(({ caseId }) => caseId === "cases/chats")?.checks[0]?.reason,
   ).toContain("not a question call");
 });
 
 test("a final message that ends with a question mark is not asking", async () => {
   installAsking();
   const box = sandbox();
-  box.write("cases/chat/prompt.md", "do chat\n");
-  box.write("cases/chat/case.json", {
+  box.write("cases/evals/chat/prompt.md", "do chat\n");
+  box.write("cases/evals/chat/case.json", {
     checks: [
       { type: "asked_user", max: 0 },
       { type: "asked_user" },
@@ -228,8 +234,8 @@ test("a final message that ends with a question mark is not asking", async () =>
 test("a shell command is not a question", async () => {
   installAsking();
   const box = sandbox();
-  box.write("cases/sh/prompt.md", "do sh\n");
-  box.write("cases/sh/case.json", { checks: [{ type: "asked_user" }] });
+  box.write("cases/evals/sh/prompt.md", "do sh\n");
+  box.write("cases/evals/sh/case.json", { checks: [{ type: "asked_user" }] });
   script(box, "sh", {
     match: { prompt: "do sh" },
     turns: [[exec("echo 'which one?'")]],
@@ -244,12 +250,14 @@ test("a shell command is not a question", async () => {
 test("a harness without askUser makes asked_user, ended_awaiting_user and a reply not applicable", async () => {
   installAsking();
   const box = sandbox();
-  box.write("cases/q/prompt.md", "do q\n");
-  box.write("cases/q/case.json", {
+  box.write("cases/evals/q/prompt.md", "do q\n");
+  box.write("cases/evals/q/case.json", {
     checks: [{ type: "asked_user" }],
   });
-  box.write("cases/e/prompt.md", "do e\n");
-  box.write("cases/e/case.json", { checks: [{ type: "ended_awaiting_user" }] });
+  box.write("cases/evals/e/prompt.md", "do e\n");
+  box.write("cases/evals/e/case.json", {
+    checks: [{ type: "ended_awaiting_user" }],
+  });
   plant(box, "r", {
     turns: [{ prompt: "one.md" }, REPLY("x")],
     checks: [{ type: "output_matches", pattern: "." }],
@@ -261,7 +269,7 @@ test("a harness without askUser makes asked_user, ended_awaiting_user and a repl
     total: 3,
   });
   expect(ran.stdout).toContain("needs askUser");
-  const loaded = loadCases(path.join(box.root, "cases"));
+  const loaded = loadCases(path.join(box.root, "cases", "evals"));
   expect(loaded).toHaveLength(3);
 });
 

@@ -25,10 +25,10 @@ interface Planted {
  */
 export async function go(box: Sandbox, planted: Planted) {
   const id = planted.id ?? "restate";
-  box.write(`cases/${id}/prompt.md`, "say it in plain words\n");
-  box.write(`cases/${id}/case.json`, { checks: [DONE], ...planted.case });
+  box.write(`cases/evals/${id}/prompt.md`, "say it in plain words\n");
+  box.write(`cases/evals/${id}/case.json`, { checks: [DONE], ...planted.case });
   for (const [name, content] of Object.entries(planted.files ?? {})) {
-    box.write(`cases/${id}/${name}`, content);
+    box.write(`cases/evals/${id}/${name}`, content);
   }
   script(box, "agent", {
     turns: [[...(planted.agent ?? []), { final: "done" }]],
@@ -42,7 +42,7 @@ export async function go(box: Sandbox, planted: Planted) {
         "--subject",
         subject,
         "--cases",
-        path.join(box.root, "cases"),
+        path.join(box.root, "cases", "evals"),
       ],
     ].concat(["--reps", "1", "--out", out]),
     { PATH: `${String(box.env["PATH"])}:${SYSTEM_PATH}`, ...planted.env },
@@ -59,7 +59,7 @@ export async function go(box: Sandbox, planted: Planted) {
  * @param id - The case's id.
  * @returns The output of each tool call, in order.
  */
-export function printed(out: string, id = "restate"): string[] {
+export function printed(out: string, id = "cases/restate"): string[] {
   const stream = fs.readFileSync(
     path.join(out, `claude-code/${id}/subject1.stream.jsonl`),
     "utf8",

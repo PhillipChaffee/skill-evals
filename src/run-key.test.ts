@@ -15,17 +15,18 @@ import { SUMMARY } from "./testing/suite.js";
  */
 function planted() {
   const box = sandbox();
-  box.write("cases/one/prompt.md", "say it\n");
-  box.write("cases/one/case.json", {
+  box.write("cases/evals/one/prompt.md", "say it\n");
+  box.write("cases/evals/one/case.json", {
     checks: [SUMMARY],
     fixtures: ["../_shared"],
     home: "home",
   });
-  box.write("cases/one/workspace/notes.txt", "notes\n");
-  box.write("cases/one/grader/check.sh", "exit 0\n");
-  box.write("cases/one/home/.rc", "rc\n");
-  box.write("cases/_shared/data.txt", "data\n");
-  const load = (): Case => loadCases(path.join(box.root, "cases"))[0] as Case;
+  box.write("cases/evals/one/workspace/notes.txt", "notes\n");
+  box.write("cases/evals/one/grader/check.sh", "exit 0\n");
+  box.write("cases/evals/one/home/.rc", "rc\n");
+  box.write("cases/evals/_shared/data.txt", "data\n");
+  const load = (): Case =>
+    loadCases(path.join(box.root, "cases", "evals"))[0] as Case;
   return { box, load };
 }
 
@@ -34,14 +35,14 @@ test("a case hash follows the case file, the directory, the shared fixtures and 
   const base = caseHash(load());
   expect(caseHash(load())).toBe(base);
   const changes: [string, unknown][] = [
-    ["cases/one/prompt.md", "say it differently\n"],
-    ["cases/one/workspace/notes.txt", "other\n"],
-    ["cases/one/grader/check.sh", "exit 1\n"],
-    ["cases/one/home/.rc", "other\n"],
-    ["cases/_shared/data.txt", "other\n"],
-    ["cases/one/workspace/new.txt", "new\n"],
+    ["cases/evals/one/prompt.md", "say it differently\n"],
+    ["cases/evals/one/workspace/notes.txt", "other\n"],
+    ["cases/evals/one/grader/check.sh", "exit 1\n"],
+    ["cases/evals/one/home/.rc", "other\n"],
+    ["cases/evals/_shared/data.txt", "other\n"],
+    ["cases/evals/one/workspace/new.txt", "new\n"],
     [
-      "cases/one/case.json",
+      "cases/evals/one/case.json",
       { checks: [SUMMARY], fixtures: ["../_shared"], home: "home", weight: 2 },
     ],
   ];
@@ -60,10 +61,14 @@ test("a case hash follows the case file, the directory, the shared fixtures and 
 test("a case hash does not depend on where the checkout is", () => {
   const { box, load } = planted();
   const here = caseHash(load());
-  fs.cpSync(path.join(box.root, "cases"), path.join(box.root, "moved/cases"), {
-    recursive: true,
-    verbatimSymlinks: true,
-  });
+  fs.cpSync(
+    path.join(box.root, "cases", "evals"),
+    path.join(box.root, "moved/cases"),
+    {
+      recursive: true,
+      verbatimSymlinks: true,
+    },
+  );
   const there = loadCases(path.join(box.root, "moved/cases"))[0] as Case;
   expect(caseHash(there)).toBe(here);
 });
@@ -84,7 +89,7 @@ test("a case built by hand, with no directory, still has a hash", () => {
   expect(caseHash(rest as Case)).toMatch(/^[0-9a-f]{64}$/);
 });
 
-const LINK = "cases/one/workspace/link";
+const LINK = "cases/evals/one/workspace/link";
 const harness = (id: string) => ({ id }) as RunPlan["harness"];
 const PLAN = {
   harness: harness("h"),

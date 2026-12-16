@@ -340,11 +340,6 @@
           "type": "string",
           "minLength": 1
         },
-        "heldout": {
-          "title": "heldout",
-          "description": "True for a variant that runs only with `--heldout`, so that tuning a skill does not see it. Default: false.",
-          "type": "boolean"
-        },
         "tags": {
           "title": "tags",
           "description": "Tags added to the case's tags for this variant.",

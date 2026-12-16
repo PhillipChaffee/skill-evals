@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { NO_EXCLUSIONS, globsFor } from "./exclusions.js";
+import { NO_EXCLUSIONS, globsFor, leaves } from "./exclusions.js";
 import type { Exclusions } from "./exclusions.js";
 import { exportSubject, leaveOut } from "./isolate.js";
 import type { Stripped } from "./subject-options.js";
@@ -205,6 +205,23 @@ export interface SubjectScope extends Project {
   strippers?: Stripper[];
   /** True when the subject came from `--subjects`, which names it in errors as `--subjects <label>`. Default: false. */
   named?: boolean;
+  /**
+   * The real paths of the working tree's skills with cases. A subject also loads every skill in the folder of each one
+   * that lies inside it. Default: none.
+   */
+  caseSkills?: readonly string[];
+}
+
+/**
+ * Places the skills with cases inside a subject.
+ * @param root - The subject's directory; for a git ref, the project root.
+ * @param skills - The working tree's skills with cases, as real paths.
+ * @returns Each skill that lies inside the subject, relative to it.
+ */
+function skillsInside(root: string, skills: readonly string[]): string[] {
+  return skills
+    .map((folder) => path.relative(root, folder))
+    .filter((relative) => !leaves(relative));
 }
 
 /**
@@ -302,13 +319,14 @@ export function resolveSubject(
     scope.left ?? NO_EXCLUSIONS,
   );
   const ownName = path.basename(source.dir);
+  const caseSkills = skillsInside(source.dir, scope.caseSkills ?? []);
   let stripped: Stripped = { agents: [], skills: [] };
   const shape = {
     globs: left,
     modify: (dir: string): void => {
       stripped = applyOptions(dir, {
         ...{ options, flag, strippers: scope.strippers },
-        ...{ ownName, shown: source.dir },
+        ...{ ownName, shown: source.dir, caseSkills },
       });
     },
   };
@@ -319,7 +337,7 @@ export function resolveSubject(
   );
   try {
     return {
-      ...contentOf(exported.dir, { source, flag, ownName, spec }),
+      ...contentOf(exported.dir, { source, flag, ownName, spec, caseSkills }),
       ...{ label, spec, options: text, rulesOption: options.rules ?? null },
       ...{ commit: source.commit, exported: exported.dir, stripped },
       exportChanged: exported.changed,
@@ -346,15 +364,22 @@ export function resolveSubject(
  * @param named.flag - How the user named the subject.
  * @param named.ownName - The skill name of the export's own SKILL.md, the project folder's name.
  * @param named.spec - What the user named, for the message.
+ * @param named.caseSkills - The skills with cases inside the subject, relative to it.
  * @returns The kind, the skills with their directories in the source, and the plugin's own name.
  * @throws {UsageError} For a folder that is no plugin and holds no skill.
  */
 function contentOf(
   root: string,
-  named: { source: Located; flag: string; ownName: string; spec: string },
+  named: {
+    source: Located;
+    flag: string;
+    ownName: string;
+    spec: string;
+    caseSkills: readonly string[];
+  },
 ): Pick<Subject, "kind" | "dir" | "skills" | "skillDirs" | "pluginName"> {
-  const { source, ownName } = named;
-  const found = findSkills(root, ownName, source.dir);
+  const { source, ownName, caseSkills } = named;
+  const found = findSkills(root, { ownName, shown: source.dir, caseSkills });
   const skillDirs = Object.fromEntries(
     Object.entries(found).map(([name, dir]) => [
       name,
@@ -364,7 +389,7 @@ function contentOf(
   const kind = isPlugin(root) ? "plugin" : "skills";
   if (kind === "skills" && Object.keys(skillDirs).length === 0) {
     throw new UsageError(
-      `${named.flag}: no skills found in ${named.spec}; it needs <name>/SKILL.md, skills/<name>/SKILL.md, its own SKILL.md, or a plugin manifest`,
+      `${named.flag}: no skills found in ${named.spec}; it needs its own SKILL.md, <name>/SKILL.md, skills/<name>/SKILL.md, a skill with cases in a folder named skills, or a plugin manifest`,
     );
   }
   return {
@@ -385,7 +410,7 @@ function contentOf(
  */
 function watchSource(source: Located, globs: string[]): () => string[] {
   if (source.commit) return () => [];
-  const left = leaveOut(globs);
+  const left = leaveOut(globs, source.dir);
   const before = snapshot(source.dir, left);
   return () =>
     allChanged(diffSnapshots(before, snapshot(source.dir, left))).sort();

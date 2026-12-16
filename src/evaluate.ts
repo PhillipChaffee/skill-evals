@@ -45,10 +45,8 @@ export interface EvaluateOptions extends SelectionOptions {
   barSubject?: string | undefined;
   /** Comma-separated harness ids, or "all". Default: the first installed harness. */
   harness?: string | undefined;
-  /** The directories that hold the cases, one path or a list. With more than one, ids start with the directory's name. Default: `evals/cases` in the project. */
+  /** Only these skills' `evals/` folders, one or a list, in place of automatic discovery. A case ID always starts with the skill's folder name: `skills/greet/evals/morning/` has the ID `greet/morning`. */
   cases?: string | string[] | undefined;
-  /** Directories whose every case is held out: they load only with `heldout`. */
-  heldoutCases?: string | string[] | undefined;
   /** Names of variables the harness gets besides the allowlist. Default: `env` of the config file. */
   env?: string[] | undefined;
   /** Globs, relative to the subject, of what a run never gets. Default: `subjectExclude` of the config file. */
@@ -95,7 +93,6 @@ export interface EvaluateOptions extends SelectionOptions {
   approve?:
     | ((what: {
         casesDirs: string[];
-        heldoutDirs: string[];
         count: number;
         configFile: string;
       }) => Promise<void>)
@@ -238,10 +235,11 @@ export interface Results {
 export interface Evaluation extends Results {
   /** The exit code the command line gives: 0, 1, 3 or 4. A failure rejects, and a signal ends the process, so 5 and 130 are never returned. `summary.json` holds the same number. */
   exit: ExitCode;
-  /** Every loaded case, applicable or not. */
+  /** Every case the tool loaded, including cases the harness could not run. */
   cases: Case[];
-  /** For each harness id, the cases it ran, with the checks that it dropped left out. */
+  /** For each harness ID, the cases it ran, with the checks that it dropped left out. */
   applied: Record<string, Case[]>;
+  /** The directory that contains `results.json` and `summary.json`. */
   outDir: string;
 }
 
@@ -376,7 +374,6 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
   const roots = rootsOf(prepared.context.options);
   await approve?.({
     casesDirs: dirsOf(roots),
-    heldoutDirs: dirsOf(roots.filter(({ heldout }) => heldout)),
     count: prepared.context.cases.length,
     configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
   });

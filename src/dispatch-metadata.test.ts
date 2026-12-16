@@ -123,8 +123,8 @@ test("agent tokens sum the usage of each message by agent, counting a message on
 
 test("a run keeps the dispatch of each subagent call and the tokens of each agent", async () => {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
-  writeCase(box, "cases", {
+  const cases = path.join(box.root, "cases", "evals");
+  writeCase(box, "cases/evals", {
     id: "tokens",
     checks: [
       {

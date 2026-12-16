@@ -28,11 +28,16 @@ export interface Hello {
  * @returns What the command did, and the one run record.
  */
 export async function scored(box: Sandbox, run: Hello = {}) {
-  box.write("cases/hello/prompt.md", "say hello\n");
+  box.write("cases/evals/hello/prompt.md", "say hello\n");
   const checks = [{ type: "output_not_contains", text: "no such text" }];
-  box.write("cases/hello/case.json", { checks, ...run.caseFile });
+  box.write("cases/evals/hello/case.json", { checks, ...run.caseFile });
   const outDir = path.join(box.root, "results");
-  const flags = ["--cases", path.join(box.root, "cases"), "--reps", "1"];
+  const flags = [
+    "--cases",
+    path.join(box.root, "cases", "evals"),
+    "--reps",
+    "1",
+  ];
   const result = await box.cli(
     [
       "score",

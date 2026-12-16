@@ -5,7 +5,7 @@ import { loadCases } from "./cases.js";
 import type { Evaluation } from "./evaluate.js";
 import { sandbox } from "./testing/sandbox.js";
 import type { Sandbox } from "./testing/sandbox.js";
-import { BLINDING, CASES, TARGET } from "./testing/target.js";
+import { BLINDING, CASES, TARGET, idOf } from "./testing/target.js";
 
 const CASE = "bootstrap-ablation";
 const KIT = path.join(TARGET, "ablation-kit");
@@ -25,7 +25,7 @@ const SUBJECTS = [
 async function ablate(box: Sandbox, more: string[] = []) {
   const out = path.join(box.root, "results");
   const ran = await box.cli([
-    ...["run", "--subjects", SUBJECTS, "--cases", CASES, "--case", CASE],
+    ...["run", "--subjects", SUBJECTS, "--cases", CASES, "--case", idOf(CASE)],
     ...["--reps", "5", "--out", out, "--report", "md,json", ...more],
   ]);
   const results = JSON.parse(
@@ -107,8 +107,8 @@ test("bootstrap ablation: a noise file says which deltas clear the noise floor",
     harness: "claude-code",
     reps: 5,
     seed: 1,
-    caseIds: [CASE],
-    perCase: { [CASE]: { sd: 0, maxAbsDelta: 0.6, p95AbsDelta: 0.6 } },
+    caseIds: [idOf(CASE)],
+    perCase: { [idOf(CASE)]: { sd: 0, maxAbsDelta: 0.6, p95AbsDelta: 0.6 } },
     perCheckType: { skill_loaded: { sd: 0 } },
     suite: { sd: 0, p95AbsDelta: 0.6 },
   });

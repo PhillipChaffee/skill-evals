@@ -32,9 +32,9 @@ export const isSkippedName = (name: string): boolean => name.startsWith("_");
  * Finds the case directories under a directory, at any depth. A directory is a case when it holds `prompt.md` or
  * `case.json`. Nothing under a case is searched, and a directory whose name starts with `_` is skipped with all it holds.
  * @param dir - The directory to search.
- * @param prefix - The names that every id starts with: those of the directories above `dir`, or the root's basename
- *   when ids are prefixed.
- * @param onError - Collecting mode: hears of each fault with the case's id, or the directory when it has none, and
+ * @param prefix - The names that every id starts with: those of the directories above `dir`, or the skill's name.
+ * @param options - Discovery limits and error handling.
+ * @param options.onError - Collecting mode: hears of each fault with the case's id, or the directory when it has none, and
  *   discovery goes on without that directory. Absent: the first fault throws.
  * @returns The cases, unsorted.
  * @throws {UsageError} When a directory cannot be read, or the name of a case's directory holds `@`, `,` or a control character, or is over 255 bytes, and
@@ -43,10 +43,21 @@ export const isSkippedName = (name: string): boolean => name.startsWith("_");
 export function discover(
   dir: string,
   prefix: string[] = [],
-  onError?: (caseId: string, message: string) => void,
+  options: {
+    onError?: ((caseId: string, message: string) => void) | undefined;
+  } = {},
 ): Found[] {
-  return search(dir, { names: prefix, top: true }, onError);
+  return search(dir, { names: prefix, top: true }, options.onError);
 }
+
+/**
+ * Words the problem of an evals folder that cannot be read, such as one that does not exist yet.
+ * @param dir - The evals folder.
+ * @param code - The error code, such as `ENOENT`.
+ * @returns The message, with how to create a case in it.
+ */
+export const unreadableEvals = (dir: string, code: string): string =>
+  `cannot read the evals folder ${dir} (${code}); create a case in it with skill-evals init <skill>/<case>`;
 
 /**
  * Searches one directory of the tree that `discover` walks.
@@ -69,7 +80,7 @@ function search(
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
     const message = where.top
-      ? `cannot read the cases directory ${dir} (${String(code)}); create it or pass --cases`
+      ? unreadableEvals(dir, String(code))
       : `cannot read ${dir} (${String(code)})`;
     if (!onError) throw new UsageError(message);
     onError(dir, message);

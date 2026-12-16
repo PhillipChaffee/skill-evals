@@ -16,16 +16,16 @@ const TOOL_CALLED = { type: "tool_called", kind: "shell" };
  * @returns The cases directory.
  */
 function plantTalk(box: ReturnType<typeof sandbox>): string {
-  box.write("cases/talk/one.md", "do talk, first\n");
-  box.write("cases/talk/two.md", "the follow-up\n");
-  box.write("cases/talk/case.json", {
+  box.write("cases/evals/talk/one.md", "do talk, first\n");
+  box.write("cases/evals/talk/two.md", "the follow-up\n");
+  box.write("cases/evals/talk/case.json", {
     checks: [{ type: "skill_not_loaded", skill: "nothing" }],
     turns: [
       { prompt: "one.md" },
       { prompt: "two.md", checks: [{ ...TOOL_CALLED, weight: 3 }] },
     ],
   });
-  return path.join(box.root, "cases");
+  return path.join(box.root, "cases", "evals");
 }
 
 test("a check of a turn is named by its turn", () => {
@@ -57,7 +57,7 @@ test("the report names the checks of a turn, and list and explain show the turns
   expect(ran.stdout).toContain("turn 2 tool_called shell");
   const listed = await box.cli(["list", "--cases", cases]);
   expect(listed.stdout).toContain("talk: 2 checks");
-  const explained = await box.cli(["explain", "talk", "--cases", cases]);
+  const explained = await box.cli(["explain", "cases/talk", "--cases", cases]);
   expect(explained.status, explained.stderr).toBe(0);
   const shown = JSON.parse(
     /```json\n(.*?)\n```/s.exec(explained.stdout)?.[1] ?? "{}",

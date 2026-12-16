@@ -73,23 +73,32 @@ test("home seeds a user-level file and root home can assert on it", async () => 
 
 test("twenty cases share one fixture directory", async () => {
   const box = sandbox();
-  box.write("cases/_shared/shop-core/package.json", '{"name":"shop-core"}\n');
+  box.write(
+    "cases/evals/_shared/shop-core/package.json",
+    '{"name":"shop-core"}\n',
+  );
   for (let n = 1; n <= 20; n += 1) {
     const id = `shop/case-${String(n).padStart(2, "0")}`;
-    box.write(`cases/${id}/prompt.md`, "work on the shop\n");
-    box.write(`cases/${id}/case.json`, {
+    box.write(`cases/evals/${id}/prompt.md`, "work on the shop\n");
+    box.write(`cases/evals/${id}/case.json`, {
       fixtures: ["../../_shared"],
       checks: [{ type: "file_exists", path: "shop-core/package.json" }],
     });
   }
-  const cases = loadCases(path.join(box.root, "cases"));
+  const cases = loadCases(path.join(box.root, "cases", "evals"));
   expect(cases).toHaveLength(20);
   expect(cases.some((one) => one.id.includes("_shared"))).toBe(false);
   script(box, "agent", { turns: [[{ final: "done" }]] });
   const subject = skillsFolder(box, "skills", { bro: "# bro\n" });
   const out = path.join(box.root, "results");
   const ran = await box.cli([
-    ...["score", "--subject", subject, "--cases", path.join(box.root, "cases")],
+    ...[
+      "score",
+      "--subject",
+      subject,
+      "--cases",
+      path.join(box.root, "cases", "evals"),
+    ],
     ...["--reps", "1", "--out", out],
   ]);
   expect(ran.status, ran.stderr).toBe(0);
@@ -100,9 +109,9 @@ test("twenty cases share one fixture directory", async () => {
 
 test("a later layer wins: fixtures in order, then workspace", async () => {
   const box = sandbox();
-  box.write("cases/_shared/one/a.txt", "fixture\n");
-  box.write("cases/_shared/one/b.txt", "first\n");
-  box.write("cases/_shared/two/b.txt", "second\n");
+  box.write("cases/evals/_shared/one/a.txt", "fixture\n");
+  box.write("cases/evals/_shared/one/b.txt", "first\n");
+  box.write("cases/evals/_shared/two/b.txt", "second\n");
   const got = await go(box, {
     case: {
       fixtures: ["../_shared/one", "../_shared/two"],
@@ -251,9 +260,9 @@ test("a case's fixture directory is not in the workspace and is removed after se
 
 test("layers that cannot be merged make a run record with the error, not a crash", async () => {
   const box = sandbox();
-  box.write("cases/_shared/one/a/x.txt", "x");
+  box.write("cases/evals/_shared/one/a/x.txt", "x");
   box.write(
-    "cases/_shared/two/a",
+    "cases/evals/_shared/two/a",
     "a file where the other layer has a directory",
   );
   const got = await go(box, {

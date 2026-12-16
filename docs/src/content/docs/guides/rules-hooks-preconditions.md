@@ -40,7 +40,7 @@ A rule is never installed over a file. If a case's `workspace/`, a shared fixtur
 | Claude Code | yes              | `<config dir>/rules/<file>` and `<config dir>/CLAUDE.md`, in the run's home; both load under `--isolated` | no                     |
 | Others      | no               | Not installed                                                                                             | no                     |
 
-The mechanism of Claude Code was read from the binary's strings, not from a real run. [The design note](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/rules-hooks-preconditions.md) has the evidence for each adapter and what is still unconfirmed.
+The mechanism of Claude Code was read from the binary's strings, not from a real run.
 
 ## Read the hooks that ran
 

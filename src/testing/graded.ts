@@ -31,14 +31,14 @@ export interface Graded {
 export async function scoreGraded(box: Sandbox, graded: Graded) {
   const cases = plantCase(box, graded.checks);
   for (const [name, content] of Object.entries(graded.grader ?? {})) {
-    box.write(`cases/restate/grader/${name}`, content);
+    box.write(`cases/evals/restate/grader/${name}`, content);
   }
   for (const [name, content] of Object.entries(graded.workspace ?? {})) {
-    box.write(`cases/restate/workspace/${name}`, content);
+    box.write(`cases/evals/restate/workspace/${name}`, content);
   }
   for (const name of graded.executable ?? []) {
     fs.chmodSync(
-      path.join(box.root, "cases/restate/workspace", name),
+      path.join(box.root, "cases/evals/restate/workspace", name),
       EXECUTABLE,
     );
   }

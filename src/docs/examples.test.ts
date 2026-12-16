@@ -11,7 +11,7 @@ const root = path.resolve(import.meta.dirname, "../..");
 const HELLO = "Say hello.\n";
 const CASE_JSON = "case.json";
 const REPO_EXAMPLE =
-  /https:\/\/github\.com\/PhillipChaffee\/skill-evals\/(blob|tree)\/main\/(examples\/cases(?:\/[^)\s#]+)?)/g;
+  /https:\/\/github\.com\/PhillipChaffee\/skill-evals\/(blob|tree)\/main\/(examples\/skills\/[^/]+\/evals(?:\/[^)\s#]+)?)/g;
 const sources = [
   path.join(root, "README.md"),
   ...fs
@@ -43,7 +43,7 @@ const configs = examples.filter(
 );
 
 /**
- * Counts leading `..` path segments so relative MCP server references stay inside `cases/`.
+ * Counts leading `..` path segments so relative MCP server references stay inside `cases/evals/`.
  * @param ref - A POSIX-style relative server directory reference.
  * @returns The number of leading parent-directory hops.
  */
@@ -94,7 +94,10 @@ test("the docs and the README hold case and config examples", () => {
 
 test("the documented pipeline tool matches the definition shared by both cases", () => {
   const tool = fs.readFileSync(
-    path.join(root, "examples/cases/_shared/mcp/gitlab-user/get_pipeline.json"),
+    path.join(
+      root,
+      "examples/skills/pipeline-status/evals/_shared/mcp/gitlab-user/get_pipeline.json",
+    ),
     "utf8",
   );
   expect(examples.filter(isTool).map(({ value }) => value)).toContainEqual(
@@ -115,8 +118,8 @@ test.each(cases)(
     const depth = Math.max(0, ...refs.map(leadingParents));
     const caseDir =
       depth <= 1
-        ? "cases/documented"
-        : `cases/${"nested/".repeat(depth - 1)}documented`;
+        ? "cases/evals/documented"
+        : `cases/evals/${"nested/".repeat(depth - 1)}documented`;
     // A case with turns names its prompt files, and has no `prompt.md`.
     const turns = Array.isArray(caseFile["turns"])
       ? (caseFile["turns"] as { prompt?: string; reply?: { prompt: string } }[])
@@ -128,7 +131,7 @@ test.each(cases)(
     for (const file of files) box.write(`${caseDir}/${file}`, HELLO);
     plantMcpRefs(box, caseDir, caseFile);
     box.write(`${caseDir}/${CASE_JSON}`, caseFile);
-    const [loaded] = loadCases(path.join(box.root, "cases"));
+    const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
     expect(loaded?.checks.length).toBeGreaterThan(0);
   },
 );
@@ -145,11 +148,11 @@ test.each(configs)(
 
 test("an example the tool would reject fails the same validation", () => {
   const box = sandbox();
-  box.write("cases/documented/prompt.md", HELLO);
-  box.write(`cases/documented/${CASE_JSON}`, {
+  box.write("cases/evals/documented/prompt.md", HELLO);
+  box.write(`cases/evals/documented/${CASE_JSON}`, {
     checks: [{ type: "skill_loaded" }],
   });
-  expect(() => loadCases(path.join(box.root, "cases"))).toThrow(
+  expect(() => loadCases(path.join(box.root, "cases", "evals"))).toThrow(
     /skill_loaded needs a string "skill"/,
   );
 });
@@ -160,7 +163,6 @@ const FEATURE_EXAMPLES = [
   "history",
   "judge-transcript",
   "mcp-mocks",
-  "pipeline-status",
   "preconditions",
   "requires",
   "routing",
@@ -172,7 +174,7 @@ const FEATURE_EXAMPLES = [
   "turns",
   "variants",
 ];
-const examplesDir = path.join(root, "examples/cases");
+const examplesDir = path.join(root, "examples/skills/demo/evals");
 
 test("every feature example exists, so that the list cannot go stale", () => {
   for (const name of FEATURE_EXAMPLES) {
@@ -204,33 +206,27 @@ test("every linked example file and case directory in the docs exists and loads"
   }
   const rels = new Set(unique.map(({ rel }) => rel));
   for (const expected of [
-    "examples/cases/mcp-mocks",
-    "examples/cases/_shared/mcp/gitlab-user/get_pipeline.json",
-    "examples/cases/pipeline-status/poll/case.json",
-    "examples/cases/pipeline-status/failed/case.json",
+    "examples/skills/demo/evals/mcp-mocks",
+    "examples/skills/pipeline-status/evals/_shared/mcp/gitlab-user/get_pipeline.json",
+    "examples/skills/pipeline-status/evals/poll/case.json",
+    "examples/skills/pipeline-status/evals/failed/case.json",
   ]) {
     expect(rels.has(expected), expected).toBe(true);
   }
-  const linkedCaseIds = [
-    ...new Set(
-      unique.flatMap(({ kind, rel }) => {
-        const below = rel.slice("examples/cases/".length);
-        if (below === "" || below.startsWith("_")) return [];
-        if (kind === "tree") return [below];
-        return below.endsWith(`/${CASE_JSON}`)
-          ? [below.slice(0, -`/${CASE_JSON}`.length)]
-          : [];
-      }),
-    ),
-  ];
-  for (const id of linkedCaseIds) {
-    const loaded = loadCases(examplesDir, id);
-    expect(loaded.length, id).toBeGreaterThan(0);
+  for (const { kind, rel } of unique) {
+    const [base, below] = rel.split("/evals/");
+    if (!base || !below || below.startsWith("_")) continue;
+    if (kind === "blob" && !below.endsWith(`/${CASE_JSON}`)) continue;
+    const id = kind === "tree" ? below : path.posix.dirname(below);
+    expect(
+      loadCases(path.join(root, base, "evals"), id).length,
+      rel,
+    ).toBeGreaterThan(0);
   }
 });
 
 test("one example per check type", async () => {
-  // A later task that adds a check type to CHECKS must add examples/cases/<check type>/ with it: this test fails until
+  // A later task that adds a check type to CHECKS must add examples/skills/demo/evals/<check type>/ with it: this test fails until
   // it does, and fails again when a check type is removed and its example is not.
   const directories = fs
     .readdirSync(examplesDir, { withFileTypes: true })

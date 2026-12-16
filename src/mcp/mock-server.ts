@@ -18,7 +18,7 @@ import type {
 
 /**
  * The protocol versions the server knows, newest first. They are the versions that the MCP client inside Claude Code
- * 2.1.330 lists as its own (see `docs/design/mcp-mocks.md`).
+ * 2.1.330 lists as its own.
  */
 export const PROTOCOL_VERSIONS = [
   "2025-11-25",

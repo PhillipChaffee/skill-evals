@@ -13,7 +13,6 @@ import { CONFIG_FILE, CONFIG_KEYS } from "../project.js";
 import { TURN_KEYS } from "../turn-spec.js";
 import { VARIANT_KEYS } from "../variants.js";
 import type { Flag, FlagSpec } from "../flags.js";
-import { EXAMPLE_CONFIG } from "./example-config.js";
 import { FLAGS } from "../flags.js";
 import { commandsTaking, defaultText, flagSyntax, nameWith } from "../usage.js";
 import { apiReference } from "./api.js";
@@ -22,8 +21,6 @@ import { exitCodesPage } from "./exit-codes-page.js";
 import { transcriptPage } from "./transcript-page.js";
 import type { ReferencePage } from "./markdown.js";
 import { FENCE, code, header, table } from "./markdown.js";
-
-const JSON_INDENT = 2;
 
 /**
  * Lists the fields of a check type the way the checks table shows them.
@@ -216,15 +213,24 @@ const configPage = (): ReferencePage => ({
   markdown: `${header(
     {
       title: "Config file",
-      description: `Every key of ${CONFIG_FILE}, with the flag it is the default of.`,
+      description: `Keys, types, and command-line flags for ${CONFIG_FILE}.`,
     },
     "src/project.ts",
   )}
 
-An optional ${code(CONFIG_FILE)} in the project root sets defaults. A flag wins over the file.
+${code(CONFIG_FILE)} sets defaults for a project. A command-line flag overrides the value in the file. This example sets three runs per case and subject.
+
+${FENCE}json
+{
+  "$schema": "./node_modules/skill-evals/schema/config.schema.json",
+  "reps": 3
+}
+${FENCE}
+
+## Configuration keys
 
 ${table(
-  ["Key", "Type", "Default of", "Meaning"],
+  ["Key", "Type", "CLI flag", "Meaning"],
   Object.entries(CONFIG_KEYS).map(([key, type]) => [
     code(key),
     type,
@@ -235,28 +241,15 @@ ${table(
   ]),
 )}
 
-Every key is optional. ${code("cases")} and ${code("heldoutCases")} take one path or a list of paths, and resolve against the project root. ${code("harness")} narrows ${code("check")} too. An unknown key, a value of the wrong type, or invalid JSON is an error with exit code 2.
+By default, the CLI searches the project for folders named ${code("skills")} and reads the ${code("evals/")} folder of each skill in them. Setting ${code("cases")} replaces automatic discovery: it takes one path or a list of paths relative to the project root, and each must be a skill's ${code("evals/")} folder. Every key is optional. An unknown key, an incorrect type, or invalid JSON gives exit code 2.
 
-A file that sets every key. It shows each key's type, and is not a file to run with: ${code("maxCost")} is a usage error when a selected case has a decision check, which reports no cost, and when the judge is the API (${code("judgeApi")}). The decision model alone is fine: it is only used when a case has a decision check.
-
-${FENCE}json
-${JSON.stringify(EXAMPLE_CONFIG, null, JSON_INDENT)}
-${FENCE}
+A cost limit needs cost data for the whole run. ${code("maxCost")} cannot be used with decision checks, an API judge, or a harness that omits cost.
 
 ## JSON Schemas
 
-The package ships a JSON Schema for the config file and one for ${code("case.json")}, so that an editor can check a file as you type and offer its keys. They are JSON Schema 2020-12, and they are written from the same tables as this page and [Checks](checks.md), so they cannot drift from what the tool accepts. Point an editor at one with a ${code("$schema")} key, which the tool allows, and ignores, in both files and which must be a string:
+The example above uses the configuration schema from the installed package. A case in ${code("skills/greet/evals/morning/")} uses ${code('"$schema": "../../../../node_modules/skill-evals/schema/case.schema.json"')}.
 
-${FENCE}json
-{
-  "$schema": "./node_modules/skill-evals/schema/config.schema.json",
-  "reps": 3
-}
-${FENCE}
-
-In a ${code("case.json")}, use ${code("schema/case.schema.json")} of the same package, with a path relative to the case file, such as ${code("../../../node_modules/skill-evals/schema/case.schema.json")}. The ${code("$id")} of each schema is under ${code("https://phillipchaffee.github.io/skill-evals/schema/")}.
-
-The schemas check what one value can show. They do not check that a decision check has exactly one of ${code("expect")} and ${code("options")}, that a regular expression compiles, that a variant id is unique within its case, that a variant's ${code("promptAppend")} has a ${code("prompt.md")} with text to append to, that a case has a prompt source, that a ${code("prompt")} or ${code("promptAppend")} is more than whitespace, that ${code("flags")} is a valid set of flags, that an ${code("options")} answer has a name, or that a case directory name has no ${code("@")} or ${code(",")}, so a file can pass the schema and still fail to load. A weight of ${code("null")} passes, because the loader takes it as no weight. ${code("skill-evals list")} checks the rest.
+Both schemas describe names and types. ${code("npx skill-evals validate")} also checks relationships between fields, such as whether a prompt file exists. [Case file keys](checks.md#case-file-keys).
 `,
 });
 

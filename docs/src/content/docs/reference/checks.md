@@ -165,7 +165,6 @@ The keys of an object in the `variants` list. A variant needs `id` and exactly o
 | `prompt`       | `text`  | The whole prompt of the variant, in place of `prompt.md`. Give this or `promptAppend`, not both.                                                                    |
 | `promptAppend` | `text`  | Text added to the case's `prompt.md` after a blank line. Needs a `prompt.md`. Give this or `prompt`, not both.                                                      |
 | `turns`        | `turns` | The whole list of turns of the variant, in place of the case's `turns` or `prompt.md`; see the turn keys. Give exactly one of `prompt`, `promptAppend` and `turns`. |
-| `heldout`      | `bool`  | True for a variant that runs only with `--heldout`, so that tuning a skill does not see it. Default: false.                                                         |
 | `tags`         | `tags`  | Tags added to the case's tags for this variant.                                                                                                                     |
 
 ## Turn keys

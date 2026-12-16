@@ -52,8 +52,11 @@ const CASES: Record<
 async function discriminated(flip = false) {
   const box = sandbox();
   for (const [id, { checks, guard }] of Object.entries(CASES)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, { checks, ...(guard ? { guard } : {}) });
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, {
+      checks,
+      ...(guard ? { guard } : {}),
+    });
   }
   const loader = plugin(box, "plugin-loader", { skill: "bro" });
   const ran = await box.cli([
@@ -61,7 +64,7 @@ async function discriminated(flip = false) {
     ...(flip ? ["--a", loader, "--b", "none"] : ["--a", "none", "--b", loader]),
     ...[
       "--cases",
-      `${box.root}/cases`,
+      `${box.root}/cases/evals`,
       "--reps",
       "5",
       "--out",
@@ -90,7 +93,7 @@ test(
     );
     expect(labels).toEqual(
       Object.fromEntries(
-        Object.entries(CASES).map(([id, { label }]) => [id, label]),
+        Object.entries(CASES).map(([id, { label }]) => [`cases/${id}`, label]),
       ),
     );
   },
@@ -131,22 +134,22 @@ test(
     const rows = section.split("\n").filter((line) => line.startsWith("| "));
     const listed = rows.slice(2).map((line) => line.split(" | ")[0]?.slice(2));
     expect(listed.sort()).toEqual([
-      "broken",
-      "easy",
-      "helped",
-      "partial",
-      "regress",
-      "same",
+      "cases/broken",
+      "cases/easy",
+      "cases/helped",
+      "cases/partial",
+      "cases/regress",
+      "cases/same",
     ]);
     expect(section).toContain("Guard cases are left out");
     expect(section).not.toContain("guarded");
     const report = readJson(out, REPORT_JSON) as Report;
-    const guard = report.cases.filter((one) => one.caseId === "guarded");
+    const guard = report.cases.filter((one) => one.caseId === "cases/guarded");
     expect(guard.map((one) => one.discrimination)).toEqual([null, null]);
     const html = fs.readFileSync(`${out}/report.html`, "utf8");
     const table =
       html.split("<h2>Discrimination</h2>")[1]?.split("<h2>")[0] ?? "";
-    expect(table).toContain("<td>helped</td>");
+    expect(table).toContain("<td>cases/helped</td>");
     expect(table).not.toContain("guarded");
   },
   SLOW,

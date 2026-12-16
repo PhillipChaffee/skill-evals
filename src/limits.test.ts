@@ -230,7 +230,7 @@ test("a harness without turn counting records maxTurnsEnforced false and a repor
   });
   expect(result.stdout).toContain("## Limits not enforced");
   expect(result.stdout).toContain(
-    "- cursor `hello`: maxTurns 3 is not enforced: the harness cannot count turns (no turnGrouping)",
+    "- cursor `cases/hello`: maxTurns 3 is not enforced: the harness cannot count turns (no turnGrouping)",
   );
 });
 

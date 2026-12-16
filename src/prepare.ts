@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import { caseSkillDirs } from "./skill-cases.js";
 import { requireBlindRun } from "./blinding-runtime.js";
 import { DEFAULT_BLINDING_WORDS } from "./blinding.js";
 import type { Partition } from "./applicability.js";
 import { requireTar } from "./archive.js";
 import { partitionApplicable } from "./applicability.js";
 import type { Case } from "./cases.js";
-import type { RootOptions } from "./case-roots.js";
+import type { CaseLocations } from "./skill-cases.js";
 import { dirsOf, rootsOf } from "./case-roots.js";
 import type { DecisionService } from "./decision.js";
 import type { EvaluateOptions } from "./evaluate.js";
@@ -53,8 +54,8 @@ import { requireNoRulesClash } from "./rules-clash.js";
 
 /** What a command settles before it resolves any subject. */
 export interface Context {
-  options: Omit<Config, "cases" | "heldoutCases"> &
-    RootOptions &
+  options: Omit<Config, "cases"> &
+    CaseLocations &
     Pick<EvaluateOptions, "outDir" | "useCache" | "rateLimitBackoffMs">;
   decision: DecisionService | null;
   decisionModel: string | undefined;
@@ -337,6 +338,7 @@ export function resolveAll(prepared: Prepared, into: Subject[]): void {
         },
         strippers: context.selection.chosen.map(({ harness }) => harness),
         named: prepared.named,
+        caseSkills: caseSkillDirs(options.cases),
       }),
     );
   }

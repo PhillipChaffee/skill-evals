@@ -16,12 +16,12 @@ afterEach(() => {
 test("a slow pattern on a large answer leaves its own run invalid and its sibling run valid", async () => {
   setMatchBudget(BUDGET_MS);
   const box = sandbox();
-  box.write("cases/slow/prompt.md", "do slow\n");
-  box.write("cases/slow/case.json", {
+  box.write("cases/evals/slow/prompt.md", "do slow\n");
+  box.write("cases/evals/slow/case.json", {
     checks: [{ type: "output_matches", pattern: ".*X.*Y" }],
   });
-  box.write("cases/fast/prompt.md", "do fast\n");
-  box.write("cases/fast/case.json", {
+  box.write("cases/evals/fast/prompt.md", "do fast\n");
+  box.write("cases/evals/fast/case.json", {
     timeoutSeconds: 3,
     checks: [{ type: "output_contains", text: "done" }],
   });
@@ -42,13 +42,14 @@ test("a slow pattern on a large answer leaves its own run invalid and its siblin
   const ran = await box.cli(
     [
       ...["score", "--subject", "none", "--reps", "1", "--jobs", "2"],
-      ...["--cases", path.join(box.root, "cases"), "--out", out],
+      ...["--cases", path.join(box.root, "cases", "evals"), "--out", out],
     ],
     { PATH: `${String(box.env["PATH"])}:${SHELL}` },
   );
   expect(ran.status, ran.stderr).toBe(INVALID_EXIT);
   const { records } = readResults(out);
-  const of = (id: string) => records.filter((record) => record.caseId === id);
+  const of = (id: string) =>
+    records.filter((record) => record.caseId === `cases/${id}`);
   expect(of("fast").map((record) => [record.ok, record.score])).toEqual([
     [true, 1],
   ]);

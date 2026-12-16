@@ -21,9 +21,9 @@ const SERVER = "gitlab-user";
 const TOOL = "get_pipeline";
 const QUALIFIED = `${SERVER}.${TOOL}`;
 const FILE = `${SERVER}/${TOOL}.json`;
-const POLL = "cases/poll/case.json";
-const LOCAL = `cases/poll/mcp/${FILE}`;
-const SHARED = `cases/_shared/mcp/${FILE}`;
+const POLL = "cases/evals/poll/case.json";
+const LOCAL = `cases/evals/poll/mcp/${FILE}`;
+const SHARED = `cases/evals/_shared/mcp/${FILE}`;
 const CHECKS = [
   { type: "tool_called", kind: "mcp", name: "^gitlab-user\\.get_pipeline$" },
 ];
@@ -46,8 +46,8 @@ const EXPECTED = [
  * @param ref - The server directory relative to the case.
  */
 function poll(box: Sandbox, ref: string): void {
-  box.write("cases/poll/one.md", "Start polling the pipeline.\n");
-  box.write("cases/poll/two.md", "Check the pipeline again.\n");
+  box.write("cases/evals/poll/one.md", "Start polling the pipeline.\n");
+  box.write("cases/evals/poll/two.md", "Check the pipeline again.\n");
   box.write(POLL, {
     mcp: [ref],
     mcpResponses: QUEUE,
@@ -121,7 +121,7 @@ function answers(out: string, record: RunRecord) {
 
 test("local and shared paths produce the same tools and answers, with a separate queue for every attempt", async () => {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const out = path.join(box.root, "results");
   const local = box.write(LOCAL, CONTRACT);
   poll(box, `./mcp/${SERVER}`);
@@ -140,8 +140,8 @@ test("local and shared paths produce the same tools and answers, with a separate
   const definition = fs.readFileSync(local, "utf8");
   fs.renameSync(local, shared);
   poll(box, `../_shared/mcp/${SERVER}`);
-  box.write("cases/failure/prompt.md", "Read the failed pipeline.\n");
-  box.write("cases/failure/case.json", {
+  box.write("cases/evals/failure/prompt.md", "Read the failed pipeline.\n");
+  box.write("cases/evals/failure/case.json", {
     mcp: [`../_shared/mcp/${SERVER}`],
     mcpResponses: { [QUALIFIED]: [{ text: "failed" }] },
     checks: CHECKS,
@@ -156,12 +156,12 @@ test("local and shared paths produce the same tools and answers, with a separate
   expect(second.status, second.stderr).toBe(0);
   expect(
     second.records
-      .filter((row) => row.caseId === "poll")
+      .filter((row) => row.caseId === "cases/poll")
       .map((row) => answers(sharedOut, row)),
   ).toEqual([EXPECTED, EXPECTED]);
   expect(
     second.records
-      .filter((row) => row.caseId === "failure")
+      .filter((row) => row.caseId === "cases/failure")
       .map((row) => answers(sharedOut, row)),
   ).toEqual([
     [{ text: "failed", isError: false }],
@@ -173,7 +173,7 @@ test("local and shared paths produce the same tools and answers, with a separate
 
 test("retrying and resuming a run that crashed after its first call each start at the head", async () => {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const out = path.join(box.root, "results");
   box.write(SHARED, CONTRACT);
   poll(box, `../_shared/mcp/${SERVER}`);

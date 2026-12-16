@@ -20,7 +20,7 @@ import { sandbox } from "./testing/sandbox.js";
 const MAIN = { id: "main", type: "main", parent: null, depth: 0 };
 const KIB = 1024;
 const MIB = KIB * KIB;
-const TRANSCRIPT_FILE = "claude-code/restate/subject1.transcript.json";
+const TRANSCRIPT_FILE = "claude-code/cases/restate/subject1.transcript.json";
 
 const call = (name: string, callId: string): TranscriptEvent =>
   event({ role: "assistant", type: "tool_call", name, kind: "shell", callId });

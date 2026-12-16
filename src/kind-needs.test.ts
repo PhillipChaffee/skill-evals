@@ -67,32 +67,39 @@ test("on Pi, a check that a question, an MCP call or a subagent was never made i
   });
   for (const kind of kinds) {
     for (const [form, check] of Object.entries(forms(kind))) {
-      box.write(`cases/${kind}-${form}/prompt.md`, `do ${kind} ${form}\n`);
-      box.write(`cases/${kind}-${form}/case.json`, { checks: [check] });
+      box.write(
+        `cases/evals/${kind}-${form}/prompt.md`,
+        `do ${kind} ${form}\n`,
+      );
+      box.write(`cases/evals/${kind}-${form}/case.json`, { checks: [check] });
     }
   }
   // One case that applies, so the command has something to run.
-  box.write("cases/plain/prompt.md", "do plain\n");
-  box.write("cases/plain/case.json", {
+  box.write("cases/evals/plain/prompt.md", "do plain\n");
+  box.write("cases/evals/plain/case.json", {
     checks: [{ type: "tool_not_called", kind: "web" }],
   });
   const out = path.join(box.root, "out");
   const ran = await box.cli(
     [
       ...["score", "--subject", "none", "--reps", "1", "--out", out],
-      ...["--cases", path.join(box.root, "cases"), "--harness", "pi"],
+      ...["--cases", path.join(box.root, "cases", "evals"), "--harness", "pi"],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },
   );
   expect(ran.status, ran.stderr).toBe(0);
   const results = readResults(out);
-  expect(results.records.map((record) => record.caseId)).toEqual(["plain"]);
+  expect(results.records.map((record) => record.caseId)).toEqual([
+    "cases/plain",
+  ]);
   const missing = Object.fromEntries(
     results.notApplicable.map((entry) => [entry.caseId, entry.missing]),
   );
   for (const [kind, need] of Object.entries(NEEDED)) {
     for (const form of Object.keys(forms(kind))) {
-      expect(missing[`${kind}-${form}`], `${kind}-${form}`).toEqual([need]);
+      expect(missing[`cases/${kind}-${form}`], `${kind}-${form}`).toEqual([
+        need,
+      ]);
     }
   }
 }, 120_000);

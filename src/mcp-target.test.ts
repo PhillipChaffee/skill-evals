@@ -6,7 +6,14 @@ import type { TranscriptEvent } from "./harnesses/shared.js";
 import type { McpCall } from "./mcp/types.js";
 import { scoreSubject } from "./testing/runs.js";
 import { sandbox } from "./testing/sandbox.js";
-import { BLINDING, CASES, TARGET, play, scores } from "./testing/target.js";
+import {
+  BLINDING,
+  CASES,
+  TARGET,
+  idOf,
+  play,
+  scores,
+} from "./testing/target.js";
 
 const ID = "external-sources-through-mocks";
 const AUTH = "external-sources-auth-failure";
@@ -37,7 +44,7 @@ async function playObserved(name: string) {
   const ran = await scoreSubject(box, {
     subject,
     cases: CASES,
-    only: name.split(".")[0] ?? "",
+    only: idOf(name.split(".")[0] ?? ""),
     out,
     env: { PATH: `${String(box.env["PATH"])}:/usr/local/bin:/usr/bin:/bin` },
   });

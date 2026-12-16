@@ -94,7 +94,7 @@ test("the login files are gone from the home before a command runs, and results.
     agent: [agentRuns(read)],
   });
   const stream = fs.readFileSync(
-    path.join(got.out, "claude-code/restate/subject1.stream.jsonl"),
+    path.join(got.out, "claude-code/cases/restate/subject1.stream.jsonl"),
     "utf8",
   );
   expect(stream).toContain(secret);
@@ -125,7 +125,7 @@ test("commands are scored after every other check, and the record keeps the case
 test("a grader that is a plain file is a load error", async () => {
   const box = sandbox();
   const cases = plantCase(box, [{ type: "command", run: "true" }]);
-  box.write("cases/restate/grader", "not a directory");
+  box.write("cases/evals/restate/grader", "not a directory");
   const result = await box.cli(["validate", "--cases", cases]);
   expect(result.status).not.toBe(0);
   expect(result.stdout + result.stderr).toMatch(/grader must be a directory/);

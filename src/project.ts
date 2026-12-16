@@ -6,6 +6,8 @@ import { requireEnvNames } from "./env.js";
 import { reportFormats } from "./report/formats.js";
 import { globToRegExp } from "./glob.js";
 import { SCHEMA_KEY, checkSchemaKey } from "./schema-key.js";
+import type { CaseLocations } from "./skill-cases.js";
+import { discoverCases, skillCases } from "./skill-cases.js";
 import { listOf } from "./case-roots.js";
 import { UsageError, messageOf } from "./scope.js";
 
@@ -54,7 +56,6 @@ export const CONFIG_KEYS: Record<
   "string" | "number" | "boolean" | "string[]" | typeof TEXT_OR_LIST
 > = {
   cases: TEXT_OR_LIST,
-  heldoutCases: TEXT_OR_LIST,
   harness: "string",
   reps: "number",
   jobs: "number",
@@ -94,10 +95,8 @@ export const CONFIG_KEYS: Record<
 
 /** The project's optional config file. */
 export interface Config {
-  /** The directories that hold the cases, one path or a list. Default: `evals/cases`. */
+  /** Skills' evals/ folders to use in place of automatic discovery, one path or a list. Each must sit beside a SKILL.md. Default: the evals/ folder of every skill. */
   cases?: string | string[];
-  /** The directories whose every case is held out, one path or a list. */
-  heldoutCases?: string | string[];
   harness?: string;
   reps?: number;
   /** How many runs may be in flight at once, a positive integer. Default: 1. */
@@ -236,7 +235,7 @@ function checkEntries(file: string, key: string, list: string[]): void {
     reportFormats({ report: list }, at);
   } else if (key === "blindingWords") {
     requireBlindingWords(list, at);
-  } else if (key !== "cases" && key !== "heldoutCases") {
+  } else if (key !== "cases") {
     requireEnvNames(list, at);
   }
 }
@@ -302,13 +301,6 @@ function loadConfig(root: string): Config {
     ...(config.cases === undefined
       ? {}
       : { cases: listOf(config.cases).map((dir) => path.resolve(root, dir)) }),
-    ...(config.heldoutCases === undefined
-      ? {}
-      : {
-          heldoutCases: listOf(config.heldoutCases).map((dir) =>
-            path.resolve(root, dir),
-          ),
-        }),
     ...(config.noise === undefined
       ? {}
       : { noise: path.resolve(root, config.noise) }),
@@ -317,42 +309,42 @@ function loadConfig(root: string): Config {
 
 /**
  * Layers the options a command works with.
- * @param project - Where the config file and the default cases directory are.
+ * @param project - Where the config file is, and the project that the search for skills covers.
  * @param options - What the caller set; a property that is undefined counts as not set.
- * @returns The built-in default for `cases`, then the config file, then every option that is set. `cases` and
- *   `heldoutCases` are lists of absolute paths; the second is empty when nothing sets it.
+ * @returns The config file, then every option that is set. `cases` is a list of absolute paths: the given ones, else
+ *   the config's, else the evals folders the search for skills finds.
+ * @throws {UsageError} When the config file is invalid, or a given or configured case directory is not a skill's evals
+ *   folder.
  */
 export function withConfig<Options extends object>(
   project: Project,
   options: Options & {
     cases?: string | string[] | undefined;
-    heldoutCases?: string | string[] | undefined;
     noise?: string | undefined;
   },
-): Omit<Config, "cases" | "heldoutCases"> &
-  Omit<Options, "cases" | "heldoutCases"> & {
-    cases: string[];
-    heldoutCases: string[];
-  } {
+): Omit<Config, "cases"> & Omit<Options, "cases"> & CaseLocations {
   const set = Object.fromEntries(
     Object.entries(options).filter(([, value]) => value !== undefined),
   ) as typeof options;
   const config = loadConfig(project.root);
   const absolute = (dirs: string | string[] | undefined, base: string) =>
     listOf(dirs).map((dir) => path.resolve(base, dir));
+  const locate = (): CaseLocations =>
+    set.cases !== undefined
+      ? {
+          cases: skillCases(absolute(set.cases, project.cwd), "--cases"),
+          casesFrom: "flag",
+        }
+      : config.cases !== undefined
+        ? {
+            cases: skillCases(listOf(config.cases), `${CONFIG_FILE} "cases"`),
+            casesFrom: "config",
+          }
+        : { cases: discoverCases(project.root), casesFrom: "search" };
   return {
     ...config,
     ...set,
-    cases:
-      set.cases === undefined
-        ? config.cases === undefined
-          ? [path.join(project.root, "evals", "cases")]
-          : listOf(config.cases)
-        : absolute(set.cases, project.cwd),
-    heldoutCases:
-      set.heldoutCases === undefined
-        ? listOf(config.heldoutCases)
-        : absolute(set.heldoutCases, project.cwd),
+    ...locate(),
     ...(set.noise === undefined
       ? {}
       : { noise: path.resolve(project.cwd, set.noise) }),

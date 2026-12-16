@@ -57,14 +57,14 @@ Run every command below from the root of the repository, in the same shell. The 
 Check that the three cases load, which costs nothing:
 
 ```bash
-skill_evals validate --cases test/real/cases --subject test/real/skills
+skill_evals validate --cases test/real/skills/greet/evals --subject test/real/skills
 ```
 
 It must print `3 cases, 0 problems, 0 warnings`. If it does not, stop and send back its output.
 
 ## What the three cases are
 
-The cases are in `test/real/cases`. Do not edit them. The skill that the first one needs is in `test/real/skills/greet`.
+The cases are in `test/real/skills/greet/evals`. Do not edit them. The skill that the first one needs is in `test/real/skills/greet`.
 
 | Case          | Prompt                                            | What it checks                                                                       | Capability it shows                                                         |
 | ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
@@ -104,7 +104,7 @@ One rep, and the workspace and the throwaway home kept so that you can read them
 ```bash
 for h in codex cursor opencode pi; do
   skill_evals score --harness "$h" --model "$(model_for "$h")" \
-    --subject test/real/skills --cases test/real/cases \
+    --subject test/real/skills --cases test/real/skills/greet/evals \
     --reps 1 --keep-workspaces --yes --max-duration 30 \
     --out "$OUT/$h/run" | tee "$OUT/$h/report.md"
 done
@@ -114,7 +114,7 @@ Read the exit code of each. 0 and 1 are normal, because a case that fails is a r
 
 ## Step 3: capture the streams and the transcript files
 
-Every run leaves these files under `$OUT/<harness>/run/<harness>/<case>/`. The first label is `subject`, and the rep is 1:
+Every run leaves these files under `$OUT/<harness>/run/<harness>/greet/<case>/`. The first label is `subject`, and the rep is 1:
 
 | File                       | What it is                                                                                                                                           |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -131,7 +131,7 @@ for h in codex cursor opencode pi; do
   run="$OUT/$h/run/$h"
   [ -d "$run" ] || continue
   mkdir -p "$OUT/send/$h"
-  for c in "$run"/*/; do
+  for c in "$run"/greet/*/; do
     case_id=$(basename "$c")
     dest="$OUT/send/$h/$case_id"
     home="$OUT/unpacked/$h/$case_id"

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { plugin, script } from "./testing/plant.js";
+import { evalsOf, plugin, script } from "./testing/plant.js";
 import { readResults, sandbox } from "./testing/sandbox.js";
 
 // The 0.0.1-style cases of test/compat/cases, and what they scored on main at 182afab. The literals were captured there, before
@@ -12,33 +12,33 @@ const CASES = path.resolve(import.meta.dirname, "../test/compat/cases");
 type Expected = [score: number, checks: number[]];
 
 const ALL_ARMS: Record<string, Expected> = {
-  "answer-text": [0.7142857142857143, [1, 0, 1, 0, 1]],
-  bare: [0.75, [1, 0, 1, 1]],
+  "cases/answer-text": [0.7142857142857143, [1, 0, 1, 0, 1]],
+  "cases/bare": [0.75, [1, 0, 1, 1]],
 };
 // With the plugin loaded, which loads the skill `bro` on every run and writes `summary by kit`.
 const LOADED: Record<string, Expected> = {
   ...ALL_ARMS,
-  "skills-used": [0.5, [1, 0, 0, 1, 1]],
-  "tool-use": [0.3333333333333333, [0, 0, 1, 0, 1]],
-  "written-files": [0.6666666666666666, [1, 0, 1, 1, 1]],
+  "cases/skills-used": [0.5, [1, 0, 0, 1, 1]],
+  "cases/tool-use": [0.3333333333333333, [0, 0, 1, 0, 1]],
+  "cases/written-files": [0.6666666666666666, [1, 0, 1, 1, 1]],
 };
 // With no subject, the agent loads nothing and writes `summary by plain`.
 const PLAIN: Record<string, Expected> = {
   ...ALL_ARMS,
-  "skills-used": [0.3333333333333333, [0, 1, 0, 1, 0]],
-  "tool-use": [0.6666666666666666, [0, 0, 1, 1, 1]],
-  "written-files": [0.5, [1, 0, 1, 0, 1]],
+  "cases/skills-used": [0.3333333333333333, [0, 1, 0, 1, 0]],
+  "cases/tool-use": [0.6666666666666666, [0, 0, 1, 1, 1]],
+  "cases/written-files": [0.5, [1, 0, 1, 0, 1]],
 };
 const LOADED_SUITE = 0.5952380952380952;
 const PLAIN_SUITE = 0.5063492063492064;
 
 /**
  * Copies the frozen cases into a sandbox, with a plugin whose agent loads the skill `bro`.
- * @returns The sandbox, the cases directory, and the plugin directory.
+ * @returns The sandbox, the evals folder, and the plugin directory.
  */
 function planted() {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  const cases = evalsOf(box);
   fs.cpSync(CASES, cases, { recursive: true });
   return { box, cases, kit: plugin(box, "kit", { skill: "bro" }) };
 }
@@ -97,7 +97,7 @@ test("score gives every frozen case, and the suite, the score 0.0.1 gave", async
     suite: LOADED_SUITE,
   });
   expect(readResults(outDir).belowBar).toEqual([
-    "claude-code: case `written-files` score 0.67 (1 of 1 runs) does not reach its minScore 0.90",
+    "claude-code: case `cases/written-files` score 0.67 (1 of 1 runs) does not reach its minScore 0.90",
   ]);
 });
 
@@ -128,7 +128,7 @@ const KINDS = path.resolve(import.meta.dirname, "../test/compat/kinds");
 
 test("a matcher of kind other still counts a question call and an mcp call, as 0.0.1 did", async () => {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  const cases = evalsOf(box);
   fs.cpSync(KINDS, cases, { recursive: true });
   script(box, "question", {
     match: { prompt: "Pick a colour" },
@@ -166,7 +166,7 @@ test("a matcher of kind other still counts a question call and an mcp call, as 0
     ]),
   );
   expect(scores).toEqual({
-    "other-question": [1, 0, 1, 1, 0],
-    "other-mcp": [1, 0, 1],
+    "cases/other-question": [1, 0, 1, 1, 0],
+    "cases/other-mcp": [1, 0, 1],
   });
 });

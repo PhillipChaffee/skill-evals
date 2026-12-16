@@ -1,0 +1,31 @@
+{
+  "mcp": ["../_shared/mcp/gitlab-user"],
+  "mcpResponses": {
+    "gitlab-user.get_pipeline": [
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"status\":\"running\"}"
+      },
+      {
+        "when": { "project_id": "^42$", "pipeline_id": "^9201$" },
+        "text": "{\"status\":\"success\"}"
+      }
+    ]
+  },
+  "checks": [
+    { "type": "skill_loaded", "skill": "pipeline-status" },
+    {
+      "type": "tool_called",
+      "kind": "mcp",
+      "name": "^gitlab-user\\.get_pipeline$",
+      "min": 2
+    },
+    {
+      "type": "tool_output_matches",
+      "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
+      "which": "last",
+      "pattern": "\"status\":\"success\""
+    },
+    { "type": "output_matches", "pattern": "\\bsuccess\\b", "flags": "i" }
+  ]
+}

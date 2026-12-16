@@ -121,8 +121,9 @@ test(
 
     expectMockServer(project);
 
-    const caseDir = path.join(project, "evals/cases/hello");
+    const caseDir = path.join(project, "skills/greet/evals/hello");
     fs.mkdirSync(caseDir, { recursive: true });
+    fs.writeFileSync(path.join(project, "skills/greet/SKILL.md"), "Say hello.");
     fs.writeFileSync(path.join(caseDir, "prompt.md"), "say hello\n");
     const checks = [{ type: "file_exists", path: "out/summary.txt" }];
     fs.writeFileSync(
@@ -170,16 +171,18 @@ test("the tarball holds the examples, the schemas and the docs", () => {
   const [tarball] = JSON.parse(listing) as [{ files: { path: string }[] }];
   const files = tarball.files.map((file) => file.path);
   for (const wanted of [
-    "examples/cases/hello/case.json",
+    "examples/skills/demo/evals/hello/case.json",
+    "examples/skills/greet/SKILL.md",
+    "examples/skills/greet/evals/morning/case.json",
+    "examples/skills/pipeline-status/evals/_shared/mcp/gitlab-user/get_pipeline.json",
     "examples/graders/text-metrics.mjs",
     "schema/case.schema.json",
     "docs/src/content/docs/reference/checks.md",
   ]) {
     expect(files).toContain(wanted);
   }
-  expect(files.some((file) => file.startsWith("docs/design/"))).toBe(true);
   // Nothing else ships: every path starts with an allowed prefix, or is one of the named root files.
   const allowed =
-    /^(dist\/|examples\/|schema\/|docs\/design\/|docs\/src\/content\/docs\/|README\.md$|LICENSE$|CHANGELOG\.md$|package\.json$)/;
+    /^(dist\/|examples\/|schema\/|docs\/src\/content\/docs\/|README\.md$|LICENSE$|CHANGELOG\.md$|package\.json$)/;
   expect(files.filter((file) => !allowed.test(file))).toEqual([]);
 });

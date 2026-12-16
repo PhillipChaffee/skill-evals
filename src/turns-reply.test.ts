@@ -37,16 +37,16 @@ function plant(
   file: Record<string, unknown>,
   turns: Record<string, unknown>[][],
 ) {
-  box.write("cases/c/one.md", "do c");
-  box.write("cases/c/answer.md", "Use postgres.");
-  box.write("cases/c/case.json", file);
+  box.write("cases/evals/c/one.md", "do c");
+  box.write("cases/evals/c/answer.md", "Use postgres.");
+  box.write("cases/evals/c/case.json", file);
   script(box, "c", { match: { prompt: "do c" }, turns: turns as never });
 }
 
 const score = (box: Sandbox) =>
   scoreSubject(box, {
     subject: "none",
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     env: { PATH: `${String(box.env["PATH"])}:/usr/local/bin:/usr/bin:/bin` },
   });
 
@@ -143,10 +143,10 @@ test("every question of the message the turn ended on counts", async () => {
 test("a reply turn with nothing that checks the question is a warning", () => {
   const box = sandbox();
   const planted = (file: Record<string, unknown>) => {
-    box.write("cases/c/one.md", "do c");
-    box.write("cases/c/answer.md", "Use postgres.");
-    box.write("cases/c/case.json", file);
-    return loadCases(path.join(box.root, "cases"));
+    box.write("cases/evals/c/one.md", "do c");
+    box.write("cases/evals/c/answer.md", "Use postgres.");
+    box.write("cases/evals/c/case.json", file);
+    return loadCases(path.join(box.root, "cases", "evals"));
   };
   const lint = (cases: ReturnType<typeof planted>) =>
     LINTS.flatMap((one) =>

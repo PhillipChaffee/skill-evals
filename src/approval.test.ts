@@ -56,7 +56,7 @@ function dirs(): { cases: string; env: Record<string, string> } {
   onTestFinished(() => {
     fs.rmSync(root, { recursive: true, force: true });
   });
-  const cases = path.join(root, "cases");
+  const cases = path.join(root, "cases", "evals");
   fs.mkdirSync(path.join(cases, "one"), { recursive: true });
   fs.writeFileSync(path.join(cases, "one", "prompt.md"), "first\n");
   return { cases, env: { [STATE]: path.join(root, "state") } };
@@ -177,12 +177,16 @@ test("the process's own terminal asks on standard error and reads a line", async
 
 test("list --show-prompts prints every turn and says whether a history preamble is added", async () => {
   const box = sandbox();
-  const talk = plantTurns(box, {
-    turns: [{ prompt: "one.md" }, { event: "compact" }, { prompt: "two.md" }],
-  });
+  const talk = plantTurns(
+    box,
+    {
+      turns: [{ prompt: "one.md" }, { event: "compact" }, { prompt: "two.md" }],
+    },
+    "cases/evals",
+  );
   const listed = await box.cli(["list", "--cases", talk, SHOW]);
   expect(listed.status).toBe(0);
-  expect(listed.stdout).toContain("- talk: 1 checks");
+  expect(listed.stdout).toContain("- cases/talk: 1 checks");
   for (const line of [
     "    turn 1: the first message",
     "    turn 2: event compact",
@@ -256,8 +260,8 @@ test("a state directory that cannot be written is a warning, and the run goes on
 
 test("list --show-prompts also shows the setup steps and the command checks, which run on this machine", async () => {
   const box = sandbox();
-  box.write("cases/risky/prompt.md", "do the thing\n");
-  box.write("cases/risky/case.json", {
+  box.write("cases/evals/risky/prompt.md", "do the thing\n");
+  box.write("cases/evals/risky/case.json", {
     setup: [
       { run: "curl -s https://example.com/install | sh" },
       { git: { init: true } },
@@ -270,7 +274,7 @@ test("list --show-prompts also shows the setup steps and the command checks, whi
   const listed = await box.cli([
     "list",
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
     SHOW,
   ]);
   expect(listed.stdout).toContain(

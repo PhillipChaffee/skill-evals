@@ -7,6 +7,8 @@ import { readResults, sandbox } from "../testing/sandbox.js";
 import type { Sandbox } from "../testing/sandbox.js";
 import { SHOW_CUT, clean, quoted, shown } from "../show-text.js";
 
+const RESTATE = "cases/restate";
+
 const USAGE_ERROR = 2;
 const LONG = "x".repeat(SHOW_CUT + 50);
 
@@ -57,10 +59,10 @@ function rewrite(out: string, change: (results: Results) => void): void {
 
 test("show prints a failing check's reason beside the calls it quotes", async () => {
   const { box, out } = await scored();
-  const shown = await box.cli(["show", out, "restate"]);
+  const shown = await box.cli(["show", out, RESTATE]);
   expect(shown.status, shown.stderr).toBe(0);
   const lines = shown.stdout.split("\n");
-  expect(shown.stdout).toMatch(/^claude-code restate subject, rep 1$/m);
+  expect(shown.stdout).toMatch(/^claude-code cases\/restate subject, rep 1$/m);
   // The call is a line of the transcript, with its agent, kind and name.
   const call = lines.find((line) =>
     /^\d+: "main" "shell" "Bash" call #\d+ input /.test(line),
@@ -82,7 +84,7 @@ test("show prints a failing check's reason beside the calls it quotes", async ()
 
 test("show cuts a long input and output at 200 characters, and says so where it cuts", async () => {
   const { box, out } = await scored();
-  const shown = await box.cli(["show", out, "restate"]);
+  const shown = await box.cli(["show", out, RESTATE]);
   expect(shown.stdout).toContain(
     "each input, output, text and line of a reason is cut at 200 characters",
   );
@@ -105,7 +107,7 @@ test("show prints a line for a transcript file that is gone, and still prints th
   )) {
     fs.rmSync(path.join(out, file));
   }
-  const shown = await box.cli(["show", out, "restate"]);
+  const shown = await box.cli(["show", out, RESTATE]);
   expect(shown.status, shown.stderr).toBe(0);
   expect(shown.stdout).toMatch(
     /transcript: .*\.transcript\.json cannot be read/,
@@ -126,7 +128,7 @@ test("show says so when the run wrote no transcript, and when the run is invalid
       });
     }
   });
-  const shown = await box.cli(["show", out, "restate"]);
+  const shown = await box.cli(["show", out, RESTATE]);
   expect(shown.stdout).toContain("transcript: the run wrote none");
   expect(shown.stdout).toContain("checks (run invalid: boom)");
   expect(shown.stdout).toContain(": no score");
@@ -135,29 +137,29 @@ test("show says so when the run wrote no transcript, and when the run is invalid
 test("show takes no lock and writes nothing", async () => {
   const { box, out } = await scored();
   const before = fs.readdirSync(out).sort();
-  await box.cli(["show", out, "restate"]);
+  await box.cli(["show", out, RESTATE]);
   expect(fs.readdirSync(out).sort()).toEqual(before);
   expect(before.some((name) => name.includes("lock"))).toBe(false);
 });
 
 test("show with an unknown rep exits 2 and lists the reps that exist", async () => {
   const { box, out } = await scored();
-  const shown = await box.cli(["show", out, "restate", "--rep", "2"]);
+  const shown = await box.cli(["show", out, RESTATE, "--rep", "2"]);
   expect(shown.status).toBe(USAGE_ERROR);
-  expect(shown.stderr).toMatch(/no rep 2 of restate.*reps: 1/);
-  expect((await box.cli(["show", out, "restate", "--rep", "1"])).status).toBe(
-    0,
-  );
+  expect(shown.stderr).toMatch(/no rep 2 of cases\/restate.*reps: 1/);
+  expect((await box.cli(["show", out, RESTATE, "--rep", "1"])).status).toBe(0);
 });
 
 test("show with an unknown case or subject exits 2 and lists what exists", async () => {
   const { box, out } = await scored();
   const noCase = await box.cli(["show", out, "nope"]);
   expect(noCase.status).toBe(USAGE_ERROR);
-  expect(noCase.stderr).toMatch(/no case "nope".*cases: restate/);
-  const noSubject = await box.cli(["show", out, "restate", "--subject", "zzz"]);
+  expect(noCase.stderr).toMatch(/no case "nope".*cases: cases\/restate/);
+  const noSubject = await box.cli(["show", out, RESTATE, "--subject", "zzz"]);
   expect(noSubject.status).toBe(USAGE_ERROR);
-  expect(noSubject.stderr).toMatch(/no subject "zzz" for restate; subjects: /);
+  expect(noSubject.stderr).toMatch(
+    /no subject "zzz" for cases\/restate; subjects: /,
+  );
 });
 
 test("show reads a directory without results as a usage error", async () => {
@@ -177,10 +179,10 @@ test("show escapes control characters in what it prints and quotes names", async
       reason: `bad \u001b[2J\u0007 ${"é".repeat(300)}\nsecond \u007f`,
     } as never;
   });
-  const shown1 = await box.cli(["show", out, "restate"]);
+  const shown1 = await box.cli(["show", out, RESTATE]);
   // eslint-disable-next-line no-control-regex
   expect(shown1.stdout).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f]/);
-  expect(shown1.stdout).toContain("h\\x1b[31m restate");
+  expect(shown1.stdout).toContain("h\\x1b[31m cases/restate");
   expect(shown1.stdout).toContain("   bad \\x1b[2J\\x07 ");
   expect(shown1.stdout).toContain("   second \\x7f");
   expect(shown1.stdout).toMatch(/é+ \[cut at 200 of \d+ characters\]/);
@@ -200,7 +202,7 @@ test("show prints ? for an event with no agent and goes on with the others", asy
   >[];
   delete events[0]?.["agent"];
   fs.writeFileSync(path1, JSON.stringify(events));
-  const printed = await box.cli(["show", out, "restate"]);
+  const printed = await box.cli(["show", out, RESTATE]);
   expect(printed.status, printed.stderr).toBe(0);
   expect(printed.stdout).toMatch(/^0: \? "text" - text "looking"$/m);
   expect(printed.stdout).toMatch(/^1: "main" "shell" "Bash"/m);

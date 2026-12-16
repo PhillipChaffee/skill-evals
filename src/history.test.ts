@@ -137,7 +137,7 @@ test("--history-mode preamble puts the block in the prompt and records the mode"
   // A case with no history records null, and the config key does what the flag does.
   plantSeeded(box, "plain");
   box.write("skill-evals.config.json", { historyMode: "preamble" });
-  const configured = await scoreSeeded(box, ["--case", "plain"]);
+  const configured = await scoreSeeded(box, ["--case", "cases/plain"]);
   expect(configured.results?.records[0]?.historyMode).toBeNull();
   const wrong = await scoreSeeded(box, ["--history-mode", "replay"]);
   expect(wrong.ran.status).toBe(2);

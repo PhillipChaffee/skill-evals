@@ -122,8 +122,8 @@ test("an empty or generic file survives when the login is empty or short", async
     flags: [KEEP],
     plant: (box) => {
       box.write(LOGIN, "");
-      box.write("cases/restate/workspace/pkg/__init__.py", "");
-      box.write("cases/restate/workspace/tsconfig.json", "{}");
+      box.write("cases/evals/restate/workspace/pkg/__init__.py", "");
+      box.write("cases/evals/restate/workspace/tsconfig.json", "{}");
     },
   });
   const record = onlyRecord(scored.out);
@@ -148,7 +148,7 @@ test("what a command check writes, such as a copy of the grader, is not in the a
   const scored = await scoredWith([leak], {
     flags: [KEEP],
     plant: (box) => {
-      box.write("cases/restate/grader/ok.txt", "held out\n");
+      box.write("cases/evals/restate/grader/ok.txt", "held out\n");
     },
   });
   plantGrader(scored);

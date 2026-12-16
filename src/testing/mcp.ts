@@ -96,13 +96,13 @@ export function plantLookup(
   const replies = Array.from({ length: Math.max(1, count) }, () => ({
     ...LOOKUP_REPLY,
   }));
-  box.write("cases/lookup/prompt.md", "look up the issue\n");
-  box.write("cases/lookup/case.json", {
+  box.write("cases/evals/lookup/prompt.md", "look up the issue\n");
+  box.write("cases/evals/lookup/case.json", {
     mcp: ["./mcp/tracker"],
     mcpResponses: { "tracker.get_issue": replies },
     checks: more.checks ?? LOOKUP_CHECKS,
   });
-  box.write("cases/lookup/mcp/tracker/get_issue.json", {
+  box.write("cases/evals/lookup/mcp/tracker/get_issue.json", {
     description: "Read one issue.",
     inputSchema: { type: "object" },
   });
@@ -111,7 +111,7 @@ export function plantLookup(
     ...(more.init && { init: more.init }),
     turns: [[...steps, { final: "done" }]],
   });
-  return path.join(box.root, "cases");
+  return path.join(box.root, "cases", "evals");
 }
 
 /** What the fake harness saw of its own surroundings when it was started with `--mcp-config`. */

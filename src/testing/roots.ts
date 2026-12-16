@@ -12,22 +12,22 @@ export interface Planted {
 }
 
 /**
- * Plants cases under one directory of the sandbox.
+ * Plants cases in the evals folder of one skill of the sandbox.
  * @param box - The sandbox.
- * @param root - The directory's name under the sandbox root, which becomes the prefix of the ids when there are two.
- * @param cases - Each case by id.
- * @returns The absolute path of the directory.
+ * @param skill - The skill folder under the sandbox root, whose name starts the ids of its cases.
+ * @param cases - Each case by the path below evals.
+ * @returns The absolute path of the evals folder.
  */
 export function plantRoot(
   box: Sandbox,
-  root: string,
+  skill: string,
   cases: Record<string, Planted>,
 ): string {
   for (const [id, { checks, ...keys }] of Object.entries(cases)) {
-    box.write(`${root}/${id}/prompt.md`, "Do the task.\n");
-    box.write(`${root}/${id}/case.json`, { ...keys, checks });
+    box.write(`${skill}/evals/${id}/prompt.md`, "Do the task.\n");
+    box.write(`${skill}/evals/${id}/case.json`, { ...keys, checks });
   }
-  return path.join(box.root, root);
+  return path.join(box.root, skill, "evals");
 }
 
 /**
@@ -45,16 +45,6 @@ export const broKit = (box: Sandbox): string =>
  */
 export const loads = (skill: string): unknown[] => [
   { type: "skill_loaded", skill },
-];
-
-/**
- * Builds the checks of a case that expects a skill to load but never passes under the fake harness, which loads it
- * with the skill tool and by reading a file, never with a shell command.
- * @param skill - The skill's name.
- * @returns The check.
- */
-export const misses = (skill: string): unknown[] => [
-  { type: "skill_loaded", skill, via: "shell_read" },
 ];
 
 /**

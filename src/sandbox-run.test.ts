@@ -22,10 +22,10 @@ function plantWith(
   cases: Record<string, Record<string, unknown>>,
 ): string {
   for (const [id, more] of Object.entries(cases)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, { checks: [SUMMARY], ...more });
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, { checks: [SUMMARY], ...more });
   }
-  return path.join(box.root, "cases");
+  return path.join(box.root, "cases", "evals");
 }
 
 const reasonsOf = (out: string) =>
@@ -58,11 +58,11 @@ test("network off without --sandbox is not applicable", async () => {
   const out = path.join(box.root, "results");
   const ran = await scoreSubject(box, { subject: NONE, cases, out });
   expect(ran.status).toBe(0);
-  expect(ran.records.map((record) => record.caseId)).toEqual(["open"]);
+  expect(ran.records.map((record) => record.caseId)).toEqual(["cases/open"]);
   expect(startsOf(box)).toBe(1);
   expect(reasonsOf(out)).toEqual({
-    shut: "network off needs --sandbox",
-    narrow: "network provider-only needs --sandbox",
+    "cases/shut": "network off needs --sandbox",
+    "cases/narrow": "network provider-only needs --sandbox",
   });
 });
 
@@ -85,11 +85,11 @@ test.skipIf(!ON_LINUX)(
     });
     expect(ran.status).toBe(0);
     expect(ran.records.map((record) => record.caseId)).toEqual([
-      "open",
-      "shut",
+      "cases/open",
+      "cases/shut",
     ]);
     expect(reasonsOf(out)).toEqual({
-      narrow: "the sandbox cannot enforce provider-only",
+      "cases/narrow": "the sandbox cannot enforce provider-only",
     });
     const [open, shut] = bwrap.starts();
     expect(open).toContain("--share-net");
@@ -122,14 +122,14 @@ test("setup steps and command checks run outside the sandbox", async () => {
   if (!ON_LINUX) return;
   const box = sandbox();
   const bwrap = fakeBwrap(box);
-  box.write("cases/steps/prompt.md", "do steps\n");
-  box.write("cases/steps/case.json", {
+  box.write("cases/evals/steps/prompt.md", "do steps\n");
+  box.write("cases/evals/steps/case.json", {
     setup: [{ run: "echo ready > ready.txt" }],
     checks: [SUMMARY, { type: "command", run: "test -f ready.txt" }],
   });
   const ran = await scoreSubject(box, {
     subject: NONE,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     flags: ["--sandbox"],
   });
   expect(ran.records[0]?.score).toBe(1);

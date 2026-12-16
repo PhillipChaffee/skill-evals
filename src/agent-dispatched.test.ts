@@ -201,7 +201,7 @@ test("a planner that was dispatched and produced no events passes a claim that i
 test("agent_dispatched needs subagents, and a harness without them cannot run the case", () => {
   const box = sandbox();
   plantCase(box, [{ type: "agent_dispatched", agent: "planner" }]);
-  const [loaded] = loadCases(path.join(box.root, "cases"));
+  const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
   if (!loaded) throw new Error("no case");
   expect(applicability(harnessOf(CLAUDE_CODE), loaded).applicable).toBe(true);
   expect(applicability(harnessOf("pi"), loaded)).toMatchObject({
@@ -215,7 +215,9 @@ test("agent_dispatched rejects a window that is no positive whole number, and sh
   plantCase(box, [
     { type: "agent_dispatched", agent: "planner", briefWindow: 0 },
   ]);
-  expect(() => loadCases(path.join(box.root, "cases"))).toThrow(/briefWindow/);
+  expect(() => loadCases(path.join(box.root, "cases", "evals"))).toThrow(
+    /briefWindow/,
+  );
   const described = describeCheck({
     type: "agent_dispatched",
     agent: "planner",
@@ -297,7 +299,7 @@ test("dispatches needs subagents, in a check and in a matcher, and shows in desc
       sequence: [{ dispatches: "a" }, { dispatches: "b" }],
     },
   ]);
-  const [loaded] = loadCases(path.join(box.root, "cases"));
+  const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
   if (!loaded) throw new Error("no case");
   expect(applicability(harnessOf("pi"), loaded)).toMatchObject({
     applicable: false,

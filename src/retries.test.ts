@@ -74,8 +74,8 @@ test("the retries run out: three crashes with --retries 2 leave an invalid run w
 test("a low score is never retried", async () => {
   const box = sandbox();
   // A case whose check fails: the agent does not write the file.
-  box.write("suite/low/prompt.md", "do low\n");
-  box.write("suite/low/case.json", {
+  box.write("suite/evals/low/prompt.md", "do low\n");
+  box.write("suite/evals/low/case.json", {
     checks: [{ type: "file_matches", path: "out/none.txt", pattern: "x" }],
   });
   const out = path.join(box.root, "results");
@@ -157,7 +157,7 @@ test("a rate limit is retried, with the wait overridden to nothing", async () =>
   const { value } = await asProcess({ env: box.env, cwd: box.root }, () =>
     evaluate({
       subjects: ["none"],
-      cases: path.join(box.root, "suite"),
+      cases: path.join(box.root, "suite", "evals"),
       reps: 1,
       outDir: out,
       retries: 2,

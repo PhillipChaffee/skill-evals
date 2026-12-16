@@ -53,16 +53,9 @@ export const FLAGS = {
     kind: "list",
     value: "dirs",
     description:
-      "The directories that hold the cases. Repeat the flag or separate directories with commas. With more than one, each case id starts with the name of its directory and a slash, and two directories may not have the same name.",
-    default: "evals/cases in the project",
-  },
-  "heldout-cases": {
-    as: "heldoutCases",
-    kind: "list",
-    value: "dirs",
-    description:
-      "Directories whose every case is held out: its cases load only with --heldout, and the agent never sees the directory. Repeat the flag or separate directories with commas. When more than one directory is in use in all, ids are prefixed as for --cases.",
-    default: "none",
+      "Use only these skills' evals/ folders, in place of every skill in the project. Repeat the flag or separate folders with commas. A case ID always starts with its skill's folder name.",
+    default:
+      "the evals/ folder of every skill at the top of the project or in a folder named skills below it",
   },
   reps: {
     read: readDecimal,

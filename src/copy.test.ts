@@ -8,12 +8,13 @@ import { sandbox } from "./testing/sandbox.js";
 const KIT = "kit";
 const SKILL = "kit/skills/x/SKILL.md";
 const TREE = "tree.txt";
+const EVALS = "cases/evals";
 
 test("a run cannot read cases committed inside the subject", async () => {
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   box.write(SKILL, "original\n");
-  writeCase(box, "kit/evals/cases", {
+  writeCase(box, "kit/skills/x/evals", {
     id: "restate",
     checks: [
       { type: "file_matches", path: "found.txt", pattern: "^$" },
@@ -21,7 +22,7 @@ test("a run cannot read cases committed inside the subject", async () => {
       { type: "file_matches", path: "evals.txt", pattern: "^0\\s*$" },
     ],
   });
-  box.write("kit/evals/cases/restate/grader/secret.txt", "answer");
+  box.write("kit/skills/x/evals/restate/grader/secret.txt", "answer");
   play(box, {
     name: "look",
     id: "restate",
@@ -32,7 +33,7 @@ test("a run cannot read cases committed inside the subject", async () => {
     ],
   });
 
-  const cases = path.join(kit, "evals/cases");
+  const cases = path.join(kit, "skills/x/evals");
   const { status, stderr, records } = await scoreSubject(box, {
     subject: kit,
     cases,
@@ -45,7 +46,7 @@ test("every run copy lives under a name that gives the agent no hint", async () 
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   box.write(SKILL, "original\n");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "restate",
     checks: [
       { type: "file_matches", path: "where.txt", pattern: "/kit-\\w+\\s*$" },
@@ -58,7 +59,7 @@ test("every run copy lives under a name that gives the agent no hint", async () 
   });
   const { records } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(records[0]?.checks[0]?.score).toBe(1);
 });
@@ -71,11 +72,11 @@ function editing() {
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   const skill = box.write(SKILL, "original\n");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "edits",
     checks: [{ type: "subject_unchanged" }],
   });
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "clean",
     checks: [{ type: "subject_unchanged" }],
   });
@@ -86,7 +87,7 @@ function editing() {
     steps: [{ call: { name: "Write", input: {}, write } }],
   });
   play(box, { name: "clean", id: "clean", steps: [] });
-  return { box, kit, skill, cases: path.join(box.root, "cases") };
+  return { box, kit, skill, cases: path.join(box.root, "cases", "evals") };
 }
 
 test("an edit to the loaded subject does not reach the source directory", async () => {
@@ -97,10 +98,10 @@ test("an edit to the loaded subject does not reach the source directory", async 
   });
   expect(status, stderr).toBe(0);
   expect(fs.readFileSync(skill, "utf8")).toBe("original\n");
-  const edits = records.find((record) => record.caseId === "edits");
+  const edits = records.find((record) => record.caseId === "cases/edits");
   expect(edits?.subjectMutated).toBe(true);
   expect(edits?.subjectChanges?.modified).toContain("skills/x/SKILL.md");
-  const clean = records.find((record) => record.caseId === "clean");
+  const clean = records.find((record) => record.caseId === "cases/clean");
   expect([clean?.subjectMutated, clean?.subjectChanges]).toEqual([
     false,
     { created: [], modified: [], deleted: [] },
@@ -113,8 +114,10 @@ test("subject_unchanged scores 0 for that run and 1 for a clean one", async () =
   const scores = Object.fromEntries(
     records.map((record) => [record.caseId, record.checks[0]?.score]),
   );
-  expect(scores).toEqual({ edits: 0, clean: 1 });
-  expect(records.find((r) => r.caseId === "edits")?.checks[0]).toMatchObject({
+  expect(scores).toEqual({ "cases/edits": 0, "cases/clean": 1 });
+  expect(
+    records.find((r) => r.caseId === "cases/edits")?.checks[0],
+  ).toMatchObject({
     reason: "changed: skills/x/SKILL.md",
   });
 });
@@ -134,7 +137,7 @@ test("the second rep starts from an unedited copy", async () => {
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   box.write(SKILL, "original\n");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "twice",
     checks: [{ type: "file_exists", path: "leaked.txt" }],
   });
@@ -149,7 +152,7 @@ test("the second rep starts from an unedited copy", async () => {
   });
   const { records } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     reps: 2,
   });
   expect(records.map((record) => record.checks[0]?.score)).toEqual([0, 0]);
@@ -163,7 +166,7 @@ test("a hook that reads a file relative to the plugin root works from the copy",
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   box.write("kit/skills/using-x/SKILL.md", "use x wisely\n");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "reads",
     checks: [
       { type: "file_matches", path: "text.txt", pattern: "use x wisely" },
@@ -176,7 +179,7 @@ test("a hook that reads a file relative to the plugin root works from the copy",
   });
   const { records } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(records[0]).toMatchObject({ ok: true, subjectLoaded: true });
   expect(records[0]?.checks[0]?.score).toBe(1);
@@ -190,7 +193,7 @@ test("the config key subjectExclude keeps matching paths out of the copy", async
   box.write("kit/node_modules/dep/index.js", "dep\n");
   box.write("kit/.git/config", "git\n");
   box.write("skill-evals.config.json", { subjectExclude: ["notes/**"] });
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "look",
     checks: [{ type: "file_matches", path: TREE, pattern: "^skills\\s*$" }],
   });
@@ -203,7 +206,7 @@ test("the config key subjectExclude keeps matching paths out of the copy", async
   });
   const { records } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(records[0]?.checks[0]?.score).toBe(1);
 });
@@ -213,7 +216,7 @@ test("an output directory inside the subject is left out of the copy", async () 
   const kit = plugin(box, KIT, {});
   box.write(SKILL, "x\n");
   box.write("kit/out/old.txt", "old\n");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "look",
     checks: [{ type: "file_matches", path: TREE, pattern: "^$" }],
   });
@@ -225,7 +228,7 @@ test("an output directory inside the subject is left out of the copy", async () 
   const out = path.join(kit, "out");
   const { status, stderr, records } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     out,
   });
   expect(status, stderr).toBe(0);
@@ -238,7 +241,7 @@ test("a skills subject reaches the agent without its excluded paths", async () =
   box.write("mine/greet/SKILL.md", "Say hello.\n");
   box.write("mine/greet/private/notes.md", "private\n");
   box.write("skill-evals.config.json", { subjectExclude: ["greet/private"] });
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "look",
     checks: [{ type: "file_matches", path: TREE, pattern: "^SKILL\\.md\\s*$" }],
   });
@@ -249,7 +252,7 @@ test("a skills subject reaches the agent without its excluded paths", async () =
   });
   const { status, stderr, records } = await scoreSubject(box, {
     subject: path.join(box.root, "mine"),
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(status, stderr).toBe(0);
   expect(records[0]?.checks[0]?.score).toBe(1);
