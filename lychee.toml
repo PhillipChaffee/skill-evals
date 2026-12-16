@@ -17,7 +17,7 @@ exclude = [
   # The docs build writes this page from CHANGELOG.md; it is not committed.
   '^file://.*/docs/src/content/docs/project/changelog\.md$',
   # Links into this repository's main branch name files that a pull request may
-  # add, so they answer 404 until it merges. src/docs/repo-links.test.ts checks
+  # add, so they answer 404 until it merges. src/docs/__tests__/repo-links.test.ts checks
   # each one against the checkout instead.
   '^https://github\.com/PhillipChaffee/skill-evals/(blob|tree)/main/',
 ]
