@@ -265,7 +265,7 @@ test("an inputLinesMin above inputLinesMax is a load error, on a matcher and on 
 test("a link in a case's workspace that is absolute or leaves the workspace is a load error", () => {
   const box = sandbox();
   const cases = plantCase(box, [{ type: "file_exists", path: "notes.txt" }]);
-  const workspace = path.join(box.root, "cases/restate/workspace");
+  const workspace = path.join(box.root, "cases/evals/restate/workspace");
   fs.symlinkSync("notes.txt", path.join(workspace, "fine.txt"));
   expect(loadCases(cases)).toHaveLength(1);
   fs.symlinkSync("../prompt.md", path.join(workspace, "up.md"));
@@ -273,7 +273,10 @@ test("a link in a case's workspace that is absolute or leaves the workspace is a
     /workspace\/up.md is a link to \.\.\/prompt.md; links outside the workspace are not allowed/,
   );
   fs.rmSync(path.join(workspace, "up.md"));
-  fs.symlinkSync(path.join(box.root, "cases"), path.join(workspace, "abs"));
+  fs.symlinkSync(
+    path.join(box.root, "cases", "evals"),
+    path.join(workspace, "abs"),
+  );
   expect(() => loadCases(cases)).toThrow(
     /workspace\/abs is a link to .*an absolute path/,
   );

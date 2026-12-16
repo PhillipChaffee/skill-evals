@@ -216,7 +216,8 @@ test("an image file named in files is sent as an attachment before the text", as
     { rubric: RUBRIC, sees: ["final", "files"], files: [IMAGE, "notes.txt"] },
     [reply(SCORE_HALF)],
     {
-      plant: (box) => box.write(`cases/restate/workspace/${IMAGE}`, "PNGDATA"),
+      plant: (box) =>
+        box.write(`cases/evals/restate/workspace/${IMAGE}`, "PNGDATA"),
     },
   );
   await run();
@@ -248,10 +249,10 @@ test("an image that is too large or of another type stays named and not shown", 
     {
       plant: (box) => {
         box.write(
-          "cases/restate/workspace/big.png",
+          "cases/evals/restate/workspace/big.png",
           "x".repeat(5 * 1024 * 1024 + 1),
         );
-        box.write("cases/restate/workspace/pic.bmp", "BM");
+        box.write("cases/evals/restate/workspace/pic.bmp", "BM");
       },
     },
   );
@@ -271,7 +272,8 @@ test("on the harness path an image is listed by name and not shown", async () =>
     { rubric: RUBRIC, sees: ["files"], files: [IMAGE] },
     [SCORE_HALF],
     {
-      plant: (box) => box.write(`cases/restate/workspace/${IMAGE}`, "PNGDATA"),
+      plant: (box) =>
+        box.write(`cases/evals/restate/workspace/${IMAGE}`, "PNGDATA"),
     },
   );
   expect(prompts[0]).toContain(

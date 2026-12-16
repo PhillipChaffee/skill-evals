@@ -88,7 +88,13 @@ export async function compared(
 ) {
   const out = path.join(box.root, "results");
   const ran = await box.cli([
-    ...["run", "--subjects", subjects, "--cases", path.join(box.root, "cases")],
+    ...[
+      "run",
+      "--subjects",
+      subjects,
+      "--cases",
+      path.join(box.root, "cases", "evals"),
+    ],
     ...["--reps", "5", "--out", out, ...more],
   ]);
   return { ran, out };

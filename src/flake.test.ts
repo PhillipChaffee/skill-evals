@@ -50,7 +50,7 @@ test("an even split is 50%, a check that agrees is 0%, and a comparison gives a 
   scriptedCase(both, "solo", { before: [writesOn([1, 3])], checks: [FLAKY] });
   const compared = await both.cli([
     ...["run", "--a", "none", "--b", "none"],
-    ...["--cases", path.join(both.root, "suite"), "--reps", "3"],
+    ...["--cases", path.join(both.root, "suite", "evals"), "--reps", "3"],
     ...["--out", path.join(both.root, "results")],
   ]);
   expect(tableRow(compared.stdout, "solo")).toContain(

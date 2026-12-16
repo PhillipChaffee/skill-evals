@@ -174,7 +174,7 @@ test("a history before a slash command is not applicable under preamble", async 
       ],
     },
   });
-  fs.rmSync(path.join(box.root, "cases/invoking/prompt.md"));
+  fs.rmSync(path.join(box.root, "cases/evals/invoking/prompt.md"));
   plantSeeded(box, "plain");
   const { results } = await scoreSeeded(box);
   expect(results?.notApplicable).toEqual([
@@ -199,7 +199,7 @@ test("a change to history.json re-runs the case on resume (inputHash)", async ()
   expect(started()).toBe(1);
   const changed = twelveMessages();
   changed[11] = { role: "assistant", text: "a different last answer" };
-  box.write("cases/catch-up/history.json", changed);
+  box.write("cases/evals/catch-up/history.json", changed);
   const again = await resume();
   expect(started()).toBe(2);
   expect(again.results?.records[0]?.inputHash).not.toBe(

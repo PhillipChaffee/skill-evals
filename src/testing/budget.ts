@@ -50,9 +50,9 @@ export function scriptedCase(
     noInit,
     init,
   } = scripted;
-  writeCase(box, "suite", { id, checks: [SUMMARY, ...checks] });
+  writeCase(box, "suite/evals", { id, checks: [SUMMARY, ...checks] });
   if (Object.keys(more).length > 0) {
-    box.write(`suite/${id}/case.json`, {
+    box.write(`suite/evals/${id}/case.json`, {
       checks: [SUMMARY, ...checks],
       ...more,
     });
@@ -64,7 +64,7 @@ export function scriptedCase(
     ...(init === undefined ? {} : { init }),
     turns: [[...before, WRITE_SUMMARY, { final: "done" }]],
   });
-  return path.join(box.root, "suite");
+  return path.join(box.root, "suite", "evals");
 }
 
 /**
@@ -80,7 +80,7 @@ export const scoreArgs = (
   ...more: string[]
 ): string[] => [
   ...["score", "--subject", "none", "--reps", "1", "--yes"],
-  ...["--cases", path.join(box.root, "suite")],
+  ...["--cases", path.join(box.root, "suite", "evals")],
   ...["--out", path.join(box.root, out)],
   ...more,
 ];
@@ -98,7 +98,7 @@ export const resumeArgs = (
   ...more: string[]
 ): string[] => [
   ...["score", "--subject", "none", "--reps", "1", "--yes"],
-  ...["--cases", path.join(box.root, "suite")],
+  ...["--cases", path.join(box.root, "suite", "evals")],
   ...["--resume", path.join(box.root, out)],
   ...more,
 ];

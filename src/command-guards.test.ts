@@ -125,7 +125,7 @@ test("commands are scored after every other check, and the record keeps the case
 test("a grader that is a plain file is a load error", async () => {
   const box = sandbox();
   const cases = plantCase(box, [{ type: "command", run: "true" }]);
-  box.write("cases/restate/grader", "not a directory");
+  box.write("cases/evals/restate/grader", "not a directory");
   const result = await box.cli(["validate", "--cases", cases]);
   expect(result.status).not.toBe(0);
   expect(result.stdout + result.stderr).toMatch(/grader must be a directory/);

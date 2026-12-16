@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { plugin, script } from "./testing/plant.js";
+import { evalsOf, plugin, script } from "./testing/plant.js";
 import { readResults, sandbox } from "./testing/sandbox.js";
 
 // The 0.0.1-style cases of test/compat/cases, and what they scored on main at 182afab. The literals were captured there, before
@@ -34,11 +34,11 @@ const PLAIN_SUITE = 0.5063492063492064;
 
 /**
  * Copies the frozen cases into a sandbox, with a plugin whose agent loads the skill `bro`.
- * @returns The sandbox, the cases directory, and the plugin directory.
+ * @returns The sandbox, the evals folder, and the plugin directory.
  */
 function planted() {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  const cases = evalsOf(box);
   fs.cpSync(CASES, cases, { recursive: true });
   return { box, cases, kit: plugin(box, "kit", { skill: "bro" }) };
 }
@@ -128,7 +128,7 @@ const KINDS = path.resolve(import.meta.dirname, "../test/compat/kinds");
 
 test("a matcher of kind other still counts a question call and an mcp call, as 0.0.1 did", async () => {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  const cases = evalsOf(box);
   fs.cpSync(KINDS, cases, { recursive: true });
   script(box, "question", {
     match: { prompt: "Pick a colour" },

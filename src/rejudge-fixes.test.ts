@@ -34,7 +34,7 @@ test("a stand-in for a case keeps the case's own minDelta", async () => {
     ...["--reps", "1", "--out", out],
   ]);
   expect(ran.status, ran.stderr).toBe(EXIT.bar);
-  box.write("cases/restate/prompt.md", "another question\n");
+  box.write("cases/evals/restate/prompt.md", "another question\n");
   const again = await box.cli(["rejudge", out, "--cases", cases]);
   expect(again.status, again.stderr).toBe(EXIT.bar);
   expect(readResults(out).belowBar).toHaveLength(1);
@@ -49,7 +49,7 @@ test("a source scored through the judge API is rejudged through it, from the cac
   expect(received).toHaveLength(1);
   expect(resultsIn(out).meta.judge).toMatchObject({ via: "api" });
   const before = startsOf(box);
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const ran = await box.cli(["rejudge", out, "--cases", cases], {
     ANTHROPIC_API_KEY: KEY,
   });
@@ -147,7 +147,7 @@ test("a run scored with --lenient is rejudged with it", async () => {
     ],
   });
   const cases = plantCase(box, [check]);
-  box.write("cases/restate/workspace/skills/foo/SKILL.md", "a fixture\n");
+  box.write("cases/evals/restate/workspace/skills/foo/SKILL.md", "a fixture\n");
   const out = path.join(box.root, "results");
   await box.cli([
     ...["score", "--subject", mine, "--cases", cases, "--reps", "1"],

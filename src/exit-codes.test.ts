@@ -81,7 +81,7 @@ test("exit 3: a subject directory that changed while the command ran, with its m
   const box = sandbox();
   const kit = plugin(box, "kit", {});
   const skill = box.write("kit/skills/x/SKILL.md", "original\n");
-  writeCase(box, "cases", {
+  writeCase(box, "cases/evals", {
     id: "meddle",
     checks: [{ type: "subject_unchanged" }],
   });
@@ -92,7 +92,7 @@ test("exit 3: a subject directory that changed while the command ran, with its m
   });
   const { status, stderr } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(status).toBe(EXIT.invalid);
   expect(stderr).toContain(
@@ -141,7 +141,7 @@ test("a run that throws leaves results.json and summary.json saying error, and e
       evaluate({
         cwd: box.root,
         subjects: ["none"],
-        cases: "suite",
+        cases: "suite/evals",
         reps: 1,
         outDir: out,
         onRun: () => {
@@ -313,7 +313,7 @@ test("a comparison whose baseline has no valid run exits 3 with --max-invalid 0.
   scriptedCase(box, ALPHA, { before: CRASH_ONCE });
   const ran = await box.cli([
     ...["run", "--a", "none", "--b", "none", "--reps", "1"],
-    ...["--cases", path.join(box.root, "suite")],
+    ...["--cases", path.join(box.root, "suite", "evals")],
     ...["--out", path.join(box.root, RESULTS), MAX_INVALID, "0.9"],
   ]);
   expect(ran.status, ran.stderr).toBe(EXIT.invalid);

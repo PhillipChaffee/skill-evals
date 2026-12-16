@@ -54,7 +54,8 @@ test("sees files includes the named file and not others", async () => {
     { rubric: "Wrote it.", sees: ["final", "files"], files: ["notes.txt"] },
     [SCORE_ONE],
     {
-      plant: (box) => box.write("cases/restate/workspace/other.txt", "hidden"),
+      plant: (box) =>
+        box.write("cases/evals/restate/workspace/other.txt", "hidden"),
     },
   );
   expect(ran.status, ran.stderr).toBe(0);

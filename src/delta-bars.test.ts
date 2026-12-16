@@ -135,8 +135,8 @@ test("a minDelta that is out of range, or a bad seed, is a usage error", async (
 test("a minDelta under score gets one note in the report, and is not checked", async () => {
   const box = sandbox();
   const cases = plantCase(box, [WRITES_SUMMARY], { minDelta: 0.5 });
-  box.write("cases/other/prompt.md", "second\n");
-  box.write("cases/other/case.json", {
+  box.write("cases/evals/other/prompt.md", "second\n");
+  box.write("cases/evals/other/case.json", {
     checks: [WRITES_SUMMARY],
     minDelta: 0.1,
   });

@@ -21,7 +21,7 @@ function withSkill(): Sandbox {
 
 test("every init template validates", async () => {
   const box = sandbox();
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   for (const kind of Object.keys(TEMPLATES)) {
     const made = await box.cli([
       "init",
@@ -164,15 +164,15 @@ test("init leaves no half-made directory when a write fails", async () => {
 test("a case directory name with a control character is a load error, as init says", async () => {
   const box = sandbox();
   for (const name of ["a\u001bb"]) {
-    box.write(`cases/${name}/prompt.md`, "x\n");
-    box.write(`cases/${name}/case.json`, {
+    box.write(`cases/evals/${name}/prompt.md`, "x\n");
+    box.write(`cases/evals/${name}/case.json`, {
       checks: [{ type: "output_contains", text: "x" }],
     });
   }
   const validated = await box.cli([
     "validate",
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
     "--subject",
     "none",
   ]);

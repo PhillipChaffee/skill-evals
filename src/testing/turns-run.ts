@@ -20,10 +20,10 @@ export function planted(
   turns: unknown[],
   more: Record<string, unknown> = {},
 ): string {
-  box.write("cases/talk/one.md", "do talk, first\n");
-  box.write("cases/talk/two.md", "the follow-up\n");
-  box.write("cases/talk/case.json", { checks: [SEEN], turns, ...more });
-  return path.join(box.root, "cases");
+  box.write("cases/evals/talk/one.md", "do talk, first\n");
+  box.write("cases/evals/talk/two.md", "the follow-up\n");
+  box.write("cases/evals/talk/case.json", { checks: [SEEN], turns, ...more });
+  return path.join(box.root, "cases", "evals");
 }
 
 /**
@@ -37,7 +37,12 @@ export async function scored(box: Sandbox, harnesses = "claude-code") {
   const ran = await box.cli(
     [
       ...["score", "--subject", "none", "--reps", "1", "--out", out],
-      ...["--cases", path.join(box.root, "cases"), "--harness", harnesses],
+      ...[
+        "--cases",
+        path.join(box.root, "cases", "evals"),
+        "--harness",
+        harnesses,
+      ],
     ],
     {
       SKILL_EVALS_BIN_PI: box.pi,

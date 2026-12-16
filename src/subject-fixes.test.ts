@@ -56,7 +56,7 @@ test("diff warns when a shared label has other options or another revision, and 
   const run = async (spec: string, out: string) => {
     const ran = await box.cli([
       ...["run", "--subjects", `x=none,y=${spec}`, "--reps", "1"],
-      ...["--cases", path.join(box.root, "cases"), "--out", out],
+      ...["--cases", path.join(box.root, "cases", "evals"), "--out", out],
     ]);
     expect(ran.status, ran.stderr).toBe(0);
     return path.join(out, "results.json");

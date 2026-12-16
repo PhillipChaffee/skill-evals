@@ -52,8 +52,11 @@ const CASES: Record<
 async function discriminated(flip = false) {
   const box = sandbox();
   for (const [id, { checks, guard }] of Object.entries(CASES)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, { checks, ...(guard ? { guard } : {}) });
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, {
+      checks,
+      ...(guard ? { guard } : {}),
+    });
   }
   const loader = plugin(box, "plugin-loader", { skill: "bro" });
   const ran = await box.cli([
@@ -61,7 +64,7 @@ async function discriminated(flip = false) {
     ...(flip ? ["--a", loader, "--b", "none"] : ["--a", "none", "--b", loader]),
     ...[
       "--cases",
-      `${box.root}/cases`,
+      `${box.root}/cases/evals`,
       "--reps",
       "5",
       "--out",

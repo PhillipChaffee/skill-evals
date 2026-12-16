@@ -24,14 +24,14 @@ const COMMON = [GITCONFIG, ".npmrc", ".ssh"];
  */
 function plant(box: Sandbox, ids: string[]) {
   for (const id of ids) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, { checks: [CHECK] });
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, { checks: [CHECK] });
   }
   box.write("proj/README.md", "the project\n");
   box.write(".npmrc", "registry=a\n");
   box.write(".ssh/config", "Host x\n");
   return {
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     cwd: path.join(box.root, "proj"),
     out: path.join(box.root, "proj", "results"),
   };

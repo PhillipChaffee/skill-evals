@@ -70,7 +70,7 @@ export async function scoredWith(
     out,
     subject,
     rewrite: (next) => {
-      box.write("cases/restate/case.json", { checks: next });
+      box.write("cases/evals/restate/case.json", { checks: next });
     },
     rejudge: (flags = [], env = {}) =>
       box.cli(["rejudge", out, "--cases", cases, ...flags], env),
@@ -120,7 +120,7 @@ const HELD_OUT = "held out\n";
  * @param scored - The scored suite.
  */
 export function plantGrader(scored: Scored): void {
-  scored.box.write("cases/restate/grader/ok.txt", HELD_OUT);
+  scored.box.write("cases/evals/restate/grader/ok.txt", HELD_OUT);
 }
 
 /**
@@ -129,8 +129,8 @@ export function plantGrader(scored: Scored): void {
  * @param checks - The checks of the case.
  */
 export function plantOther(scored: Scored, checks: unknown[]): void {
-  scored.box.write("cases/other/prompt.md", "do other\n");
-  scored.box.write("cases/other/case.json", { checks });
+  scored.box.write("cases/evals/other/prompt.md", "do other\n");
+  scored.box.write("cases/evals/other/case.json", { checks });
 }
 
 /**

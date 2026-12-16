@@ -28,7 +28,7 @@ const listed = (stdout: string): string[] =>
  * @returns The command's result.
  */
 const list = (box: Sandbox, ...flags: string[]) =>
-  box.cli(["list", "--cases", path.join(box.root, "cases"), ...flags]);
+  box.cli(["list", "--cases", path.join(box.root, "cases", "evals"), ...flags]);
 
 test("--tag selects either, --tag-all needs both, --not-tag removes", async () => {
   const box = sandbox();

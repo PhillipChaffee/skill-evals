@@ -31,7 +31,7 @@ test("plan prints the run count and spends nothing", async () => {
 test("plan with two subjects counts both, and a case's own reps wins", async () => {
   const box = sandbox();
   const cases = plantSuite(box, ids);
-  box.write("suite/bravo/case.json", {
+  box.write("suite/evals/bravo/case.json", {
     checks: [SUMMARY],
     reps: 5,
   });
@@ -96,8 +96,8 @@ test("--dry-run on score and run prints the plan and exits 0", async () => {
 test("plan lists the cases that are not applicable", async () => {
   const box = sandbox();
   const cases = plantSuite(box, ["alpha"]);
-  box.write("suite/only-codex/prompt.md", "do it\n");
-  box.write("suite/only-codex/case.json", {
+  box.write("suite/evals/only-codex/prompt.md", "do it\n");
+  box.write("suite/evals/only-codex/case.json", {
     checks: [SUMMARY],
     harnesses: ["codex"],
     note: "codex only",
@@ -168,8 +168,8 @@ async function scored(box: ReturnType<typeof sandbox>, cost: number | null) {
 test("plan estimates cost and duration from the medians of an earlier command", async () => {
   const box = sandbox();
   const { cases, kit, out } = await scored(box, 0.5);
-  box.write("suite/delta/prompt.md", "new\n");
-  box.write("suite/delta/case.json", {
+  box.write("suite/evals/delta/prompt.md", "new\n");
+  box.write("suite/evals/delta/case.json", {
     checks: [SUMMARY],
   });
   const started = startsOf(box);

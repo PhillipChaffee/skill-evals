@@ -110,13 +110,13 @@ test("the mock log is kept in the out directory, after the run's own copy is gon
 
 test("a case without mcp keeps no mock log and starts no mock server", async () => {
   const box = sandbox();
-  box.write("cases/plain/prompt.md", "say done\n");
-  box.write("cases/plain/case.json", {
+  box.write("cases/evals/plain/prompt.md", "say done\n");
+  box.write("cases/evals/plain/case.json", {
     checks: [{ type: "output_contains", text: "done" }],
   });
   const out = path.join(box.root, "results");
   script(box, "plain", { turns: [[{ final: "done" }]] });
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   await scoreSubject(box, { subject: NONE, cases, out });
   const kept = fs.readdirSync(path.join(out, "claude-code/plain"));
   expect(kept.some((name) => name.includes("mock-log"))).toBe(false);

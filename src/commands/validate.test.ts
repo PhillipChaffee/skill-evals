@@ -19,7 +19,7 @@ const fine = { type: "file_exists", path: "notes.txt" };
  */
 function flags(box: Sandbox): string[] {
   const subject = skillsFolder(box, "skills", { alpha: "# alpha\n" });
-  return ["--subject", subject, "--cases", `${box.root}/cases`];
+  return ["--subject", subject, "--cases", `${box.root}/cases/evals`];
 }
 
 /**
@@ -29,8 +29,8 @@ function flags(box: Sandbox): string[] {
  * @param file - What `case.json` holds.
  */
 function plant(box: Sandbox, id: string, file: unknown): void {
-  box.write(`cases/${id}/prompt.md`, "say it\n");
-  box.write(`cases/${id}/case.json`, file);
+  box.write(`cases/evals/${id}/prompt.md`, "say it\n");
+  box.write(`cases/evals/${id}/case.json`, file);
 }
 
 test("validate exits 2 and names every bad case, not only the first", async () => {
@@ -100,7 +100,7 @@ test("under --subject none, one line says that skill names were not checked", as
   const box = sandbox();
   plant(box, "a", { targets: ["ghost"], checks: [fine] });
   plant(box, "b", { targets: ["ghost"], checks: [fine] });
-  const cases = `${box.root}/cases`;
+  const cases = `${box.root}/cases/evals`;
   const result = await box.cli([
     "validate",
     "--subject",
@@ -192,7 +192,7 @@ test("a later task adds a lint by appending to LINTS, and problems print before 
   expect(result.status).toBe(USAGE_ERROR);
   expect(result.stdout.trim().split("\n")).toEqual([
     "problem good: second",
-    "warning good: first of 1 in cases",
+    "warning good: first of 1 in evals",
     "1 cases, 1 problems, 1 warnings",
   ]);
 });
@@ -203,12 +203,12 @@ test("loadCases with onError records each bad case and skips it; without it the 
   plant(box, "bad1", { checks: [] });
   plant(box, "bad2", { checks: [], colour: 1 });
   const seen: string[] = [];
-  const cases = loadCases(`${box.root}/cases`, "**", {
+  const cases = loadCases(`${box.root}/cases/evals`, "**", {
     onError: (id) => seen.push(id),
   });
   expect(cases.map((one) => one.id)).toEqual(["good"]);
   expect(seen.sort()).toEqual(["bad1", "bad2"]);
-  expect(() => loadCases(`${box.root}/cases`)).toThrow(/non-empty array/);
+  expect(() => loadCases(`${box.root}/cases/evals`)).toThrow(/non-empty array/);
 });
 
 test("a subject that cannot be resolved is a problem beside the case problems, and skill names are not checked", async () => {
@@ -219,7 +219,7 @@ test("a subject that cannot be resolved is a problem beside the case problems, a
     "--subject",
     `${box.root}/missing`,
     "--cases",
-    `${box.root}/cases`,
+    `${box.root}/cases/evals`,
   ]);
   expect(result.status).toBe(USAGE_ERROR);
   const lines = result.stdout.trim().split("\n");
@@ -236,7 +236,7 @@ test("a warning of the loader names its nested case, also under a relative --cas
   plant(box, "group/deep", { checks: [fine], colour: 1 });
   const subject = flags(box)[1] as string;
   const result = await box.cli(
-    ["validate", "--subject", subject, "--cases", "cases", "--lenient"],
+    ["validate", "--subject", subject, "--cases", "cases/evals", "--lenient"],
     {},
     box.root,
   );
@@ -270,8 +270,8 @@ test("validate warns about a file_unchanged that matches nothing in the case's w
       { type: "file_unchanged", path: "missing.txt" },
     ],
   });
-  box.write("cases/guarded/workspace/src/a.ts", "");
-  box.write("cases/guarded/workspace/notes.txt", "");
+  box.write("cases/evals/guarded/workspace/src/a.ts", "");
+  box.write("cases/evals/guarded/workspace/notes.txt", "");
   plant(box, "bare", { checks: [{ type: "file_unchanged", path: "src/**" }] });
   const result = await box.cli(["validate", ...flags(box)]);
   const warnings = result.stdout

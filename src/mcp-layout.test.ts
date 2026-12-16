@@ -13,8 +13,8 @@ const TOOL_FILE = "s/t.json";
 const ONLY_TOOL_FILES = /only regular files named <tool>\.json/;
 
 /**
- * Plants a case and writes files relative to its `cases/` tree, then loads via `loadCatalog`.
- * @param files - Paths relative to `cases/c/mcp/` mapped to content (JSON-encoded when not a string).
+ * Plants a case and writes files relative to its `cases/evals/` tree, then loads via `loadCatalog`.
+ * @param files - Paths relative to `cases/evals/c/mcp/` mapped to content (JSON-encoded when not a string).
  * @param refs - Explicit `mcp` references to pass to `loadCatalog`.
  * @returns The sandbox, case location, and loader thunk.
  */
@@ -23,14 +23,14 @@ function planted(
   refs: readonly string[] | undefined,
 ) {
   const box = sandbox();
-  const root = path.join(box.root, "cases");
+  const root = path.join(box.root, "cases", "evals");
   const dir = path.join(root, "c");
-  box.write("cases/c/prompt.md", "go\n");
-  const file = box.write("cases/c/case.json", {
+  box.write("cases/evals/c/prompt.md", "go\n");
+  const file = box.write("cases/evals/c/case.json", {
     checks: [{ type: "output_contains", text: "x" }],
   });
   for (const [name, content] of Object.entries(files)) {
-    box.write(`cases/c/mcp/${name}`, content);
+    box.write(`cases/evals/c/mcp/${name}`, content);
   }
   const where = { dir, file, root };
   return { box, where, load: () => loadCatalog(where, refs, undefined) };

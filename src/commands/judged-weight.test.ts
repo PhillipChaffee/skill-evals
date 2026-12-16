@@ -11,8 +11,8 @@ import { sandbox } from "../testing/sandbox.js";
  */
 async function validated(checks: unknown[], config?: unknown): Promise<string> {
   const box = sandbox();
-  box.write("cases/c/prompt.md", "say it\n");
-  box.write("cases/c/case.json", { checks });
+  box.write("cases/evals/c/prompt.md", "say it\n");
+  box.write("cases/evals/c/case.json", { checks });
   if (config !== undefined) box.write(CONFIG_FILE, config);
   const subject = skillsFolder(box, "skills", { alpha: "# alpha\n" });
   const ran = await box.cli([
@@ -20,7 +20,7 @@ async function validated(checks: unknown[], config?: unknown): Promise<string> {
     "--subject",
     subject,
     "--cases",
-    `${box.root}/cases`,
+    `${box.root}/cases/evals`,
   ]);
   return ran.stdout;
 }

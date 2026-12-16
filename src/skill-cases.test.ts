@@ -46,7 +46,14 @@ async function listed(box: Sandbox, ...flags: string[]): Promise<string[]> {
 test("skill IDs stay stable as skills are combined", async () => {
   const box = sandbox();
   skill(box, GREET);
-  box.write("not-a-skill/evals/broken/case.json", "{");
+  // Written past box.write, which would plant a skill beside this evals folder.
+  fs.mkdirSync(path.join(box.root, "not-a-skill/evals/broken"), {
+    recursive: true,
+  });
+  fs.writeFileSync(
+    path.join(box.root, "not-a-skill/evals/broken/case.json"),
+    "{",
+  );
   expect(await listed(box)).toEqual([ID]);
   skill(box, WRITE);
   skill(box, "format", "nested/text");
@@ -133,7 +140,9 @@ test("skill tests stay out of directory and git exports even with no configured 
   const git = gitRepo(box.root);
   skill(box, GREET);
   box.write("skills/greet/assets/example.txt", "example");
-  box.write("other/evals/data.txt", "unrelated");
+  // Written past box.write, which would plant a skill beside this evals folder.
+  fs.mkdirSync(path.join(box.root, "other/evals"), { recursive: true });
+  fs.writeFileSync(path.join(box.root, "other/evals/data.txt"), "unrelated");
   git("add", "skills", "other");
   git("commit", "-qm", "skill with cases");
   for (const commit of [null, git("rev-parse", "HEAD").trim()]) {

@@ -226,7 +226,7 @@ test("a run that is invalid does not run its commands, and its reason stays the 
 test("a grader directory inside workspace/ is a load error", async () => {
   const box = sandbox();
   const cases = plantCase(box, [{ type: "command", run: "true" }]);
-  box.write("cases/restate/workspace/grader/x.mjs", "x");
+  box.write("cases/evals/restate/workspace/grader/x.mjs", "x");
   const result = await box.cli(["validate", "--cases", cases]);
   expect(result.status).not.toBe(0);
   expect(result.stdout + result.stderr).toMatch(/workspace\/grader/);

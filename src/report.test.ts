@@ -27,8 +27,8 @@ function plantKinds(box: Sandbox): void {
   scriptedCase(box, "fine");
   scriptedCase(box, "weak", { checks: [NEVER], more: { minScore: 0.9 } });
   scriptedCase(box, "broken", { before: CRASH_ONCE });
-  box.write(`suite/${NEEDS}/prompt.md`, `do ${NEEDS}\n`);
-  box.write(`suite/${NEEDS}/case.json`, {
+  box.write(`suite/evals/${NEEDS}/prompt.md`, `do ${NEEDS}\n`);
+  box.write(`suite/evals/${NEEDS}/case.json`, {
     requires: [UNDECLARED],
     checks: [NEVER],
   });

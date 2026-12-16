@@ -18,7 +18,7 @@ function rejecting() {
   const outDir = path.join(box.root, "results");
   const cases = plantCase(box, []);
   const run = (caseFile: unknown, ...extra: string[]) => {
-    box.write("cases/restate/case.json", caseFile);
+    box.write("cases/evals/restate/case.json", caseFile);
     const flags = ["--out", outDir, "--cases", cases, ...extra];
     return box.cli(["run", "--a", pluginA, "--b", pluginA, ...flags]);
   };
@@ -137,7 +137,7 @@ test.each(BAD_FLAGS)(
 
 test("a case with an empty prompt, and a command line with no known command, are usage errors", async () => {
   const { box, run } = rejecting();
-  box.write("cases/restate/prompt.md", "\n");
+  box.write("cases/evals/restate/prompt.md", "\n");
   const emptyPrompt = await run({ checks: [fine] });
   expect(emptyPrompt.status).toBe(USAGE_ERROR);
   expect(emptyPrompt.stderr).toMatch(/prompt\.md is empty/);
@@ -156,8 +156,13 @@ test("a case with an empty prompt, and a command line with no known command, are
 
 test("with no harness installed, score names the ones it looked for", async () => {
   const { box } = rejecting();
-  const flags = ["--subject", "none", "--cases", path.join(box.root, "cases")];
-  box.write("cases/restate/case.json", { checks: [fine] });
+  const flags = [
+    "--subject",
+    "none",
+    "--cases",
+    path.join(box.root, "cases", "evals"),
+  ];
+  box.write("cases/evals/restate/case.json", { checks: [fine] });
   const none = await box.cli(["score", ...flags], {
     SKILL_EVALS_BIN_CLAUDE_CODE: "",
   });
@@ -296,7 +301,7 @@ test("the config key lenient must be a boolean, and it reaches run and score", a
     "--out",
     path.join(box.root, "score-out"),
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
   ]);
   expect(scored.status, scored.stderr).toBe(0);
   expect(scored.stderr).toMatch(/ignored unknown key "pth"/);
