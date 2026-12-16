@@ -115,7 +115,7 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | ------------- | ------------ | ------------------------------------------------------------------------------------------ |
 | `pi`          | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
 | `claude-code` | `real-model` | A real model ran through the adapter, so its stream is a capture.                          |
-| `cursor`      | `unverified` | The adapter was written from the CLI's documentation. No run confirmed it.                 |
+| `cursor`      | `real-model` | A real model ran through the adapter, so its stream is a capture.                          |
 | `opencode`    | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
 | `codex`       | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
 

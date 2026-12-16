@@ -150,6 +150,32 @@ test.each([
   expect(paired.get(0)?.output).toBe(output);
 });
 
+test("the Cursor parser keeps two tool turns and pairs an edit with no result body", () => {
+  const edit = { ...claim, name: "edit", kind: "edit", callId: "y", turn: 2 };
+  const parsed = parseCursor(
+    lines(
+      step,
+      frame(claim),
+      frame({ ...result, output: "original" }),
+      { ...step, step: 2 },
+      frame(edit),
+      frame({ ...result, name: "edit", kind: "edit", callId: "y", turn: 2 }),
+      cursorEnd,
+    ),
+  );
+  expect(parsed.error).toBeNull();
+  expect(parsed.toolCalls.map(({ kind, turn }) => [kind, turn])).toEqual([
+    ["read", 1],
+    ["edit", 2],
+  ]);
+  expect(resultsByCall(parsed.transcript).get(1)).toMatchObject({
+    kind: "edit",
+    isError: false,
+    turn: 2,
+  });
+  expect(resultsByCall(parsed.transcript).get(1)?.output).toBeUndefined();
+});
+
 test("a well-shaped MCP call on the private wire is invalid when no mock servers are staged", () => {
   const end = {
     v: 1,

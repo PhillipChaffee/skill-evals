@@ -35,13 +35,13 @@ These do not need a change in most suites. The [changelog](../project/changelog.
 - `--sandbox` runs each harness process in `bwrap` or `sandbox-exec`.
 - With no `--out`, results go to `runs/<time>-<random>` in the state directory, not to a new directory in the system's temp directory. `skill-evals prune` deletes them.
 
-## Not yet confirmed on real harnesses
+## What was confirmed
 
 An adapter declares a capability only when a test proves it on a stream. A case that needs a capability the harness does not declare is reported "not applicable", never a pass and never a zero. A declaration does not mean the harness was tested with a real model. [Capabilities](../concepts/capabilities.md) has the table.
 
 - `userInvoke` (a slash command that starts a skill): only Claude Code declares it, confirmed with a real model.
-- `compact` (compacting the conversation between turns): Claude Code was tested with a real model; Cursor was tested with an offline SDK fixture.
+- `compact` (compacting the conversation between turns): confirmed with a real model in Claude Code and in the local Cursor SDK.
 - `historyNative` (a conversation written into the harness's own session store and resumed from it): only Claude Code declares it, confirmed with a real model.
 - `sessionStore` (sessions in files that a run can read after it ends): only Claude Code declares it, confirmed with a real model.
 - `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, even when it can install rules.
-- Codex, OpenCode, and Pi ran through scripted endpoints. Cursor's SDK path ran with an offline test peer and a staged mock server. [What was verified](../agents/verified.md) distinguishes that evidence from real model results.
+- Codex, OpenCode, and Pi ran through scripted endpoints. [What was verified](../agents/verified.md) describes the live Claude Code and Cursor tests and the limits of each.

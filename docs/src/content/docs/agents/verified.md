@@ -3,17 +3,22 @@ title: What was verified
 description: What was confirmed for each harness adapter, how, and what was not.
 ---
 
-`skill-evals check` is how you confirm an adapter on your own machine. These tables say what was confirmed when the adapters were written, and how. Only Claude Code ran a real model. "Scripted endpoint" means that the real CLI ran through this runner against a local model endpoint that replays a fixed tool call and a fixed answer, with every request it received logged.
+`skill-evals check` confirms an adapter on your own machine. Claude Code and Cursor ran real models. For the other harnesses, a "scripted endpoint" means the real CLI ran through this runner against a local endpoint that replayed a fixed tool call and answer.
 
-## Cursor SDK 1.6.0, offline
+## Cursor SDK 1.6.0 with a real model
 
-Cursor remains `unverified` with a real model. The packed CLI uses a local SDK worker. The offline tests install the package in a standalone project with a fake SDK peer and exercise the real runner and staged stdio mock. The parser fixture is synthetic worker output, not a live capture. Evidence about the former Cursor CLI does not qualify this adapter.
+On 2026-12-16, the packed CLI at `c67c13c` ran `gemini-4-neon` through the local `@cursor/sdk@1.6.0` worker on Node 22.24.0. `check` reported `installed: true`, `ran: true` and `error: null`, and the stream contained `pong` and provider token usage.
 
-The greeting case scored 0 without `greet` and 1 with it. Both tracker arms passed the lookup checks, but only the arm with `issue-title` read its `SKILL.md` and used its body-only marker. The tracker case does not stage the `demo` skill. A successful lookup is not evidence that a skill activated.
+Five groups produced 13 valid records with provider token usage. Of 26 scored checks, 22 passed and four failed as expected in negative controls. No checks were skipped and no runs were retried.
 
-The offline controls cover discovery when no calls are made, a missing discovery receipt, a one-step stop, a judge vote, project rules, and the `resume`/`compact`/`clear` sequence. Cursor does not report what it loaded at startup, rule loading, or costs. It does not declare full `toolOutputs`: `pipeline-status/failed` and `pipeline-status/poll` are not applicable.
+- Greeting suite: three records, all scoring 1. The `greet/trigger` comparison had two records, scoring `[0, 1]` without and with the skill. The sanitized B stream is the parser fixture; it shows the successful `SKILL.md` read and its body, the greeting, and token usage.
+- Tracker comparison: two records, each with check scores `[1, 1, 1]` and exactly one successful `tracker.get_issue({"id":"SHOP-7"})` matching the mock journal, with no `add_comment`. Neither arm staged `demo`. Only the arm with `issue-title` read its `SKILL.md` and used its body-only marker. The lookup score alone does not establish activation.
+- Standalone controls: four records, all scoring 1. They showed MCP discovery without a call, a read stopped by `maxTurns`, one usable live judge vote without tools, and recall after `resume` and `compact` followed by a fresh answer after `clear`. The offline packed test separately verifies that missing discovery makes an idle run invalid.
+- Rules comparison: two records, scoring `[0, 1]` with workspace rules and instructions off and on, respectively.
 
-[Verify the installed Cursor SDK](verify-on-your-machine.md#verify-the-installed-cursor-sdk) before relying on live behavior.
+This was one repetition, not a measure of statistical lift. Cursor reports neither a startup inventory nor loaded rule text or costs. It refuses `--isolated` and `--max-cost` and does not declare full `toolOutputs`, so `pipeline-status/failed` and `pipeline-status/poll` do not apply. This evidence is for the local SDK, not the former Cursor CLI.
+
+[Verify the installed Cursor SDK](verify-on-your-machine.md#verify-the-installed-cursor-sdk) to reproduce the checks on your machine.
 
 ## Claude Code 2.1.335, with a real model, on 2026-12-03
 
@@ -60,7 +65,7 @@ Loading a skills folder, the `none` baseline, and a prompt that starts with a da
 
 With `none`, the scripted requests of Pi, OpenCode, and Codex held neither the subject's skill nor a decoy.
 
-A prompt that names a skill invokes it, confirmed in Claude Code 2.1.330 with a real model on 2026-11-21: with a skills folder loaded, `Use the greet skill to give me a greeting to start my day.` loaded the skill in 2 of 2 runs, and the answer held the sentence that the skill asks for in 2 of 2. With `none`, 1 of the 2 runs still called the skill tool with that name, which counts as a load. The same was not run in the other four harnesses.
+A prompt that names a skill invokes it, confirmed in Claude Code 2.1.330 with a real model on 2026-11-21: with a skills folder loaded, `Use the greet skill to give me a greeting to start my day.` loaded the skill in 2 of 2 runs, and the answer held the sentence that the skill asks for in 2 of 2. With `none`, 1 of the 2 runs still called the skill tool with that name, which counts as a load. This November test covered only Claude Code.
 
 Tool kinds and the judge:
 

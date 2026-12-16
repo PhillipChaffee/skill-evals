@@ -64,12 +64,12 @@ const score = (id: string, name: string, check: Omit<RuledCheck, "weight">) =>
       subject: { dir: null, mutated: [] },
     },
   ).score;
-// The Claude Code stream is a captured run that used every tool below; the kinds it lacks are false in all three.
+// The captures call different tools; kinds absent in a run must not score.
 const CALLED = [
   { kind: "shell", found: [1, 1, 0] },
   { kind: "read", found: [1, 0, 1] },
   { kind: "write", found: [1, 0, 0] },
-  { kind: "edit", found: [1, 0, 1] },
+  { kind: "edit", found: [1, 0, 0] },
   { kind: "web", found: [1, 0, 0] },
   { kind: "subagent", found: [1, 0, 0] },
   { kind: "search", found: [0, 0, 0] },

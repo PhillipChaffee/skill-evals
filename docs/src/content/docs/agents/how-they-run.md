@@ -25,7 +25,7 @@ Cursor supports `none` and skills subjects. It does not support plugin subjects,
 
 The SDK adapter recognizes reads of staged skill files, not a startup inventory. An observed `SKILL.md` read can count as a load, but `subjectLoaded` stays null. `maxTurns` limits main SDK steps. For mock MCP, the runner requires server discovery even when the prompt needs no tool calls, and compares calls and replies with the mock journal.
 
-The adapter passes `loadParentRules: false` to the SDK. It enables project settings for actor prompts only when it installs workspace rules or an instruction file. That does not prove which rules the model saw. [What was verified](verified.md#cursor-sdk-160-offline) explains the offline evidence.
+The adapter passes `loadParentRules: false` to the SDK. It enables project settings for actor prompts only when it installs workspace rules or an instruction file. That does not prove which rules the model saw. [What was verified](verified.md#cursor-sdk-160-with-a-real-model) records the live tests and their limits.
 
 ## Check a harness on your machine
 

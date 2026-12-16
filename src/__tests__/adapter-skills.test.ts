@@ -33,16 +33,23 @@ function skillsLoadedBy(id: string, name: string): string[] {
   const home = path.join(base, "home");
   const skill = (dir: string): string => {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, SKILL_MD), "bro\n");
+    fs.writeFileSync(path.join(dir, SKILL_MD), "stub\n");
     return dir;
   };
+  const skillName = id === "cursor" ? "greet" : "bro";
   // The captures read the skill from the paths of the run that made them; the test's own directories replace them.
   const text = fs
     .readFileSync(fixture(name), "utf8")
     .replaceAll("/work/kit-9fq1", kit)
-    .replaceAll("/tmp/home-4c1d", home);
-  const skillDirs = { bro: skill(path.join(kit, "skills/bro")) };
+    .replaceAll("/tmp/home-4c1d", home)
+    .replaceAll("/home/u", home);
+  const skillDirs = { [skillName]: skill(path.join(kit, "skills", skillName)) };
   let placed: Record<string, string> = {};
+  if (id === "cursor") {
+    placed = {
+      [skillName]: skill(path.join(home, ".cursor/skills", skillName)),
+    };
+  }
   if (id === "codex") {
     skill(
       path.join(home, ".codex/plugins/cache/magic-dev/magic/0.2.0/skills/bro"),
@@ -81,13 +88,12 @@ function skillsLoadedBy(id: string, name: string): string[] {
   );
 }
 
-// The synthetic Cursor fixture reads a project README, not a staged skill. The packed comparison tests a skill read.
 test.each([
   [CLAUDE_CODE, "claude-code.stream.jsonl", ["bro"]],
   ["pi", "pi.stream.jsonl", ["bro"]],
   ["opencode", "opencode.stream.jsonl", ["bro"]],
   ["codex", "codex.stream.jsonl", ["bro"]],
-  ["cursor", "cursor.stream.jsonl", []],
+  ["cursor", "cursor.stream.jsonl", ["greet"]],
 ])(
   "%s: the fixture provides evidence of the skills %j",
   (id, name, expected) => {

@@ -246,7 +246,7 @@ export function expectPackedCursor(
           ran: true,
           error: null,
           skills: null,
-          adapterStatus: "unverified",
+          adapterStatus: "real-model",
         }
       : { installed: false, ran: null },
   );

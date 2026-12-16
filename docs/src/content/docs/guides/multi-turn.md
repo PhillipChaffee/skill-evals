@@ -63,7 +63,7 @@ A [variant](organise-a-suite.md#variants) may give its own `turns`, in place of 
 - Tokens, cost and duration are summed over the turns. A cost is stated only when every turn stated one. `firstOutputMs` is the first turn's.
 - The transcript is one file. Each event carries its turn number as `userTurn`, from 1, and calls are numbered through the whole run (`call #3` in a reason is the third call of the session).
 
-Cursor uses the local SDK to resume a saved checkpoint and to compact it. A missing checkpoint or failed compaction invalidates the run. `clear` starts a new conversation for the next prompt. The offline `issue-title/talk` control checks recall after `resume` and `compact`, and checks that the code is gone after `clear`. This is not support for a user slash command, `historyNative`, or a user-supplied `sessions/` store.
+Cursor uses the local SDK to resume a saved checkpoint and to compact it. A missing checkpoint or failed compaction invalidates the run. `clear` starts a new conversation for the next prompt. The [live `issue-title/talk` control](../agents/verified.md#cursor-sdk-160-with-a-real-model) recalled the code after `resume` and `compact` and returned `FRESH` after `clear`. This does not qualify a user slash command, `historyNative`, or a user-supplied `sessions/` store.
 
 ## What a turn's checks see
 
@@ -231,4 +231,4 @@ A case that needs more than a harness declares is not applicable there, and neve
 | A `history.json`                       | `history`; `historyNative` under `--history-mode native` |
 | A `sessions/` directory                | `sessionStore`                                           |
 
-Only Claude Code declares `multiTurn`, `clear` and `resume`, because its `--help` confirms the continuation flag (`-r, --resume`). Only Claude Code declares `userInvoke` and `compact`, both confirmed with a real model on 2.1.335: a `/skill args` prompt in a print-mode process expands the skill, and `/compact` in a resumed session compacts it and reports a `compact_boundary` event. No other CLI was installed to read. [Harnesses](../agents/harnesses.md) lists what each adapter declares and [Capabilities](../concepts/capabilities.md) says what each means.
+Claude Code and Cursor declare `multiTurn`, `clear`, `resume`, and `compact`. Only Claude Code declares `userInvoke`: on 2.1.335, `/skill args` expanded the skill in print mode. Its `/compact` in a resumed session reported a `compact_boundary` event. [Harnesses](../agents/harnesses.md) lists what each adapter declares and [Capabilities](../concepts/capabilities.md) says what each means.

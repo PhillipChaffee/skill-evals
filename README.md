@@ -128,7 +128,7 @@ For Cursor, install `@cursor/sdk@1.6.0` alongside `skill-evals`. This optional p
 
 Cursor supports skill directories, `none`, local mock MCP, workspace rules, multi-turn cases, and tool-free judging. It has no startup load report or cost, so it refuses `--isolated` and `--max-cost`. Its tracker example checks a lookup, not skill activation. Both pipeline-status cases need full tool outputs and do not apply on Cursor.
 
-The Cursor SDK adapter was tested offline and remains unverified with a real model. [Verify the installed SDK](docs/src/content/docs/agents/verify-on-your-machine.md#verify-the-installed-cursor-sdk) for the live procedure.
+The installed Cursor SDK adapter ran `gemini-4-neon` for one repetition per case and arm. See the [live verification results](docs/src/content/docs/agents/verified.md#cursor-sdk-160-with-a-real-model) or [repeat the installed SDK checks](docs/src/content/docs/agents/verify-on-your-machine.md#verify-the-installed-cursor-sdk).
 
 If a harness cannot observe a check, the report marks it as `not applicable`. [See what we tested with a real model](docs/src/content/docs/agents/verified.md).
 
