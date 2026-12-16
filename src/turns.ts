@@ -271,32 +271,32 @@ function checked(
 }
 
 /**
- * Finds out whether the run can go on to a turn, and records why not.
+ * Finds out whether the run can go on to a turn. It changes nothing: the caller records the stop.
  * @param run - The case's session.
  * @param place - Where the turn is.
  * @param record - The turn's record.
- * @returns True when the turn is to be skipped: the run has stopped, or cannot continue its session, or is out of time.
+ * @returns Why the turn is to be skipped: the stop the run already has, or a new one when it cannot continue its
+ *   session or is out of time; null when the turn can run.
  */
-function blocked(run: SessionInput, place: Place, record: TurnRecord): boolean {
+function blocked(
+  run: SessionInput,
+  place: Place,
+  record: TurnRecord,
+): State["stop"] {
   const { state } = place;
+  if (state.stop !== null) return state.stop;
   const keepsSession = record.kind === "event" && record.event === "clear";
-  const lack = state.stop === null && !keepsSession ? lackOf(state) : null;
-  if (lack !== null) {
-    state.stop = { stoppedBy: "agent", error: lack, why: lack };
-  }
+  const lack = keepsSession ? null : lackOf(state);
+  if (lack !== null) return { stoppedBy: "agent", error: lack, why: lack };
   const processes = !(record.kind === "event" && record.event !== "compact");
-  if (state.stop === null && processes && secondsLeft(run, state) === 0) {
-    const error =
-      run.onTimeout === "score"
-        ? null
-        : `timed out after ${String(state.cap)} s`;
-    state.stop = {
-      stoppedBy: "timeout",
-      error,
-      why: "the run's time limit was reached",
-    };
-  }
-  return state.stop !== null;
+  if (!processes || secondsLeft(run, state) !== 0) return null;
+  const error =
+    run.onTimeout === "score" ? null : `timed out after ${String(state.cap)} s`;
+  return {
+    stoppedBy: "timeout",
+    error,
+    why: "the run's time limit was reached",
+  };
 }
 
 /**
@@ -314,8 +314,10 @@ async function runTurn(run: SessionInput, place: Place): Promise<Step> {
       ? unasked(turn.reply, state.sent)
       : null;
   if (why !== null) return unaskedStep(record, why);
-  if (blocked(run, place, record)) {
-    return skippedStep(record, state.stop?.why ?? "");
+  const stop = blocked(run, place, record);
+  if (stop !== null) {
+    state.stop = stop;
+    return skippedStep(record, stop.why);
   }
   if (record.kind === "event" && record.event !== "compact") {
     return runnerEvent(record, state);
