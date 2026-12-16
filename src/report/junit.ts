@@ -1,11 +1,11 @@
 import type { Evaluation } from "../evaluate.js";
 import { formatScore, missesBar } from "../score.js";
+import { MS_PER_SECOND } from "../seconds.js";
 import { sourceChangedMessage } from "../subject.js";
 import type { CaseRow } from "./rows.js";
 import { caseRows } from "./rows.js";
 import { escapeXml } from "./xml.js";
 
-const MS_PER_SECOND = 1000;
 const TIME_DECIMALS = 3;
 
 /**

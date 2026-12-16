@@ -2,9 +2,9 @@ import type { Check } from "../checks/index.js";
 import { isDecision, isJudged } from "../checks/index.js";
 import type { RunRecord, Usage } from "../run.js";
 import { formatScore } from "../score.js";
+import { MS_PER_SECOND } from "../seconds.js";
 import { median } from "../stats.js";
 
-const MS_PER_SECOND = 1000;
 const COST_DECIMALS = 4;
 
 /** A number of a run that the report shows beside the scores. */
