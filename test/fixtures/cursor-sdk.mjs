@@ -295,7 +295,23 @@ function judgeAgent(options) {
           emit({ type: "partial-tool-call" });
         }
         emit({ type: "text-delta", text: answer });
+        const completed = {
+          type: "model-call-completed",
+          modelCallId: "first",
+          usage: {
+            inputTokens: 6,
+            outputTokens: 1,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+          },
+        };
+        if (mode !== "no-model-call") emit(completed);
         emit({ type: "step-completed", stepId: mode === "extra-step" ? 1 : 0 });
+        if (mode === "extra-model-call")
+          emit({ ...completed, modelCallId: "second" });
+        if (mode === "replayed-model-call") emit(completed);
+        if (mode === "bad-model-call")
+          emit({ ...completed, modelCallId: null });
       }
       record(options, "fixture-judge", id, {
         prompt,

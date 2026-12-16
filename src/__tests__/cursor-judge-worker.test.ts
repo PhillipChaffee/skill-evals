@@ -54,20 +54,38 @@ async function exercise(request: unknown) {
   return { parsed: parseCursor(lines(...frames)), load, root: box.root };
 }
 
-test("the tool-free worker caps a valid vote at one step regardless of the requested cap", async () => {
-  const { parsed, root } = await exercise(REQUEST);
+test.each(["pass", "replayed-model-call", "no-model-call"])(
+  "the tool-free worker caps a valid vote at one step: %s",
+  async (mode) => {
+    const { parsed, root } = await exercise({
+      ...REQUEST,
+      model: `fixture-judge-${mode}`,
+    });
+    expect(parsed).toMatchObject({
+      error: null,
+      finalText: '{"reason":"2 + 2 = 4.","verdict":"pass"}',
+      toolCalls: [],
+      tokens: { input: 6, output: 1 },
+    });
+    const action = JSON.parse(
+      fs.readFileSync(path.join(root, "actions.jsonl"), "utf8"),
+    ) as unknown;
+    expect(action).toMatchObject({
+      options: { tools: [], local: { settingSources: [] } },
+      send: { limits: { maxSteps: 1 }, toolCalls: [] },
+    });
+  },
+);
+
+test("the judge's model-call limit does not apply to a normal actor", async () => {
+  const { parsed } = await exercise({
+    ...REQUEST,
+    noTools: false,
+    model: "fixture-judge-extra-model-call",
+  });
   expect(parsed).toMatchObject({
     error: null,
     finalText: '{"reason":"2 + 2 = 4.","verdict":"pass"}',
-    toolCalls: [],
-    tokens: { input: 6, output: 1 },
-  });
-  const action = JSON.parse(
-    fs.readFileSync(path.join(root, "actions.jsonl"), "utf8"),
-  ) as unknown;
-  expect(action).toMatchObject({
-    options: { tools: [], local: { settingSources: [] } },
-    send: { limits: { maxSteps: 1 }, toolCalls: [] },
   });
 });
 
@@ -77,6 +95,8 @@ test.each([
   ["request", TOOL_ACTIVITY],
   ["extra-step", SECOND_STEP],
   ["repeated-step", SECOND_STEP],
+  ["extra-model-call", "completed a second model call"],
+  ["bad-model-call", "invalid or incomplete Cursor SDK evidence"],
   ["limit", "reached its step limit"],
   ["empty", NO_RESULT],
   ["no-step", NO_RESULT],
