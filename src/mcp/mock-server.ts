@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
+import { finished } from "node:stream";
 import { fileURLToPath } from "node:url";
 import type {
   McpAnswer,
@@ -38,6 +39,7 @@ const MAX_ARGS = 3;
 const FIRST_ARGUMENT = 2;
 const INVALID = "Invalid Request";
 const NO_MATCH = "no response matches";
+const RPC_VERSION = "2.0";
 const JSON_EXT = ".json";
 /** Portable MCP name syntax; server names also reserve the `__` separator. */
 export const MCP_NAME = /^[a-z][a-z0-9_-]*$/;
@@ -56,6 +58,7 @@ const CONTRACT_KEYS = ["description", "inputSchema"] as const;
 const RESPONSE_KEYS = ["when", "text", "isError"] as const;
 const ADMISSION_KEYS = ["claim", "server", "tool", "input", "at"] as const;
 const COMPLETION_KEYS = ["done", "response"] as const;
+const READY_KEYS = ["ready", "turn", "tools"] as const;
 const ANSWER_KEYS = ["text", "isError"] as const;
 
 /** What a server exposes: its name and its queued tools by name. */
@@ -85,8 +88,11 @@ export interface CompletionRecord {
   response: McpAnswer;
 }
 
-/** Either live record shape written to `CALLS_LOG`. */
-export type JournalRecord = AdmissionRecord | CompletionRecord;
+/** One connection that initialized and listed the server's tools during a prompt. */
+export type ReadyRecord = { ready: string; turn: number; tools: string[] };
+
+/** Private record shapes written to `CALLS_LOG`. */
+export type JournalRecord = AdmissionRecord | CompletionRecord | ReadyRecord;
 
 /** Resolves one known tool call into its answer for the active session or attempt. */
 export type ToolPlayer = (
@@ -97,11 +103,26 @@ export type ToolPlayer = (
 
 type Reply = Record<string, unknown>;
 
+type Request = {
+  jsonrpc: unknown;
+  id: unknown;
+  method: string;
+  params: unknown;
+};
+
+interface Response {
+  reply: Reply | null;
+  discovery?: { ready: string } | { tools: string[] };
+}
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 const isNonEmpty = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0;
+
+const isTurn = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 const isIsoTime = (value: unknown): value is string =>
   typeof value === "string" &&
@@ -275,9 +296,22 @@ function parseCompletion(
 }
 
 /**
+ * Parses a discovery receipt without assuming which server or turn to expect.
+ * @param value - Parsed JSON object from one journal line.
+ * @returns The receipt, or null when the row does not match the schema.
+ */
+function parseReady(value: Record<string, unknown>): ReadyRecord | null {
+  if (!hasExactKeys(value, READY_KEYS)) return null;
+  const { ready, turn, tools } = value;
+  if (!isNonEmpty(ready) || !isTurn(turn) || !Array.isArray(tools)) return null;
+  if (!tools.every(isNonEmpty)) return null;
+  return { ready, turn, tools };
+}
+
+/**
  * Validates and parses one line of the live call journal.
  * @param line - One raw line without its trailing newline.
- * @returns The parsed admission or completion record, or a reason string when damaged.
+ * @returns The parsed private record, or a reason string when damaged.
  */
 export function parseJournalLine(line: string): JournalRecord | string {
   if (line === "") return "empty line";
@@ -291,6 +325,7 @@ export function parseJournalLine(line: string): JournalRecord | string {
   return (
     parseAdmission(parsed) ??
     parseCompletion(parsed) ??
+    parseReady(parsed) ??
     "unexpected record shape"
   );
 }
@@ -298,10 +333,10 @@ export function parseJournalLine(line: string): JournalRecord | string {
 /**
  * Appends one newline-terminated JSON record in a single checked `O_APPEND` write.
  * @param file - The shared attempt call log path.
- * @param record - The admission or completion object to serialize.
+ * @param record - The private record to serialize.
  * @throws {Error} When the write is short or the file cannot be opened.
  */
-function appendRecord(file: string, record: Record<string, unknown>): void {
+function appendRecord(file: string, record: JournalRecord): void {
   const data = Buffer.from(`${JSON.stringify(record)}\n`, "utf8");
   const flags =
     fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT;
@@ -344,6 +379,7 @@ function stepPrefix(
   target: ClaimTarget,
   state: PrefixState,
 ): McpAnswer | null {
+  if ("ready" in record) return null;
   if ("done" in record) {
     if (!state.claims.has(record.done) || state.done.has(record.done)) {
       throw new Error(`unexpected completion "${record.done}" in call log`);
@@ -432,10 +468,25 @@ function journalPlayer(server: string, log: string): ToolPlayer {
 }
 
 const failure = (id: unknown, code: number, message: string): Reply => ({
-  jsonrpc: "2.0",
+  jsonrpc: RPC_VERSION,
   id,
   error: { code, message },
 });
+
+/**
+ * Checks the request envelope for private discovery evidence without changing the protocol handler's tolerance.
+ * @param request - The incoming JSON-RPC envelope, before defaults are applied.
+ * @returns True for a version 2.0 request with a usable correlation ID and structured params if supplied.
+ */
+function canDiscover(request: Request): boolean {
+  const { jsonrpc, id, params } = request;
+  return (
+    jsonrpc === RPC_VERSION &&
+    (typeof id === "string" ||
+      (typeof id === "number" && Number.isFinite(id))) &&
+    (params === undefined || isPlainObject(params) || Array.isArray(params))
+  );
+}
 
 /**
  * Answers `initialize`.
@@ -443,7 +494,7 @@ const failure = (id: unknown, code: number, message: string): Reply => ({
  * @param params - The request's params.
  * @returns The negotiated protocol version, tool capability, and server info.
  */
-function initialize(spec: ServerSpec, params: unknown): Reply {
+function initialize(spec: ServerSpec, params: unknown) {
   const asked = (params as { protocolVersion?: unknown } | null)
     ?.protocolVersion;
   const known = PROTOCOL_VERSIONS.find((version) => version === asked);
@@ -486,44 +537,76 @@ function callTool(
  * Answers one JSON-RPC request or ignores a notification.
  * @param spec - The server specification.
  * @param request - The parsed request envelope.
- * @param request.id - Its `id`; undefined for a notification.
- * @param request.method - Its JSON-RPC method name.
- * @param request.params - Its optional params payload.
  * @param play - Resolves known `tools/call` requests.
- * @returns The reply, or null for a notification, which gets none.
+ * @returns The reply and discovery evidence only for successful, correlated requests.
  */
 function answer(
   spec: ServerSpec,
-  request: { id: unknown; method: string; params: unknown },
+  request: Request,
   play: ToolPlayer,
-): Reply | null {
+): Response {
   const { id, method, params } = request;
   const notification = id === undefined;
-  let result: Reply | null;
-  if (method === "initialize") result = initialize(spec, params);
-  else if (method === "ping") result = {};
-  else if (method === "tools/list") {
-    result = {
-      tools: Object.entries(spec.tools).map(([name, tool]) => ({
-        name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-      })),
-    };
-  } else if (method === "tools/call") {
-    if (notification) return null;
-    result = callTool(spec, params, play);
-    if (result === null) return failure(id, INVALID_PARAMS, "unknown tool");
-  } else if (notification) {
-    return null;
-  } else {
-    return failure(id, METHOD_NOT_FOUND, `Method not found: ${method}`);
+  const success = (
+    result: Reply,
+    discovery?: Response["discovery"],
+  ): Response => ({
+    reply: notification ? null : { jsonrpc: RPC_VERSION, id, result },
+    ...(discovery !== undefined && canDiscover(request) && { discovery }),
+  });
+  if (method === "initialize") {
+    const result = initialize(spec, params);
+    return success(result, { ready: result.serverInfo.name });
   }
-  return notification ? null : { jsonrpc: "2.0", id, result };
+  if (method === "tools/list") {
+    const tools = Object.entries(spec.tools).map(([name, tool]) => ({
+      name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+    }));
+    return success({ tools }, { tools: tools.map(({ name }) => name) });
+  }
+  if (notification) return { reply: null };
+  if (method === "ping") return success({});
+  if (method === "tools/call") {
+    const result = callTool(spec, params, play);
+    return result === null
+      ? { reply: failure(id, INVALID_PARAMS, "unknown tool") }
+      : success(result);
+  }
+  return {
+    reply: failure(id, METHOD_NOT_FOUND, `Method not found: ${method}`),
+  };
 }
 
 /**
- * Handles one line of input.
+ * Handles one line of input, keeping receipt eligibility separate from the reply.
+ * @param spec - The server specification.
+ * @param line - One line, which should hold one JSON-RPC message.
+ * @param play - Resolves known `tools/call` requests.
+ * @returns The reply (if any) and private discovery metadata.
+ */
+function respond(spec: ServerSpec, line: string, play: ToolPlayer): Response {
+  if (line.trim() === "") return { reply: null };
+  let message: unknown;
+  try {
+    message = JSON.parse(line);
+  } catch {
+    return { reply: failure(null, PARSE_ERROR, "Parse error") };
+  }
+  if (!isPlainObject(message))
+    return { reply: failure(null, INVALID_REQUEST, INVALID) };
+  const { jsonrpc, id, method, params } = message;
+  if (id === null) return { reply: failure(null, INVALID_REQUEST, INVALID) };
+  if (method === undefined) return { reply: null };
+  if (typeof method !== "string") {
+    return { reply: failure(id ?? null, INVALID_REQUEST, INVALID) };
+  }
+  return answer(spec, { jsonrpc, id, method, params }, play);
+}
+
+/**
+ * Handles one line of input without recording discovery.
  * @param spec - The server specification.
  * @param line - One line, which should hold one JSON-RPC message.
  * @param play - Resolves known `tools/call` requests; defaults to an isolated single-call player.
@@ -534,21 +617,7 @@ export function handleLine(
   line: string,
   play: ToolPlayer = sessionPlayer(),
 ): Reply | null {
-  if (line.trim() === "") return null;
-  let message: unknown;
-  try {
-    message = JSON.parse(line);
-  } catch {
-    return failure(null, PARSE_ERROR, "Parse error");
-  }
-  if (!isPlainObject(message)) return failure(null, INVALID_REQUEST, INVALID);
-  const { id, method, params } = message;
-  if (id === null) return failure(null, INVALID_REQUEST, INVALID);
-  if (method === undefined) return null;
-  if (typeof method !== "string") {
-    return failure(id ?? null, INVALID_REQUEST, INVALID);
-  }
-  return answer(spec, { id, method, params }, play);
+  return respond(spec, line, play).reply;
 }
 
 /**
@@ -773,45 +842,84 @@ export function readServer(
 }
 
 /**
+ * Writes a reply and waits for its write callback, even when stdin has closed.
+ * @param output - The connection's response stream.
+ * @param reply - A JSON-RPC response to serialize as one line.
+ * @returns A promise that rejects on write failure or premature output closure.
+ */
+function writeReply(output: Streams["output"], reply: Reply): Promise<void> {
+  const line = `${JSON.stringify(reply)}\n`;
+  return new Promise((resolve, reject) => {
+    const cleanup = finished(output, { readable: false }, (error) => {
+      cleanup();
+      reject(error ?? new Error("output ended before reply was written"));
+    });
+    try {
+      output.write(line, (error?: Error | null) => {
+        if (error) {
+          // Keep the watcher for the error event that follows a failed write callback.
+          reject(error);
+          return;
+        }
+        cleanup();
+        resolve();
+      });
+    } catch (error) {
+      cleanup();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    }
+  });
+}
+
+/**
  * Serves a server until its input ends.
  * @param spec - The server specification.
  * @param streams - Where the JSON-RPC messages come from and go to.
  * @param log - Shared call log path for cross-process playback; absent uses session-local indices.
- * @returns A promise that settles when input closes, or rejects on a journal error.
+ * @param discoveryTurn - Prompt index for opt-in discovery receipts in the shared log.
+ * @returns A promise that settles when the last reply is written, or rejects on stream or journal failure.
  */
-export function serve(
+// eslint-disable-next-line max-params -- Keep the standalone server's positional API with an optional prompt index.
+export async function serve(
   spec: ServerSpec,
   streams: Streams,
   log?: string,
+  discoveryTurn?: number,
 ): Promise<void> {
-  const play =
-    log === undefined || log === ""
-      ? sessionPlayer()
-      : journalPlayer(spec.name, log);
+  const name = spec.name;
+  const play = log ? journalPlayer(name, log) : sessionPlayer();
+  const receipt =
+    log && isTurn(discoveryTurn) ? { log, turn: discoveryTurn } : undefined;
+  let initialized: string | undefined;
+  let recorded = false;
   const lines = readline.createInterface({ input: streams.input });
-  return new Promise((resolve, reject) => {
-    let failed = false;
-    lines.on("line", (line) => {
-      if (failed) return;
-      try {
-        const reply = handleLine(spec, line, play);
-        if (reply !== null) streams.output.write(`${JSON.stringify(reply)}\n`);
-      } catch (error) {
-        failed = true;
-        lines.close();
-        reject(error instanceof Error ? error : new Error(String(error)));
+  try {
+    for await (const line of lines) {
+      const { reply, discovery } = respond(spec, line, play);
+      if (reply === null) continue;
+      await writeReply(streams.output, reply);
+      if (receipt === undefined || recorded || discovery === undefined)
+        continue;
+      if ("ready" in discovery) {
+        initialized = discovery.ready;
+      } else if (initialized === name) {
+        appendRecord(receipt.log, {
+          ready: name,
+          turn: receipt.turn,
+          tools: discovery.tools.sort(),
+        });
+        recorded = true;
       }
-    });
-    lines.on("close", () => {
-      if (!failed) resolve();
-    });
-  });
+    }
+  } finally {
+    lines.close();
+  }
 }
 
 /**
  * Starts the server the command line names.
  * @param argv - `<name> <directory> [case-json]`.
- * @param env - The environment; `CALLS_LOG` names the attempt's call log file.
+ * @param env - `CALLS_LOG` names the shared log and `DISCOVERY_TURN` opts in with a decimal prompt index.
  * @param streams - Where the messages come from and go to. Default: standard input and output.
  * @returns The exit code: 0 after input ends, 2 for an invalid argument count.
  */
@@ -825,7 +933,13 @@ export async function main(
     process.stderr.write("usage: server <name> <directory> [case-json]\n");
     return USAGE;
   }
-  await serve(readServer(name, dir, repliesFile), streams, env["CALLS_LOG"]);
+  const turn = env["DISCOVERY_TURN"] ?? "";
+  await serve(
+    readServer(name, dir, repliesFile),
+    streams,
+    env["CALLS_LOG"],
+    /^\d+$/.test(turn) ? Number(turn) : undefined,
+  );
   return 0;
 }
 

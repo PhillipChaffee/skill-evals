@@ -31,6 +31,9 @@ const makeCatalog = (sequence: readonly McpResponse[]): McpCatalog => ({
   tools: { [SERVER]: { [TOOL]: { ...CONTRACT, sequence } } },
 });
 const jl = (value: unknown): string => `${JSON.stringify(value)}\n`;
+const discovery = ["initialize", "tools/list"]
+  .map((method, id) => jl({ jsonrpc: "2.0", id, method }))
+  .join("");
 const callMsg = (tool: string, args: Record<string, unknown>) =>
   jl({
     jsonrpc: "2.0",
@@ -98,13 +101,18 @@ function runChild(
  * Sends one `tools/call` for `TOOL` to an in-process server backed by `log`.
  * @param spec - Loaded server specification.
  * @param log - `CALLS_LOG` file path.
+ * @param discover - Whether to include discovery in the same chunk before the call.
  * @returns Completion promise and output stream.
  */
-function sendOne(spec: ReturnType<typeof readServer>, log: string) {
+function sendOne(
+  spec: ReturnType<typeof readServer>,
+  log: string,
+  discover = false,
+) {
   const input = new PassThrough();
   const output = new PassThrough();
-  const settled = serve(spec, { input, output }, log);
-  input.end(callMsg(TOOL, {}));
+  const settled = serve(spec, { input, output }, log, discover ? 0 : undefined);
+  input.end((discover ? discovery : "") + callMsg(TOOL, {}));
   return { settled, output };
 }
 
@@ -227,12 +235,19 @@ test("journal writes fail on short write and reject corrupt prefixes while foldi
   ).rejects.toThrow(/missing claim/);
   readSpy.mockRestore();
 
-  const pending = sendOne(
-    spec,
-    box.write("pending.log", claim("c0", {}, T_LATE)),
-  );
+  const pendingLog = box.write("pending.log", claim("c0", {}, T_LATE));
+  const unsorted = {
+    ...spec,
+    tools: { zeta: { ...CONTRACT, sequence: [] }, ...spec.tools },
+  };
+  const pending = sendOne(unsorted, pendingLog, true);
   await pending.settled;
-  const r = JSON.parse(String(pending.output.read())) as {
+  expect(fs.readFileSync(pendingLog, "utf8").split("\n")[1]).toBe(
+    JSON.stringify({ ready: SERVER, turn: 0, tools: [TOOL, "zeta"] }),
+  );
+  const r = JSON.parse(
+    String(pending.output.read()).trimEnd().split("\n").at(-1) ?? "",
+  ) as {
     result: { content: { text: string }[] };
   };
   expect(r.result.content[0]?.text).toBe("success");
