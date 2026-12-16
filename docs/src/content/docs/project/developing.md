@@ -47,7 +47,7 @@ These pages are written from the code, so they cannot say something the tool doe
 
 | Page                    | Written from                                                                                                |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `reference/checks.md`   | The check types, fields, and tool kinds in `src/checks.ts` and `src/harnesses/shared.ts`.                   |
+| `reference/checks.md`   | The check types, fields, and tool kinds in `src/checks/` and `src/harnesses/shared.ts`.                     |
 | `reference/commands.md` | The commands in `src/cli.ts` and the flags in `src/usage.ts`. The help text comes from the same two tables. |
 | `reference/config.md`   | The config keys in `src/project.ts`, each with the flag of the same name.                                   |
 | `reference/api.md`      | The doc comments of everything `src/index.ts` exports.                                                      |
