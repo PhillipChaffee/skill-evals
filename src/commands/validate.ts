@@ -1,5 +1,5 @@
 import { blindingNotes } from "../blinding-notes.js";
-import { caseSkillsFolders } from "../skill-cases.js";
+import { caseSkillDirs } from "../skill-cases.js";
 import { scanCases } from "../blinding-case.js";
 import { deepLints } from "../blinding-deep.js";
 import { DEFAULT_BLINDING_WORDS } from "../blinding.js";
@@ -354,7 +354,7 @@ export async function validate(
         rules: options.rules,
         instructionFile: options.instructionFile,
       },
-      skillsFolders: caseSkillsFolders(options.cases),
+      caseSkills: caseSkillDirs(options.cases),
     });
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;

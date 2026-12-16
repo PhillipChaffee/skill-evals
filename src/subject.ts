@@ -206,20 +206,20 @@ export interface SubjectScope extends Project {
   /** True when the subject came from `--subjects`, which names it in errors as `--subjects <label>`. Default: false. */
   named?: boolean;
   /**
-   * The real paths of the working tree's folders that hold the skills with cases. A subject also loads every skill in
-   * each of them that lies inside it. Default: none.
+   * The real paths of the working tree's skills with cases. A subject also loads every skill in the folder of each one
+   * that lies inside it. Default: none.
    */
-  skillsFolders?: readonly string[];
+  caseSkills?: readonly string[];
 }
 
 /**
- * Places the folders that hold the skills with cases inside a subject.
+ * Places the skills with cases inside a subject.
  * @param root - The subject's directory; for a git ref, the project root.
- * @param folders - The working tree's folders, as real paths.
- * @returns Each folder that lies inside the subject, relative to it.
+ * @param skills - The working tree's skills with cases, as real paths.
+ * @returns Each skill that lies inside the subject, relative to it.
  */
-function foldersIn(root: string, folders: readonly string[]): string[] {
-  return folders
+function skillsInside(root: string, skills: readonly string[]): string[] {
+  return skills
     .map((folder) => path.relative(root, folder))
     .filter((relative) => !leaves(relative));
 }
@@ -319,14 +319,14 @@ export function resolveSubject(
     scope.left ?? NO_EXCLUSIONS,
   );
   const ownName = path.basename(source.dir);
-  const folders = foldersIn(source.dir, scope.skillsFolders ?? []);
+  const caseSkills = skillsInside(source.dir, scope.caseSkills ?? []);
   let stripped: Stripped = { agents: [], skills: [] };
   const shape = {
     globs: left,
     modify: (dir: string): void => {
       stripped = applyOptions(dir, {
         ...{ options, flag, strippers: scope.strippers },
-        ...{ ownName, shown: source.dir, folders },
+        ...{ ownName, shown: source.dir, caseSkills },
       });
     },
   };
@@ -337,7 +337,7 @@ export function resolveSubject(
   );
   try {
     return {
-      ...contentOf(exported.dir, { source, flag, ownName, spec, folders }),
+      ...contentOf(exported.dir, { source, flag, ownName, spec, caseSkills }),
       ...{ label, spec, options: text, rulesOption: options.rules ?? null },
       ...{ commit: source.commit, exported: exported.dir, stripped },
       exportChanged: exported.changed,
@@ -364,7 +364,7 @@ export function resolveSubject(
  * @param named.flag - How the user named the subject.
  * @param named.ownName - The skill name of the export's own SKILL.md, the project folder's name.
  * @param named.spec - What the user named, for the message.
- * @param named.folders - The folders inside the subject that hold the skills with cases.
+ * @param named.caseSkills - The skills with cases inside the subject, relative to it.
  * @returns The kind, the skills with their directories in the source, and the plugin's own name.
  * @throws {UsageError} For a folder that is no plugin and holds no skill.
  */
@@ -375,11 +375,11 @@ function contentOf(
     flag: string;
     ownName: string;
     spec: string;
-    folders: readonly string[];
+    caseSkills: readonly string[];
   },
 ): Pick<Subject, "kind" | "dir" | "skills" | "skillDirs" | "pluginName"> {
-  const { source, ownName, folders } = named;
-  const found = findSkills(root, { ownName, shown: source.dir, folders });
+  const { source, ownName, caseSkills } = named;
+  const found = findSkills(root, { ownName, shown: source.dir, caseSkills });
   const skillDirs = Object.fromEntries(
     Object.entries(found).map(([name, dir]) => [
       name,

@@ -8,7 +8,7 @@ import { findBin, namedHarnesses } from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
 import { dirsOf, rootsOf } from "./case-roots.js";
 import type { CaseLocations } from "./skill-cases.js";
-import { caseSkillsFolders } from "./skill-cases.js";
+import { caseSkillDirs } from "./skill-cases.js";
 import type { Project } from "./project.js";
 import { withConfig } from "./project.js";
 import type { RunRecord } from "./run.js";
@@ -284,7 +284,7 @@ export async function check(
     rules: { rules: options.rules, instructionFile: options.instructionFile },
     // A harness that is not installed runs nothing, so it has no say in which options the subject may have.
     strippers: located.flatMap((entry) => (entry.bin ? [entry.harness] : [])),
-    skillsFolders: caseSkillsFolders(options.cases),
+    caseSkills: caseSkillDirs(options.cases),
   });
   try {
     const outDir = located.some((entry) => entry.bin)

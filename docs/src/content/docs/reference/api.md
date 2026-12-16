@@ -220,16 +220,16 @@ type Exiting = Pick<
 
 ### Evaluation
 
-The result of `evaluate`. A partial evaluation scores only the runs that finished.
+What `evaluate` returns. The evaluation succeeded when `exit` is 0, that is when `belowBar`, `sourceChanged` and `invalid` (within `maxInvalid`) are clear, every case has a valid run, and `partial` is null: a command that stopped early (`partial` set, `notRun` listing what did not run) scored only the runs that finished.
 
 Includes the fields of [`Results`](#results).
 
-| Property  | Type                     | Description                                                                                                                |
-| --------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `exit`    | `ExitCode`               | The exit code in `summary.json`. Zero means success. Other possible values are 1, 3, and 4. A failure rejects the promise. |
-| `cases`   | `Case[]`                 | Every case the tool loaded, including cases the harness could not run.                                                     |
-| `applied` | `Record<string, Case[]>` | The cases and checks each harness ran, by harness ID.                                                                      |
-| `outDir`  | `string`                 | The directory that contains `results.json` and `summary.json`.                                                             |
+| Property  | Type                     | Description                                                                                                                                                                  |
+| --------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exit`    | `ExitCode`               | The exit code the command line gives: 0, 1, 3 or 4. A failure rejects, and a signal ends the process, so 5 and 130 are never returned. `summary.json` holds the same number. |
+| `cases`   | `Case[]`                 | Every case the tool loaded, including cases the harness could not run.                                                                                                       |
+| `applied` | `Record<string, Case[]>` | For each harness ID, the cases it ran, with the checks that it dropped left out.                                                                                             |
+| `outDir`  | `string`                 | The directory that contains `results.json` and `summary.json`.                                                                                                               |
 
 ### EvaluateOptions
 

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { hasSkillFile, skillsIn } from "./subject-skills.js";
+import { byCodeUnit, hasSkillFile, skillsIn } from "./subject-skills.js";
 import { UsageError } from "./scope.js";
 
 /** A skill with a directory in which it can keep its cases. */
@@ -61,7 +61,7 @@ export function searchSkillsFolders(root: string): string[] {
     } catch {
       return;
     }
-    for (const entry of entries.sort((x, y) => x.name.localeCompare(y.name))) {
+    for (const entry of entries.sort((x, y) => byCodeUnit(x.name, y.name))) {
       if (!entry.isDirectory() || NEVER_SEARCHED.has(entry.name)) continue;
       const child = path.join(folder, entry.name);
       if (hasSkillFile(child) || fs.existsSync(path.join(child, ".git")))
@@ -87,25 +87,25 @@ const holdsCases = (skill: string): boolean =>
  */
 export const discoverCases = (root: string): string[] =>
   searchSkillsFolders(root)
-    .flatMap(skillsIn)
+    .flatMap((folder) => skillsIn(folder))
     .map(([, skill]) => skill)
     .filter(holdsCases)
     .map(evalsOf);
 
 /**
- * Names the folders that hold the skills with cases, which each subject also loads.
+ * Names the skills with cases, whose folders each subject also loads.
  * @param cases - The skills' evals folders.
- * @returns The real path of each skill's parent folder, once each, in the order of the cases.
+ * @returns The real path of each skill, once each, in the order of the cases.
  */
-export function caseSkillsFolders(cases: readonly string[]): string[] {
-  const folders = cases.flatMap((dir) => {
+export function caseSkillDirs(cases: readonly string[]): string[] {
+  const skills = cases.flatMap((dir) => {
     try {
-      return [path.dirname(fs.realpathSync(path.dirname(dir)))];
+      return [fs.realpathSync(path.dirname(dir))];
     } catch {
       return [];
     }
   });
-  return [...new Set(folders)];
+  return [...new Set(skills)];
 }
 
 /**
@@ -118,7 +118,7 @@ export function caseSkillsFolders(cases: readonly string[]): string[] {
 function initSkills(project: string, options: CaseLocations): Place[] {
   if (options.casesFrom === "search") {
     return searchSkillsFolders(project)
-      .flatMap(skillsIn)
+      .flatMap((folder) => skillsIn(folder))
       .map(([name, skill]) => ({ name, dir: evalsOf(skill) }));
   }
   if (options.cases.length === 0) {

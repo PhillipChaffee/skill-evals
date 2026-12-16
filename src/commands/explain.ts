@@ -19,6 +19,7 @@ import type { CaseRoot } from "../case-roots.js";
 import { dirsOf, repeatedIds, rootsOf } from "../case-roots.js";
 import { withConfig } from "../project.js";
 import { UsageError } from "../scope.js";
+import { NO_CASES } from "../select.js";
 import type { Options } from "../usage.js";
 
 const FENCE = "```";
@@ -48,6 +49,7 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
       `more than one case has the id ${duplicates.join(", ")}`,
     );
   if (found.length > 0) return found;
+  if (roots.length === 0) throw new UsageError(NO_CASES);
   const known = roots
     .flatMap((root) => discover(root.dir, [root.prefix]))
     .map((one) => one.id)

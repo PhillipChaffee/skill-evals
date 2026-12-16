@@ -5,6 +5,8 @@ import { gitRepo, sandbox, writeRaw } from "./testing/sandbox.js";
 import type { Sandbox } from "./testing/sandbox.js";
 import { writeCase } from "./testing/runs.js";
 import { searchSkillsFolders } from "./skill-cases.js";
+import { skillsIn } from "./subject-skills.js";
+import { FLAGS } from "./flags.js";
 
 const CLAUDE = ".claude/skills";
 
@@ -104,11 +106,14 @@ test.each([
   },
 );
 
-test("a skill in the project folder itself is found", async () => {
+test("a skill in the project folder itself is found, as the help of --cases says", async () => {
   const { box } = project();
   skill(box, "greet");
   expect(await ids(box)).toEqual([ID]);
   expect(await subjectSkills(box)).toBe("greet");
+  expect(FLAGS.cases.default).toBe(
+    "the evals/ folder of every skill at the top of the project or in a folder named skills below it",
+  );
 });
 
 test.each([
@@ -167,6 +172,79 @@ test("two skills of one name that both have cases are an error that names both",
   expect(run.stderr).toContain(path.join(box.root, "test/real/skills/greet"));
   expect(await ids(box, ".", "--cases", "examples/skills/greet/evals")).toEqual(
     [ID],
+  );
+});
+
+test("check gives the same advice as list for two skills of one name that both have cases", async () => {
+  const { box } = project();
+  skill(box, GREET);
+  skill(box, ".cursor/skills/greet");
+  const remedy =
+    "rename one skill folder, or choose one with --cases <skill>/evals or the config key cases";
+  const listed = await box.cli(["list"]);
+  expect(listed.stderr).toContain(remedy);
+  const checked = await box.cli(["check"]);
+  expect(checked.status).toBe(USAGE);
+  expect(checked.stderr).toContain('two skills named "greet" that have cases');
+  expect(checked.stderr).toContain(remedy);
+  expect(checked.stderr).not.toContain("subjectExclude");
+});
+
+test("a skill of the same name without cases can still be left out with subjectExclude", async () => {
+  const { box } = project();
+  skill(box, GREET);
+  skill(box, ".cursor/skills/helper");
+  skill(box, ".cursor/skills/greet", false);
+  const checked = await box.cli(["check"]);
+  expect(checked.status).toBe(USAGE);
+  expect(checked.stderr).toContain(
+    'holds two skills named "greet": skills/greet and .cursor/skills/greet; rename one, or leave one out with the config key subjectExclude',
+  );
+});
+
+test("a linked skills folder that leads inside the subject loads its skills, also those without cases", async () => {
+  const { box } = project();
+  skill(box, "shared/helper", false);
+  fs.symlinkSync("shared", path.join(box.root, "skills"));
+  skill(box, `${CLAUDE}/greet`);
+  expect(await ids(box)).toEqual([ID]);
+  expect(await subjectSkills(box)).toBe("greet, helper");
+});
+
+test("only the subject's skills folders follow a link, and only to a folder inside the subject", () => {
+  const box = sandbox();
+  box.write("project/shared/helper/SKILL.md", "x");
+  box.write("outside/far/SKILL.md", "x");
+  const project = path.join(box.root, "project");
+  fs.symlinkSync("shared", path.join(project, "skills"));
+  fs.symlinkSync("../outside", path.join(project, "away"));
+  const linked = path.join(project, "skills");
+  expect(skillsIn(linked)).toEqual([]);
+  expect(skillsIn(linked, project)).toEqual([
+    ["helper", path.join(linked, "helper")],
+  ]);
+  expect(skillsIn(path.join(project, "away"), project)).toEqual([]);
+});
+
+test("skills and skills folders sort by code unit, the same on every machine", () => {
+  const box = sandbox();
+  for (const dir of [
+    "alpha/skills/b",
+    "Zeta/skills/a",
+    "skills/beta",
+    "skills/Alpha",
+  ]) {
+    box.write(`${dir}/SKILL.md`, "x");
+  }
+  expect(
+    searchSkillsFolders(box.root).map((dir) => path.relative(box.root, dir)),
+  ).toEqual(["", "Zeta/skills", "alpha/skills", "skills"]);
+  expect(skillsIn(path.join(box.root, "skills")).map(([name]) => name)).toEqual(
+    ["Alpha", "beta"],
+  );
+  box.write("skills/Beta/SKILL.md", "x");
+  expect(skillsIn(path.join(box.root, "skills")).map(([name]) => name)).toEqual(
+    ["Alpha", "Beta", "beta"],
   );
 });
 

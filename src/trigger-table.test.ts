@@ -82,18 +82,18 @@ test("every root, a single one too, is named by its skill folder", () => {
 
 test("the approval prompt names every root", async () => {
   const box = sandbox();
-  const dev = plantRoot(box, "dev", { a: { checks: loads("bro") } });
-  const held = plantRoot(box, "held", { b: { checks: loads("bro") } });
+  const greet = plantRoot(box, "greet", { a: { checks: loads("bro") } });
+  const write = plantRoot(box, "write", { b: { checks: loads("bro") } });
   const env = { SKILL_EVALS_STATE_DIR: path.join(box.root, "state") };
   const terminal = { interactive: false, ask: () => Promise.resolve("") };
   const refused = requireApproved(
-    { casesDirs: [dev, held], count: 2 },
+    { casesDirs: [greet, write], count: 2 },
     { terminal, env },
   );
   await expect(refused).rejects.toThrow(
-    `skill-evals list --cases ${dev} --cases ${held} --show-prompts`,
+    `skill-evals list --cases ${greet} --cases ${write} --show-prompts`,
   );
   await expect(refused).rejects.toThrow(
-    `${dev}, ${held} has not been approved`,
+    `${greet}, ${write} has not been approved`,
   );
 });

@@ -5,7 +5,7 @@ import type { Project } from "./project.js";
 import { UsageError } from "./scope.js";
 import type { Subject } from "./subject.js";
 import { resolveSubject } from "./subject.js";
-import { caseSkillsFolders, discoverCases } from "./skill-cases.js";
+import { caseSkillDirs, discoverCases } from "./skill-cases.js";
 import { gitRepo, sandbox } from "./testing/sandbox.js";
 
 const CLAUDE = ".claude/skills";
@@ -235,10 +235,11 @@ test("a subject also loads the skills of each folder with cases that lies inside
   box.write(`${CLAUDE}/helper/SKILL.md`, "h");
   box.write("skills/write/SKILL.md", "w");
   box.write("other/skills/far/SKILL.md", "f");
-  const folders = [CLAUDE, "skills", "../elsewhere/skills"].map((folder) =>
-    path.join(box.root, folder),
-  );
-  const scope = { ...projectAt(box.root), skillsFolders: folders };
+  const skills = [`${CLAUDE}/greet`, "skills/write", "../elsewhere/skills/x"];
+  const scope = {
+    ...projectAt(box.root),
+    caseSkills: skills.map((skill) => path.join(box.root, skill)),
+  };
   const resolved = (spec: string): string[] => {
     const subject = resolveSubject("subject", spec, scope);
     onTestFinished(subject.dispose);
@@ -276,7 +277,7 @@ test.each([false, true])(
     }
     const subject = resolveSubject("subject", ".", {
       ...projectAt(box.root),
-      skillsFolders: caseSkillsFolders(discoverCases(box.root)),
+      caseSkills: caseSkillDirs(discoverCases(box.root)),
     });
     onTestFinished(subject.dispose);
     expect(subject.skills).toContain("greet");

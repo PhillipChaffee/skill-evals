@@ -167,3 +167,12 @@ test("explain says so when no harness is installed", async () => {
   });
   expect(ran.stdout).toContain("- no harness is installed");
 });
+
+test("explain in a project with no cases says how to add one, as list does", async () => {
+  const box = sandbox();
+  const ran = await box.cli(["explain", "greet/morning"]);
+  expect(ran.status).toBe(USAGE_ERROR);
+  expect(ran.stderr).toContain("No cases found");
+  expect(ran.stderr).toContain("skill-evals init greet/morning");
+  expect(ran.stderr).not.toContain(" in ;");
+});
