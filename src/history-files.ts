@@ -3,27 +3,12 @@ import path from "node:path";
 import { readHistory, readSessions } from "./history-spec.js";
 import type { History, PriorSession } from "./history-types.js";
 import { requireLinksInside } from "./isolate.js";
+import { isWithin } from "./paths.js";
 import { UsageError, messageOf } from "./scope.js";
 
 const HISTORY_FILE = "history.json";
 const SESSIONS_DIR = "sessions";
 const SESSIONS_FILE = "sessions.json";
-
-/**
- * Tells whether a path is strictly inside a directory.
- * @param root - The directory.
- * @param target - The path.
- * @returns True when `target` is below `root` and is not `root` itself.
- */
-function inside(root: string, target: string): boolean {
-  const relative = path.relative(root, target);
-  return (
-    relative !== "" &&
-    relative !== ".." &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
-}
 
 /**
  * Tells whether a path exists, a link to nothing included.
@@ -59,7 +44,7 @@ function jsonOf(dir: string, relative: string): unknown {
     throw fail("is a link to nothing");
   }
   const root = fs.realpathSync(dir);
-  if (!inside(root, real)) throw fail("must stay inside the case");
+  if (!isWithin(root, real)) throw fail("must stay inside the case");
   if (path.relative(root, real).split(path.sep)[0] === "grader") {
     throw fail("is in grader/, whose files the agent must not see");
   }
@@ -100,7 +85,7 @@ function sessionsOf(dir: string): PriorSession[] | undefined {
   } catch {
     throw new UsageError(`${folder}: is a link to nothing`);
   }
-  if (!inside(fs.realpathSync(dir), real)) {
+  if (!isWithin(fs.realpathSync(dir), real)) {
     throw new UsageError(`${folder}: must stay inside the case`);
   }
   if (!fs.statSync(real).isDirectory()) {

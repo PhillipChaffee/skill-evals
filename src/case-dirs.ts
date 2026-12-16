@@ -3,6 +3,7 @@ import path from "node:path";
 import { isCaseDir, isSkippedName } from "./discover.js";
 import { HARNESSES } from "./harnesses/index.js";
 import { requireLinksInside } from "./isolate.js";
+import { isWithin } from "./paths.js";
 import { UsageError, messageOf } from "./scope.js";
 import { walkTree } from "./walk.js";
 
@@ -95,22 +96,6 @@ function isRealCase(dir: string, root: string): boolean {
 }
 
 const OUTSIDE_CASES = "is outside the cases directory";
-
-/**
- * Tells whether a path lies strictly below a root directory, without being the root itself.
- * @param root - The containing directory.
- * @param target - The path to check.
- * @returns True when `target` is strictly inside `root`.
- */
-function isWithin(root: string, target: string): boolean {
-  const relative = path.relative(root, target);
-  return (
-    relative !== "" &&
-    relative !== ".." &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
-}
 
 /**
  * Tells whether an existing path is a symbolic link, without following it.
