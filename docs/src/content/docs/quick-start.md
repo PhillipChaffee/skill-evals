@@ -27,7 +27,7 @@ npm install --save-dev ./skill-evals-*.tgz
 
 </details>
 
-### Use Cursor instead
+## Use Cursor instead
 
 Install the optional SDK in the same npm project as `skill-evals`. Cursor needs Node 22.13 or later, `CURSOR_API_KEY`, and a model ID your key can use. It does not use the Cursor CLI or its login.
 
