@@ -214,7 +214,9 @@ test.each([
   },
 ])("cursor derives dispatch evidence from $args", ({ args, dispatch }) => {
   const frames: CursorFrame[] = [];
-  const capture = captureCursor(0, null, (frame) => frames.push(frame));
+  const capture = captureCursor({ turnIndex: 0, maxSteps: null }, (frame) =>
+    frames.push(frame),
+  );
   const call = { callId: "task-1", modelCallId: "model" };
   const toolCall = { type: "task", args };
   capture.update({ type: "step-started", stepId: 0 });

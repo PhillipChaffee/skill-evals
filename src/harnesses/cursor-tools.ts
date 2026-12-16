@@ -1,6 +1,9 @@
+import { MCP_NAME, isServerName } from "../mcp/mock-server.js";
+import { toolKey } from "../mcp/types.js";
 import { isObject } from "../scope.js";
 import type { EventInput } from "../transcript.js";
 import { callPart, resultPart } from "../transcript.js";
+import { canonical } from "../tree-hash.js";
 import type { Dispatch, ToolKind } from "./shared.js";
 import { TOOL_KINDS, toolCall } from "./shared.js";
 
@@ -34,6 +37,23 @@ const validDispatch = (value: unknown): boolean =>
     ));
 
 /**
+ * Reserves qualified names for canonical MCP tools, not native tool names.
+ * @param name - The name on the private call frame.
+ * @param kind - The kind on that frame.
+ * @returns Whether the kind and name agree.
+ */
+function validCallKind(name: string, kind: unknown): boolean {
+  const dot = name.indexOf(".");
+  if (dot !== -1)
+    return (
+      kind === "mcp" &&
+      isServerName(name.slice(0, dot)) &&
+      MCP_NAME.test(name.slice(dot + 1))
+    );
+  return name !== "mcp" && kind === toolCall(KINDS, name, {}).kind;
+}
+
+/**
  * Validates the tool-specific portion of a private event before pairing.
  * @param value - The decoded event whose step the stream parser checks separately.
  * @returns Whether this is a supported call or result with no derived metadata.
@@ -49,7 +69,7 @@ export function isCursorToolEvent(
       role === "assistant" &&
       typeof name === "string" &&
       name !== "" &&
-      kind === toolCall(KINDS, name, input).kind &&
+      validCallKind(name, kind) &&
       isObject(input) &&
       (kind !== "read" || !!asString(input["path"])) &&
       validDispatch(dispatch) &&
@@ -168,18 +188,87 @@ function completion(name: string, result: unknown) {
   };
 }
 
+type ToolContext = {
+  servers: Readonly<Record<string, unknown>>;
+  call: EventInput | undefined;
+  turn: number;
+};
+
+/**
+ * Reads the SDK's MCP success wrapper, including tool-reported failures.
+ * @param result - The SDK's completion envelope.
+ * @returns The complete text and tool error bit.
+ * @throws {TypeError} When there is no complete textual MCP result.
+ */
+function mcpResult(result: unknown): { output: string; isError: boolean } {
+  const value =
+    isObject(result) && result["status"] === "success"
+      ? result["value"]
+      : undefined;
+  if (
+    !isObject(value) ||
+    typeof value["isError"] !== "boolean" ||
+    !Array.isArray(value["content"])
+  )
+    throw new TypeError("incomplete Cursor MCP result");
+  const parts: string[] = [];
+  for (const item of value["content"] as unknown[]) {
+    if (!isObject(item)) throw new TypeError("invalid Cursor MCP content");
+    const { text, image } = item;
+    if (
+      text === undefined &&
+      isObject(image) &&
+      typeof image["data"] === "string"
+    )
+      continue;
+    if (
+      image !== undefined ||
+      !isObject(text) ||
+      typeof text["text"] !== "string"
+    )
+      throw new TypeError("invalid Cursor MCP content");
+    parts.push(text["text"]);
+  }
+  if (!parts.length) throw new TypeError("missing Cursor MCP text");
+  return { output: parts.join(""), isError: value["isError"] };
+}
+
+/**
+ * Normalizes a committed SDK MCP update without borrowing anything from the journal.
+ * @param args - The SDK MCP invocation envelope.
+ * @param context - The open call and allowed servers.
+ * @returns The canonical tool name and observed input.
+ * @throws {TypeError} For a foreign, malformed or contradictory invocation.
+ */
+function mcpInvocation(args: Record<string, unknown>, context: ToolContext) {
+  const { call, servers } = context;
+  const { providerIdentifier: provider, toolName: tool, args: input } = args;
+  if (
+    typeof provider !== "string" ||
+    !isServerName(provider) ||
+    !Object.hasOwn(servers, provider) ||
+    typeof tool !== "string" ||
+    !MCP_NAME.test(tool) ||
+    !isObject(input)
+  )
+    throw new TypeError("invalid Cursor MCP invocation");
+  if (call && canonical(input) !== canonical(call.input))
+    throw new TypeError("contradictory Cursor MCP input");
+  return { name: toolKey(provider, tool), input };
+}
+
 /**
  * Translates a committed SDK tool update, without using partial arguments.
  * @param delta - An SDK tool start or completion.
  * @param callId - The already namespaced ID used by both events.
- * @param turn - The one-based assistant step that requested the tool.
+ * @param context - The one-based requesting step, allowed servers and open call.
  * @returns The claim or outcome to pass to `numbered`.
  * @throws {TypeError} When the update cannot establish the call or its outcome.
  */
 export function cursorTool(
   delta: unknown,
   callId: string,
-  turn: number,
+  context: ToolContext,
 ): EventInput {
   if (!isObject(delta) || !isObject(delta["toolCall"])) {
     throw new TypeError("missing Cursor tool call");
@@ -190,6 +279,23 @@ export function cursorTool(
   }
   if (name === "read" && !asString(args["path"])) {
     throw new TypeError("missing Cursor read path");
+  }
+  const { turn } = context;
+  if (name === "mcp") {
+    const { name: qualified, input } = mcpInvocation(args, context);
+    if (delta["type"] === "tool-call-started")
+      return callPart(
+        KINDS,
+        { name: qualified, input, callId },
+        { kind: "mcp", turn },
+      );
+    const { output, isError } = mcpResult(result);
+    return resultPart(callId, output, {
+      name: qualified,
+      kind: "mcp",
+      turn,
+      isError,
+    });
   }
   if (delta["type"] === "tool-call-started") {
     return callPart(

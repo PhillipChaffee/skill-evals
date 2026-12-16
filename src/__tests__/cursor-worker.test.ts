@@ -24,6 +24,7 @@ const REQUEST: CursorRequest = {
   prompt: "--ping\nagain",
   turnIndex: 0,
   maxSteps: 3,
+  mcpDir: null,
 };
 let instances = 0;
 
@@ -251,6 +252,9 @@ test.each([
   { ...REQUEST, maxSteps: 0 },
   { ...REQUEST, maxSteps: 1.5 },
   { ...REQUEST, maxSteps: undefined },
+  { ...REQUEST, mcpDir: undefined },
+  { ...REQUEST, mcpDir: "relative" },
+  { ...REQUEST, mcpDir: false },
 ])("untrusted request is rejected: %j", async (request) => {
   vi.stubEnv("CURSOR_API_KEY", KEY);
   const load = vi.fn().mockResolvedValue(null);

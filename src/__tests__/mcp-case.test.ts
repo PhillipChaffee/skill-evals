@@ -61,11 +61,13 @@ test("an mcp case on a harness without mcp is not applicable", () => {
   box.write(CASE_FILE, MOCK_CASE);
   box.write(TOOL_PATH, TOOL);
   const mcpCase = loadOnly(box.root);
-  expect(applicability(harness(CLAUDE), mcpCase)).toEqual({
-    applicable: true,
-    skipped: [],
-  });
-  for (const id of ["codex", "cursor", "opencode", "pi"]) {
+  for (const id of [CLAUDE, "cursor"]) {
+    expect(applicability(harness(id), mcpCase)).toEqual({
+      applicable: true,
+      skipped: [],
+    });
+  }
+  for (const id of ["codex", "opencode", "pi"]) {
     expect(applicability(harness(id), mcpCase), id).toMatchObject({
       applicable: false,
       missing: ["mcp"],

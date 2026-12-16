@@ -255,7 +255,9 @@ export async function session<T>(
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
     // run's own temp directory, never in the shared one that a sibling run's agent can list.
     const graderDir = prepared?.copies?.copyGrader(tmp.dir) ?? null;
-    const read = withMockLog(harness, done.end.parsed, mcp);
+    const requiredTurns =
+      harness.mcpDiscovery === "journal" && !run.turns ? [0] : undefined;
+    const read = withMockLog(harness, done.end.parsed, mcp, requiredTurns);
     return await use(
       resultOf(run, {
         ...{ seeded, done, read, dirs, seed },

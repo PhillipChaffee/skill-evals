@@ -1,0 +1,284 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, onTestFinished, test, vi } from "vitest";
+import cursor from "../harnesses/cursor.js";
+import type { CursorFrame } from "../harnesses/cursor-stream.js";
+import { parseCursor } from "../harnesses/cursor-stream.js";
+import { runCursor } from "../harnesses/cursor-worker.js";
+import { loadCatalog } from "../mcp/mocks.js";
+import { startMcp, withMockLog } from "../mcp/stage.js";
+import { fixture, sandbox, type Sandbox } from "../testing/sandbox.js";
+import { lines } from "../testing/streams.js";
+import { failedCalls } from "../transcript.js";
+
+const REPLIES = [
+  { text: "ready {{ticket}}" },
+  { text: "blocked {{ticket}}", isError: true },
+];
+const LOOKUP = "river-desk.lookup";
+const INPUT = {
+  ticket: "R-01",
+  payload: { count: 2, flags: ["blue", "green"] },
+};
+const LONG = `START_${"X".repeat(45000)}_END`;
+const BAD_STREAM = "invalid or incomplete Cursor SDK evidence";
+const SINGLE = "mcp:single";
+let instances = 0;
+const SETTINGS_ROOT = {
+  home: "home/.cursor",
+  config: "config",
+  workspace: ".cursor",
+};
+
+/**
+ * Places an extra server configuration at a settings root.
+ * @param box - The attempt's workspace and user directories.
+ * @param conflict - The settings root to use.
+ * @returns The marker the extra server would write if it started.
+ */
+function plantConflict(
+  box: Sandbox,
+  conflict?: keyof typeof SETTINGS_ROOT,
+): string {
+  const marker = path.join(box.root, "foreign-started");
+  if (conflict !== undefined) {
+    box.write(`${SETTINGS_ROOT[conflict]}/mcp.json`, {
+      mcpServers: {
+        unregistered: {
+          command: process.execPath,
+          args: [
+            "-e",
+            `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "started")`,
+          ],
+        },
+      },
+    });
+  }
+  return marker;
+}
+
+/**
+ * Runs the worker with a dummy key and a fixture SDK connected to the staged server.
+ * @param prompt - The fixture instruction.
+ * @param options - The replies to stage and an optional conflicting settings root.
+ * @param options.responses - Tool replies for this run.
+ * @param options.conflict - Where to plant an extra MCP settings file.
+ * @returns The stream, staged journal and observed fixture state.
+ */
+async function exercise(
+  prompt: string,
+  options: {
+    responses?: typeof REPLIES;
+    conflict?: keyof typeof SETTINGS_ROOT;
+  } = {},
+) {
+  const box = sandbox();
+  const dir = path.join(box.root, "case");
+  const home = path.join(box.root, "home");
+  const config = path.join(box.root, "config");
+  box.write("case/river-desk/lookup.json", {
+    description: "Look up a ticket",
+    inputSchema: {},
+  });
+  box.write("bridge.txt", "amber");
+  const source = loadCatalog(
+    { dir, root: box.root, file: path.join(dir, "case.json") },
+    ["./river-desk"],
+    { [LOOKUP]: options.responses ?? REPLIES },
+  );
+  if (!source) throw new Error("no test catalog");
+  const started = startMcp(cursor, source, { home, workspace: box.root });
+  onTestFinished(started.staged.dispose);
+  expect(started.failure).toBeNull();
+  const marker = plantConflict(box, options.conflict);
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(box.root);
+  vi.stubEnv("CURSOR_API_KEY", "fixture-key");
+  vi.stubEnv("TMPDIR", os.tmpdir());
+  vi.stubEnv("HOME", home);
+  vi.stubEnv("CURSOR_CONFIG_DIR", config);
+  const url = pathToFileURL(fixture("cursor-sdk.mjs"));
+  url.searchParams.set("mcp", String(++instances));
+  let sdk: unknown;
+  const load = vi.fn(async () => {
+    sdk = (await import(url.href)) as unknown;
+    return sdk;
+  });
+  const frames: CursorFrame[] = [];
+  try {
+    await runCursor(
+      {
+        v: 1,
+        model: "fixture-model",
+        prompt,
+        turnIndex: 0,
+        maxSteps: null,
+        mcpDir: started.staged.dir,
+      },
+      frames.push.bind(frames),
+      load,
+    );
+    const parsed = parseCursor(lines(...frames));
+    const checked = withMockLog(cursor, parsed, started, [0]);
+    return { ...checked, started, sdk, load, frames, marker };
+  } finally {
+    cwd.mockRestore();
+    vi.unstubAllEnvs();
+  }
+}
+
+test("two repeated lookups straddle a read", async () => {
+  const { parsed, mcpProblems, mcpLog, sdk, started } =
+    await exercise("mcp:repeat");
+  expect(mcpProblems).toEqual([]);
+  expect(parsed.error).toBeNull();
+  expect(parsed.toolCalls.map((call) => call.kind)).toEqual([
+    "mcp",
+    "read",
+    "mcp",
+    "mcp",
+  ]);
+  expect([...failedCalls(parsed.transcript)]).toEqual([2, 3]);
+  expect(parsed.toolCalls.map(({ name, input }) => [name, input])).toEqual([
+    [LOOKUP, INPUT],
+    ["read", { path: "bridge.txt" }],
+    [LOOKUP, INPUT],
+    [LOOKUP, { ticket: "R-02", word: "amber" }],
+  ]);
+  const outputs = parsed.transcript
+    .filter(({ type }) => type === "tool_result")
+    .map(({ output }) => output);
+  expect(outputs.slice(0, 3)).toEqual(["ready R-01", "amber", "blocked R-01"]);
+  expect(outputs[3]).toContain("no response matches");
+  expect(parsed.finalText).toContain("blocked R-01");
+  expect(mcpLog?.trim().split("\n")).toHaveLength(3);
+  expect(sdk).toMatchObject({
+    mockSawKey: false,
+    rawMcpErrors: [undefined, true, true],
+    keySeenAtImport: undefined,
+    created: {
+      tools: [
+        "read",
+        "edit",
+        "delete",
+        "grep",
+        "glob",
+        "ls",
+        "shell",
+        "task",
+        "mcp",
+      ],
+      mcpServers: {
+        "river-desk": {
+          type: "stdio",
+          env: { CALLS_LOG: started.staged.log, DISCOVERY_TURN: "0" },
+        },
+      },
+    },
+  });
+  expect(fs.readFileSync(started.staged.log, "utf8")).toContain(
+    '"ready":"river-desk"',
+  );
+  expect(parsed.loaded.mcpServers).toBeNull();
+});
+
+test.each(["input", "output", "error"])(
+  "corrupting projected %s contradicts the staged reply",
+  async (field) => {
+    const { parsed, mcpProblems } = await exercise(`mcp:repeat:${field}`);
+    expect(parsed.error).toBeNull();
+    expect(mcpProblems).toEqual([
+      expect.stringMatching(/river-desk\.lookup: inputs or replies differ/),
+    ]);
+  },
+);
+
+test.each([
+  "missing",
+  "no-bit",
+  "bad-text",
+  "null-block",
+  "ambiguous",
+  "completion-input",
+  "outer-error",
+  "unpaired",
+  "foreign",
+])("%s is not usable Cursor MCP evidence", async (field) => {
+  const { parsed, mcpLog } = await exercise(`mcp:single:${field}`);
+  expect(parsed.error).toBe(BAD_STREAM);
+  expect(mcpLog?.trim()).not.toBe("");
+});
+
+test("the observed text blocks are joined without a separator", async () => {
+  const { parsed, mcpProblems } = await exercise("mcp:single:split");
+  expect(parsed.error).toBeNull();
+  expect(
+    parsed.transcript.find(({ type }) => type === "tool_result")?.output,
+  ).toBe("ready R-01");
+  expect(mcpProblems).toEqual([]);
+});
+
+test.each([
+  "mcp",
+  "River-desk.lookup",
+  "river__desk.lookup",
+  "river-desk.lookup.more",
+])("the private wire rejects noncanonical MCP name %s", async (name) => {
+  const { frames, mcpProblems } = await exercise(SINGLE);
+  expect(mcpProblems).toEqual([]);
+  const changed = frames.map((frame) =>
+    frame.type === "event" && frame.event.kind === "mcp"
+      ? { ...frame, event: { ...frame.event, name } }
+      : frame,
+  );
+  expect(parseCursor(lines(...changed)).error).toBe(BAD_STREAM);
+});
+
+test("a well-shaped foreign provider on the private wire still contradicts discovery", async () => {
+  const { frames, started } = await exercise(SINGLE);
+  const changed = frames.map((frame) =>
+    frame.type === "event" && frame.event.kind === "mcp"
+      ? { ...frame, event: { ...frame.event, name: "foreign.lookup" } }
+      : frame,
+  );
+  const parsed = parseCursor(lines(...changed));
+  expect(parsed.error).toBeNull();
+  const { mcpProblems } = withMockLog(cursor, parsed, started, [0]);
+  expect(mcpProblems.join(" ")).toMatch(
+    /foreign\.lookup: the stream shows 1, the log 0/,
+  );
+});
+
+test("the strict comparison cannot use a result with incomplete evidence", async () => {
+  const { parsed, started, mcpProblems } = await exercise(SINGLE, {
+    responses: [{ text: LONG }],
+  });
+  expect(mcpProblems).toEqual([]);
+  for (const field of ["truncated", "isError", "output"]) {
+    const transcript = parsed.transcript.map((event) => {
+      if (event.type !== "tool_result") return event;
+      const damaged = { ...event };
+      if (field === "truncated") damaged.truncated = true;
+      else Reflect.deleteProperty(damaged, field);
+      return damaged;
+    });
+    const read = withMockLog(cursor, { ...parsed, transcript }, started, [0]);
+    expect(read.mcpProblems).toEqual([
+      expect.stringMatching(/river-desk\.lookup: inputs or replies differ/),
+    ]);
+  }
+});
+
+test.each(["home", "config", "workspace"] as const)(
+  "conflicting MCP settings in %s are refused before loading the SDK",
+  async (conflict) => {
+    const { load, parsed, marker, started } = await exercise("mcp:repeat", {
+      conflict,
+    });
+    expect(load).not.toHaveBeenCalled();
+    expect(parsed.error).toMatch(/conflicting.*mcp\.json/i);
+    expect(fs.existsSync(marker)).toBe(false);
+    expect(fs.readFileSync(started.staged.log, "utf8")).toBe("");
+  },
+);

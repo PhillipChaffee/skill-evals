@@ -5,6 +5,7 @@ import { loadCases } from "../cases.js";
 import { applicability, hostCapabilities } from "../applicability.js";
 import { CAPABILITIES, readNeeds } from "../capabilities.js";
 import { CHECKS } from "../checks/index.js";
+import cursor from "../harnesses/cursor.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { UsageError } from "../scope.js";
@@ -161,7 +162,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
     ],
     cursor: [
       "unverified",
-      ["subagents", "history", "assistantText", "turnGrouping"],
+      ["subagents", "history", "assistantText", "turnGrouping", "mcp"],
     ],
     opencode: [
       "scripted",
@@ -179,6 +180,26 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       ["subagents", "toolOutputs", "assistantText", "history"],
     ],
   });
+});
+
+test("the tracker mock applies to Cursor but the pipeline cases also need tool output checks", () => {
+  const [demo] = loadCases("examples/skills/demo/evals", "demo/mcp-mocks", {
+    prefix: "demo",
+  });
+  if (!demo) throw new Error("no tracker case");
+  const tracker = applicability(cursor, demo);
+  const pipelineMissing = loadCases(
+    "examples/skills/pipeline-status/evals",
+    "**",
+    {
+      prefix: "pipeline-status",
+    },
+  ).map((item) => {
+    const verdict = applicability(cursor, item);
+    return verdict.applicable ? [] : verdict.missing;
+  });
+  expect(tracker.applicable).toBe(true);
+  expect(pipelineMissing).toEqual([["toolOutputs"], ["toolOutputs"]]);
 });
 
 test("the documented example case needs git, and skips its subagent check where subagents are not seen", () => {

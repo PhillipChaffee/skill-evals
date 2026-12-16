@@ -9,6 +9,7 @@ import {
   expectPackedCursor,
   supportsCursor,
 } from "../testing/packed-cursor.js";
+import { expectPackedMcp } from "../testing/packed-cursor-mcp.js";
 import { fakeHarness, fixture } from "../testing/sandbox.js";
 
 const packageDir = path.resolve(import.meta.dirname, "../..");
@@ -104,6 +105,7 @@ function expectCursorWorker(project: string, cwd: string): void {
     prompt: "loud",
     turnIndex: 0,
     maxSteps: null,
+    mcpDir: null,
   };
   const run = (input = JSON.stringify(request)) => {
     const result = spawnSync(process.execPath, [worker], {
@@ -256,6 +258,7 @@ test(
       expectCursorWorker(project, caseDir);
       fs.rmSync(path.join(project, "skills/say"), { recursive: true });
     });
+    if (supportsCursor) expectPackedMcp(project, run);
   },
   TIMEOUT_MS,
 );

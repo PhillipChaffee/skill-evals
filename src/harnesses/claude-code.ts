@@ -1,4 +1,5 @@
 import path from "node:path";
+import { writeMcpConfig } from "../mcp/stdio.js";
 import { awaitedCalls } from "../question.js";
 import { callsOf, numbered } from "../transcript.js";
 import type { MessageEvent } from "./claude-code-stream.js";
@@ -21,7 +22,6 @@ import {
   mcpToolName,
   mcpEnv,
   statusOfServers,
-  writeMcpConfig,
 } from "./claude-code-mcp.js";
 import {
   installClaudeHistory,
