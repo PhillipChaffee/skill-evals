@@ -94,8 +94,14 @@ export function dirtyOf(subject: Subject): boolean | null {
     const status = execFileSync(
       "git",
       [
-        ...["-C", subject.dir, "status", "--porcelain"],
-        ...["--untracked-files=all", "--ignored", "--", "."],
+        "-C",
+        subject.dir,
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+        "--ignored",
+        "--",
+        ".",
       ],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     );

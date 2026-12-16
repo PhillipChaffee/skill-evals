@@ -169,8 +169,12 @@ export const COMMAND_CHECKS = {
   command: {
     fields: ["run"],
     optional: [
-      ...["expectExit", "stdoutMatches", "stdoutLacks", "flags"],
-      ...["timeoutSeconds", "scoreFrom"],
+      "expectExit",
+      "stdoutMatches",
+      "stdoutLacks",
+      "flags",
+      "timeoutSeconds",
+      "scoreFrom",
     ],
     scores:
       "The command exits with the expected code and its standard output passes. With `scoreFrom: stdout`, the score is the number on the last line of standard output.",

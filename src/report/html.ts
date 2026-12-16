@@ -70,12 +70,12 @@ function comparisonHtml(evaluation: Evaluation): string {
       ? ""
       : `<h2>Discrimination</h2><p>${e(discriminationRule())}</p>${table(
           [
-            ...[
-              "Harness",
-              "Case",
-              ...(many ? ["Subject arm", "None arm"] : []),
-            ],
-            ...["None", "Subject", "Discrimination"],
+            "Harness",
+            "Case",
+            ...(many ? ["Subject arm", "None arm"] : []),
+            "None",
+            "Subject",
+            "Discrimination",
           ],
           found.map((row) => ({
             cells: [

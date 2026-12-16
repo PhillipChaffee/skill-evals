@@ -310,7 +310,10 @@ export function readCheck(raw: unknown, where: string, mode: Mode): Check {
   const at = { where, owner: type, siblings: record };
   const extensions = extensionsOf(
     [
-      ...["type", "weight", "requires", "ifUnsupported"],
+      "type",
+      "weight",
+      "requires",
+      "ifUnsupported",
       ...spec.fields,
       ...(spec.optional ?? []),
     ],
