@@ -15,7 +15,7 @@ import type { McpStarted, MockLogRead } from "./mcp/stage.js";
 import { startMcp, withMockLog } from "./mcp/stage.js";
 import type { Snapshot } from "./snapshot.js";
 import { snapshot } from "./snapshot.js";
-import { runProcess } from "./session-process.js";
+import { endingOf, runProcess } from "./session-process.js";
 import { runTurns } from "./turns.js";
 import type { PreparedRun } from "./workspace.js";
 import { prepareRun } from "./workspace.js";
@@ -85,22 +85,16 @@ async function single(
   run: SessionInput,
   where: { dirs: Dirs; failure: string | null; seeded: Seeded },
 ): Promise<Done> {
-  const { attempt: ran, end } = await runProcess(run, inputOf(run, where), {
+  const made = await runProcess(run, inputOf(run, where), {
     failure: where.failure,
     prior: null,
   });
+  const { attempt: ran, end } = made;
   return {
     ...ran,
     placed: ran.placed,
     end,
-    ending: {
-      error: end.error,
-      stoppedBy: end.stoppedBy,
-      agentEvents: end.parsed.transcript.length,
-      unfinished: end.parsed.unfinished === true,
-      fault: ran.fault,
-      exec: ran.exec,
-    },
+    ending: endingOf(end, made),
     userTurns: null,
     turnChanges: null,
   };
