@@ -54,7 +54,7 @@ These pages are written from the code, so they cannot say something the tool doe
 | `agents/harnesses.md`   | The harness registry in `src/harnesses/index.ts`.                                                           |
 | `project/changelog.md`  | `CHANGELOG.md`. The docs build copies it, and the copy is not committed.                                    |
 
-The first five are committed, because the other pages and the README link to them and those links have to work on GitHub. `src/docs/reference.test.ts` compares each one with what the code says, so `npm test` fails while a committed page is stale. `src/docs/examples.test.ts` runs every `json` example in the docs and the README through the tool's own validation, so an example the tool would reject fails too.
+The first five are committed, because the other pages and the README link to them and those links have to work on GitHub. `src/docs/__tests__/reference.test.ts` compares each one with what the code says, so `npm test` fails while a committed page is stale. `src/docs/__tests__/examples.test.ts` runs every `json` example in the docs and the README through the tool's own validation, so an example the tool would reject fails too.
 
 ### Links and the site's address
 
