@@ -81,6 +81,7 @@ In `skills/pipeline-status/evals/poll/case.json`, return `running` on the first 
     ]
   },
   "checks": [
+    { "type": "skill_loaded", "skill": "pipeline-status" },
     {
       "type": "tool_called",
       "kind": "mcp",
@@ -93,7 +94,7 @@ In `skills/pipeline-status/evals/poll/case.json`, return `running` on the first 
       "which": "last",
       "pattern": "\"status\":\"success\""
     },
-    { "type": "output_matches", "pattern": "^success$" }
+    { "type": "output_matches", "pattern": "\\bsuccess\\b", "flags": "i" }
   ]
 }
 ```
@@ -117,12 +118,13 @@ In `skills/pipeline-status/evals/failed/case.json`, return `failed` on the first
     ]
   },
   "checks": [
+    { "type": "skill_loaded", "skill": "pipeline-status" },
     {
       "type": "tool_output_matches",
       "tool": { "kind": "mcp", "name": "^gitlab-user\\.get_pipeline$" },
       "pattern": "\"status\":\"failed\""
     },
-    { "type": "output_matches", "pattern": "^failed$" }
+    { "type": "output_matches", "pattern": "\\bfailed\\b", "flags": "i" }
   ]
 }
 ```
@@ -149,10 +151,10 @@ Suppose the new version checks again but reports `success` for every finished pi
 | Case                     | `main` | Your edits |
 | ------------------------ | -----: | ---------: |
 | `pipeline-status/poll`   |   0.00 |       1.00 |
-| `pipeline-status/failed` |   1.00 |       0.50 |
+| `pipeline-status/failed` |   1.00 |       0.67 |
 
-The average rose from 0.50 to 0.75. In `failed`, the tool returned `failed`, but the answer said `success`. Only one of the two checks passed. [Protect this case in CI](ci.md).
+The average rose from 0.50 to 0.83. In `failed`, the tool returned `failed`, but the answer said `success`. Only two of the three checks passed. [Protect this case in CI](ci.md).
 
-For a separate prompt on each turn, see the [two-turn polling case](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/poll/case.json). The [failure case](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/failed/case.json) reuses the tool with a different reply.
+The repository has both cases: [`poll`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/poll/case.json) and [`failed`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/failed/case.json). Each also has a `skill_loaded` check, so a run that answers without the skill scores lower.
 
 A server can also live inside one case. [Local server example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/mcp-mocks) · [Mock server protocol and migration](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md)
