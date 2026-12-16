@@ -6,10 +6,10 @@ import { allChanged, diffSnapshots, snapshot } from "../snapshot.js";
 import type { Outcome, Rule, Spec, Verdict, With } from "./index.js";
 import { regex } from "./rules.js";
 import { budgeted } from "./big-match.js";
+import { shown } from "./tree.js";
 
 const KEPT_BYTES = 2000;
 const SHOWN_LINE_LENGTH = 80;
-const SHOWN_PATHS = 10;
 const UTF8_CONTINUATION = 0b1000_0000;
 const UTF8_CONTINUATION_MASK = 0b1100_0000;
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -152,12 +152,9 @@ const commandRule: Rule = async (check, outcome) => {
   }
   const changed = seedChanges(outcome);
   if (changed.length > 0) {
-    const more = changed.length - SHOWN_PATHS;
-    const shown = changed.slice(0, SHOWN_PATHS).join(", ");
-    const rest = more > 0 ? ` and ${String(more)} more` : "";
     return {
       score: 0,
-      reason: `the seed copy was changed: ${shown}${rest}`,
+      reason: `the seed copy was changed: ${shown(changed)}`,
     };
   }
   const timeout =
