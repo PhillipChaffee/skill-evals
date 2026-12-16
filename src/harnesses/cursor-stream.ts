@@ -116,10 +116,33 @@ function accept(state: Evidence, part: EventInput): boolean {
     (turn !== undefined && turn !== call.turn)
   )
     return false;
-  if (call.kind === "read" && !part.isError && part.output === undefined)
+  if (
+    !part.isError &&
+    part.output === undefined &&
+    (call.kind === "read" || call.kind === "shell")
+  )
     return false;
   state.open.delete(callId);
   return true;
+}
+
+/**
+ * Checks the path the SDK repeats before the completion arguments are discarded.
+ * @param call - The open read.
+ * @param delta - The completion with its original SDK payload.
+ * @returns Whether the completion names the same literal path.
+ */
+function matchesReadPath(
+  call: EventInput,
+  delta: Record<string, unknown>,
+): boolean {
+  const tool = delta["toolCall"];
+  const args = isObject(tool) ? tool["args"] : undefined;
+  return (
+    isObject(call.input) &&
+    isObject(args) &&
+    args["path"] === call.input["path"]
+  );
 }
 
 /**
@@ -137,9 +160,11 @@ function toolEvent(
   const id = delta["callId"];
   if (!nonempty(id)) return null;
   const callId = `${String(turnIndex)}:${id}`;
-  const turn =
-    delta["type"] === START ? state.step : state.open.get(callId)?.turn;
+  const started = delta["type"] === START;
+  const call = started ? undefined : state.open.get(callId);
+  const turn = started ? state.step : call?.turn;
   if (!stepNumber(turn)) return null;
+  if (call?.name === "read" && !matchesReadPath(call, delta)) return null;
   try {
     return cursorTool(delta, callId, turn);
   } catch {

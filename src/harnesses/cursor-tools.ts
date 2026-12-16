@@ -2,7 +2,7 @@ import { isObject } from "../scope.js";
 import type { EventInput } from "../transcript.js";
 import { callPart, resultPart } from "../transcript.js";
 import type { Dispatch, ToolKind } from "./shared.js";
-import { TOOL_KINDS } from "./shared.js";
+import { TOOL_KINDS, toolCall } from "./shared.js";
 
 const KINDS: Record<string, ToolKind> = {
   read: "read",
@@ -47,8 +47,9 @@ export function isCursorToolEvent(
     const { input, dispatch } = value;
     return (
       role === "assistant" &&
-      !!asString(name) &&
-      isKind(kind) &&
+      typeof name === "string" &&
+      name !== "" &&
+      kind === toolCall(KINDS, name, input).kind &&
       isObject(input) &&
       (kind !== "read" || !!asString(input["path"])) &&
       validDispatch(dispatch) &&
