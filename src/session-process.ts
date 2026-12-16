@@ -1,4 +1,5 @@
 import type { RunInput } from "./harnesses/shared.js";
+import type { Ending } from "./retry.js";
 import type { RunEnd } from "./session-end.js";
 import { endOf } from "./session-end.js";
 import type { Attempt, Prior, SessionInput } from "./session-attempt.js";
@@ -35,3 +36,21 @@ export async function runProcess(
   });
   return { attempt: made, end };
 }
+
+/**
+ * Tells how a run ended, for the decision whether to try it again.
+ * @param end - The run's error, and who ended it.
+ * @param ran - The process that decides: the one that failed or was stopped, else the last; null when none ran.
+ * @returns The ending, with what the process's stream and exit show; with no process, no events and no exit.
+ */
+export const endingOf = (
+  end: Pick<RunEnd, "error" | "stoppedBy">,
+  ran: Ran | null,
+): Ending => ({
+  error: end.error,
+  stoppedBy: end.stoppedBy,
+  agentEvents: ran?.end.parsed.transcript.length ?? 0,
+  unfinished: ran?.end.parsed.unfinished === true,
+  fault: ran?.attempt.fault ?? null,
+  exec: ran?.attempt.exec ?? { kind: null, exit: null, signal: null },
+});

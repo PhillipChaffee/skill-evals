@@ -3,6 +3,7 @@ import type { Ending } from "./retry.js";
 import type { RunEnd } from "./session-end.js";
 import type { Attempt, Prior } from "./session-attempt.js";
 import type { Ran } from "./session-process.js";
+import { endingOf } from "./session-process.js";
 import type { ChangedFiles, Snapshot } from "./snapshot.js";
 import { mergeTurns } from "./turn-merge.js";
 import type { TurnRecord } from "./turn-outcome.js";
@@ -148,18 +149,7 @@ export function assemble(steps: Step[], state: State): TurnsRun {
       error,
       parsed: { ...parsed, error, finalText: speaker?.parsed.finalText ?? "" },
     },
-    ending: {
-      error,
-      stoppedBy,
-      agentEvents: decisive?.parsed.transcript.length ?? 0,
-      unfinished: decisive?.parsed.unfinished === true,
-      fault: decisive?.ran?.attempt.fault ?? null,
-      exec: decisive?.ran?.attempt.exec ?? {
-        kind: null,
-        exit: null,
-        signal: null,
-      },
-    },
+    ending: endingOf({ error, stoppedBy }, decisive?.ran ?? null),
     userTurns: steps.map((step) => step.record),
     turnChanges: steps.map((step) => step.changes),
   };
