@@ -141,16 +141,14 @@ test.each([
 );
 
 test("a step cap comes from the one terminal SDK result", async () => {
-  const { sdk, parsed } = await exercise({
-    ...REQUEST,
-    prompt: "limit-reached",
-    maxSteps: 1,
-  });
+  const capped = { ...REQUEST, prompt: "limit-reached", maxSteps: 1 };
+  const { sdk, parsed, stdout } = await exercise(capped);
   expect(sdk).toMatchObject({
     waitCount: 1,
     sent: { limits: { maxSteps: 1 } },
   });
   expect(parsed).toMatchObject({ hitMaxTurns: true, error: null });
+  expect(stdout).not.toContain(KEY);
 });
 
 test.each([

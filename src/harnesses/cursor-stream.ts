@@ -45,8 +45,27 @@ const TOOL_UPDATES = new Set([
   "shell-tool-call-delta",
   "shell-output-delta",
 ]);
-const toolActivity = (type: string, calls: unknown): boolean =>
-  TOOL_UPDATES.has(type) || (type === "tool-requests-listed" && calls !== 0);
+
+/**
+ * Checks that reported judge activity stays within a single main model call.
+ * @returns A stream check that reports a safe error for a disallowed update.
+ */
+function judgeUpdateGuard() {
+  let completedId: string | undefined;
+  return (type: string, delta: Record<string, unknown>): string | undefined => {
+    if (
+      TOOL_UPDATES.has(type) ||
+      (type === "tool-requests-listed" && delta["callCount"] !== 0)
+    )
+      return "Cursor SDK judge reported tool activity";
+    if (type !== "model-call-completed") return undefined;
+    const id = delta["modelCallId"];
+    if (typeof id !== "string") return BAD_STREAM;
+    return id !== (completedId ??= id)
+      ? "Cursor SDK judge completed a second model call"
+      : undefined;
+  };
+}
 
 const writeEvent = (emit: Emit, event: EventInput): void => {
   emit({ v: 1, type: "event", event });
@@ -185,6 +204,7 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
   const { turnIndex, maxSteps, servers = {}, noTools = false } = options;
   const state = evidence();
   const steps = new Map<number, number>();
+  const checkJudgeUpdate = noTools ? judgeUpdateGuard() : undefined;
   let text = "";
   let closed = false;
 
@@ -217,8 +237,8 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
         return;
       }
       const { type, stepId, text: fragment } = delta;
-      if (noTools && toolActivity(type, delta["callCount"]))
-        fail("Cursor SDK judge reported tool activity");
+      const error = checkJudgeUpdate?.(type, delta);
+      if (error) fail(error);
       else if (type === "step-started" || type === "step-completed")
         onStep(type, stepId);
       else if (type === START || type === COMPLETED) {
