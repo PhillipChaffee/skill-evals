@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Staged } from "./archive.js";
 import { ARCHIVE_SUFFIX, stageRun, writeArchive } from "./archive.js";
+import { loginPaths } from "./harnesses/harness.js";
 import { messageOf } from "./scope.js";
 import type { SessionResult } from "./session.js";
 import type { RunPlan } from "./run-plan.js";
@@ -30,7 +31,10 @@ const ARCHIVE_WARN_BYTES = KIB * KIB * KIB;
 export function stageKept(plan: RunPlan, ran: SessionResult): Staged | null {
   if (plan.keepWorkspaces !== true) return null;
   try {
-    return stageRun({ ...ran, authFiles: plan.harness.authFiles });
+    return stageRun(
+      { ...ran, authFiles: loginPaths(plan.harness) },
+      plan.harness.protectedAuthPaths,
+    );
   } catch (error) {
     console.error(
       `skill-evals: warning: the workspace of ${plan.caseDef.id} could not be archived: ${messageOf(error)}`,

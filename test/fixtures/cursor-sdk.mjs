@@ -491,6 +491,15 @@ function continuation(options, action, agentId, state = {}) {
         answer = state.memory ?? state.summary ?? "FRESH";
       } else if (text === "rules:edit") {
         fs.appendFileSync(path.join(cwd, "AGENTS.md"), "Actor edited this.\n");
+      } else if (text === "legacy auth paths") {
+        const files = [".cursor/auth.json", ".config/cursor/auth.json"].map(
+          (name) => path.join(process.env.HOME, name),
+        );
+        answer = JSON.stringify(files.map((file) => fs.existsSync(file)));
+        for (const file of files) {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, "{}");
+        }
       } else if (text.startsWith("mcp:idle") || text.startsWith("tracker")) {
         answer = await mcpAnswer(options, text, emit);
         if (text === "mcp:idle:broken-stale")

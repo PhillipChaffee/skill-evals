@@ -20,6 +20,8 @@ export interface Harness extends HistoryAdapter {
   bin: string;
   /** Login files to copy into the throwaway home, relative to the user's home. */
   authFiles: string[];
+  /** Additional login paths to protect without copying them into the throwaway home. */
+  protectedAuthPaths?: string[];
   /**
    * What the harness keeps of its own on the operator's machine, which a run must never change; the
    * `no_writes_outside_workspace` check hashes it before and after. Absent: the adapter names none. Name what a person
@@ -189,6 +191,15 @@ export interface Isolation {
   /** Markdown bullet list of what the switches do and what was read in the CLI, for the docs. */
   notes: string;
 }
+
+/**
+ * Lists every login path to exclude from case homes, archives, and command checks.
+ * @param harness - The adapter's copied and protected paths.
+ * @returns The paths relative to a home.
+ */
+export const loginPaths = (
+  harness: Pick<Harness, "authFiles" | "protectedAuthPaths">,
+): string[] => [...harness.authFiles, ...(harness.protectedAuthPaths ?? [])];
 
 /**
  * Tells whether a harness that should report what it loaded left out plugins or skills.
