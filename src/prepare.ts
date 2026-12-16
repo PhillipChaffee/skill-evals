@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { caseSkillsFolders } from "./skill-cases.js";
+import { caseSkillDirs } from "./skill-cases.js";
 import { requireBlindRun } from "./blinding-runtime.js";
 import { DEFAULT_BLINDING_WORDS } from "./blinding.js";
 import type { Partition } from "./applicability.js";
@@ -338,7 +338,7 @@ export function resolveAll(prepared: Prepared, into: Subject[]): void {
         },
         strippers: context.selection.chosen.map(({ harness }) => harness),
         named: prepared.named,
-        skillsFolders: caseSkillsFolders(options.cases),
+        caseSkills: caseSkillDirs(options.cases),
       }),
     );
   }

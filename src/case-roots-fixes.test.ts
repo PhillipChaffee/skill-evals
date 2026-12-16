@@ -10,23 +10,32 @@ import { caseOf, evaluationOf, runOf } from "./testing/trigger-eval.js";
 
 const USAGE_ERROR = 2;
 
-test("a root that is, or holds, another is a usage error naming both, links included", async () => {
+test("an evals folder listed twice, or inside another, is a usage error that says how to fix it, links included", async () => {
   const box = sandbox();
   const dev = plantRoot(box, "outer", { a: { checks: loads("bro") } });
+  const twice = await box.cli(["list", "--cases", dev, "--cases", dev]);
+  expect(twice.status).toBe(USAGE_ERROR);
+  expect(twice.stderr).toContain(
+    `the evals folder ${dev} is listed twice; name each skill's evals folder once`,
+  );
+  const link = path.join(box.root, "alias", "evals");
+  fs.mkdirSync(path.dirname(link));
+  fs.symlinkSync(dev, link);
+  expect(() => rootsOf({ cases: [dev, link] })).toThrow(
+    `the evals folder ${dev} is listed twice, also as ${link}; name each skill's evals folder once`,
+  );
   box.write("outer/evals/inner/SKILL.md", "A skill inside another's evals.");
   const inner = plantRoot(box, "outer/evals/inner", {
     b: { checks: loads("bro") },
   });
+  const nested = `the evals folder ${inner} is inside the evals folder ${dev}, so its cases would be found twice; move the skill ${path.dirname(inner)} out of ${dev}`;
   const ran = await box.cli(["list", "--cases", dev, "--cases", inner]);
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toContain(dev);
-  expect(ran.stderr).toContain(inner);
-  expect(ran.stderr).toContain("overlap");
-  const link = path.join(box.root, "alias", "evals");
-  fs.mkdirSync(path.dirname(link));
-  fs.symlinkSync(dev, link);
-  expect(() => rootsOf({ cases: [dev, link] })).toThrow(/overlap/);
-  expect(() => rootsOf({ cases: [inner, dev] })).toThrow(/overlap/);
+  expect(ran.stderr).toContain(nested);
+  expect(() => rootsOf({ cases: [inner, dev] })).toThrow(nested);
+  for (const message of [twice.stderr, ran.stderr]) {
+    expect(message).not.toContain("cases directories");
+  }
   const apart = plantRoot(box, "apart", { c: { checks: loads("bro") } });
   expect(rootsOf({ cases: [dev, apart] })).toHaveLength(2);
 });
@@ -122,6 +131,9 @@ test("list names a missing root and still lists the others", async () => {
   const gone = path.join(box.root, "gone", "evals");
   const ran = await box.cli(["list", "--cases", dev, "--cases", gone]);
   expect(ran.status, ran.stderr).toBe(0);
-  expect(ran.stdout).toContain(`- ${gone}: the directory does not exist`);
+  expect(ran.stdout).toContain(
+    `- cannot read the evals folder ${gone} (ENOENT); create a case in it with skill-evals init <skill>/<case>`,
+  );
+  expect(ran.stdout).not.toContain("the directory does not exist");
   expect(ran.stdout).toContain("- dev/a: 1 checks");
 });

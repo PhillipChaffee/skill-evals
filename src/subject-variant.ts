@@ -25,8 +25,8 @@ export interface Variant {
   ownName: string;
   /** What an error message calls the subject's directory. */
   shown: string;
-  /** Folders relative to the subject that hold the skills with cases. */
-  folders: readonly string[];
+  /** The skills with cases this command uses, relative to the subject. */
+  caseSkills: readonly string[];
 }
 
 /**

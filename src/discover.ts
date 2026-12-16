@@ -51,6 +51,15 @@ export function discover(
 }
 
 /**
+ * Words the problem of an evals folder that cannot be read, such as one that does not exist yet.
+ * @param dir - The evals folder.
+ * @param code - The error code, such as `ENOENT`.
+ * @returns The message, with how to create a case in it.
+ */
+export const unreadableEvals = (dir: string, code: string): string =>
+  `cannot read the evals folder ${dir} (${code}); create a case in it with skill-evals init <skill>/<case>`;
+
+/**
  * Searches one directory of the tree that `discover` walks.
  * @param dir - The directory.
  * @param where - The names above it, and whether it is the root, whose message says to pass `--cases`.
@@ -71,7 +80,7 @@ function search(
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
     const message = where.top
-      ? `cannot read the evals folder ${dir} (${String(code)}); create a case in it with skill-evals init <skill>/<case>`
+      ? unreadableEvals(dir, String(code))
       : `cannot read ${dir} (${String(code)})`;
     if (!onError) throw new UsageError(message);
     onError(dir, message);

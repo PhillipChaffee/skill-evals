@@ -54,7 +54,8 @@ export const FLAGS = {
     value: "dirs",
     description:
       "Use only these skills' evals/ folders, in place of every skill in the project. Repeat the flag or separate folders with commas. A case ID always starts with its skill's folder name.",
-    default: "the evals/ folder of every skill in a folder named skills",
+    default:
+      "the evals/ folder of every skill at the top of the project or in a folder named skills below it",
   },
   reps: {
     read: readDecimal,
