@@ -79,10 +79,10 @@ test("a variant's tags are added to the case's tags, and tag filters see the mer
   expect(await tagged("--not-tag", "pressure")).toEqual([POLITE]);
   const [, pushy] = loadCases(path.join(box.root, "cases"));
   expect(pushy?.tags).toEqual(["core", "pressure"]);
-  expect(pushy).toMatchObject({ base: TONE, variant: "pushy", heldout: false });
+  expect(pushy).toMatchObject({ base: TONE, variant: "pushy" });
 });
 
-test("a case without variants has base = id, variant null, heldout false", async () => {
+test("a case without variants has base = id, variant null", async () => {
   const box = sandbox();
   plant(box, "plain");
   const outDir = path.join(box.root, "results");
@@ -90,7 +90,6 @@ test("a case without variants has base = id, variant null, heldout false", async
   expect(readResults(outDir).caseMeta["plain"]).toMatchObject({
     base: "plain",
     variant: null,
-    heldout: false,
   });
 });
 
@@ -134,7 +133,7 @@ test("a variant needs exactly one prompt source, a valid unique id and known key
     ]),
   ).toBe(`${BAD_FILE} variants[1]: duplicate variant id "a"`);
   expect(failure([{ id: "a", prompt: "x", color: 1 }])).toBe(
-    `${BAD_FILE} variants[0]: unknown key "color" for a variant; allowed: id, prompt, promptAppend, turns, heldout, tags`,
+    `${BAD_FILE} variants[0]: unknown key "color" for a variant; allowed: id, prompt, promptAppend, turns, tags`,
   );
   expect(failure([])).toBe(`${BAD_FILE}: "variants" must not be empty`);
   expect(failure("no")).toBe(
@@ -145,9 +144,6 @@ test("a variant needs exactly one prompt source, a valid unique id and known key
   );
   expect(failure([{ id: "a", promptAppend: "  " }])).toBe(
     `${BAD_FILE} variants[0]: promptAppend is empty`,
-  );
-  expect(failure([{ id: "a", heldout: "yes", prompt: "x" }])).toBe(
-    `${BAD_FILE} variants[0]: heldout must be true or false`,
   );
 });
 

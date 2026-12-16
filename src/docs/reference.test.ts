@@ -98,15 +98,13 @@ test("the config page has every key with its flag, and its example file is accep
 
   const box = sandbox();
   box.write("skill-evals.config.json", EXAMPLE_CONFIG);
-  box.write("skills/greet/heldout/_notes.md", "no cases yet\n");
   box.write("skills/greet/evals/hello/prompt.md", "say hello\n");
   box.write("skills/greet/evals/hello/case.json", {
     checks: [{ type: "output_contains", text: "hello" }],
   });
   const listed = await box.cli(["list"]);
   expect(listed.status, listed.stderr).toBe(0);
-  // The example config names two roots, so the ids start with the name of their directory.
-  expect(listed.stdout).toContain("- evals/hello: 1 checks");
+  expect(listed.stdout).toContain("- hello: 1 checks");
 
   box.write("skill-evals.config.json", { ...EXAMPLE_CONFIG, colour: "red" });
   expect((await box.cli(["list"])).status).toBe(USAGE_ERROR);

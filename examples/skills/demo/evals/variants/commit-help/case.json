@@ -17,8 +17,7 @@
     },
     {
       "id": "plain-words",
-      "prompt": "what should I say in the commit for my staged changes",
-      "heldout": true
+      "prompt": "what should I say in the commit for my staged changes"
     }
   ]
 }

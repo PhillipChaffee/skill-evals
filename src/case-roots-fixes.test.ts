@@ -9,27 +9,24 @@ import { broKit, loads, plantRoot } from "./testing/roots.js";
 import { caseOf, evaluationOf, runOf } from "./testing/trigger-eval.js";
 
 const USAGE_ERROR = 2;
-const HELDOUT_CASES = "--heldout-cases";
 
 test("a root that is, or holds, another is a usage error naming both, links included", async () => {
   const box = sandbox();
   const dev = plantRoot(box, "evals/cases", { a: { checks: loads("bro") } });
-  const inner = plantRoot(box, "evals/cases/heldout", {
+  const inner = plantRoot(box, "evals/cases/inner", {
     b: { checks: loads("bro") },
   });
-  const ran = await box.cli(["list", "--cases", dev, HELDOUT_CASES, inner]);
+  const ran = await box.cli(["list", "--cases", dev, "--cases", inner]);
   expect(ran.status).toBe(USAGE_ERROR);
   expect(ran.stderr).toContain(dev);
   expect(ran.stderr).toContain(inner);
   expect(ran.stderr).toContain("overlap");
   const link = path.join(box.root, "alias");
   fs.symlinkSync(dev, link);
-  expect(() => rootsOf({ cases: [dev], heldoutCases: [link] })).toThrow(
-    /overlap/,
-  );
+  expect(() => rootsOf({ cases: [dev, link] })).toThrow(/overlap/);
   expect(() => rootsOf({ cases: [inner, dev] })).toThrow(/overlap/);
   const apart = plantRoot(box, "evals/other", { c: { checks: loads("bro") } });
-  expect(rootsOf({ cases: [dev], heldoutCases: [apart] })).toHaveLength(2);
+  expect(rootsOf({ cases: [dev, apart] })).toHaveLength(2);
 });
 
 test("a check with anyOf counts for each named skill that the case targets, and never for an unnamed target", () => {
@@ -40,7 +37,7 @@ test("a check with anyOf counts for each named skill that the case targets, and 
     ]),
   ];
   const table = triggerTable(evaluationOf(["h"], cases, records));
-  expect(table?.body.map(([skill, dev]) => [skill, dev])).toEqual([
+  expect(table?.body.map(([skill, recall]) => [skill, recall])).toEqual([
     ["bro", "1.00 (1 run)"],
     ["oth", "n/a (0 runs)"],
   ]);
@@ -55,21 +52,19 @@ test("the heading names the subject when more than one ran", () => {
   );
 });
 
-test("validate lints held-out variants and roots, and finds a broken one, without --heldout", async () => {
+test("validate lints every variant and every root, and finds a broken one", async () => {
   const box = sandbox();
   box.write("dev/tone/prompt.md", "x\n");
   box.write("dev/tone/case.json", {
     checks: loads("bro"),
-    variants: [
-      { id: "secret", prompt: "Run the benchmark now.", heldout: true },
-    ],
+    variants: [{ id: "secret", prompt: "Run the benchmark now." }],
   });
   plantRoot(box, "held", { fine: { checks: loads("bro") } });
   box.write("held/fine/prompt.md", "Please test this.\n");
   box.write("held/bad@name/prompt.md", "x\n");
   const ran = await box.cli([
     ...["validate", "--subject", "none", "--cases", path.join(box.root, "dev")],
-    ...[HELDOUT_CASES, path.join(box.root, "held")],
+    ...["--cases", path.join(box.root, "held")],
   ]);
   expect(ran.status).toBe(USAGE_ERROR);
   expect(ran.stdout).toMatch(/^warning dev\/tone@secret: .*benchmark/m);
@@ -87,7 +82,7 @@ test("--resume warns once when a second root changes the ids of the recorded run
   expect(first.status, first.stderr).toBe(0);
   const again = await box.cli([
     ...base,
-    ...["--cases", dev, HELDOUT_CASES, held, "--heldout", "--resume", out],
+    ...["--cases", dev, "--cases", held, "--resume", out],
   ]);
   expect(again.status, again.stderr).toBe(0);
   const lines = again.stderr

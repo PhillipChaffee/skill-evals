@@ -36,8 +36,6 @@ export interface Case {
   base: string;
   /** The variant's id, or null for a case without variants. */
   variant: string | null;
-  /** True for a variant that runs only with `--heldout`. */
-  heldout: boolean;
   /** What the user says: `prompt.md`, or for a case with `turns` the turns written as one text (see `taskOf`). */
   prompt: string;
   /** The user's turns, in order; null for a case with one prompt. */
@@ -184,7 +182,7 @@ function preconditionsOf(
 /** What every variant of a case shares, and the case's own id. */
 type Shared = Omit<
   Case,
-  "id" | "base" | "variant" | "heldout" | "prompt" | "turns" | "extensions"
+  "id" | "base" | "variant" | "prompt" | "turns" | "extensions"
 >;
 
 /**
@@ -210,7 +208,7 @@ function expand(
 ): Case[] {
   const { id, extensions, shared, turns } = whole;
   if (variants === undefined) {
-    const bare = { id, base: id, variant: null, heldout: false };
+    const bare = { id, base: id, variant: null };
     const task = turns ? taskOf(turns) : (prompt ?? "");
     return [{ ...shared, ...bare, prompt: task, turns, extensions }];
   }
@@ -219,7 +217,6 @@ function expand(
     id: `${id}@${variant.id}`,
     base: id,
     variant: variant.id,
-    heldout: variant.heldout,
     prompt: variant.prompt,
     turns: variant.turns ?? null,
     tags: [...new Set([...shared.tags, ...variant.tags])],
@@ -369,15 +366,13 @@ export interface LoadOptions {
   skip?: string | undefined;
   /** Starts every id with the skill or directory name and `/`. Default: none. */
   prefix?: string | null | undefined;
-  /** Hold out every case of the directory, as a root from `--heldout-cases` does. Default: false. */
-  heldout?: boolean | undefined;
 }
 
 /**
  * Loads the cases whose ids a test accepts. A case that the test rejects is never read, so a fault in it is no error.
  * @param casesDir - The directory to search at any depth.
  * @param keep - Decides from a case's id and directory whether to load it.
- * @param options - How to treat unknown keys, how to name the ids, and whether to hold every case out.
+ * @param options - How to treat unknown keys, and how to name the ids.
  * @returns The cases, sorted by id.
  * @throws {UsageError} When the directory cannot be read, or a case is invalid.
  */
@@ -391,7 +386,6 @@ export function loadWhere(
     ((text: string) => {
       console.error(`skill-evals: warning: ${text}`);
     });
-  const held = options.heldout === true;
   return discover(casesDir, options.prefix ? [options.prefix] : [], options)
     .filter(({ id, dir }) => keep(id, dir))
     .flatMap((found) => {
@@ -402,9 +396,7 @@ export function loadWhere(
         },
       };
       try {
-        return loadCase(found, mode, casesDir).map((one) =>
-          held ? { ...one, heldout: true } : one,
-        );
+        return loadCase(found, mode, casesDir);
       } catch (error) {
         if (!options.onError || !(error instanceof UsageError)) throw error;
         options.onError(found.id, error.message);
@@ -424,9 +416,8 @@ export function loadWhere(
  *   each one.
  * @param options.lenient - Drop unknown keys instead of failing. Default: false.
  * @param options.onWarning - Called with a line of text for each key that `lenient` drops.
- * @returns Every matching case, sorted by id: a case with variants comes as one case for each variant, held-out ones
- *   included (`heldout` is true on them), under the id `<case id>@<variant id>`. A glob matches a variant by that
- *   id or by the case's id.
+ * @returns Every matching case, sorted by id: a case with variants comes as one case for each variant, under the id
+ *   `<case id>@<variant id>`. A glob matches a variant by that id or by the case's id.
  * @throws {UsageError} When the directory cannot be read, a case is invalid, or no case matches.
  */
 export function loadCases(

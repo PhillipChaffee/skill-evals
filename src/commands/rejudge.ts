@@ -96,7 +96,7 @@ async function rejudgeIn(
   const source = readSource(dir);
   const all = loadSelection(
     rootsOf(options),
-    { heldout: true },
+    {},
     { lenient: options.lenient ?? source.results.meta.lenient ?? false },
   );
   const plan = planRejudge(source.results, {

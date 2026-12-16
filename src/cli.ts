@@ -103,7 +103,6 @@ export const COMMANDS: Record<string, Command> = {
       "tag",
       "tag-all",
       "not-tag",
-      "heldout",
     ],
   },
   rejudge: {
@@ -167,7 +166,6 @@ export const COMMANDS: Record<string, Command> = {
       "tag",
       "tag-all",
       "not-tag",
-      "heldout",
       "targets",
       "show-prompts",
     ],

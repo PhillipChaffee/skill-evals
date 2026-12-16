@@ -23,7 +23,6 @@ const RESULT_FIELDS = new Set([
 const NO_META: CaseMeta = {
   base: "",
   variant: null,
-  heldout: false,
   extensions: {},
   tags: [],
   targets: [],

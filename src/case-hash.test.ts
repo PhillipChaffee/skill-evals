@@ -5,15 +5,14 @@ import { caseHash, runKey } from "./run-key.js";
 import type { RunPlan } from "./run-plan.js";
 import { sandbox } from "./testing/sandbox.js";
 
-// Pinned from the code before turns existed (fe759f0): a single-prompt case keeps its case hash and run key, so that
-// `diff` and `--resume` still know the results of earlier versions. The run key holds the package version, so it is
-// pinned again at each release: the 0.1.0 value below differs from the 0.0.1 value only by that version.
+// Pinned so that a change to what the hashes cover is deliberate: `diff` and `--resume` match results by these values.
+// The run key holds the package version, so it is pinned again at each release.
 const PINNED_CASE_HASH =
-  "6fbfa37ca8f98b81dff3fe91276250b03ca8c5bca5ca88bb58d11faef9546f5c";
+  "5edc22f9a89f5538415b09744528f0c32f49bb8ed9cf0de66dbb02c8112977a4";
 const PINNED_RUN_KEY =
-  "e5fb24fd048fc983e3b1f6afb348f19d548b70847e0ae2b549c2fbdaf336e00e";
+  "8f6530455ff59ee6893f12cb9e00e76243d32364de6d1e049c61ebabeaaeb693";
 
-test("a single-prompt case keeps the case hash and run key it had before turns", () => {
+test("a single-prompt case keeps a pinned case hash and run key", () => {
   const box = sandbox();
   box.write("cases/solo/prompt.md", "say hello\n");
   box.write("cases/solo/workspace/a.txt", "a\n");

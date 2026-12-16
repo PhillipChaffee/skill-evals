@@ -1,7 +1,7 @@
 import { allChecks } from "./case-checks.js";
 import { openCache, scopedCache } from "./cache.js";
 import type { Cache } from "./cache.js";
-import type { RootOptions } from "./case-roots.js";
+import type { CaseLocations } from "./skill-cases.js";
 import type { Case } from "./cases.js";
 import { describeCheck, isJudged } from "./checks/index.js";
 import type { DecisionService } from "./decision.js";
@@ -48,9 +48,7 @@ export interface Rescored {
 }
 
 /** The options that re-scoring reads, after the config file was applied. */
-type Merged = Omit<Config, "cases" | "heldoutCases"> &
-  Omit<Options, "cases" | "heldoutCases"> &
-  RootOptions;
+type Merged = Omit<Config, "cases"> & Omit<Options, "cases"> & CaseLocations;
 
 /** Who scores the judged and decision checks of this command. */
 interface Judging {

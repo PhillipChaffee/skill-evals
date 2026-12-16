@@ -321,7 +321,7 @@ async function lintsOf(
 /**
  * Checks a suite without running it, and prints every problem and warning at once. No harness is started and no model
  * is called.
- * @param given - The options of the command line: `subject`, `cases`, `heldoutCases`, `lenient`, `deep`, `heldout` and the selection.
+ * @param given - The options of the command line: `subject`, `cases`, `lenient`, `deep` and the selection.
  * @param project - Where the config file and the default cases directory are.
  * @returns The exit code: 2 when any case does not load or a lint finds a problem, else 0. A blinding word is a warning;
  *   an `x-unblinded` without a `why` does not load.
@@ -336,9 +336,7 @@ export async function validate(
   const problem = (caseId: string, text: string): void => {
     found.push({ level: "problem", caseId, text });
   };
-  // Held-out roots and variants are always checked: a broken held-out case is a defect, found now and not on the day it runs.
-  const selection = { ...selectionOf(options), heldout: true };
-  const cases = loadSelection(roots, selection, {
+  const cases = loadSelection(roots, selectionOf(options), {
     lenient: options.lenient ?? false,
     onError: problem,
     onWarning: (text, caseId) => {

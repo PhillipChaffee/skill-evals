@@ -56,14 +56,6 @@ export const FLAGS = {
       "Override automatic discovery. Repeat the flag or separate directories with commas. With multiple explicit directories, use distinct names. Each name prefixes its case IDs.",
     default: "evals/ beside each SKILL.md",
   },
-  "heldout-cases": {
-    as: "heldoutCases",
-    kind: "list",
-    value: "dirs",
-    description:
-      "Directories whose every case is held out: its cases load only with --heldout, and the agent never sees the directory. Repeat the flag or separate directories with commas. When more than one directory is in use in all, ids are prefixed as for --cases.",
-    default: "none",
-  },
   reps: {
     read: readDecimal,
     value: "n",

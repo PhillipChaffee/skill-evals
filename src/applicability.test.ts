@@ -22,7 +22,6 @@ const caseOf = (more: Partial<Case>): Case => ({
   id: "c",
   base: "c",
   variant: null,
-  heldout: false,
   prompt: "p",
   turns: null,
   checks: [{ type: "output_contains", text: "a", weight: 1 }],

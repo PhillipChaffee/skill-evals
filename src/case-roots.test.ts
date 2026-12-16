@@ -14,20 +14,19 @@ import {
 
 const USAGE_ERROR = 2;
 const BOTH = ["alpha/one", "beta/deep/two"];
-const HELDOUT_CASES = "--heldout-cases";
 const CONFIG = "skill-evals.config.json";
 const TWO_RUNS = "1.00 (2 runs)";
 const NO_RUNS = "n/a (0 runs)";
 // Pinned in case-hash.test.ts: the hash of a single-prompt case from before there could be more than one root.
 const PINNED_CASE_HASH =
-  "6fbfa37ca8f98b81dff3fe91276250b03ca8c5bca5ca88bb58d11faef9546f5c";
+  "5edc22f9a89f5538415b09744528f0c32f49bb8ed9cf0de66dbb02c8112977a4";
 
 const listed = (stdout: string): string[] =>
   [...stdout.matchAll(/^- (.+): \d+ checks$/gm)].map((match) => match[1] ?? "");
 
 /**
  * Scores the planted roots against the plugin whose skill loads, twice for each case.
- * @param box - The sandbox, with `dev` and perhaps `held` planted.
+ * @param box - The sandbox, with `dev` planted.
  * @param flags - More flags.
  * @returns The command's result.
  */
@@ -70,7 +69,7 @@ test("a single root keeps plain ids and the hash it had before roots", () => {
     checks: [{ type: "output_contains", text: "hello" }],
     tags: ["one"],
   });
-  const roots = [{ dir: path.join(box.root, "cases"), heldout: false }];
+  const roots = [{ dir: path.join(box.root, "cases") }];
   const [caseDef] = loadSelection(roots, {}, {});
   expect(caseDef?.id).toBe("solo");
   expect(caseDef && caseHash(caseDef)).toBe(PINNED_CASE_HASH);
@@ -85,76 +84,28 @@ test("duplicate basenames are refused, and the message names both directories", 
   expect(ran.stderr).toContain(x);
   expect(ran.stderr).toContain(y);
   expect(ran.stderr).toContain('"cases"');
-  const held = await box.cli(["list", "--cases", x, HELDOUT_CASES, y]);
-  expect(held.status).toBe(USAGE_ERROR);
 });
 
 test("duplicate ids are refused", () => {
   const box = sandbox();
   const dir = plantRoot(box, "same", { one: { checks: loads("bro") } });
-  const twice = [
-    { dir, heldout: false },
-    { dir, heldout: false },
-  ];
+  const twice = [{ dir }, { dir }];
   expect(() => loadSelection(twice, {}, {})).toThrow(
     /more than one case has the id same\/one/,
   );
-});
-
-test("a held-out variant is skipped without --heldout", async () => {
-  const box = sandbox();
-  box.write("dev/tone/prompt.md", "Be brief.\n");
-  box.write("dev/tone/case.json", {
-    targets: ["bro"],
-    checks: loads("bro"),
-    variants: [
-      { id: "dev", prompt: "dev prompt" },
-      { id: "secret", prompt: "secret prompt", heldout: true },
-    ],
-  });
-  const flags = ["list", "--cases", path.join(box.root, "dev")];
-  expect(listed((await box.cli(flags)).stdout)).toEqual(["tone@dev"]);
-  const all = await box.cli([...flags, "--heldout"]);
-  expect(listed(all.stdout)).toEqual(["tone@dev", "tone@secret"]);
-});
-
-test("a held-out root is skipped without --heldout, and its ids are prefixed", async () => {
-  const box = sandbox();
-  plantRoot(box, "dev", { one: { checks: loads("bro") } });
-  plantRoot(box, "held", { two: { checks: loads("bro") } });
-  const flags = [
-    ...["list", "--cases", path.join(box.root, "dev")],
-    ...[HELDOUT_CASES, path.join(box.root, "held")],
-  ];
-  expect(listed((await box.cli(flags)).stdout)).toEqual(["dev/one"]);
-  const all = await box.cli([...flags, "--heldout"]);
-  expect(listed(all.stdout)).toEqual(["dev/one", "held/two"]);
-  const only = await box.cli([...flags, "--case", "held/two"]);
-  expect(only.status).toBe(USAGE_ERROR);
-  expect(only.stderr).toContain("held-out variants run only with --heldout");
-  box.write("evals/cases/solo/prompt.md", "x\n");
-  box.write("evals/cases/solo/case.json", { checks: loads("bro") });
-  const alone = await box.cli(["list", HELDOUT_CASES, flags[4] ?? ""]);
-  expect(listed(alone.stdout)).toEqual(["cases/solo"]);
 });
 
 test("the config names the roots as a string or a list", async () => {
   const box = sandbox();
   plantRoot(box, "dev", { one: { checks: loads("bro") } });
   plantRoot(box, "more", { two: { checks: loads("bro") } });
-  plantRoot(box, "held", { three: { checks: loads("bro") } });
   box.write(CONFIG, { cases: "dev" });
   expect(listed((await box.cli(["list"])).stdout)).toEqual(["one"]);
-  box.write(CONFIG, {
-    cases: ["dev", "more"],
-    heldoutCases: "held",
-  });
+  box.write(CONFIG, { cases: ["dev", "more"] });
   expect(listed((await box.cli(["list"])).stdout)).toEqual([
     "dev/one",
     "more/two",
   ]);
-  const all = await box.cli(["list", "--heldout"]);
-  expect(listed(all.stdout)).toEqual(["dev/one", "held/three", "more/two"]);
   box.write(CONFIG, { cases: [1] });
   const bad = await box.cli(["list"]);
   expect(bad.status).toBe(USAGE_ERROR);

@@ -29,7 +29,7 @@ const JSON_INDENT = 2;
  * @param roots - The directories to search and their case ID prefixes.
  * @param id - A case id, or `<case id>@<variant id>`.
  * @param lenient - Whether a key that a case file does not take is dropped instead of an error.
- * @returns The case, or each of its variants, held-out ones included.
+ * @returns The case, or each of its variants.
  * @throws {UsageError} When no case has the id; the message lists the ids that exist.
  */
 function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
@@ -40,7 +40,6 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
         lenient,
         prefix: prefixOf(root, roots),
         skip: root.skip,
-        heldout: root.heldout,
       }),
     )
     .filter((one) => one.id === id || one.base === id);
@@ -165,7 +164,7 @@ function section(
 ): string[] {
   const { casesDirs, harnesses, host } = context;
   return [
-    `## ${one.id}${one.heldout ? " (held out)" : ""}`,
+    `## ${one.id}`,
     "",
     `${FENCE}json`,
     JSON.stringify(resolved(one, casesDirs), null, JSON_INDENT),
@@ -188,7 +187,7 @@ function section(
 /**
  * The `explain` command: prints a case as a run reads it, as JSON in Markdown. It starts no harness: what is
  * installed comes from a lookup on `PATH`.
- * @param options - The command line's options: `cases`, `heldoutCases` and `lenient`.
+ * @param options - The command line's options: `cases` and `lenient`.
  * @param project - Where the config file and the default cases directory are.
  * @param args - The case id, or `<case id>@<variant id>`.
  * @returns The exit code, always 0; a fault throws.

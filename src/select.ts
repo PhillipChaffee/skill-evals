@@ -22,8 +22,6 @@ export interface Selection {
   tagsAll?: string[];
   /** A case is dropped when it has any of these tags. */
   notTags?: string[];
-  /** Also choose the held-out variants. Without it they are left out. */
-  heldout?: boolean;
 }
 
 /** The options that make a `Selection`, under the names the code uses for the flags. */
@@ -38,8 +36,6 @@ export interface SelectionOptions {
   tagAll?: string[] | undefined;
   /** Leave out a case that has any of these tags. */
   notTag?: string[] | undefined;
-  /** Also run the held-out variants. */
-  heldout?: boolean | undefined;
 }
 
 /**
@@ -73,14 +69,13 @@ export function splitList(values: string[]): string[] {
  * @returns The same request as a selection.
  */
 export function selectionOf(options: SelectionOptions): Selection {
-  const { caseGlob, notCase, tag, tagAll, notTag, heldout } = options;
+  const { caseGlob, notCase, tag, tagAll, notTag } = options;
   return {
     ...(caseGlob !== undefined && { ids: [caseGlob].flat() }),
     ...(notCase && { notIds: notCase }),
     ...(tag && { tagsAny: tag }),
     ...(tagAll && { tagsAll: tagAll }),
     ...(notTag && { notTags: notTag }),
-    ...(heldout && { heldout }),
   };
 }
 
@@ -122,8 +117,7 @@ function idTests(by: Selection): IdTests {
  * Chooses cases.
  * @param cases - The loaded cases.
  * @param by - The selection.
- * @returns The cases that match every part of the selection, in their order. A held-out variant is left out unless
- *   `by.heldout` is set. A tag filter looks at the tags of the variant, which include its case's.
+ * @returns The cases that match every part of the selection, in their order. A tag filter looks at the tags of the variant, which include its case's.
  */
 export function selectCases(cases: Case[], by: Selection): Case[] {
   const { chooses } = idTests(by);
@@ -131,7 +125,6 @@ export function selectCases(cases: Case[], by: Selection): Case[] {
   return cases.filter(
     (one) =>
       chooses(one) &&
-      (by.heldout === true || !one.heldout) &&
       (tagsAny.length === 0 || tagsAny.some((tag) => one.tags.includes(tag))) &&
       tagsAll.every((tag) => one.tags.includes(tag)) &&
       !notTags.some((tag) => one.tags.includes(tag)),
@@ -171,7 +164,6 @@ function describe(by: Selection): string {
 /**
  * Loads the cases of a suite and chooses among them. A case whose id the selection rules out is never read.
  * @param roots - The directories to search. Discovered cases use their skill name as a prefix.
- *   Every case in a held-out directory is held out.
  * @param by - Which cases to choose.
  * @param options - How to treat unknown keys, and whether to collect load errors. When `onError` is set, an empty
  *   choice is not an error if some case failed to load, because the case asked for may be one of them.
@@ -202,7 +194,6 @@ export function loadSelection(
         ...collecting,
         prefix: prefixOf(root, roots),
         skip: root.skip,
-        heldout: root.heldout,
       }),
     )
     .sort((x, y) => x.id.localeCompare(y.id));
@@ -215,12 +206,8 @@ export function loadSelection(
   const chosen = selectCases(loaded, by);
   if (chosen.length === 0 && failures.length === 0) {
     const asked = describe(by);
-    const hidden =
-      selectCases(loaded, { ...by, heldout: true }).length > 0
-        ? "; held-out variants run only with --heldout"
-        : "";
     throw new UsageError(
-      `no case in ${dirsOf(roots).join(", ")}${asked && ` matches ${asked}`}${hidden}`,
+      `no case in ${dirsOf(roots).join(", ")}${asked && ` matches ${asked}`}`,
     );
   }
   return chosen;

@@ -138,7 +138,6 @@ test("results.json records each case's metadata and overrides", async () => {
   expect(results.caseMeta["g/one"]).toEqual({
     base: "g/one",
     variant: null,
-    heldout: false,
     extensions: { "x-owner": "ops" },
     tags: ["smoke"],
     targets: ["bro"],
@@ -153,7 +152,6 @@ test("results.json records each case's metadata and overrides", async () => {
   expect(results.caseMeta["g/two"]).toEqual({
     base: "g/two",
     variant: null,
-    heldout: false,
     extensions: {},
     tags: [],
     targets: [],

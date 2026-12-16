@@ -10,18 +10,10 @@ const ONE = 1;
 export interface CaseRoot {
   /** The absolute path. */
   dir: string;
-  /** True for a root from `--heldout-cases`: every case in it is held out. */
-  heldout: boolean;
   /** The skill name for a local suite, or null for an existing unprefixed suite. */
   prefix?: string | null;
   /** An existing suite immediately under a standalone skill's evals folder has its own root. */
   skip?: string;
-}
-
-/** The options that name case roots, after the config file was applied. */
-export interface RootOptions extends CaseLocations {
-  /** The absolute paths of the held-out cases directories. */
-  heldoutCases?: string[];
 }
 
 /**
@@ -58,18 +50,17 @@ function holds(outer: string, inner: string): boolean {
 
 /**
  * Names the roots of a command.
- * @param options - The cases directories and the held-out ones.
- * @returns The roots, the held-out ones last.
+ * @param options - The cases directories.
+ * @returns The roots, in the order of the directories.
  * @throws {UsageError} When one root is, or holds, another (compared by real path, links included), because a case
- *   would be listed twice or a held-out case would be taken for a dev case; when two roots have the same basename,
- *   because their ids would clash; or, with more than one root, when a basename could not be a part of a case id.
- *   Each message names the directories.
+ *   would be listed twice; when two roots have the same basename, because their ids would clash; or, with more
+ *   than one root, when a basename could not be a part of a case id. Each message names the directories.
  */
-export function rootsOf(options: RootOptions): CaseRoot[] {
+export function rootsOf(options: CaseLocations): CaseRoot[] {
   const roots: CaseRoot[] = [
     ...options.cases.map((dir) => {
       const skill = options.skillNames?.get(dir);
-      const root = { dir, heldout: false };
+      const root = { dir };
       if (skill) {
         const nested = path.join(dir, "cases");
         return {
@@ -78,11 +69,9 @@ export function rootsOf(options: RootOptions): CaseRoot[] {
           ...(options.cases[0] === nested && { skip: nested }),
         };
       }
-      if (options.skillNames && !options.heldoutCases?.length)
-        return { ...root, prefix: null };
+      if (options.skillNames) return { ...root, prefix: null };
       return root;
     }),
-    ...(options.heldoutCases ?? []).map((dir) => ({ dir, heldout: true })),
   ];
   if (roots.length <= ONE && !roots[0]?.prefix) return roots;
   const seen = new Map<string, string>();
@@ -93,7 +82,7 @@ export function rootsOf(options: RootOptions): CaseRoot[] {
       const there = other.real;
       if (holds(real, there) || holds(there, real)) {
         throw new UsageError(
-          `the cases directories ${dir} and ${other.dir} overlap: one is, or holds, the other, so a case would be found twice or a held-out case taken for a dev case; name directories that are apart`,
+          `the cases directories ${dir} and ${other.dir} overlap: one is, or holds, the other, so a case would be found twice; name directories that are apart`,
         );
       }
     }
@@ -134,7 +123,7 @@ export const prefixOf = (root: CaseRoot, roots: CaseRoot[]): string | null =>
 
 /**
  * Lists the directories of the roots.
- * @param roots - Case roots, held-out ones included.
+ * @param roots - Case roots.
  * @returns The absolute path of each, in the order of the roots.
  */
 export const dirsOf = (roots: CaseRoot[]): string[] =>

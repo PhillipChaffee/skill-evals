@@ -4,7 +4,7 @@
 
 - Keep each skill’s cases in `evals/` beside `SKILL.md`. The CLI discovers them automatically. For example, `skills/greet/evals/morning/` has the ID `greet/morning`. Use `skill-evals init greet/morning --kind outcome` to create it. The agent’s copy of the skill omits the cases.
 
-- Breaking: the trigger table no longer has the held-out column or the gap, and the coverage table no longer has the `dev` and `held-out` columns. It lists `skill`, `trigger recall` and `false-trigger rate`, and `skill`, `cases` and `guards`. In `report.json`, `trigger` entries hold `recall` in place of `recallDev`, `recallHeldout` and `gap`.
+- Breaking: held-out cases are gone: `--heldout`, `--heldout-cases`, the config key `heldoutCases`, the variant key `heldout`, the held-out guide, and the held-out and gap columns of the trigger table. The trigger table lists `skill`, `trigger recall` and `false-trigger rate`, and the coverage table shows `cases` and `guards`. In `report.json`, `trigger` entries hold `recall` in place of `recallDev`, `recallHeldout` and `gap`. Case hashes change, so `--resume` reruns cases recorded by earlier versions.
 
 - Breaking: every mock MCP case now selects its server directories in `mcp` and scripts ordered replies in `mcpResponses`. Tool files keep only `description` and `inputSchema`, regardless of whether they are local or shared. See [the MCP mock migration](https://github.com/PhillipChaffee/skill-evals/blob/main/docs/design/mcp-mocks.md#migrating-existing-mocks). Prior mock runs remain readable, but must be rerun under the new format to resume or rejudge them.
 
