@@ -30,7 +30,7 @@ test("junit has a suite score testcase that fails under --min-score", async () =
   const suite = root.children[0] as XmlElement;
   expect(suite.attributes).toMatchObject({ tests: "2", failures: "1" });
   // The case has no bar of its own, so only the suite fails.
-  expect(testNamed(root, "alpha")?.children.map((c) => c.name)).toEqual([
+  expect(testNamed(root, "suite/alpha")?.children.map((c) => c.name)).toEqual([
     SYSTEM_OUT,
   ]);
   const failure = testNamed(root, SUITE_SCORE)?.children[0];
@@ -79,7 +79,7 @@ test("junit files a case with tolerated invalid runs by its score, and one over 
     ),
   );
   expect(tolerated.status, tolerated.stderr).toBe(0);
-  const flaky = testNamed(parseXml(read(out, REPORT)), "flaky");
+  const flaky = testNamed(parseXml(read(out, REPORT)), "suite/flaky");
   expect(flaky?.children.map((child) => child.name)).toEqual([
     SYSTEM_OUT,
     "system-err",
@@ -106,7 +106,7 @@ test("junit files a case with tolerated invalid runs by its score, and one over 
   );
   expect(over.status, over.stderr).toBe(3);
   expect(
-    testNamed(parseXml(read(out, REPORT)), "flaky")?.children[0]?.name,
+    testNamed(parseXml(read(out, REPORT)), "suite/flaky")?.children[0]?.name,
   ).toBe("error");
   const again = JSON.parse(read(out, "report.json")) as JsonReport;
   expect(again.cases[0]).toMatchObject({ status: "invalid", tolerated: false });

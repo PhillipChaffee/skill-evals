@@ -34,7 +34,7 @@ test("validate warns at 60% judged weight", async () => {
     { ...FILE, weight: 2 },
   ]);
   expect(out).toContain(
-    "warning c: judge and decision checks carry 60% of the case's weight, above the limit of 50% (maxJudgedWeightShare)",
+    "warning cases/c: judge and decision checks carry 60% of the case's weight, above the limit of 50% (maxJudgedWeightShare)",
   );
 });
 

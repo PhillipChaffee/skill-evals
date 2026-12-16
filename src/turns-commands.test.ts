@@ -57,7 +57,7 @@ test("the report names the checks of a turn, and list and explain show the turns
   expect(ran.stdout).toContain("turn 2 tool_called shell");
   const listed = await box.cli(["list", "--cases", cases]);
   expect(listed.stdout).toContain("talk: 2 checks");
-  const explained = await box.cli(["explain", "talk", "--cases", cases]);
+  const explained = await box.cli(["explain", "cases/talk", "--cases", cases]);
   expect(explained.status, explained.stderr).toBe(0);
   const shown = JSON.parse(
     /```json\n(.*?)\n```/s.exec(explained.stdout)?.[1] ?? "{}",

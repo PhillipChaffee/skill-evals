@@ -1,7 +1,6 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { loadSelection } from "./select.js";
-import { caseHash } from "./run-key.js";
 import type { Sandbox } from "./testing/sandbox.js";
 import { sandbox } from "./testing/sandbox.js";
 import {
@@ -17,9 +16,6 @@ const BOTH = ["alpha/one", "beta/deep/two"];
 const CONFIG = "skill-evals.config.json";
 const TWO_RUNS = "1.00 (2 runs)";
 const NO_RUNS = "n/a (0 runs)";
-// The value pinned in case-hash.test.ts.
-const PINNED_CASE_HASH =
-  "5edc22f9a89f5538415b09744528f0c32f49bb8ed9cf0de66dbb02c8112977a4";
 
 const listed = (stdout: string): string[] =>
   [...stdout.matchAll(/^- (.+): \d+ checks$/gm)].map((match) => match[1] ?? "");
@@ -33,7 +29,7 @@ const listed = (stdout: string): string[] =>
 const scored = (box: Sandbox, flags: string[]) =>
   box.cli([
     ...["score", "--subject", broKit(box), "--reps", "2"],
-    ...["--cases", path.join(box.root, "dev"), ...flags],
+    ...["--cases", path.join(box.root, "dev", "evals"), ...flags],
   ]);
 
 test("two roots load with prefixed ids", async () => {
@@ -41,55 +37,44 @@ test("two roots load with prefixed ids", async () => {
   plantRoot(box, "alpha", { one: { checks: loads("bro") } });
   plantRoot(box, "beta", { "deep/two": { checks: loads("bro") } });
   const both = await box.cli([
-    ...["list", "--cases", path.join(box.root, "alpha")],
-    ...["--cases", path.join(box.root, "beta")],
+    ...["list", "--cases", path.join(box.root, "alpha", "evals")],
+    ...["--cases", path.join(box.root, "beta", "evals")],
   ]);
   expect(listed(both.stdout)).toEqual(BOTH);
   const commas = await box.cli([
     ...["list", "--cases"],
-    `${path.join(box.root, "alpha")},${path.join(box.root, "beta")}`,
+    `${path.join(box.root, "alpha", "evals")},${path.join(box.root, "beta", "evals")}`,
   ]);
   expect(listed(commas.stdout)).toEqual(BOTH);
   const chosen = await box.cli([
     ...[
       "list",
       "--cases",
-      `${path.join(box.root, "alpha")},${path.join(box.root, "beta")}`,
+      `${path.join(box.root, "alpha", "evals")},${path.join(box.root, "beta", "evals")}`,
     ],
     ...["--case", "beta/**"],
   ]);
   expect(listed(chosen.stdout)).toEqual(["beta/deep/two"]);
 });
 
-test("a single root keeps plain ids and the hash pinned in case-hash.test.ts", () => {
-  const box = sandbox();
-  box.write("cases/solo/prompt.md", "say hello\n");
-  box.write("cases/solo/workspace/a.txt", "a\n");
-  box.write("cases/solo/case.json", {
-    checks: [{ type: "output_contains", text: "hello" }],
-    tags: ["one"],
-  });
-  const roots = [{ dir: path.join(box.root, "cases") }];
-  const [caseDef] = loadSelection(roots, {}, {});
-  expect(caseDef?.id).toBe("solo");
-  expect(caseDef && caseHash(caseDef)).toBe(PINNED_CASE_HASH);
-});
-
-test("duplicate basenames are refused, and the message names both directories", async () => {
+test("duplicate skill names are refused, and the message names both skill folders", async () => {
   const box = sandbox();
   const x = plantRoot(box, "x/cases", { one: { checks: loads("bro") } });
   const y = plantRoot(box, "y/cases", { two: { checks: loads("bro") } });
   const ran = await box.cli(["list", "--cases", x, "--cases", y]);
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toContain(x);
-  expect(ran.stderr).toContain(y);
-  expect(ran.stderr).toContain('"cases"');
+  expect(ran.stderr).toContain(path.dirname(x));
+  expect(ran.stderr).toContain(path.dirname(y));
+  expect(ran.stderr).toContain('two skills named "cases"');
 });
 
 test("duplicate ids are refused", () => {
   const box = sandbox();
   const dir = plantRoot(box, "same", { one: { checks: loads("bro") } });
-  const twice = [{ dir }, { dir }];
+  const twice = [
+    { dir, prefix: "same" },
+    { dir, prefix: "same" },
+  ];
   expect(() => loadSelection(twice, {}, {})).toThrow(
     /more than one case has the id same\/one/,
   );
@@ -99,9 +84,9 @@ test("the config names the roots as a string or a list", async () => {
   const box = sandbox();
   plantRoot(box, "dev", { one: { checks: loads("bro") } });
   plantRoot(box, "more", { two: { checks: loads("bro") } });
-  box.write(CONFIG, { cases: "dev" });
-  expect(listed((await box.cli(["list"])).stdout)).toEqual(["one"]);
-  box.write(CONFIG, { cases: ["dev", "more"] });
+  box.write(CONFIG, { cases: "dev/evals" });
+  expect(listed((await box.cli(["list"])).stdout)).toEqual(["dev/one"]);
+  box.write(CONFIG, { cases: ["dev/evals", "more/evals"] });
   expect(listed((await box.cli(["list"])).stdout)).toEqual([
     "dev/one",
     "more/two",

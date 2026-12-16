@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { gitRepo, sandbox } from "./testing/sandbox.js";
+import { gitRepo, sandbox, writeRaw } from "./testing/sandbox.js";
 import type { Sandbox } from "./testing/sandbox.js";
 import { writeCase } from "./testing/runs.js";
 import { exportSubject } from "./isolate.js";
@@ -46,14 +46,7 @@ async function listed(box: Sandbox, ...flags: string[]): Promise<string[]> {
 test("skill IDs stay stable as skills are combined", async () => {
   const box = sandbox();
   skill(box, GREET);
-  // Written past box.write, which would plant a skill beside this evals folder.
-  fs.mkdirSync(path.join(box.root, "not-a-skill/evals/broken"), {
-    recursive: true,
-  });
-  fs.writeFileSync(
-    path.join(box.root, "not-a-skill/evals/broken/case.json"),
-    "{",
-  );
+  writeRaw(box, "not-a-skill/evals/broken/case.json", "{");
   expect(await listed(box)).toEqual([ID]);
   skill(box, WRITE);
   skill(box, "format", "nested/text");
@@ -82,12 +75,12 @@ test("a project-level evals/cases folder is not read", async () => {
 test("explicit case directories take precedence over discovery and configuration", async () => {
   const box = sandbox();
   skill(box, GREET);
-  writeCase(box, "custom", { id: "one", checks: CHECKS });
-  box.write(CONFIG, { cases: "custom" });
-  expect(await listed(box)).toEqual(["one"]);
-  expect(await listed(box, "--cases", GREET + "/evals")).toEqual(["morning"]);
+  skill(box, WRITE);
+  box.write(CONFIG, { cases: WRITE + "/evals" });
+  expect(await listed(box)).toEqual([WRITE_ID]);
+  expect(await listed(box, "--cases", GREET + "/evals")).toEqual([ID]);
   expect((await box.cli(["init", "two", ...INIT])).status).toBe(0);
-  expect(await listed(box)).toEqual(["one", "two"]);
+  expect(await listed(box)).toEqual([WRITE_ID, "write/two"]);
 });
 
 test("init asks for a skill before creating the first case in an empty project", async () => {
@@ -100,10 +93,11 @@ test("init asks for a skill before creating the first case in an empty project",
 
 test("init refuses an explicit empty list of case directories", async () => {
   const box = sandbox();
+  box.write(GREET + "/SKILL.md", INSTRUCTIONS);
   box.write(CONFIG, { cases: [] });
   const made = await box.cli(["init", ID, ...INIT]);
   expect(made.status).toBe(USAGE);
-  expect(made.stderr).toContain("empty list");
+  expect(made.stderr).toContain("init needs a skill");
 });
 
 test("init finds the named skill before it has any cases", async () => {
@@ -140,9 +134,7 @@ test("skill tests stay out of directory and git exports even with no configured 
   const git = gitRepo(box.root);
   skill(box, GREET);
   box.write("skills/greet/assets/example.txt", "example");
-  // Written past box.write, which would plant a skill beside this evals folder.
-  fs.mkdirSync(path.join(box.root, "other/evals"), { recursive: true });
-  fs.writeFileSync(path.join(box.root, "other/evals/data.txt"), "unrelated");
+  writeRaw(box, "other/evals/data.txt", "unrelated");
   git("add", "skills", "other");
   git("commit", "-qm", "skill with cases");
   for (const commit of [null, git("rev-parse", "HEAD").trim()]) {
@@ -223,4 +215,92 @@ test("a comparison uses the current skill cases for both revisions and rejudge f
   const again = await box.cli(["rejudge", "comparison", "--case", ID]);
   expect(again.status, again.stderr).toBe(0);
   expect(again.stdout).toContain(ID);
+});
+
+/**
+ * Runs `list` and expects a usage error.
+ * @param box - The isolated project.
+ * @param flags - Additional CLI options.
+ * @returns What the command printed to stderr.
+ */
+async function refused(box: Sandbox, ...flags: string[]): Promise<string> {
+  const run = await box.cli(["list", ...flags]);
+  expect(run.status, run.stdout).toBe(USAGE);
+  return run.stderr;
+}
+
+test("--cases takes only a skill's evals folder", async () => {
+  const box = sandbox();
+  skill(box, GREET);
+  writeRaw(box, "loose/evals/one/prompt.md", "Hi.");
+  for (const dir of [GREET, "loose/evals"]) {
+    const stderr = await refused(box, "--cases", dir);
+    expect(stderr).toMatch(/^skill-evals: --cases: /);
+    expect(stderr).toContain("is not a skill's evals folder");
+  }
+});
+
+test("the config's cases takes only a skill's evals folder", async () => {
+  const box = sandbox();
+  writeCase(box, "custom", { id: "one", checks: CHECKS });
+  box.write(CONFIG, { cases: "custom" });
+  expect(await refused(box)).toContain('skill-evals.config.json "cases"');
+});
+
+test("one explicit skill keeps its prefix", async () => {
+  const box = sandbox();
+  skill(box, GREET);
+  skill(box, WRITE);
+  expect(await listed(box, "--cases", GREET + "/evals")).toEqual([ID]);
+  box.write(CONFIG, { cases: GREET + "/evals" });
+  expect(await listed(box)).toEqual([ID]);
+});
+
+test("skills can be passed together", async () => {
+  const box = sandbox();
+  skill(box, ".claude/skills/greet");
+  skill(box, WRITE);
+  expect(
+    await listed(
+      box,
+      "--cases",
+      ".claude/skills/greet/evals,skills/write/evals",
+    ),
+  ).toEqual([ID, WRITE_ID]);
+});
+
+test("two skills of one name are refused", async () => {
+  const box = sandbox();
+  skill(box, "a/skills/greet");
+  skill(box, "b/skills/greet");
+  const stderr = await refused(
+    box,
+    "--cases",
+    "a/skills/greet/evals,b/skills/greet/evals",
+  );
+  expect(stderr).toContain('two skills named "greet" have cases');
+  expect(stderr).toContain(path.join(box.root, "a/skills/greet"));
+  expect(stderr).toContain(path.join(box.root, "b/skills/greet"));
+});
+
+test("a skill name that cannot start an id is refused", async () => {
+  const box = sandbox();
+  skill(box, ".claude/skills/review@2");
+  const stderr = await refused(box, "--cases", ".claude/skills/review@2/evals");
+  expect(stderr).toContain("the skill folder");
+  expect(stderr).toContain("review@2");
+});
+
+test("a relative --cases resolves against the current folder", async () => {
+  const box = sandbox();
+  skill(box, GREET);
+  skill(box, WRITE);
+  const run = await box.cli(
+    ["list", "--cases", "../write/evals"],
+    {},
+    path.join(box.root, GREET),
+  );
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.stdout).toContain(WRITE_ID);
+  expect(run.stdout).not.toContain(ID);
 });

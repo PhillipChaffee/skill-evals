@@ -16,7 +16,7 @@ import { EXIT } from "../exit-codes.js";
 import { installedOf } from "../harnesses/index.js";
 import type { Project } from "../project.js";
 import type { CaseRoot } from "../case-roots.js";
-import { dirsOf, prefixOf, repeatedIds, rootsOf } from "../case-roots.js";
+import { dirsOf, repeatedIds, rootsOf } from "../case-roots.js";
 import { withConfig } from "../project.js";
 import { UsageError } from "../scope.js";
 import type { Options } from "../usage.js";
@@ -38,7 +38,7 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
     .flatMap((root) =>
       loadWhere(root.dir, (each) => each === base, {
         lenient,
-        prefix: prefixOf(root, roots),
+        prefix: root.prefix,
       }),
     )
     .filter((one) => one.id === id || one.base === id);
@@ -49,7 +49,7 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
     );
   if (found.length > 0) return found;
   const known = roots
-    .flatMap((root) => discover(root.dir, prefixOf(root, roots)?.split("/")))
+    .flatMap((root) => discover(root.dir, [root.prefix]))
     .map((one) => one.id)
     .sort();
   throw new UsageError(

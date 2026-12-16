@@ -1,7 +1,7 @@
 import type { Case, LoadOptions } from "./cases.js";
 import { loadWhere } from "./cases.js";
 import type { CaseRoot } from "./case-roots.js";
-import { dirsOf, prefixOf, repeatedIds } from "./case-roots.js";
+import { dirsOf, repeatedIds } from "./case-roots.js";
 import { baseGlobOf, globToRegExp, mayReachVariantOf } from "./glob.js";
 import { declaresVariants } from "./discover.js";
 import { UsageError } from "./scope.js";
@@ -193,7 +193,7 @@ export function loadSelection(
       loadWhere(root.dir, idTests(by).mayLoad, {
         ...options,
         ...collecting,
-        prefix: prefixOf(root, roots),
+        prefix: root.prefix,
       }),
     )
     .sort((x, y) => x.id.localeCompare(y.id));

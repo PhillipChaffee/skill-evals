@@ -70,7 +70,7 @@ test(
     });
     expect(result.stdout).toMatch(
       new RegExp(
-        `^- SUBJECT \`hello\` rep 1: run failed: timed out after ${String(TIMEOUT_SECONDS)} s$`,
+        `^- SUBJECT \`cases/hello\` rep 1: run failed: timed out after ${String(TIMEOUT_SECONDS)} s$`,
         "m",
       ),
     );
@@ -93,7 +93,9 @@ test("a harness executable that cannot start is a failed run, not a crash", asyn
 
   expect(result.status).toBe(EXIT.invalid);
   expect(record?.error).toMatch(/ENOENT/);
-  expect(result.stderr).toMatch(/^claude-code hello subject1: run failed: /);
+  expect(result.stderr).toMatch(
+    /^claude-code cases\/hello subject1: run failed: /,
+  );
 });
 
 test("a plugin that an adapter cannot prepare, or whose setup command fails, is a failed run", async () => {

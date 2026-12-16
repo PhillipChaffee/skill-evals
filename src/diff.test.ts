@@ -42,14 +42,18 @@ test("diff lists a newly failing check", async () => {
   const { box, a, b } = await twice([FIXED_NOW, "It is broken."]);
   const ran = await box.cli(["diff", a, b]);
   expect(ran.status, ran.stderr).toBe(EXIT.ok);
-  expect(ran.stdout).toContain("newly failing: restate: `output_contains");
+  expect(ran.stdout).toContain(
+    "newly failing: cases/restate: `output_contains",
+  );
   expect(ran.stdout).toContain("1.00 -> 0.00");
-  expect(ran.stdout).toContain("| restate | 1.00 (1/1) | 0.00 (1/1) | -1.00 |");
+  expect(ran.stdout).toContain(
+    "| cases/restate | 1.00 (1/1) | 0.00 (1/1) | -1.00 |",
+  );
   // The two runs loaded different plugins, which is the one thing that differs, and the diff says so.
   expect(ran.stdout).toContain("the revision of subject subject differs");
   expect(ran.stdout.match(/^- the /gm)).toHaveLength(1);
   const back = await box.cli(["diff", path.join(b, "results.json"), a]);
-  expect(back.stdout).toContain("newly passing: restate");
+  expect(back.stdout).toContain("newly passing: cases/restate");
 });
 
 test("diff warns when the model differs and --strict exits 2", async () => {

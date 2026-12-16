@@ -12,22 +12,22 @@ export interface Planted {
 }
 
 /**
- * Plants cases under one directory of the sandbox.
+ * Plants cases in the evals folder of one skill of the sandbox.
  * @param box - The sandbox.
- * @param root - The directory's name under the sandbox root, which becomes the prefix of the ids when there are two.
- * @param cases - Each case by id.
- * @returns The absolute path of the directory.
+ * @param skill - The skill folder under the sandbox root, whose name starts the ids of its cases.
+ * @param cases - Each case by the path below evals.
+ * @returns The absolute path of the evals folder.
  */
 export function plantRoot(
   box: Sandbox,
-  root: string,
+  skill: string,
   cases: Record<string, Planted>,
 ): string {
   for (const [id, { checks, ...keys }] of Object.entries(cases)) {
-    box.write(`${root}/${id}/prompt.md`, "Do the task.\n");
-    box.write(`${root}/${id}/case.json`, { ...keys, checks });
+    box.write(`${skill}/evals/${id}/prompt.md`, "Do the task.\n");
+    box.write(`${skill}/evals/${id}/case.json`, { ...keys, checks });
   }
-  return path.join(box.root, root);
+  return path.join(box.root, skill, "evals");
 }
 
 /**

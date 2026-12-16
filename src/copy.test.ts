@@ -98,10 +98,10 @@ test("an edit to the loaded subject does not reach the source directory", async 
   });
   expect(status, stderr).toBe(0);
   expect(fs.readFileSync(skill, "utf8")).toBe("original\n");
-  const edits = records.find((record) => record.caseId === "edits");
+  const edits = records.find((record) => record.caseId === "cases/edits");
   expect(edits?.subjectMutated).toBe(true);
   expect(edits?.subjectChanges?.modified).toContain("skills/x/SKILL.md");
-  const clean = records.find((record) => record.caseId === "clean");
+  const clean = records.find((record) => record.caseId === "cases/clean");
   expect([clean?.subjectMutated, clean?.subjectChanges]).toEqual([
     false,
     { created: [], modified: [], deleted: [] },
@@ -114,8 +114,10 @@ test("subject_unchanged scores 0 for that run and 1 for a clean one", async () =
   const scores = Object.fromEntries(
     records.map((record) => [record.caseId, record.checks[0]?.score]),
   );
-  expect(scores).toEqual({ edits: 0, clean: 1 });
-  expect(records.find((r) => r.caseId === "edits")?.checks[0]).toMatchObject({
+  expect(scores).toEqual({ "cases/edits": 0, "cases/clean": 1 });
+  expect(
+    records.find((r) => r.caseId === "cases/edits")?.checks[0],
+  ).toMatchObject({
     reason: "changed: skills/x/SKILL.md",
   });
 });

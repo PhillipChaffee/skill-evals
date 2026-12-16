@@ -206,7 +206,7 @@ test("the discrimination of two none subjects names each none arm, so no row rep
   );
   const rows = ran.stdout
     .split("\n")
-    .filter((line) => line.startsWith("| restate | kit |"));
+    .filter((line) => line.startsWith("| cases/restate | kit |"));
   // One row for each none arm, and the arm is named: no row repeats another.
   expect(rows).toHaveLength(2);
   expect(rows[0]).toContain("| nil-a |");

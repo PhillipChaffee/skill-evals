@@ -13,6 +13,8 @@ import {
   readJson,
 } from "./testing/delta.js";
 
+const RESTATE = "cases/restate";
+
 // B scores 1.00 and A 0.80: a delta of +0.20 that no run disputes.
 const WEIGHTED = [
   { ...LOADS_BRO, weight: 2 },
@@ -39,8 +41,8 @@ test("A/A calibrate writes a noise file with zero spread for a deterministic fak
     harness: "claude-code",
     reps: 5,
     seed: 1,
-    caseIds: ["restate"],
-    perCase: { restate: { sd: 0, maxAbsDelta: 0, p95AbsDelta: 0 } },
+    caseIds: [RESTATE],
+    perCase: { [RESTATE]: { sd: 0, maxAbsDelta: 0, p95AbsDelta: 0 } },
     perCheckType: { file_exists: { sd: 0 }, skill_loaded: { sd: 0 } },
     suite: { sd: 0, p95AbsDelta: 0 },
     subject: { label: same, options: null },
@@ -100,32 +102,35 @@ test("a calibrate with no valid run writes no noise file", async () => {
 test('a delta inside the noise floor reads "within noise"', async () => {
   const box = sandbox();
   const without = await compared(box, { checks: WEIGHTED });
-  expect(tableRow(without.ran.stdout, "restate")).toContain(HELPED);
+  expect(tableRow(without.ran.stdout, RESTATE)).toContain(HELPED);
   expect(without.ran.stdout).toContain("No noise file was given");
   expect(without.results?.noiseFile).toBeNull();
 
-  const bound = noiseFile(box, { cases: { restate: 0.25 }, suite: 0.25 });
+  const bound = noiseFile(box, {
+    cases: { [RESTATE]: 0.25 },
+    suite: 0.25,
+  });
   const within = await compared(box, {
     checks: WEIGHTED,
     flags: ["--noise", bound],
   });
   expect(within.ran.status, within.ran.stderr).toBe(0);
-  expect(tableRow(within.ran.stdout, "restate")).toContain(WITHIN);
+  expect(tableRow(within.ran.stdout, RESTATE)).toContain(WITHIN);
   expect(within.ran.stdout).toContain(`Suite delta: ${WITHIN} over 1 case`);
   expect(within.ran.stdout).toContain(`Noise file: ${bound}`);
   expect(within.results?.noiseFile).toBe(bound);
 
-  const tight = noiseFile(box, { cases: { restate: 0.1 }, suite: 0.1 });
+  const tight = noiseFile(box, { cases: { [RESTATE]: 0.1 }, suite: 0.1 });
   const beyond = await compared(box, {
     checks: WEIGHTED,
     flags: ["--noise", tight],
   });
-  expect(tableRow(beyond.ran.stdout, "restate")).toContain(HELPED);
+  expect(tableRow(beyond.ran.stdout, RESTATE)).toContain(HELPED);
 });
 
 test("the noise file can be set in the config, and a verdict never changes the exit code", async () => {
   const box = sandbox();
-  noiseFile(box, { cases: { restate: 0.25 }, suite: 0.25 });
+  noiseFile(box, { cases: { [RESTATE]: 0.25 }, suite: 0.25 });
   box.write("skill-evals.config.json", { noise: NOISE_JSON });
   const { ran, out } = await compared(box, { checks: WEIGHTED });
   expect(ran.status, ran.stderr).toBe(0);
@@ -152,9 +157,9 @@ test("a case that the noise file does not list is judged by its interval alone, 
     checks: WEIGHTED,
     flags: ["--noise", bound, "--report", "md,json"],
   });
-  expect(tableRow(ran.stdout, "restate")).toContain(HELPED);
+  expect(tableRow(ran.stdout, RESTATE)).toContain(HELPED);
   expect(ran.stdout).toContain(
-    "Not in the noise file, so judged by the interval alone: restate",
+    "Not in the noise file, so judged by the interval alone: cases/restate",
   );
   // The suite has its own bound, which does apply.
   expect(ran.stdout).toContain(`Suite delta: ${WITHIN}`);

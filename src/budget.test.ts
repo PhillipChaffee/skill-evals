@@ -16,6 +16,7 @@ const MAX_COST = "--max-cost";
 const MAX_DURATION = "--max-duration";
 const TWO = ["alpha", "bravo"];
 const CASES = [...TWO, "charlie", "delta"];
+const idOf = (name: string): string => `suite/${name}`;
 const NO_LOCK = (out: string): boolean =>
   !fs.existsSync(path.join(out, ".lock"));
 
@@ -28,7 +29,7 @@ test("--max-cost stops cleanly with exit 4 and partial set", async () => {
   expect(ran.status, ran.stderr).toBe(PARTIAL);
   const results = readResults(out);
   expect(results.partial).toEqual({ reason: "budget" });
-  expect(results.records.map((record) => record.caseId)).toEqual(TWO);
+  expect(results.records.map((record) => record.caseId)).toEqual(TWO.map(idOf));
   expect(linesIn(out)).toHaveLength(2);
   expect(startsOf(box)).toBe(2);
   expect(NO_LOCK(out)).toBe(true);
@@ -49,7 +50,7 @@ test("the budget counts only this command's spend, not reused runs", async () =>
   const resumed = await box.cli(resumeArgs(box, RESULTS, MAX_COST, "0.3"));
   expect(resumed.status, resumed.stderr).toBe(PARTIAL);
   expect(readResults(out).records.map((record) => record.caseId)).toEqual(
-    CASES.slice(0, 3),
+    CASES.slice(0, 3).map(idOf),
   );
   expect(resumed.stderr).toContain(
     "alpha subject1: score 1.00 (reused) [1/4] $? ETA --:--",
@@ -84,7 +85,7 @@ test("an interrupted run resumes without repeating finished runs (stopped by --m
   expect(startsOf(box)).toBe(4);
   const { records, partial } = readResults(out);
   expect(partial).toBeNull();
-  expect(records.map((record) => record.caseId)).toEqual(CASES);
+  expect(records.map((record) => record.caseId)).toEqual(CASES.map(idOf));
   expect(linesIn(out)).toHaveLength(4);
 });
 
@@ -105,16 +106,16 @@ test("a run in flight at the breach skips its judged checks and is invalid, with
   expect(ran.status, ran.stderr).toBe(PARTIAL);
   const results = readResults(out);
   expect(results.partial).toEqual({ reason: "budget" });
-  const slow = results.records.find((record) => record.caseId === "slow");
+  const slow = results.records.find((record) => record.caseId === idOf("slow"));
   expect(slow?.skippedGraders).toBe(true);
   expect(slow?.score).toBeNull();
   expect(slow?.checks.map((check) => check.score)).toEqual([1, null]);
   expect(slow?.checks[1]?.reason).toBe("skipped: budget reached");
   expect(results.invalid).toEqual([
-    "claude-code slow subject1: a judged check has no score: skipped: budget reached",
+    "claude-code suite/slow subject1: a judged check has no score: skipped: budget reached",
   ]);
   expect(
-    results.records.find((record) => record.caseId === "fast"),
+    results.records.find((record) => record.caseId === idOf("fast")),
   ).not.toHaveProperty("skippedGraders");
   expect(fs.existsSync(path.join(box.root, "fake/judge/prompts.jsonl"))).toBe(
     false,
@@ -126,7 +127,7 @@ test("a run in flight at the breach skips its judged checks and is invalid, with
   // The fast run, the slow run, and then the slow run again with its judge.
   expect(startsOf(box)).toBe(4);
   const again = readResults(out).records.find(
-    (record) => record.caseId === "slow",
+    (record) => record.caseId === idOf("slow"),
   );
   expect(again?.score).toBe(1);
   expect(again).not.toHaveProperty("skippedGraders");
@@ -170,7 +171,7 @@ test("a decision check is skipped at the breach as well", async () => {
   );
   expect(ran.status, ran.stderr).toBe(PARTIAL);
   const slow = readResults(path.join(box.root, RESULTS)).records.find(
-    (record) => record.caseId === "slow",
+    (record) => record.caseId === idOf("slow"),
   );
   expect(slow?.checks[1]?.reason).toBe("skipped: duration reached");
   expect(slow?.skippedGraders).toBe(true);
@@ -208,9 +209,9 @@ test("the progress line ends with [n/N], the spend and the time left", async () 
   expect(
     lines.map((line) => line.replace(/ETA \d\d:\d\d$/, "ETA <time>")),
   ).toEqual([
-    "claude-code alpha subject1: score 1.00 [1/3] $0.2500 ETA <time>",
-    "claude-code bravo subject1: score 1.00 [2/3] $0.5000 ETA <time>",
-    "claude-code charlie subject1: score 1.00 [3/3] $0.7500 ETA <time>",
+    "claude-code suite/alpha subject1: score 1.00 [1/3] $0.2500 ETA <time>",
+    "claude-code suite/bravo subject1: score 1.00 [2/3] $0.5000 ETA <time>",
+    "claude-code suite/charlie subject1: score 1.00 [3/3] $0.7500 ETA <time>",
   ]);
   expect(lines[2]).toMatch(/ETA 00:00$/);
 });

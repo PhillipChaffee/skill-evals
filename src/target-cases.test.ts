@@ -5,7 +5,14 @@ import { loadCases } from "./cases.js";
 import type { Evaluation } from "./evaluate.js";
 import { installInPlaceOfClaude, reportingRules } from "./testing/rules.js";
 import { sandbox } from "./testing/sandbox.js";
-import { CASES, TARGET, play, quickCases, scores } from "./testing/target.js";
+import {
+  CASES,
+  TARGET,
+  idOf,
+  play,
+  quickCases,
+  scores,
+} from "./testing/target.js";
 
 // The index of the twelve target cases of the design. Each has a directory under test/target/cases/evals, one matching
 // script that scores 1, and for every check family it uses (the check's type) at least one non-matching script that
@@ -257,7 +264,15 @@ test("target case 10, bootstrap-ablation: the full kit routes both skills and ev
     "none=none",
   ].join(",");
   const ran = await box.cli([
-    ...["run", "--subjects", subjects, "--cases", CASES, "--case", ABLATION],
+    ...[
+      "run",
+      "--subjects",
+      subjects,
+      "--cases",
+      CASES,
+      "--case",
+      idOf(ABLATION),
+    ],
     ...["--reps", "1", "--out", out],
   ]);
   expect(ran.status, ran.stderr).toBe(0);

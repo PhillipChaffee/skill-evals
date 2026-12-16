@@ -95,7 +95,7 @@ const BAD_CASES: [unknown, RegExp][] = [
     { checks: [{ ...ask, options: { "": 1, bad: 0 } }] },
     /"options" must be an object of at least two named answers/,
   ],
-  ["{ not json", /case restate: /],
+  ["{ not json", /case cases\/restate: /],
 ];
 
 test.each(BAD_CASES)(
@@ -119,7 +119,10 @@ const BAD_FLAGS: [string[], RegExp][] = [
   [["--case", "no-such-*"], /no case in .* matches "no-such-\*"/],
   [["--reps", "0"], /reps must be a positive integer/],
   [["--b", "no-such-ref-or-dir"], /not a directory/],
-  [["--cases", "no-such-dir"], /cannot read the cases directory .*\(ENOENT\)/],
+  [
+    ["--cases", "no-such-dir"],
+    /--cases: .*no-such-dir is not a skill's evals folder/,
+  ],
   [["--frobnicate", "1"], /Unknown option '--frobnicate'/],
 ];
 
@@ -225,7 +228,7 @@ test("an x- key is kept and written to results.json", async () => {
   });
   expect(result.status, result.stderr).toBe(0);
   const results = readResults(outDir);
-  expect(results.caseMeta["restate"]?.extensions["x-owner"]).toBe("ops");
+  expect(results.caseMeta["cases/restate"]?.extensions["x-owner"]).toBe("ops");
   expect(results.records[0]?.checks[0]?.["x-note"]).toEqual(["a"]);
 });
 

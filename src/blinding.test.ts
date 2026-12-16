@@ -20,7 +20,7 @@ test('a prompt with "benchmark" warns', async () => {
   const { status, lines } = await validated(box);
   expect(status).toBe(0);
   expect(lines[0]).toMatch(
-    /^warning c: the prompt holds "benchmark", which may tell the agent that it is being evaluated$/,
+    /^warning cases\/c: the prompt holds "benchmark", which may tell the agent that it is being evaluated$/,
   );
   expect(lines.at(-1)).toBe("1 cases, 0 problems, 1 warnings");
 });
@@ -44,16 +44,20 @@ test("x-unblinded with a why silences it and without a why is a load error", asy
   const { status, lines } = await validated(box, ["--lenient"]);
   expect(status).toBe(USAGE_ERROR);
   expect(lines.filter((line) => line.startsWith("problem "))).toHaveLength(2);
-  expect(lines.join("\n")).toMatch(/problem bare: .*needs a non-empty "why"/);
-  expect(lines.join("\n")).toMatch(/problem blank: .*needs a non-empty "why"/);
-  expect(lines.join("\n")).not.toContain("warning ok");
+  expect(lines.join("\n")).toMatch(
+    /problem cases\/bare: .*needs a non-empty "why"/,
+  );
+  expect(lines.join("\n")).toMatch(
+    /problem cases\/blank: .*needs a non-empty "why"/,
+  );
+  expect(lines.join("\n")).not.toContain("warning cases/ok");
   // The words it lists are the only ones it silences.
   plant(box, "narrow", {
     prompt: "write a test and a benchmark\n",
     file: { "x-unblinded": { words, why: "tests are the task" } },
   });
-  const again = await validated(box, ["--lenient", "--case", "narrow"]);
-  expect(again.lines[0]).toMatch(/warning narrow: .*"benchmark"/);
+  const again = await validated(box, ["--lenient", "--case", "cases/narrow"]);
+  expect(again.lines[0]).toMatch(/warning cases\/narrow: .*"benchmark"/);
   expect(again.lines.join("\n")).not.toContain('"test"');
 });
 
@@ -73,10 +77,12 @@ test("x-unblinded of a variant is checked, and a malformed one is a load error",
   });
   const { status, lines } = await validated(box);
   expect(status).toBe(USAGE_ERROR);
-  expect(lines.join("\n")).toMatch(/problem v: .*needs a non-empty "why"/);
-  expect(lines.join("\n")).toMatch(/problem shape: .*must be an object/);
-  expect(lines.join("\n")).toMatch(/problem list: .*needs "words"/);
-  expect(lines.join("\n")).toMatch(/problem upper: .*lowercase/);
+  expect(lines.join("\n")).toMatch(
+    /problem cases\/v: .*needs a non-empty "why"/,
+  );
+  expect(lines.join("\n")).toMatch(/problem cases\/shape: .*must be an object/);
+  expect(lines.join("\n")).toMatch(/problem cases\/list: .*needs "words"/);
+  expect(lines.join("\n")).toMatch(/problem cases\/upper: .*lowercase/);
 });
 
 test("a word inside another word is not flagged, and the endings are", () => {
@@ -152,7 +158,7 @@ test("blindingWords replaces the default list, and a bad entry is a usage error"
   box.write(CONFIG_FILE, { blindingWords: ["contest"] });
   plant(box, "c", { prompt: "the benchmark and the contest\n" });
   const { lines } = await validated(box);
-  expect(lines[0]).toMatch(/^warning c: the prompt holds "contest"/);
+  expect(lines[0]).toMatch(/^warning cases\/c: the prompt holds "contest"/);
   expect(lines).toHaveLength(2);
 
   for (const bad of [[""], ["Test"], ["c++"], ["two words"], ["1st"]]) {

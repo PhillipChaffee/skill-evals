@@ -104,7 +104,7 @@ test("the config page has every key with its flag, and its example file is accep
   });
   const listed = await box.cli(["list"]);
   expect(listed.status, listed.stderr).toBe(0);
-  expect(listed.stdout).toContain("- hello: 1 checks");
+  expect(listed.stdout).toContain("- greet/hello: 1 checks");
 
   box.write("skill-evals.config.json", { ...EXAMPLE_CONFIG, colour: "red" });
   expect((await box.cli(["list"])).status).toBe(USAGE_ERROR);

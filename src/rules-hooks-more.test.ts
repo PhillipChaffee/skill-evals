@@ -125,7 +125,7 @@ test("a rule that would land on a file of the case is a load error naming both",
   const { ran } = await scoredCase(box, subject, { checks: DONE });
   expect(ran.status).toBe(2);
   expect(ran.stderr).toMatch(
-    /case restate: .*\.agent-rules\/no-sleep\.md clashes with the rule no-sleep\.md of .*skills.*workspace\/\.agent-rules\/no-sleep\.md/,
+    /case cases\/restate: .*\.agent-rules\/no-sleep\.md clashes with the rule no-sleep\.md of .*skills.*workspace\/\.agent-rules\/no-sleep\.md/,
   );
 });
 

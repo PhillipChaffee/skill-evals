@@ -69,7 +69,7 @@ test("a case's minDelta is a bar for that case, and a missed bar is a failure in
   });
   expect(ran.status).toBe(EXIT.bar);
   expect(results?.belowBar).toEqual([
-    "claude-code: case `restate` delta +0.20 does not reach its minDelta +0.50",
+    "claude-code: case `cases/restate` delta +0.20 does not reach its minDelta +0.50",
   ]);
   const xml = readText(out, "report.xml");
   expect(xml).toContain("delta +0.20 is below the case&#39;s minDelta +0.50");
@@ -147,7 +147,7 @@ test("a minDelta under score gets one note in the report, and is not checked", a
   const notes = ran.stdout.match(/minDelta applies to run/g) ?? [];
   expect(notes).toHaveLength(1);
   expect(ran.stdout).toContain(
-    "`other`, `restate` set one, and it was not checked",
+    "`cases/other`, `cases/restate` set one, and it was not checked",
   );
   expect(ran.stdout).not.toContain("Verdict");
   expect(ran.stdout).not.toContain("95%");
@@ -162,7 +162,9 @@ test("a case with no valid run on one side has no delta, no verdict, and no pass
     flags: ["--report", "md,json", MIN_DELTA, "0"],
   });
   expect(ran.status).toBe(EXIT.invalid);
-  expect(tableRow(ran.stdout, "restate")).toMatch(/\| n\/a \| `file_exists/);
+  expect(tableRow(ran.stdout, "cases/restate")).toMatch(
+    /\| n\/a \| `file_exists/,
+  );
   expect(ran.stdout).toContain("Suite delta: n/a over 0 cases");
   const [suite] = results?.comparison?.harnesses ?? [];
   expect(suite?.cases[0]).toMatchObject({

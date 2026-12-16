@@ -108,7 +108,7 @@ test("the archive lacks every auth file, the grader and the temp names", async (
     }),
   ).toBe("planted\n");
   expect(record.workspaceArchive?.path).toBe(
-    "claude-code/restate/subject1.workspace.tar",
+    "claude-code/cases/restate/subject1.workspace.tar",
   );
 });
 

@@ -93,7 +93,7 @@ test("a run whose harness lists none of the subject's skills is invalid", async 
   expect(records[0]?.subjectLoaded).toBe(false);
   expect(records[0]?.score).toBeNull();
   expect(result.stdout).toMatch(
-    /^- SUBJECT `hello` rep 1: the harness did not load the subject/m,
+    /^- SUBJECT `cases\/hello` rep 1: the harness did not load the subject/m,
   );
 });
 

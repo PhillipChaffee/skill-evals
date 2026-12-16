@@ -33,8 +33,8 @@ export function resumeDir(
 }
 
 /**
- * Warns once when the earlier command's runs name cases that this command does not select, which happens when a
- * second cases directory gives every id a prefix.
+ * Warns once when the earlier command's runs name cases that this command does not select, such as the cases of a
+ * skill this command leaves out.
  * @param recorded - The runs of the earlier command.
  * @param selected - The ids of the cases this command selects.
  */

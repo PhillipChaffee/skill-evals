@@ -21,7 +21,7 @@ interface Event {
 const eventsOf = (outDir: string): Event[] =>
   fs
     .readFileSync(
-      path.join(outDir, "claude-code/restate/subject1.stream.jsonl"),
+      path.join(outDir, "claude-code/cases/restate/subject1.stream.jsonl"),
       "utf8",
     )
     .trim()

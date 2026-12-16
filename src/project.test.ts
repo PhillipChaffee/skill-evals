@@ -4,6 +4,8 @@ import { expect, onTestFinished, test } from "vitest";
 import { findProject } from "./project.js";
 import { gitRepo, readResults, sandbox, seenBy } from "./testing/sandbox.js";
 
+const GREET_EVALS = "skills/greet/evals";
+
 const HELLO_PROMPT = "skills/greet/evals/hello/prompt.md";
 const HELLO_CASE = "skills/greet/evals/hello/case.json";
 const GREET_SKILL = "skills/greet/SKILL.md";
@@ -97,10 +99,10 @@ test("list shows the harnesses in preference order, the default one, and the cas
   const one = await box.cli(["list"], { SKILL_EVALS_BIN_CLAUDE_CODE: "" });
   expect(one.stdout).toMatch(/^Default harness: none installed$/m);
   expect(one.stdout).toContain(
-    `Cases in ${path.join(box.root, "skills/greet/evals")}:\n- greet/hello: 1 checks`,
+    `Cases in ${path.join(box.root, GREET_EVALS)}:\n- greet/hello: 1 checks`,
   );
-  const elsewhere = await box.cli(["list", "--cases", "skills/greet/evals"]);
-  expect(elsewhere.stdout).toMatch(/^- hello: 1 checks$/m);
+  const elsewhere = await box.cli(["list", "--cases", GREET_EVALS]);
+  expect(elsewhere.stdout).toMatch(/^- greet\/hello: 1 checks$/m);
 });
 
 /**
@@ -112,8 +114,8 @@ function configured(config: unknown) {
   const box = sandbox();
   box.write(CONFIG_FILE, config);
   box.write(GREET_SKILL, GREETING);
-  box.write("my-cases/hello/prompt.md", "say hello\n");
-  box.write("my-cases/hello/case.json", {
+  box.write(HELLO_PROMPT, "say hello\n");
+  box.write(HELLO_CASE, {
     checks: [{ type: "output_contains", text: "no such text" }],
   });
   const outDir = path.join(box.root, "results");
@@ -133,7 +135,7 @@ const runs = (records: ReturnType<typeof readResults>["records"] = []) =>
 
 test("config values become defaults and flags override them", async () => {
   const { score } = configured({
-    cases: "my-cases",
+    cases: GREET_EVALS,
     reps: 2,
     model: "config-model",
     judgeModel: "config-judge",
@@ -143,8 +145,8 @@ test("config values become defaults and flags override them", async () => {
   const fromConfig = await score();
   expect(fromConfig.result.status, "under the configured bar").toBe(1);
   expect(runs(fromConfig.results?.records)).toEqual([
-    "hello 1 config-model",
-    "hello 2 config-model",
+    "greet/hello 1 config-model",
+    "greet/hello 2 config-model",
   ]);
   expect(fromConfig.results?.judge).toBe(
     "the harness under test, model config-judge",
@@ -162,7 +164,9 @@ test("config values become defaults and flags override them", async () => {
     "0",
   );
   expect(fromFlags.result.status, fromFlags.result.stderr).toBe(0);
-  expect(runs(fromFlags.results?.records)).toEqual(["hello 1 flag-model"]);
+  expect(runs(fromFlags.results?.records)).toEqual([
+    "greet/hello 1 flag-model",
+  ]);
   expect(fromFlags.results?.judge).toBe(
     "the harness under test, model flag-judge",
   );
@@ -170,11 +174,11 @@ test("config values become defaults and flags override them", async () => {
 
 const BAD_CONFIGS: [unknown, RegExp][] = [
   [
-    { cases: "my-cases", repetitions: 2 },
+    { cases: GREET_EVALS, repetitions: 2 },
     /skill-evals\.config\.json: unknown key "repetitions"/,
   ],
-  [{ cases: "my-cases", reps: "2" }, /"reps" must be a number/],
-  [["my-cases"], /must hold one JSON object/],
+  [{ cases: GREET_EVALS, reps: "2" }, /"reps" must be a number/],
+  [[GREET_EVALS], /must hold one JSON object/],
   ["{ cases: ", /skill-evals\.config\.json: /],
 ];
 

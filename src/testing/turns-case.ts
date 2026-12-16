@@ -4,19 +4,23 @@ import type { Sandbox } from "./sandbox.js";
 
 export const CHECK = { type: "output_contains", text: "x" };
 export const SECOND = "the second message\n";
-const FILE = "cases/talk/case.json";
-
 /**
  * Plants a case with two prompt files and the given case file.
  * @param box - The sandbox.
  * @param file - The keys of the case file; `checks` is added when absent.
+ * @param cases - The cases directory under the sandbox root. Default: `cases`, a plain folder for `loadCases`; a
+ *   command needs a skill's evals folder.
  * @returns The cases directory.
  */
-export function plant(box: Sandbox, file: Record<string, unknown>): string {
-  box.write("cases/talk/one.md", "the first message\n");
-  box.write("cases/talk/two.md", SECOND);
-  box.write(FILE, { checks: [CHECK], ...file });
-  return path.join(box.root, "cases");
+export function plant(
+  box: Sandbox,
+  file: Record<string, unknown>,
+  cases = "cases",
+): string {
+  box.write(`${cases}/talk/one.md`, "the first message\n");
+  box.write(`${cases}/talk/two.md`, SECOND);
+  box.write(`${cases}/talk/case.json`, { checks: [CHECK], ...file });
+  return path.join(box.root, cases);
 }
 
 /**

@@ -86,7 +86,7 @@ test("validate reports a rules clash as a problem for an installed harness", asy
   ]);
   expect(out.status).toBe(2);
   expect(out.stdout).toMatch(
-    /problem restate: .*\.agent-rules\/no-sleep\.md clashes with the rule no-sleep\.md/,
+    /problem cases\/restate: .*\.agent-rules\/no-sleep\.md clashes with the rule no-sleep\.md/,
   );
   expect(out.stdout).toContain("rename or remove that file of the case");
 });
@@ -249,7 +249,7 @@ test("a skipped context_injected names the one-of group, and explain and show pr
   });
   const explained = await box.cli([
     "explain",
-    "pre",
+    "cases/pre",
     "--cases",
     path.join(box.root, "cases", "evals"),
   ]);
@@ -269,7 +269,7 @@ test("a skipped context_injected names the one-of group, and explain and show pr
       out,
     ],
   ]);
-  const shown = await box.cli(["show", out, "pre"]);
+  const shown = await box.cli(["show", out, "cases/pre"]);
   expect(shown.stdout).toMatch(
     /preconditions\n1\. context_injected \/x\/: 0\.00/,
   );

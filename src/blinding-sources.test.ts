@@ -143,7 +143,7 @@ test("validate --deep runs setup and scans what it made; plain validate never ru
   const deep = await validated(box, ["--deep"]);
   expect(deep.status).toBe(0);
   expect(deep.lines.join("\n")).toContain(
-    'warning s: the workspace after setup holds "arena" in 2 paths',
+    'warning cases/s: the workspace after setup holds "arena" in 2 paths',
   );
   expect(fs.readFileSync(marker, "utf8")).toBe("ran\n");
   // Not the paths that the case's own files already had, which plain validate reports.
@@ -157,7 +157,7 @@ test("validate --deep says when a setup step fails, and when the case has none",
   const { status, lines } = await validated(box, ["--deep"]);
   expect(status).toBe(0);
   expect(lines.join("\n")).toMatch(
-    /warning bad: --deep could not scan the paths of setup: setup failed/,
+    /warning cases\/bad: --deep could not scan the paths of setup: setup failed/,
   );
   expect(lines.at(-1)).toBe("2 cases, 0 problems, 1 warnings");
 });

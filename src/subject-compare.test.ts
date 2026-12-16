@@ -148,7 +148,7 @@ test("a label equal to a variant id is a usage error", async () => {
   const { ran } = await compared(box, "terse=none,y=none");
   expect(ran.status).toBe(2);
   expect(ran.stderr).toContain(
-    'subject label "terse" is also the id of a variant of the case restate',
+    'subject label "terse" is also the id of a variant of the case cases/restate',
   );
   const fine = await compared(box, TWO);
   expect(fine.ran.status, fine.ran.stderr).toBe(0);

@@ -48,7 +48,8 @@ test("a slow pattern on a large answer leaves its own run invalid and its siblin
   );
   expect(ran.status, ran.stderr).toBe(INVALID_EXIT);
   const { records } = readResults(out);
-  const of = (id: string) => records.filter((record) => record.caseId === id);
+  const of = (id: string) =>
+    records.filter((record) => record.caseId === `cases/${id}`);
   expect(of("fast").map((record) => [record.ok, record.score])).toEqual([
     [true, 1],
   ]);

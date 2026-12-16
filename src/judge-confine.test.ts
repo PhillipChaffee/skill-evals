@@ -152,11 +152,11 @@ test("each run's agent gets a TMPDIR of its own, which holds neither the output 
   expect(ran.status, ran.stderr).toBe(0);
   const out = /^- Output: (.+)$/m.exec(ran.stdout)?.[1] ?? "";
   const { records } = readResults(out);
-  const graded = records.find((record) => record.caseId === "g");
+  const graded = records.find((record) => record.caseId === "cases/g");
   const graderDir = graded?.checks[0]?.command?.stdout.trim() ?? "";
   // The grader copy is in run g's own temp directory, which only run g's agent had as its TMPDIR.
   expect(path.basename(path.dirname(graderDir))).toMatch(/^tmp-/);
-  const look = records.find((record) => record.caseId === "look");
+  const look = records.find((record) => record.caseId === "cases/look");
   const events = JSON.parse(
     fs.readFileSync(path.join(out, String(look?.transcriptFile)), "utf8"),
   ) as { type: string; output?: string }[];

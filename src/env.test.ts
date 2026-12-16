@@ -52,7 +52,7 @@ async function seenNames(extra: {
   );
   expect(result.status, result.stderr).toBe(0);
   const stream = fs.readFileSync(
-    path.join(outDir, "claude-code/restate/subject1.stream.jsonl"),
+    path.join(outDir, "claude-code/cases/restate/subject1.stream.jsonl"),
     "utf8",
   );
   return stream

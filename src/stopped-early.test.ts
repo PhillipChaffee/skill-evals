@@ -20,8 +20,18 @@ test("a command that stopped at its budget says so in the report and lists the r
   );
   const results = readResults(path.join(box.root, RESULTS));
   expect(results.notRun).toEqual([
-    { harness: "claude-code", caseId: "charlie", subject: "subject", rep: 1 },
-    { harness: "claude-code", caseId: "delta", subject: "subject", rep: 1 },
+    {
+      harness: "claude-code",
+      caseId: "suite/charlie",
+      subject: "subject",
+      rep: 1,
+    },
+    {
+      harness: "claude-code",
+      caseId: "suite/delta",
+      subject: "subject",
+      rep: 1,
+    },
   ]);
   // A command that ran to the end has no section and nothing in notRun.
   const whole = await box.cli(scoreArgs(box, "whole"));

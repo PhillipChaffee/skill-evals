@@ -5,6 +5,8 @@ import { plantCase, plugin } from "./testing/plant.js";
 import { readResults, sandbox, seenBy, tableRow } from "./testing/sandbox.js";
 import { EXIT } from "./exit-codes.js";
 
+const RESTATE = "cases/restate";
+
 const ALPHA = "plugin-alpha";
 const BETA = "plugin-beta";
 const CHECKS = [
@@ -51,7 +53,7 @@ test("run scores every check for both plugin directories, in a throwaway home an
   expect(
     records.map((r) => `${r.harness} ${r.caseId} ${r.subject}${String(r.rep)}`),
   ).toEqual(
-    ["a1", "b1", "a2", "b2"].map((run) => `claude-code restate ${run}`),
+    ["a1", "b1", "a2", "b2"].map((run) => `claude-code cases/restate ${run}`),
   );
   const scores = (label: string) =>
     records
@@ -76,7 +78,7 @@ test("run scores every check for both plugin directories, in a throwaway home an
 test("run reports the difference between the two subjects and keeps each run's stream and final text", async () => {
   const { result, outDir, records } = await compared();
 
-  const row = tableRow(result.stdout, "restate");
+  const row = tableRow(result.stdout, RESTATE);
   expect(row).toMatch(/`skill_loaded bro` A 0\/2, B 2\/2/);
   expect(row).toMatch(
     /`file_matches out\/summary\.txt \/\^summary by plugin-beta\$\/m` A 0\/2, B 2\/2/,
@@ -94,11 +96,11 @@ test("run reports the difference between the two subjects and keeps each run's s
   ).toEqual(
     ["a1", "b1", "a2", "b2"].map(
       (run, index) =>
-        `claude-code restate ${run}: score ${index % 2 ? "0.57" : "0.43"}`,
+        `claude-code cases/restate ${run}: score ${index % 2 ? "0.57" : "0.43"}`,
     ),
   );
 
-  const runDir = path.join(outDir, "claude-code/restate");
+  const runDir = path.join(outDir, "claude-code/cases/restate");
   expect(fs.readFileSync(path.join(runDir, "b2.final.md"), "utf8")).toBe(
     records[3]?.finalText,
   );
@@ -129,9 +131,9 @@ test("run does not count a run whose harness loaded some other plugin, and exits
 
   const { records } = readResults(outDir);
   expect(records.map((record) => record.subjectLoaded)).toEqual([true, false]);
-  const row = tableRow(result.stdout, "restate");
+  const row = tableRow(result.stdout, RESTATE);
   expect(row).toMatch(/`skill_loaded bro` A 0\/1, B n\/a/);
-  expect(result.stdout).toMatch(/^- B `restate` rep 1: /m);
+  expect(result.stdout).toMatch(/^- B `cases\/restate` rep 1: /m);
 });
 
 const WEIGHTED = [
@@ -177,23 +179,23 @@ test("scores are weighted means of the checks and of the cases", async () => {
       (r) => `${r.caseId} ${r.subject} ${String(r.score?.toFixed(3))}`,
     ),
   ).toEqual([
-    "restate a 0.333",
-    "restate b 1.000",
-    "steady a 1.000",
-    "steady b 1.000",
+    "cases/restate a 0.333",
+    "cases/restate b 1.000",
+    "cases/steady a 1.000",
+    "cases/steady b 1.000",
   ]);
   expect(results.suites).toEqual([
     {
       harness: "claude-code",
       cases: [
         {
-          id: "restate",
+          id: RESTATE,
           weight: 1,
           scores: { a: 1 / 3, b: 1 },
           runs: { a: ONE_RUN, b: ONE_RUN },
         },
         {
-          id: "steady",
+          id: "cases/steady",
           weight: 2,
           scores: { a: 1, b: 1 },
           runs: { a: ONE_RUN, b: ONE_RUN },
@@ -206,7 +208,7 @@ test("scores are weighted means of the checks and of the cases", async () => {
     },
   ]);
   expect(better.stdout).toMatch(
-    /^\| restate \| 0\.33 \/ 1\.00 \(\+0\.67\) \(A 1 of 1 runs, B 1 of 1 runs\) \| too few runs \(A n=1, B n=1\) \| `skill_loaded bro \(weight 3\)` A 0\/1, B 1\/1<br>/m,
+    /^\| cases\/restate \| 0\.33 \/ 1\.00 \(\+0\.67\) \(A 1 of 1 runs, B 1 of 1 runs\) \| too few runs \(A n=1, B n=1\) \| `skill_loaded bro \(weight 3\)` A 0\/1, B 1\/1<br>/m,
   );
   expect(better.stdout).toMatch(
     /^Suite score: 0\.78 \/ 1\.00 \(\+0\.22\) \(2 of 2 cases, A 2 of 2 runs, B 2 of 2 runs\)$/m,
@@ -228,7 +230,7 @@ test("a suite or case score of B under its bar fails the command", async () => {
   const underCaseBar = await run(skilled, plain);
   expect(underCaseBar.status).toBe(1);
   expect(underCaseBar.stdout).toMatch(
-    /^- claude-code: case `restate` score 0\.33 \(1 of 1 runs\) does not reach its minScore 0\.50$/m,
+    /^- claude-code: case `cases\/restate` score 0\.33 \(1 of 1 runs\) does not reach its minScore 0\.50$/m,
   );
   const reversed = await run(plain, skilled);
   expect(reversed.status, "the bars apply to B").toBe(0);
@@ -256,12 +258,12 @@ test("score runs the suite on one subject and applies the pass bar to it", async
   ]);
   expect(good.stdout).toMatch(/^# Skill scores$/m);
   expect(good.stdout).toMatch(
-    /^\| restate \| 1\.00 \(2 of 2 runs\) \| `skill_loaded bro \(weight 3\)` 2\/2<br>.*\| \$0\.0300 \|$/m,
+    /^\| cases\/restate \| 1\.00 \(2 of 2 runs\) \| `skill_loaded bro \(weight 3\)` 2\/2<br>.*\| \$0\.0300 \|$/m,
   );
   expect(good.stdout).toMatch(
     /^Suite score: 1\.00 \(1 of 1 cases, 2 of 2 runs\)$/m,
   );
-  const kept = path.join(outDir, "claude-code/restate/subject2.final.md");
+  const kept = path.join(outDir, "claude-code/cases/restate/subject2.final.md");
   expect(fs.existsSync(kept)).toBe(true);
 
   const bad = await score(plain, MIN_SCORE, "0.5");

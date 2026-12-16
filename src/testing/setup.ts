@@ -59,7 +59,7 @@ export async function go(box: Sandbox, planted: Planted) {
  * @param id - The case's id.
  * @returns The output of each tool call, in order.
  */
-export function printed(out: string, id = "restate"): string[] {
+export function printed(out: string, id = "cases/restate"): string[] {
   const stream = fs.readFileSync(
     path.join(out, `claude-code/${id}/subject1.stream.jsonl`),
     "utf8",

@@ -51,7 +51,9 @@ test(
     ]);
     expect(ran.status, ran.stderr).toBe(0);
     const { records } = readResults(out);
-    expect(records.map((record) => record.caseId)).toEqual(names);
+    expect(records.map((record) => record.caseId)).toEqual(
+      names.map((name) => `suite/${name}`),
+    );
     expect(records.every((record) => record.score === 1)).toBe(true);
     const flying = fs.readFileSync(seen, "utf8").trim().split("\n").map(Number);
     expect(flying).toHaveLength(20);
@@ -162,7 +164,9 @@ test("results.jsonl grows by one line per run and results.json is valid whenever
   );
   const last = readResults(out);
   expect(last.partial).toBeNull();
-  expect(last.records.map((record) => record.caseId)).toEqual(ids(4));
+  expect(last.records.map((record) => record.caseId)).toEqual(
+    ids(4).map((name) => `suite/${name}`),
+  );
   for (const line of linesIn(out)) {
     expect(JSON.parse(line)).toMatchObject({
       attempt: 1,

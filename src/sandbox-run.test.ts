@@ -58,11 +58,11 @@ test("network off without --sandbox is not applicable", async () => {
   const out = path.join(box.root, "results");
   const ran = await scoreSubject(box, { subject: NONE, cases, out });
   expect(ran.status).toBe(0);
-  expect(ran.records.map((record) => record.caseId)).toEqual(["open"]);
+  expect(ran.records.map((record) => record.caseId)).toEqual(["cases/open"]);
   expect(startsOf(box)).toBe(1);
   expect(reasonsOf(out)).toEqual({
-    shut: "network off needs --sandbox",
-    narrow: "network provider-only needs --sandbox",
+    "cases/shut": "network off needs --sandbox",
+    "cases/narrow": "network provider-only needs --sandbox",
   });
 });
 
@@ -85,11 +85,11 @@ test.skipIf(!ON_LINUX)(
     });
     expect(ran.status).toBe(0);
     expect(ran.records.map((record) => record.caseId)).toEqual([
-      "open",
-      "shut",
+      "cases/open",
+      "cases/shut",
     ]);
     expect(reasonsOf(out)).toEqual({
-      narrow: "the sandbox cannot enforce provider-only",
+      "cases/narrow": "the sandbox cannot enforce provider-only",
     });
     const [open, shut] = bwrap.starts();
     expect(open).toContain("--share-net");
