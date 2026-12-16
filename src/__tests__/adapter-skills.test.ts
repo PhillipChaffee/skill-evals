@@ -44,12 +44,10 @@ function skillsLoadedBy(id: string, name: string): string[] {
     .replaceAll("/tmp/home-4c1d", home)
     .replaceAll("/home/u", home);
   const skillDirs = { [skillName]: skill(path.join(kit, "skills", skillName)) };
-  let placed: Record<string, string> = {};
-  if (id === "cursor") {
-    placed = {
-      [skillName]: skill(path.join(home, ".cursor/skills", skillName)),
-    };
-  }
+  let placed: Record<string, string> =
+    id === "cursor"
+      ? { greet: skill(path.join(home, ".cursor/skills/greet")) }
+      : {};
   if (id === "codex") {
     skill(
       path.join(home, ".codex/plugins/cache/magic-dev/magic/0.2.0/skills/bro"),
@@ -59,15 +57,9 @@ function skillsLoadedBy(id: string, name: string): string[] {
       path.join(kit, ".agents/plugins/marketplace.json"),
       JSON.stringify({ name: "magic-dev", plugins: [{ name: "magic" }] }),
     );
-    const subject = {
-      kind: "plugin" as const,
-      dir: kit,
-      skills: ["bro"],
-      skillDirs,
-    };
     placed =
       harness.placedAfterSetup?.({
-        subject,
+        subject: { kind: "plugin", dir: kit, skills: ["bro"], skillDirs },
         home,
         workspace: base,
         prompt: "",

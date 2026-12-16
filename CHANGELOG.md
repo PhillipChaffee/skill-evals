@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Cursor now uses the local SDK instead of the Cursor CLI. Install the optional `@cursor/sdk@1.6.0` peer alongside `skill-evals` and use Node 22.13 or later, `CURSOR_API_KEY`, and an explicit model. The adapter is marked `real-model` after [13 valid runs with `gemini-4-neon`](docs/src/content/docs/agents/verified.md#cursor-sdk-160-with-a-real-model) at one repetition per case and arm. They cover skills-directory comparisons, mock MCP, limits, a judge vote, workspace rules, and multi-turn sessions.
+- Cursor now uses the local SDK instead of the Cursor CLI. Install the optional `@cursor/sdk@1.6.0` peer alongside `skill-evals` and use Node 22.13 or later, `CURSOR_API_KEY`, and an explicit model. The adapter is marked `real-model` after 13 valid runs with `gemini-4-neon` at one repetition per case and arm. They cover skills-directory comparisons, mock MCP, limits, a judge vote, workspace rules, and multi-turn sessions.
 
 - Cursor supports `none` and skills subjects, not plugin subjects. It does not report startup loading or costs and refuses `--isolated` and `--max-cost`. A scored tracker lookup does not prove a skill loaded. The two pipeline-status cases still need `toolOutputs` and are not applicable. Old Cursor CLI runs and cached judge votes are not reused for SDK runs.
 

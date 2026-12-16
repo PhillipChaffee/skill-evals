@@ -13,6 +13,7 @@ import { sandbox } from "../testing/sandbox.js";
 
 // A capability that no harness of the suite declares, such as `rulesReport`: no adapter reports the rules it loaded.
 const UNDECLARED = "rulesReport";
+const REAL_MODEL = "real-model";
 
 const harness = (capabilities: Harness["capabilities"]): Harness => ({
   ...(HARNESSES[0] as Harness),
@@ -149,7 +150,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       ["toolOutputs", "assistantText", "turnGrouping", "history"],
     ],
     "claude-code": [
-      "real-model",
+      REAL_MODEL,
       [
         "subagents",
         "turnGrouping",
@@ -173,7 +174,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "sessionStore",
       ],
     ],
-    cursor: ["real-model", CURSOR_CAPABILITIES],
+    cursor: [REAL_MODEL, CURSOR_CAPABILITIES],
     opencode: [
       "scripted",
       [
@@ -243,7 +244,7 @@ test("the released claims match the evidence", () => {
     "subagents",
     "turnGrouping",
   ]);
-  expect(cursor.status).toBe("real-model");
+  expect(cursor.status).toBe(REAL_MODEL);
 });
 
 test("the documented example case needs git, and skips its subagent check where subagents are not seen", () => {
