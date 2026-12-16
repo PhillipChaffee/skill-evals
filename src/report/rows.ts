@@ -1,4 +1,8 @@
-import type { CaseDelta, Discrimination } from "../comparison.js";
+import type {
+  CaseDelta,
+  Discrimination,
+  SubjectComparison,
+} from "../comparison.js";
 import { formatDelta } from "../delta-format.js";
 import type { DeltaVerdict } from "../stats.js";
 import type { Results } from "../evaluate.js";
@@ -97,19 +101,29 @@ const NO_DELTA: CaseDelta = {
 };
 
 /**
+ * Finds the comparison that a subject's row shows.
+ * @param comparisons - The comparison of each subject with the baseline.
+ * @param label - The label of the subject on the row.
+ * @returns The subject's own comparison, or for two subjects the one comparison, which both rows show; undefined for
+ *   the baseline's row when there are more, and with one subject.
+ */
+export const ownComparison = (
+  comparisons: SubjectComparison[],
+  label: string,
+): SubjectComparison | undefined =>
+  comparisons.find((one) => one.subject === label) ??
+  (comparisons.length === 1 ? comparisons[0] : undefined);
+
+/**
  * Finds the comparison entry of a case.
  * @param slot - The harness, case and subject.
  * @returns The case's delta, interval, verdict and discrimination for the subject, against the baseline. With two
  *   subjects both rows have the same entry; with more, the baseline's row has none. Empty with one subject.
  */
 function deltaOf(slot: Slot): CaseDelta {
-  const { comparisons } = slot.results;
-  const own =
-    comparisons.find((one) => one.subject === slot.label) ??
-    (comparisons.length === 1 ? comparisons[0] : undefined);
   return (
-    own?.harnesses
-      .find((one) => one.harness === slot.suite.harness)
+    ownComparison(slot.results.comparisons, slot.label)
+      ?.harnesses.find((one) => one.harness === slot.suite.harness)
       ?.cases.find((one) => one.id === slot.scored.id) ?? NO_DELTA
   );
 }
