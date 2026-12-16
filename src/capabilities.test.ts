@@ -32,15 +32,15 @@ async function scored(
 ) {
   const box = sandbox();
   for (const [id, keys] of Object.entries(planted)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, keys);
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, keys);
   }
   const out = path.join(box.root, "results");
   const ran = await box.cli(
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases"), ...flags],
+      ...["--cases", path.join(box.root, "cases", "evals"), ...flags],
     ],
     env,
   );
@@ -201,15 +201,15 @@ test("two harnesses with different applicable sets get a common-set score", asyn
     children: { requires: ["childCalls"], checks: [PROMPT_SEEN] },
   };
   for (const [id, keys] of Object.entries(planted)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, keys);
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, keys);
   }
   const out = path.join(box.root, "results");
   const ran = await box.cli(
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...["--harness", `${CLAUDE_CODE},pi`],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },
@@ -238,8 +238,8 @@ test("two harnesses with different applicable sets get a common-set score", asyn
 
 test("a harness with no applicable case gets a report line and no score, and one harness alone has no common set", async () => {
   const box = sandbox();
-  box.write("cases/children/prompt.md", "do children\n");
-  box.write("cases/children/case.json", {
+  box.write("cases/evals/children/prompt.md", "do children\n");
+  box.write("cases/evals/children/case.json", {
     requires: ["childCalls"],
     checks: [PROMPT_SEEN],
   });
@@ -248,7 +248,7 @@ test("a harness with no applicable case gets a report line and no score, and one
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...["--harness", `${CLAUDE_CODE},pi`, "--min-score", "0.5"],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },
@@ -267,8 +267,8 @@ test("a harness with no applicable case gets a report line and no score, and one
 
 test("the pi-shaped fake plays scripts, so a scripted call is seen in both harnesses", async () => {
   const box = sandbox();
-  box.write("cases/ran/prompt.md", "do ran\n");
-  box.write("cases/ran/case.json", {
+  box.write("cases/evals/ran/prompt.md", "do ran\n");
+  box.write("cases/evals/ran/case.json", {
     checks: [
       { type: "tool_called", name: "^[Bb]ash$" },
       { type: "output_contains", text: "done" },
@@ -287,7 +287,7 @@ test("the pi-shaped fake plays scripts, so a scripted call is seen in both harne
     [
       ...SUBJECT_FLAGS,
       ...["--out", out],
-      ...["--cases", path.join(box.root, "cases")],
+      ...["--cases", path.join(box.root, "cases", "evals")],
       ...["--harness", `${CLAUDE_CODE},pi`],
     ],
     { SKILL_EVALS_BIN_PI: box.pi },

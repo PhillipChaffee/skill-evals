@@ -14,7 +14,7 @@ const EDIT = {
     write: { path: "src/a.txt", content: "b\n" },
   },
 };
-const CASE_FILE = "cases/talk/case.json";
+const CASE_FILE = "cases/evals/talk/case.json";
 const FIRST = "do talk, first\n";
 const CHANGED = { type: "file_changed", path: "src" };
 
@@ -25,9 +25,9 @@ const CHANGED = { type: "file_changed", path: "src" };
  */
 async function scoredTurns(turns: unknown[]) {
   const box = sandbox();
-  box.write("cases/talk/one.md", FIRST);
-  box.write("cases/talk/two.md", "the follow-up\n");
-  box.write("cases/talk/workspace/src/a.txt", "a\n");
+  box.write("cases/evals/talk/one.md", FIRST);
+  box.write("cases/evals/talk/two.md", "the follow-up\n");
+  box.write("cases/evals/talk/workspace/src/a.txt", "a\n");
   box.write(CASE_FILE, {
     checks: [{ type: "tool_called", kind: "edit" }],
     turns,
@@ -39,7 +39,7 @@ async function scoredTurns(turns: unknown[]) {
       [exec("ls src"), { final: "ran" }],
     ],
   });
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const out = path.join(box.root, "results");
   const ran = await box.cli([
     ...["score", "--subject", "none", "--cases", cases, "--reps", "1"],
@@ -89,8 +89,8 @@ test("rejudge scores the checks of each turn again, from the stored slices and c
 test("rejudge keeps a reply turn that was not asked out of the score, and reads the adapter's stop for input", async () => {
   installAsking();
   const box = sandbox();
-  box.write("cases/talk/one.md", FIRST);
-  box.write("cases/talk/answer.md", "use postgres\n");
+  box.write("cases/evals/talk/one.md", FIRST);
+  box.write("cases/evals/talk/answer.md", "use postgres\n");
   const file = {
     checks: [{ type: "ended_awaiting_user" }],
     turns: [
@@ -117,7 +117,7 @@ test("rejudge keeps a reply turn that was not asked out of the score, and reads 
       ],
     ],
   });
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const out = path.join(box.root, "results");
   const ran = await box.cli([
     ...["score", "--subject", "none", "--cases", cases, "--out", out],
@@ -141,7 +141,7 @@ test("rejudge keeps a reply turn that was not asked out of the score, and reads 
 test("rejudge does not score the question checks of a run recorded before the question kind", async () => {
   installAsking();
   const box = sandbox();
-  box.write("cases/talk/prompt.md", "do talk\n");
+  box.write("cases/evals/talk/prompt.md", "do talk\n");
   box.write(CASE_FILE, {
     checks: [
       { type: "ended_awaiting_user" },
@@ -152,7 +152,7 @@ test("rejudge does not score the question checks of a run recorded before the qu
     match: { prompt: "do talk" },
     turns: [[{ final: "done" }]],
   });
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const out = path.join(box.root, "results");
   await box.cli(["score", "--subject", "none", "--cases", cases, "--out", out]);
   const stored = resultsIn(out);

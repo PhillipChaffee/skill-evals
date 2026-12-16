@@ -33,27 +33,27 @@ const JOB_CONTRACT: McpContract = {
 /**
  * Plants a minimal case directory and returns its `loadCatalog` location.
  * @param box - The sandbox holding the cases tree.
- * @param casePath - Case path below `cases/`.
+ * @param casePath - Case path below `cases/evals/`.
  * @returns The `{ dir, file, root }` triple for `loadCatalog`.
  */
 function whereOf(box: Sandbox, casePath = "poll") {
-  const root = path.join(box.root, "cases");
+  const root = path.join(box.root, "cases", "evals");
   const dir = path.join(root, casePath);
-  box.write(`cases/${casePath}/prompt.md`, "check pipeline\n");
-  const file = box.write(`cases/${casePath}/case.json`, {
+  box.write(`cases/evals/${casePath}/prompt.md`, "check pipeline\n");
+  const file = box.write(`cases/evals/${casePath}/case.json`, {
     checks: [{ type: "output_contains", text: "done" }],
   });
   return { dir, file, root };
 }
 
 /**
- * Plants the two standard GitLab contracts under a directory relative to `cases/`.
+ * Plants the two standard GitLab contracts under a directory relative to `cases/evals/`.
  * @param box - The sandbox.
- * @param under - Directory path below `cases/`, such as `poll/mcp/gitlab-user`.
+ * @param under - Directory path below `cases/evals/`, such as `poll/mcp/gitlab-user`.
  */
 function plantGitlabServer(box: Sandbox, under: string): void {
-  box.write(`cases/${under}/${PIPELINE_TOOL}.json`, PIPELINE_CONTRACT);
-  box.write(`cases/${under}/${JOB_TOOL}.json`, JOB_CONTRACT);
+  box.write(`cases/evals/${under}/${PIPELINE_TOOL}.json`, PIPELINE_CONTRACT);
+  box.write(`cases/evals/${under}/${JOB_TOOL}.json`, JOB_CONTRACT);
 }
 
 test("moving a contract changes only its source path and returns a deeply frozen snapshot", () => {
@@ -108,11 +108,11 @@ test("combines local and shared servers, skips unselected _shared siblings, and 
   const box = sandbox();
   const nested = whereOf(box, "pipeline-status/poll");
   plantGitlabServer(box, `_shared/mcp/${SERVER}`);
-  box.write("cases/_shared/mcp/broken/bad.json", "{");
-  fs.mkdirSync(path.join(box.root, "cases/_shared/mcp/empty"), {
+  box.write("cases/evals/_shared/mcp/broken/bad.json", "{");
+  fs.mkdirSync(path.join(box.root, "cases/evals/_shared/mcp/empty"), {
     recursive: true,
   });
-  box.write("cases/pipeline-status/poll/mcp/tracker/get_issue.json", {
+  box.write("cases/evals/pipeline-status/poll/mcp/tracker/get_issue.json", {
     description: "Read issue.",
     inputSchema: { type: "object" },
   });
@@ -140,7 +140,7 @@ test("allows a symlink above the cases root and uses own-key lookups", () => {
   const where = whereOf(box, "poll");
   plantGitlabServer(box, `_shared/mcp/${SERVER}`);
   box.write(
-    "cases/_shared/mcp/constructor/constructor.json",
+    "cases/evals/_shared/mcp/constructor/constructor.json",
     PIPELINE_CONTRACT,
   );
 
@@ -182,13 +182,13 @@ test("rejects empty, absolute, missing, root, outside-root, non-directory, and d
     plantGitlabServer(box, d);
   }
   box.write(`outside/${SERVER}/${PIPELINE_TOOL}.json`, PIPELINE_CONTRACT);
-  box.write("cases/_shared/file.json", "{}");
+  box.write("cases/evals/_shared/file.json", "{}");
 
   const cases: [readonly string[], RegExp][] = [
     [[], /non-empty list/],
     [[""], /non-empty/],
     [["   "], /non-empty/],
-    [[path.join(box.root, `cases/_shared/mcp/${SERVER}`)], /relative path/],
+    [[path.join(box.root, "cases/evals/_shared/mcp", SERVER)], /relative path/],
     [["/tmp/elsewhere"], /relative path/],
     [["../_shared/mcp/none"], /does not exist/],
     [["../_shared/file.json"], /is not a directory/],
@@ -218,7 +218,7 @@ test("rejects symlink components below the cases root and held-out case director
   ]) {
     plantGitlabServer(box, dir);
   }
-  box.write("cases/groups/shop/nested/case.json", "{}");
+  box.write("cases/evals/groups/shop/nested/case.json", "{}");
   box.write(`outside/${SERVER}/${PIPELINE_TOOL}.json`, PIPELINE_CONTRACT);
 
   const sharedMcp = path.join(where.root, "_shared/mcp");
@@ -290,8 +290,8 @@ test("inline responses error names the tool file and destination key for local a
   const box = sandbox();
   const where = whereOf(box, "poll");
   const legacy = { ...PIPELINE_CONTRACT, responses: [{ text: "running" }] };
-  box.write(`cases/poll/mcp/${SERVER}/${PIPELINE_TOOL}.json`, legacy);
-  box.write(`cases/_shared/mcp/${SERVER}/${PIPELINE_TOOL}.json`, legacy);
+  box.write(`cases/evals/poll/mcp/${SERVER}/${PIPELINE_TOOL}.json`, legacy);
+  box.write(`cases/evals/_shared/mcp/${SERVER}/${PIPELINE_TOOL}.json`, legacy);
 
   const expectedKey = `mcpResponses["${PIPELINE_KEY}"]`;
   for (const [ref, filePart] of [
@@ -319,7 +319,7 @@ test("with no refs: ordinary case returns undefined, replies fail, and legacy mc
   const legacyDir = sandbox();
   const dirWhere = whereOf(legacyDir, "legacy");
   legacyDir.write(
-    `cases/legacy/mcp/${SERVER}/${PIPELINE_TOOL}.json`,
+    `cases/evals/legacy/mcp/${SERVER}/${PIPELINE_TOOL}.json`,
     PIPELINE_CONTRACT,
   );
   expect(() => loadCatalog(dirWhere, undefined, undefined)).toThrow(

@@ -207,10 +207,10 @@ const MATCHER_BODIES: Json[] = [
 test("the case schema and the loader agree on what a case may hold", () => {
   const box = sandbox();
   const load = (file: Json): boolean => {
-    box.write("cases/c/prompt.md", "go\n");
-    box.write("cases/c/case.json", file);
+    box.write("cases/evals/c/prompt.md", "go\n");
+    box.write("cases/evals/c/case.json", file);
     try {
-      loadCases(path.join(box.root, "cases"));
+      loadCases(path.join(box.root, "cases", "evals"));
       return true;
     } catch {
       return false;
@@ -251,10 +251,10 @@ test("the case schema and the loader agree on what a case may hold", () => {
 test("the schema is looser than the loader for a whitespace-only prompt, and the gaps are the documented ones", () => {
   const box = sandbox();
   const loads = (file: Json): boolean => {
-    box.write("cases/c/prompt.md", "go\n");
-    box.write("cases/c/case.json", file);
+    box.write("cases/evals/c/prompt.md", "go\n");
+    box.write("cases/evals/c/case.json", file);
     try {
-      loadCases(path.join(box.root, "cases"));
+      loadCases(path.join(box.root, "cases", "evals"));
       return true;
     } catch {
       return false;

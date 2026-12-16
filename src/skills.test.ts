@@ -22,12 +22,17 @@ async function greetRun(args: (mine: string) => string[], hideSkills = false) {
   // The sandbox root is the real home of the command, so this is a globally installed skill.
   box.write(".claude/skills/greet/SKILL.md", "the global copy\n");
   box.write(".claude/.credentials.json", "a login");
-  box.write("cases/hello/prompt.md", "use greet to say hello\n");
-  box.write("cases/hello/case.json", {
+  box.write("cases/evals/hello/prompt.md", "use greet to say hello\n");
+  box.write("cases/evals/hello/case.json", {
     checks: [{ type: "skill_loaded", skill: "greet" }],
   });
   const outDir = path.join(box.root, "results");
-  const flags = ["--cases", path.join(box.root, "cases"), "--reps", "1"];
+  const flags = [
+    "--cases",
+    path.join(box.root, "cases", "evals"),
+    "--reps",
+    "1",
+  ];
   const result = await box.cli([...args(mine), ...flags, "--out", outDir]);
   return { box, result, ...readResults(outDir) };
 }
@@ -135,7 +140,7 @@ async function played(
   const mine = skillsFolder(box, "mine", { foo: "# foo\n" });
   box.write("mine/foo/references/bug-fix.md", "playbook\n");
   const cases = plantCase(box, checks);
-  box.write("cases/restate/workspace/skills/foo/SKILL.md", "a fixture\n");
+  box.write("cases/evals/restate/workspace/skills/foo/SKILL.md", "a fixture\n");
   const ran = await scoreSubject(box, {
     subject: more.subject ?? mine,
     cases,
@@ -285,7 +290,7 @@ test("under --lenient the 0.0.1 rule applies to a skill_loaded without a new fie
   script(box, "run", { turns: [[bash(`cat ${FIXTURE}`), { final: "done" }]] });
   const mine = skillsFolder(box, "mine", { foo: "# foo\n" });
   const cases = plantCase(box, [FOO, { ...FOO, via: "file_read" }]);
-  box.write("cases/restate/workspace/skills/foo/SKILL.md", "a fixture\n");
+  box.write("cases/evals/restate/workspace/skills/foo/SKILL.md", "a fixture\n");
   const out = path.join(box.root, "results");
   const ran = await box.cli([
     ...["score", "--subject", mine, "--cases", cases, "--reps", "1"],

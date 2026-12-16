@@ -235,7 +235,7 @@ test("scanCase looks at the paths once for a case with variants, and a variant's
     },
     files: { "workspace/benchmark.txt": "x" },
   });
-  const [first, second] = loadCases(`${box.root}/cases`);
+  const [first, second] = loadCases(`${box.root}/cases/evals`);
   if (!first || !second) throw new Error("two variants expected");
   const words = DEFAULT_BLINDING_WORDS;
   expect(scanCase(first, words).map(({ text }) => text)).toEqual([

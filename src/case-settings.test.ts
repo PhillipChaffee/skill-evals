@@ -23,7 +23,7 @@ async function scored(box: Sandbox, ...flags: string[]) {
     "--subject",
     "none",
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
     "--out",
     outDir,
     ...flags,
@@ -93,8 +93,8 @@ test("a case's env is set for the agent, and the parent's value of the same name
       ],
     ],
   });
-  box.write("cases/envy/prompt.md", "# envy\n\ndo it\n");
-  box.write("cases/envy/case.json", {
+  box.write("cases/evals/envy/prompt.md", "# envy\n\ndo it\n");
+  box.write("cases/evals/envy/case.json", {
     checks: [
       { type: "file_matches", path: "env.txt", pattern: "^set\\|UTC\\|\\s*$" },
     ],
@@ -107,7 +107,7 @@ test("a case's env is set for the agent, and the parent's value of the same name
       "--subject",
       "none",
       "--cases",
-      path.join(box.root, "cases"),
+      path.join(box.root, "cases", "evals"),
       "--out",
       outDir,
       "--reps",
@@ -205,7 +205,7 @@ test("a case cannot name a variable outside its set, so it cannot collide with t
   const result = await box.cli([
     "list",
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
   ]);
   expect(result.status).toBe(2);
   expect(result.stderr).toMatch(/env cannot set "BASETEN_API_KEY"/);

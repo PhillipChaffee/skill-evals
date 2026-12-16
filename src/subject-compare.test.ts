@@ -133,7 +133,7 @@ test("--subjects cannot be combined with --a, --b or --subject", async () => {
   expect(withA.ran.stderr).toContain("cannot be combined with --a, --b");
   const plan = await box.cli([
     ...["plan", "--subjects", TWO, "--subject", "none"],
-    ...["--cases", path.join(box.root, "cases")],
+    ...["--cases", path.join(box.root, "cases", "evals")],
   ]);
   expect(plan.status).toBe(2);
   expect(plan.stderr).toContain(
@@ -161,7 +161,7 @@ test("a 0.0.1 two-subject results.json shape is unchanged for a and b", async ()
   const out = path.join(box.root, "results");
   const ran = await box.cli([
     ...["run", "--a", "none", "--b", kit, "--reps", "5", "--out", out],
-    ...["--cases", path.join(box.root, "cases")],
+    ...["--cases", path.join(box.root, "cases", "evals")],
   ]);
   expect(ran.status, ran.stderr).toBe(0);
   const results = readResults(out);

@@ -31,7 +31,7 @@ test("rejudge preserves an MCP recording whose playback inputs cannot be verifie
     ...stored,
     records: [{ ...record, inputHash: undefined }],
   });
-  box.write("cases/lookup/case.json", {
+  box.write("cases/evals/lookup/case.json", {
     mcp: ["./mcp/tracker"],
     mcpResponses: { "tracker.get_issue": [{ text: "different" }] },
     checks: [NEVER],
@@ -91,7 +91,7 @@ test("a case that no longer applies to the harness keeps its records and is list
   const scored = await scoredWith([FIXED]);
   plantOther(scored, [FIXED]);
   const both = await scoreInto(scored, "both");
-  scored.box.write("cases/other/case.json", {
+  scored.box.write("cases/evals/other/case.json", {
     checks: [NEVER],
     requires: ["bin:nothing-of-the-sort"],
   });

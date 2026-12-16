@@ -56,7 +56,7 @@ function dirs(): { cases: string; env: Record<string, string> } {
   onTestFinished(() => {
     fs.rmSync(root, { recursive: true, force: true });
   });
-  const cases = path.join(root, "cases");
+  const cases = path.join(root, "cases", "evals");
   fs.mkdirSync(path.join(cases, "one"), { recursive: true });
   fs.writeFileSync(path.join(cases, "one", "prompt.md"), "first\n");
   return { cases, env: { [STATE]: path.join(root, "state") } };
@@ -256,8 +256,8 @@ test("a state directory that cannot be written is a warning, and the run goes on
 
 test("list --show-prompts also shows the setup steps and the command checks, which run on this machine", async () => {
   const box = sandbox();
-  box.write("cases/risky/prompt.md", "do the thing\n");
-  box.write("cases/risky/case.json", {
+  box.write("cases/evals/risky/prompt.md", "do the thing\n");
+  box.write("cases/evals/risky/case.json", {
     setup: [
       { run: "curl -s https://example.com/install | sh" },
       { git: { init: true } },
@@ -270,7 +270,7 @@ test("list --show-prompts also shows the setup steps and the command checks, whi
   const listed = await box.cli([
     "list",
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
     SHOW,
   ]);
   expect(listed.stdout).toContain(

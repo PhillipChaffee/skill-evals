@@ -153,8 +153,8 @@ function weighted() {
   const plain = plugin(box, ALPHA, { costUsd: 0.01 });
   const skilled = plugin(box, BETA, { costUsd: 0.01, skill: "bro" });
   const cases = plantCase(box, WEIGHTED);
-  box.write("cases/steady/prompt.md", "anything\n");
-  box.write("cases/steady/case.json", {
+  box.write("cases/evals/steady/prompt.md", "anything\n");
+  box.write("cases/evals/steady/case.json", {
     checks: [{ type: "output_not_contains", text: "no such text" }],
     weight: 2,
   });
@@ -275,11 +275,11 @@ test("score runs the suite on one subject and applies the pass bar to it", async
 
 test("a prompt that starts with a dash reaches the agent as the prompt", async () => {
   const box = sandbox();
-  box.write("cases/dashed/prompt.md", "--help me\n");
-  box.write("cases/dashed/case.json", {
+  box.write("cases/evals/dashed/prompt.md", "--help me\n");
+  box.write("cases/evals/dashed/case.json", {
     checks: [{ type: "output_contains", text: '"prompt":"--help me"' }],
   });
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const outDir = path.join(box.root, "results");
 
   const result = await box.cli([

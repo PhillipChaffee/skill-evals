@@ -4,6 +4,7 @@ import { exec, play, scoreSubject, writeCase } from "./testing/runs.js";
 import { sandbox } from "./testing/sandbox.js";
 
 const NOTES = "notes.txt";
+const EVALS = "cases/evals";
 const PARSE = "src/parse.py";
 const RESEARCH = "docs/research/*.md";
 const SEED: Record<string, string> = {
@@ -23,14 +24,14 @@ const SEED: Record<string, string> = {
  */
 async function ran(id: string, checks: unknown[], steps: string[]) {
   const box = sandbox();
-  writeCase(box, "cases", { id, checks });
+  writeCase(box, EVALS, { id, checks });
   for (const [file, text] of Object.entries(SEED)) {
-    box.write(`cases/${id}/workspace/${file}`, text);
+    box.write(`cases/evals/${id}/workspace/${file}`, text);
   }
   play(box, { name: id, id, steps: steps.map(exec) });
   const done = await scoreSubject(box, {
     subject: "none",
-    cases: `${box.root}/cases`,
+    cases: `${box.root}/cases/evals`,
   });
   expect(done.status, done.stderr).toBe(0);
   const [record] = done.records;
@@ -239,11 +240,11 @@ test("a 0.0.1 file_exists or file_matches with a plain path scores as before", a
 
 test("a changed seed does not leak between two reps", async () => {
   const box = sandbox();
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "reps",
     checks: [{ type: "file_changed", path: NOTES }],
   });
-  box.write("cases/reps/workspace/notes.txt", "planted\n");
+  box.write("cases/evals/reps/workspace/notes.txt", "planted\n");
   play(box, {
     name: "reps",
     id: "reps",
@@ -251,7 +252,7 @@ test("a changed seed does not leak between two reps", async () => {
   });
   const done = await scoreSubject(box, {
     subject: "none",
-    cases: `${box.root}/cases`,
+    cases: `${box.root}/cases/evals`,
     reps: 2,
   });
   expect(done.records.map((record) => record.checks[0]?.score)).toEqual([1, 1]);
@@ -259,7 +260,7 @@ test("a changed seed does not leak between two reps", async () => {
 
 test("a relative link in the workspace fixture stays inside the workspace and scores as in 0.0.1", async () => {
   const box = sandbox();
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "links",
     checks: [
       { type: "file_exists", path: "alias.md" },
@@ -267,9 +268,9 @@ test("a relative link in the workspace fixture stays inside the workspace and sc
       { type: "file_exists", path: "docs/alias/in.md" },
     ],
   });
-  box.write("cases/links/workspace/real.md", "fixture");
-  box.write("cases/links/workspace/docs/real/in.md", "inner");
-  const fixture = `${box.root}/cases/links/workspace`;
+  box.write("cases/evals/links/workspace/real.md", "fixture");
+  box.write("cases/evals/links/workspace/docs/real/in.md", "inner");
+  const fixture = `${box.root}/cases/evals/links/workspace`;
   fs.symlinkSync("real.md", `${fixture}/alias.md`);
   fs.symlinkSync("real", `${fixture}/docs/alias`);
   play(box, {
@@ -279,7 +280,7 @@ test("a relative link in the workspace fixture stays inside the workspace and sc
   });
   const done = await scoreSubject(box, {
     subject: "none",
-    cases: `${box.root}/cases`,
+    cases: `${box.root}/cases/evals`,
   });
   expect(done.status, done.stderr).toBe(0);
   const [record] = done.records;

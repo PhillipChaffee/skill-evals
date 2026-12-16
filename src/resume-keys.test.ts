@@ -24,7 +24,7 @@ test("a resume into an output directory inside the subject reuses runs, and the 
   const listing = (id: string): string =>
     path.join(box.root, `listing-${id}.txt`);
   for (const id of ids) {
-    writeCase(box, "suite", { id, checks: [SUMMARY] });
+    writeCase(box, "suite/evals", { id, checks: [SUMMARY] });
     play(box, {
       name: id,
       id,
@@ -40,7 +40,7 @@ test("a resume into an output directory inside the subject reuses runs, and the 
     "--subject",
     kit,
     "--cases",
-    path.join(box.root, "suite"),
+    path.join(box.root, "suite", "evals"),
     "--reps",
     "1",
   ];
@@ -99,7 +99,7 @@ test("a prompt edited and edited back is run each time, for the files of an olde
   const out = path.join(box.root, "results");
   const args = ["--subject", "none", "--cases", cases, "--reps", "1"];
   await box.cli(["score", ...args, "--out", out]);
-  const prompt = path.join(box.root, "suite/bravo/prompt.md");
+  const prompt = path.join(box.root, "suite/evals/bravo/prompt.md");
   const original = fs.readFileSync(prompt, "utf8");
   fs.writeFileSync(prompt, "something else\n");
   await box.cli(["score", ...args, "--resume", out]);

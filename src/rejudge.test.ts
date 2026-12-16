@@ -145,7 +145,7 @@ test("a changed prompt is not re-scored", async () => {
   const scored = await scoredWith([FIXED]);
   const before = startsOf(scored.box);
   scored.rewrite([NEVER]);
-  scored.box.write("cases/restate/prompt.md", "say it differently\n");
+  scored.box.write("cases/evals/restate/prompt.md", "say it differently\n");
   const ran = await scored.rejudge();
   expect(ran.stderr).toContain(
     "not re-scored: the case changed beyond its checks",

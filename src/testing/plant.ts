@@ -1,5 +1,6 @@
+import fs from "node:fs";
 import path from "node:path";
-import type { Sandbox } from "./sandbox.js";
+import { plantSkill, type Sandbox } from "./sandbox.js";
 
 /** What a fake plugin tells the fake harness to do, through its `behavior.json`. */
 export interface Behavior {
@@ -47,6 +48,19 @@ export function skillsFolder(
 }
 
 /**
+ * Makes a skill's evals folder, with a stub `SKILL.md` beside it when the skill has none.
+ * @param box - Where to write it.
+ * @param skill - The skill folder under the sandbox root.
+ * @returns The evals folder.
+ */
+export function evalsOf(box: Sandbox, skill = "cases"): string {
+  plantSkill(path.join(box.root, skill));
+  const evals = path.join(box.root, skill, "evals");
+  fs.mkdirSync(evals, { recursive: true });
+  return evals;
+}
+
+/**
  * Writes one case, with a workspace that holds `notes.txt`.
  * @param box - Where to write it.
  * @param checks - Written as they are, so a test can plant ones that loading must reject.
@@ -58,10 +72,10 @@ export function plantCase(
   checks: unknown,
   more: Record<string, unknown> = {},
 ): string {
-  box.write("cases/restate/prompt.md", "say it in plain words\n");
-  box.write("cases/restate/case.json", { checks, ...more });
-  box.write("cases/restate/workspace/notes.txt", "planted\n");
-  return path.join(box.root, "cases");
+  box.write("cases/evals/restate/prompt.md", "say it in plain words\n");
+  box.write("cases/evals/restate/case.json", { checks, ...more });
+  box.write("cases/evals/restate/workspace/notes.txt", "planted\n");
+  return path.join(box.root, "cases", "evals");
 }
 
 /** The `system` `init` event that opens a Claude Code stream, as far as the fake harness fills it. */

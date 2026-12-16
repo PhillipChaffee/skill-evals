@@ -9,6 +9,7 @@ import { EXIT } from "./exit-codes.js";
 const KIT = "kit";
 const SKILL = "kit/skills/x/SKILL.md";
 const TREE = "tree.txt";
+const EVALS = "cases/evals";
 
 test("a git-ref subject leaves out export-ignore paths", async () => {
   const box = sandbox();
@@ -22,7 +23,7 @@ test("a git-ref subject leaves out export-ignore paths", async () => {
   const git = gitRepo(repo);
   git("add", "-A");
   git("commit", "-q", "-m", "plugin");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "look",
     checks: [{ type: "file_matches", path: TREE, pattern: "^x\\n0\\n0\\s*$" }],
   });
@@ -37,7 +38,7 @@ test("a git-ref subject leaves out export-ignore paths", async () => {
   });
   const { status, stderr, records } = await scoreSubject(box, {
     subject: "trunk",
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     cwd: repo,
   });
   expect(status, stderr).toBe(0);
@@ -51,13 +52,13 @@ test("a link in the subject that points outside it is a load error", async () =>
   box.write(SKILL, "x\n");
   box.write("elsewhere/grader.txt", "g\n");
   fs.symlinkSync("../../elsewhere", path.join(kit, "skills/out"));
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "look",
     checks: [{ type: "subject_unchanged" }],
   });
   const { status, stderr } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(status).toBe(2);
   expect(stderr).toMatch(/links outside the subject/);
@@ -67,7 +68,7 @@ test("the subject directory changing during the run fails the command", async ()
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   const skill = box.write(SKILL, "original\n");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "meddle",
     checks: [{ type: "subject_unchanged" }],
   });
@@ -78,7 +79,7 @@ test("the subject directory changing during the run fails the command", async ()
   });
   const { status, stderr } = await scoreSubject(box, {
     subject: kit,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(status).toBe(EXIT.invalid);
   expect(stderr).toContain(
@@ -91,7 +92,7 @@ test("the config file of a project-root subject is not part of its copy", async 
   plugin(box, ".", {});
   box.write("skills/x/SKILL.md", "x\n");
   box.write("skill-evals.config.json", { reps: 1 });
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "look",
     checks: [{ type: "file_matches", path: TREE, pattern: "^0\\s*$" }],
   });
@@ -104,7 +105,7 @@ test("the config file of a project-root subject is not part of its copy", async 
   });
   const { status, stderr, records } = await scoreSubject(box, {
     subject: box.root,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(status, stderr).toBe(0);
   expect(records[0]?.checks[0]?.score).toBe(1);
@@ -113,7 +114,7 @@ test("the config file of a project-root subject is not part of its copy", async 
 test("an edit to the skills that the harness found in its home is seen by subject_unchanged", async () => {
   const box = sandbox();
   box.write("mine/greet/SKILL.md", "Say hello.\n");
-  writeCase(box, "cases", {
+  writeCase(box, EVALS, {
     id: "edits",
     checks: [{ type: "subject_unchanged" }],
   });
@@ -124,7 +125,7 @@ test("an edit to the skills that the harness found in its home is seen by subjec
   });
   const { records } = await scoreSubject(box, {
     subject: path.join(box.root, "mine"),
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
   });
   expect(records[0]?.checks[0]).toMatchObject({
     score: 0,

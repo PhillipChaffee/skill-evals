@@ -97,10 +97,10 @@ test("planting says why it failed, and keeps the adapter's own default mode", ()
 test("the history goes in front of turn 1 only", async () => {
   const box = sandbox();
   plantSeeded(box, "two-turns", { history: twelveMessages() });
-  fs.rmSync(path.join(box.root, "cases/two-turns/prompt.md"));
-  box.write("cases/two-turns/first.md", "first message\n");
-  box.write("cases/two-turns/second.md", "second message\n");
-  box.write("cases/two-turns/case.json", {
+  fs.rmSync(path.join(box.root, "cases/evals/two-turns/prompt.md"));
+  box.write("cases/evals/two-turns/first.md", "first message\n");
+  box.write("cases/evals/two-turns/second.md", "second message\n");
+  box.write("cases/evals/two-turns/case.json", {
     turns: [
       { prompt: "first.md" },
       {

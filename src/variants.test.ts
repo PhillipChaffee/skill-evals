@@ -38,7 +38,7 @@ const cli = (box: Sandbox, command: string, ...flags: string[]) =>
     command,
     ...(command === "score" ? ["--subject", "none", "--reps", "1"] : []),
     "--cases",
-    path.join(box.root, "cases"),
+    path.join(box.root, "cases", "evals"),
     ...flags,
   ]);
 
@@ -77,7 +77,7 @@ test("a variant's tags are added to the case's tags, and tag filters see the mer
   expect(await tagged("--tag", "pressure")).toEqual([PUSHY]);
   expect(await tagged("--tag-all", "core,pressure")).toEqual([PUSHY]);
   expect(await tagged("--not-tag", "pressure")).toEqual([POLITE]);
-  const [, pushy] = loadCases(path.join(box.root, "cases"));
+  const [, pushy] = loadCases(path.join(box.root, "cases", "evals"));
   expect(pushy?.tags).toEqual(["core", "pressure"]);
   expect(pushy).toMatchObject({ base: TONE, variant: "pushy" });
 });
@@ -93,7 +93,7 @@ test("a case without variants has base = id, variant null", async () => {
   });
 });
 
-const BAD_FILE = "ROOT/cases/bad/case.json";
+const BAD_FILE = "ROOT/cases/evals/bad/case.json";
 
 /**
  * Loads a case with the given variants and reports why it failed.
@@ -106,13 +106,13 @@ function failure(
   prompt: string | null = "# base\n\ntext\n",
 ) {
   const box = sandbox();
-  box.write("cases/bad/case.json", {
+  box.write("cases/evals/bad/case.json", {
     checks: [{ type: "output_contains", text: "x" }],
     ...(variants !== undefined && { variants }),
   });
-  if (prompt !== null) box.write("cases/bad/prompt.md", prompt);
+  if (prompt !== null) box.write("cases/evals/bad/prompt.md", prompt);
   try {
-    loadCases(path.join(box.root, "cases"));
+    loadCases(path.join(box.root, "cases", "evals"));
   } catch (error) {
     return (error as Error).message.replaceAll(box.root, "ROOT");
   }
@@ -171,7 +171,7 @@ test("a variant tag that repeats a case tag is listed once", () => {
     tags: ["core", "pressure"],
     variants: [{ id: "a", prompt: "p", tags: ["pressure", "extra"] }],
   });
-  const [only] = loadCases(path.join(box.root, "cases"));
+  const [only] = loadCases(path.join(box.root, "cases", "evals"));
   expect(only?.tags).toEqual(["core", "pressure", "extra"]);
 });
 
@@ -183,12 +183,14 @@ test("a broken case beside the selected variant does not fail --case id@variant"
       { id: "v2", prompt: "b" },
     ],
   });
-  box.write("cases/broken/prompt.md", "x\n");
-  box.write("cases/broken/case.json", { checks: [] });
+  box.write("cases/evals/broken/prompt.md", "x\n");
+  box.write("cases/evals/broken/case.json", { checks: [] });
   const one = await cli(box, "list", "--case", "good@v1");
   expect(one.status, one.stderr).toBe(0);
   expect(listed(one.stdout)).toEqual(["good@v1"]);
-  expect(loadCases(path.join(box.root, "cases"), "good@v2")).toHaveLength(1);
+  expect(
+    loadCases(path.join(box.root, "cases", "evals"), "good@v2"),
+  ).toHaveLength(1);
   const wide = await cli(box, "list", "--case", "**@v1");
   expect(wide.status).toBe(USAGE_ERROR);
 });
@@ -210,13 +212,13 @@ test("a wildcard glob that only a variant id matches still selects it, and reads
   const box = sandbox();
   plant(box, "tool", { variants: [{ id: "lite", prompt: "a" }] });
   plant(box, "other");
-  box.write("cases/broken/prompt.md", "x\n");
-  box.write("cases/broken/case.json", { checks: [] });
+  box.write("cases/evals/broken/prompt.md", "x\n");
+  box.write("cases/evals/broken/case.json", { checks: [] });
   const found = await cli(box, "list", "--case", "to*lite");
   expect(found.status, found.stderr).toBe(0);
   expect(listed(found.stdout)).toEqual(["tool@lite"]);
-  box.write("cases/tox/prompt.md", "x\n");
-  box.write("cases/tox/case.json", {
+  box.write("cases/evals/tox/prompt.md", "x\n");
+  box.write("cases/evals/tox/case.json", {
     checks: [],
     variants: [{ id: "q", prompt: "p" }],
   });
@@ -225,7 +227,7 @@ test("a wildcard glob that only a variant id matches still selects it, and reads
   expect(failed.stderr).toContain(
     'tox/case.json: "checks" must be a non-empty array',
   );
-  box.write("cases/tox/case.json", "{ not json");
+  box.write("cases/evals/tox/case.json", "{ not json");
   const unparsed = await cli(box, "list", "--case", "to*lite");
   expect(unparsed.status).toBe(USAGE_ERROR);
   expect(unparsed.stderr).toContain("case tox:");
@@ -234,8 +236,8 @@ test("a wildcard glob that only a variant id matches still selects it, and reads
 test("a prefix glob never reads an unrelated variant case, and a glob that starts with a wildcard still does", async () => {
   const box = sandbox();
   plant(box, "tool", { variants: [{ id: "lite", prompt: "a" }] });
-  box.write("cases/other/prompt.md", "x\n");
-  box.write("cases/other/case.json", {
+  box.write("cases/evals/other/prompt.md", "x\n");
+  box.write("cases/evals/other/case.json", {
     checks: [],
     variants: [{ id: "q", prompt: "p" }],
   });

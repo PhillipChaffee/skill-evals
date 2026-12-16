@@ -73,7 +73,7 @@ test("validate and explain honour the config historyMode", async () => {
   const box = sandbox();
   plantSeeded(box, "seeded", { history: twelveMessages() });
   box.write("skill-evals.config.json", { historyMode: "native" });
-  const cases = path.join(box.root, "cases");
+  const cases = path.join(box.root, "cases", "evals");
   const validated = await box.cli([
     "validate",
     "--cases",

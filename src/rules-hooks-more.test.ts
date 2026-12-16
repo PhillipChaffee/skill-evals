@@ -121,7 +121,7 @@ test("a rule that would land on a file of the case is a load error naming both",
   installInPlaceOfClaude(workspaceRules);
   script(box, "plain", { turns: [[{ final: "done" }]] });
   const subject = ruledSubject(box, { "no-sleep.md": "Never sleep." });
-  box.write("cases/restate/workspace/.agent-rules/no-sleep.md", "mine\n");
+  box.write("cases/evals/restate/workspace/.agent-rules/no-sleep.md", "mine\n");
   const { ran } = await scoredCase(box, subject, { checks: DONE });
   expect(ran.status).toBe(2);
   expect(ran.stderr).toMatch(

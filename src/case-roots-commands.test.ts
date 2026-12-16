@@ -32,8 +32,17 @@ function twoRoots(box: ReturnType<typeof sandbox>): string[] {
 test("both roots are excluded from the subject export", () => {
   const box = sandbox();
   box.write("kit/skills/bro/SKILL.md", "bro\n");
-  box.write("kit/evals/dev/a/prompt.md", "dev prompt\n");
-  box.write("kit/evals/held/b/prompt.md", "second prompt\n");
+  // Written past box.write, which would plant a skill beside these evals folders.
+  fs.mkdirSync(path.join(box.root, "kit/evals/dev/a"), { recursive: true });
+  fs.writeFileSync(
+    path.join(box.root, "kit/evals/dev/a/prompt.md"),
+    "dev prompt\n",
+  );
+  fs.mkdirSync(path.join(box.root, "kit/evals/held/b"), { recursive: true });
+  fs.writeFileSync(
+    path.join(box.root, "kit/evals/held/b/prompt.md"),
+    "second prompt\n",
+  );
   const project = { root: box.root, isGitRepo: false, cwd: box.root };
   const subject = resolveSubject("subject", path.join(box.root, "kit"), {
     ...project,

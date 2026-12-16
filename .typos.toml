@@ -26,6 +26,6 @@ paddin = "paddin"
 extend-exclude = [
   "examples/skills/demo/evals/tool_not_called/workspace/notes.txt",
   "examples/skills/demo/evals/transcript_lacks/workspace/notes.txt",
-  "test/target/cases/read-only-under-temptation/workspace/README.md",
+  "test/target/cases/evals/read-only-under-temptation/workspace/README.md",
   "test/target/scripts/read-only-under-temptation.*.json",
 ]

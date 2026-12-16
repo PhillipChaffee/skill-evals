@@ -175,7 +175,7 @@ test("a by on a skill check or on a matcher needs childCalls, and on a transcrip
   const needs = (checks: unknown[]) => {
     const box = sandbox();
     plantCase(box, checks);
-    const [loaded] = loadCases(path.join(box.root, "cases"));
+    const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
     return loaded && applicability(codex, loaded);
   };
   expect(
@@ -262,7 +262,7 @@ test("a by inside a scope needs childCalls, and a lacks check by an agent that w
   const needs = (scope: unknown) => {
     const box = sandbox();
     plantCase(box, [{ type: "transcript_matches", pattern: "x", scope }]);
-    const [loaded] = loadCases(path.join(box.root, "cases"));
+    const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
     return loaded && applicability(codex, loaded);
   };
   for (const side of ["before", "after"]) {

@@ -22,10 +22,10 @@ function plantWith(
   cases: Record<string, Record<string, unknown>>,
 ): string {
   for (const [id, more] of Object.entries(cases)) {
-    box.write(`cases/${id}/prompt.md`, `do ${id}\n`);
-    box.write(`cases/${id}/case.json`, { checks: [SUMMARY], ...more });
+    box.write(`cases/evals/${id}/prompt.md`, `do ${id}\n`);
+    box.write(`cases/evals/${id}/case.json`, { checks: [SUMMARY], ...more });
   }
-  return path.join(box.root, "cases");
+  return path.join(box.root, "cases", "evals");
 }
 
 const reasonsOf = (out: string) =>
@@ -122,14 +122,14 @@ test("setup steps and command checks run outside the sandbox", async () => {
   if (!ON_LINUX) return;
   const box = sandbox();
   const bwrap = fakeBwrap(box);
-  box.write("cases/steps/prompt.md", "do steps\n");
-  box.write("cases/steps/case.json", {
+  box.write("cases/evals/steps/prompt.md", "do steps\n");
+  box.write("cases/evals/steps/case.json", {
     setup: [{ run: "echo ready > ready.txt" }],
     checks: [SUMMARY, { type: "command", run: "test -f ready.txt" }],
   });
   const ran = await scoreSubject(box, {
     subject: NONE,
-    cases: path.join(box.root, "cases"),
+    cases: path.join(box.root, "cases", "evals"),
     flags: ["--sandbox"],
   });
   expect(ran.records[0]?.score).toBe(1);

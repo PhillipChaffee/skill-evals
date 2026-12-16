@@ -66,7 +66,7 @@ test("a changed case file is re-run on resume", async () => {
   const { out, fresh, resume } = suite(box);
   await fresh();
   fs.writeFileSync(
-    path.join(box.root, "suite/bravo/prompt.md"),
+    path.join(box.root, "suite/evals/bravo/prompt.md"),
     "say it again\n",
   );
   const again = await resume();
@@ -85,7 +85,7 @@ test("a changed file beside the case is re-run too", async () => {
   const box = sandbox();
   const { fresh, resume } = suite(box);
   await fresh();
-  box.write("suite/delta/grader/check.sh", "exit 0\n");
+  box.write("suite/evals/delta/grader/check.sh", "exit 0\n");
   await resume();
   expect(startsOf(box)).toBe(ids.length + 1);
 });

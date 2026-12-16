@@ -43,7 +43,7 @@ const configs = examples.filter(
 );
 
 /**
- * Counts leading `..` path segments so relative MCP server references stay inside `cases/`.
+ * Counts leading `..` path segments so relative MCP server references stay inside `cases/evals/`.
  * @param ref - A POSIX-style relative server directory reference.
  * @returns The number of leading parent-directory hops.
  */
@@ -118,8 +118,8 @@ test.each(cases)(
     const depth = Math.max(0, ...refs.map(leadingParents));
     const caseDir =
       depth <= 1
-        ? "cases/documented"
-        : `cases/${"nested/".repeat(depth - 1)}documented`;
+        ? "cases/evals/documented"
+        : `cases/evals/${"nested/".repeat(depth - 1)}documented`;
     // A case with turns names its prompt files, and has no `prompt.md`.
     const turns = Array.isArray(caseFile["turns"])
       ? (caseFile["turns"] as { prompt?: string; reply?: { prompt: string } }[])
@@ -131,7 +131,7 @@ test.each(cases)(
     for (const file of files) box.write(`${caseDir}/${file}`, HELLO);
     plantMcpRefs(box, caseDir, caseFile);
     box.write(`${caseDir}/${CASE_JSON}`, caseFile);
-    const [loaded] = loadCases(path.join(box.root, "cases"));
+    const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
     expect(loaded?.checks.length).toBeGreaterThan(0);
   },
 );
@@ -148,11 +148,11 @@ test.each(configs)(
 
 test("an example the tool would reject fails the same validation", () => {
   const box = sandbox();
-  box.write("cases/documented/prompt.md", HELLO);
-  box.write(`cases/documented/${CASE_JSON}`, {
+  box.write("cases/evals/documented/prompt.md", HELLO);
+  box.write(`cases/evals/documented/${CASE_JSON}`, {
     checks: [{ type: "skill_loaded" }],
   });
-  expect(() => loadCases(path.join(box.root, "cases"))).toThrow(
+  expect(() => loadCases(path.join(box.root, "cases", "evals"))).toThrow(
     /skill_loaded needs a string "skill"/,
   );
 });

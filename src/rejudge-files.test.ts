@@ -159,7 +159,7 @@ test("inputHash ignores the checks, rubrics and grader, and follows what the age
   scored.box.write("fake/judge/replies.json", [PASS]);
   expect(await hashOf("same")).toBe(first);
   expect(await hashOf("model", ["--model", "other"])).not.toBe(first);
-  scored.box.write("cases/restate/workspace/more.txt", "more\n");
+  scored.box.write("cases/evals/restate/workspace/more.txt", "more\n");
   expect(await hashOf("files")).not.toBe(first);
 });
 

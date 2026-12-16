@@ -53,7 +53,9 @@ test("the recorded decision model serves both the cache key and the request, wha
   const hit = await box.cli(["rejudge", out, "--cases", cases], env);
   expect(hit.status, hit.stderr).toBe(EXIT.ok);
   expect(server.received).toHaveLength(1);
-  box.write("cases/restate/case.json", { checks: [question("Is it clear?")] });
+  box.write("cases/evals/restate/case.json", {
+    checks: [question("Is it clear?")],
+  });
   const miss = await box.cli(
     ["rejudge", out, "--cases", cases, "--out", `${out}-b`],
     env,

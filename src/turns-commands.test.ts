@@ -16,16 +16,16 @@ const TOOL_CALLED = { type: "tool_called", kind: "shell" };
  * @returns The cases directory.
  */
 function plantTalk(box: ReturnType<typeof sandbox>): string {
-  box.write("cases/talk/one.md", "do talk, first\n");
-  box.write("cases/talk/two.md", "the follow-up\n");
-  box.write("cases/talk/case.json", {
+  box.write("cases/evals/talk/one.md", "do talk, first\n");
+  box.write("cases/evals/talk/two.md", "the follow-up\n");
+  box.write("cases/evals/talk/case.json", {
     checks: [{ type: "skill_not_loaded", skill: "nothing" }],
     turns: [
       { prompt: "one.md" },
       { prompt: "two.md", checks: [{ ...TOOL_CALLED, weight: 3 }] },
     ],
   });
-  return path.join(box.root, "cases");
+  return path.join(box.root, "cases", "evals");
 }
 
 test("a check of a turn is named by its turn", () => {

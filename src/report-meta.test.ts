@@ -56,8 +56,8 @@ test("the judge harness's version is read only when a judged check is selected",
 
   // A judge on pi keeps its tools, so the judged run needs --sandbox.
   fakeBwrap(box);
-  box.write("suite/graded/prompt.md", "do graded\n");
-  box.write("suite/graded/case.json", {
+  box.write("suite/evals/graded/prompt.md", "do graded\n");
+  box.write("suite/evals/graded/case.json", {
     checks: [{ type: "judge", rubric: "Is it fine?" }],
   });
   fs.rmSync(path.join(box.root, RESULTS), { recursive: true });
@@ -107,7 +107,13 @@ test("plan, --dry-run and a usage error read no version and start no harness", a
   const box = sandbox();
   scriptedCase(box, "alpha");
   for (const args of [
-    ["plan", "--subject", "none", "--cases", path.join(box.root, "suite")],
+    [
+      "plan",
+      "--subject",
+      "none",
+      "--cases",
+      path.join(box.root, "suite", "evals"),
+    ],
     scoreArgs(box, RESULTS, "--dry-run"),
   ]) {
     const ran = await box.cli(args);
@@ -130,7 +136,7 @@ test("caseHashes are the hashes that a run key uses: a check a harness dropped i
   const { meta, skippedChecks } = readResults(path.join(box.root, RESULTS));
   expect(skippedChecks).toHaveLength(1);
   const loaded = Object.fromEntries(
-    loadCases(path.join(box.root, "suite")).map((one) => [
+    loadCases(path.join(box.root, "suite", "evals")).map((one) => [
       one.id,
       caseHash(one),
     ]),
@@ -151,7 +157,7 @@ test("meta names the tool, models, subject revision, case hashes and isolation",
   const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")) as {
     version: string;
   };
-  const [alpha] = loadCases(path.join(box.root, "suite"));
+  const [alpha] = loadCases(path.join(box.root, "suite", "evals"));
   expect(results.schemaVersion).toBe(1);
   expect(results.meta).toMatchObject({
     toolVersion: pkg.version,
