@@ -174,4 +174,4 @@ Each variant runs as its own case, with the id `<case id>@<variant id>`, such as
 
 The same rule about words applies as for any prompt: keep `eval`, `test`, `judge`, `benchmark` and the others from [Write a case](write-a-case.md) out of a variant's prompt.
 
-`results.json` keys `caseMeta` by the full id, and each entry also has `base` (the case's id), `variant` (the variant's id, or null).
+`results.json` keys `caseMeta` by the full id, and each entry also has `base` (the case's id) and `variant` (the variant's id, or null).

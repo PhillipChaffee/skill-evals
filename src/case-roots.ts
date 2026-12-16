@@ -10,10 +10,8 @@ const ONE = 1;
 export interface CaseRoot {
   /** The absolute path. */
   dir: string;
-  /** The skill name for a local suite, or null for an existing unprefixed suite. */
-  prefix?: string | null;
-  /** An existing suite immediately under a standalone skill's evals folder has its own root. */
-  skip?: string;
+  /** The skill name of a discovered suite. Absent for an explicit directory. */
+  prefix?: string;
 }
 
 /**
@@ -60,25 +58,14 @@ export function rootsOf(options: CaseLocations): CaseRoot[] {
   const roots: CaseRoot[] = [
     ...options.cases.map((dir) => {
       const skill = options.skillNames?.get(dir);
-      const root = { dir };
-      if (skill) {
-        const nested = path.join(dir, "cases");
-        return {
-          ...root,
-          prefix: skill,
-          ...(options.cases[0] === nested && { skip: nested }),
-        };
-      }
-      if (options.skillNames) return { ...root, prefix: null };
-      return root;
+      return skill ? { dir, prefix: skill } : { dir };
     }),
   ];
   if (roots.length <= ONE && !roots[0]?.prefix) return roots;
   const seen = new Map<string, string>();
   const resolved = roots.map((root) => ({ ...root, real: realOf(root.dir) }));
-  resolved.forEach(({ dir, real, skip }, index) => {
+  resolved.forEach(({ dir, real }, index) => {
     for (const other of resolved.slice(index + ONE)) {
-      if (skip === other.dir || other.skip === dir) continue;
       const there = other.real;
       if (holds(real, there) || holds(there, real)) {
         throw new UsageError(

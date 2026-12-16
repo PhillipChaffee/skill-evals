@@ -109,8 +109,9 @@ test("none resolves to no directory and no skills", () => {
 test("an empty folder is a usage error that names the folder", async () => {
   const box = sandbox();
   fs.mkdirSync(path.join(box.root, "empty"));
-  box.write("evals/cases/hello/prompt.md", "say hello\n");
-  box.write("evals/cases/hello/case.json", {
+  box.write("skills/greet/SKILL.md", "Say hello.\n");
+  box.write("skills/greet/evals/hello/prompt.md", "say hello\n");
+  box.write("skills/greet/evals/hello/case.json", {
     checks: [{ type: "output_contains", text: "hello" }],
   });
   expect(() =>

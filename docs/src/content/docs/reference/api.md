@@ -170,7 +170,6 @@ What loading cases takes besides the directory.
 | `lenient?`   | `boolean \| undefined`                                     | Drop a key that a case file does not take instead of failing. Default: false.                                   |
 | `onWarning?` | `((text: string, caseId: string) => void) \| undefined`    | Called with a line of text, and the id of its case, for each key that `lenient` drops.                          |
 | `onError?`   | `((caseId: string, message: string) => void) \| undefined` | Collecting mode: hears of a fault (case id or directory, message), skips that case and goes on. Absent: throws. |
-| `skip?`      | `string \| undefined`                                      | A separately loaded child of the root.                                                                          |
 | `prefix?`    | `string \| null \| undefined`                              | Starts every id with the skill or directory name and `/`. Default: none.                                        |
 
 ### CaseMeta

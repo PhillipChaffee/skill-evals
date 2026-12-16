@@ -12,8 +12,9 @@ const USAGE_ERROR = 2;
  * @param file - The content of `case.json`.
  */
 function plant(box: Sandbox, id: string, file: unknown): void {
-  box.write(`evals/cases/${id}/prompt.md`, "say it\n");
-  box.write(`evals/cases/${id}/case.json`, file);
+  box.write("skills/greet/SKILL.md", "Say hello.\n");
+  box.write(`skills/greet/evals/${id}/prompt.md`, "say it\n");
+  box.write(`skills/greet/evals/${id}/case.json`, file);
 }
 
 /**
@@ -39,7 +40,7 @@ test("explain fills defaults", async () => {
       { type: "judge", rubric: "It is fine." },
     ],
   });
-  const ran = await box.cli(["explain", "one"]);
+  const ran = await box.cli(["explain", "greet/one"]);
   expect(ran.status, ran.stderr).toBe(0);
   const shown = block(ran.stdout);
   expect(shown["timeoutSeconds"]).toBe(600);
@@ -58,14 +59,14 @@ test("explain fills defaults", async () => {
 
 test("explain lists the layers in order, the capabilities, and each installed harness, and starts none", async () => {
   const box = sandbox();
-  box.write("evals/cases/_shared/base/a.txt", "a\n");
+  box.write("skills/greet/evals/_shared/base/a.txt", "a\n");
   plant(box, "layered", {
     fixtures: ["../_shared/base"],
     requires: ["bin:nothing-like-this"],
     checks: [{ type: "tool_called", name: "Read", sameTurn: true }],
   });
-  box.write("evals/cases/layered/workspace/b.txt", "b\n");
-  const ran = await box.cli(["explain", "layered"]);
+  box.write("skills/greet/evals/layered/workspace/b.txt", "b\n");
+  const ran = await box.cli(["explain", "greet/layered"]);
   expect(ran.status, ran.stderr).toBe(0);
   const shown = block(ran.stdout);
   expect(shown["files"]).toMatchObject({
@@ -99,10 +100,10 @@ test("explain says applicable, and which checks a harness skips", async () => {
       },
     ],
   });
-  expect((await box.cli(["explain", "plain"])).stdout).toMatch(
+  expect((await box.cli(["explain", "greet/plain"])).stdout).toMatch(
     /- claude-code \(.*\): applicable\n/,
   );
-  expect((await box.cli(["explain", "partial"])).stdout).toMatch(
+  expect((await box.cli(["explain", "greet/partial"])).stdout).toMatch(
     /applicable, skipping checks #2/,
   );
 });
@@ -110,15 +111,15 @@ test("explain says applicable, and which checks a harness skips", async () => {
 test("explain shows only selected MCP source paths and the required capability", async () => {
   const box = sandbox();
   const schema = { description: "get it", inputSchema: {} };
-  box.write("evals/cases/mixed/mcp/local/read.json", schema);
-  box.write("evals/cases/_shared/shared/read.json", schema);
-  box.write("evals/cases/_shared/unselected/read.json", schema);
+  box.write("skills/greet/evals/mixed/mcp/local/read.json", schema);
+  box.write("skills/greet/evals/_shared/shared/read.json", schema);
+  box.write("skills/greet/evals/_shared/unselected/read.json", schema);
   plant(box, "mixed", {
     checks: [{ type: "file_exists", path: "a" }],
     mcp: ["./mcp/local", "../_shared/shared"],
     mcpResponses: { "shared.read": [{ text: "private reply" }] },
   });
-  const ran = await box.cli(["explain", "mixed"]);
+  const ran = await box.cli(["explain", "greet/mixed"]);
   expect(ran.status, ran.stderr).toBe(0);
   const shown = block(ran.stdout);
   expect(shown["mcp"]).toEqual({
@@ -139,11 +140,13 @@ test("explain lists the variants of a case, and takes one by its full id", async
       { id: "secret", prompt: "hidden" },
     ],
   });
-  const all = await box.cli(["explain", "vary"]);
-  expect(all.stdout).toContain("2 variants: `vary@plain`, `vary@secret`");
-  expect(all.stdout).toContain("## vary@secret");
-  const one = await box.cli(["explain", "vary@plain"]);
-  expect(one.stdout).not.toContain("vary@secret");
+  const all = await box.cli(["explain", "greet/vary"]);
+  expect(all.stdout).toContain(
+    "2 variants: `greet/vary@plain`, `greet/vary@secret`",
+  );
+  expect(all.stdout).toContain("## greet/vary@secret");
+  const one = await box.cli(["explain", "greet/vary@plain"]);
+  expect(one.stdout).not.toContain("greet/vary@secret");
 });
 
 test("explain with an unknown id exits 2 and lists the cases that exist", async () => {
@@ -151,7 +154,7 @@ test("explain with an unknown id exits 2 and lists the cases that exist", async 
   plant(box, "real", { checks: [{ type: "file_exists", path: "a" }] });
   const ran = await box.cli(["explain", "nope"]);
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toMatch(/no case "nope".*cases: real/);
+  expect(ran.stderr).toMatch(/no case "nope".*cases: greet\/real/);
   const glob = await box.cli(["explain", "**"]);
   expect(glob.status).toBe(USAGE_ERROR);
 });
@@ -159,7 +162,7 @@ test("explain with an unknown id exits 2 and lists the cases that exist", async 
 test("explain says so when no harness is installed", async () => {
   const box = sandbox();
   plant(box, "real", { checks: [{ type: "file_exists", path: "a" }] });
-  const ran = await box.cli(["explain", "real"], {
+  const ran = await box.cli(["explain", "greet/real"], {
     SKILL_EVALS_BIN_CLAUDE_CODE: "",
   });
   expect(ran.stdout).toContain("- no harness is installed");

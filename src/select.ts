@@ -117,7 +117,8 @@ function idTests(by: Selection): IdTests {
  * Chooses cases.
  * @param cases - The loaded cases.
  * @param by - The selection.
- * @returns The cases that match every part of the selection, in their order. A tag filter looks at the tags of the variant, which include its case's.
+ * @returns The cases that match every part of the selection, in their order. A tag filter looks at the tags of the
+ *   variant, which include its case's.
  */
 export function selectCases(cases: Case[], by: Selection): Case[] {
   const { chooses } = idTests(by);
@@ -193,7 +194,6 @@ export function loadSelection(
         ...options,
         ...collecting,
         prefix: prefixOf(root, roots),
-        skip: root.skip,
       }),
     )
     .sort((x, y) => x.id.localeCompare(y.id));

@@ -13,8 +13,9 @@ import { asProcess, sandbox } from "./testing/sandbox.js";
 function planted() {
   const box = sandbox();
   box.write("mine/greet/SKILL.md", "Say hello.\n");
-  box.write("evals/cases/hello/prompt.md", "use greet to say hello\n");
-  box.write("evals/cases/hello/case.json", {
+  box.write("skills/greet/SKILL.md", "Say hello.\n");
+  box.write("skills/greet/evals/hello/prompt.md", "use greet to say hello\n");
+  box.write("skills/greet/evals/hello/case.json", {
     checks: [
       { type: "skill_loaded", skill: "greet" },
       { type: "output_contains", text: "no such text" },
@@ -44,7 +45,7 @@ test("evaluate returns suite scores for one subject without printing or exiting"
       harness: "claude-code",
       cases: [
         {
-          id: "hello",
+          id: "greet/hello",
           weight: 1,
           minScore: undefined,
           scores: { subject: 0.5 },
@@ -63,7 +64,9 @@ test("evaluate returns suite scores for one subject without printing or exiting"
   ]);
   expect(evaluation.invalid).toEqual([]);
   expect(evaluation.outDir).toBe(path.join(box.root, "results"));
-  expect(evaluation.cases.map((caseDef) => caseDef.id)).toEqual(["hello"]);
+  expect(evaluation.cases.map((caseDef) => caseDef.id)).toEqual([
+    "greet/hello",
+  ]);
   const written = path.join(evaluation.outDir, "results.json");
   expect(fs.readFileSync(written, "utf8")).toBe(
     JSON.stringify(
@@ -96,7 +99,9 @@ test("evaluate rejects a wrong option with a UsageError", async () => {
     message: "minScore must be a number from 0 to 1",
   });
   expect(
-    loadCases(path.join(box.root, "evals/cases")).map((caseDef) => caseDef.id),
+    loadCases(path.join(box.root, "skills/greet/evals")).map(
+      (caseDef) => caseDef.id,
+    ),
   ).toEqual(["hello"]);
 });
 
@@ -109,7 +114,7 @@ test("evaluate lists the runs that do not count, each with its reason", async ()
     outDir: "results",
   });
   expect(value.invalid).toEqual([
-    "claude-code hello subject1: the harness did not load the subject: it is not among the plugins and skills it reported",
+    "claude-code greet/hello subject1: the harness did not load the subject: it is not among the plugins and skills it reported",
   ]);
   expect(value.suites[0]?.suite).toEqual({ subject: null });
 });

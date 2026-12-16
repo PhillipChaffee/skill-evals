@@ -311,7 +311,8 @@ function loadConfig(root: string): Config {
  * Layers the options a command works with.
  * @param project - Where the config file and the default cases directory are.
  * @param options - What the caller set; a property that is undefined counts as not set.
- * @returns The built-in default for `cases`, then the config file, then every option that is set. `cases` is a list of absolute paths.
+ * @returns The built-in default for `cases`, then the config file, then every option that is set. `cases` is a list of
+ *   absolute paths.
  */
 export function withConfig<Options extends object>(
   project: Project,

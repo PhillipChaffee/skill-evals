@@ -362,8 +362,6 @@ export interface LoadOptions {
   onWarning?: (text: string, caseId: string) => void;
   /** Collecting mode: hears of a fault (case id or directory, message), skips that case and goes on. Absent: throws. */
   onError?: (caseId: string, message: string) => void;
-  /** A separately loaded child of the root. */
-  skip?: string | undefined;
   /** Starts every id with the skill or directory name and `/`. Default: none. */
   prefix?: string | null | undefined;
 }
