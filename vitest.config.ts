@@ -1,4 +1,4 @@
-// The coverage gate: vitest runs the suite (test files in src, beside their
+// The coverage gate: vitest runs the suite (test files in __tests__ folders beside
 // sources) and fails the build under 95% on any of the four axes. All keys
 // here are verified against the vitest 5 coverage config reference.
 import { defineConfig } from "vitest/config";
@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     globalSetup: ["src/testing/neutral-env.ts"], // One TMPDIR for the whole run, with no blinding word in its path, so the blinding check at the start of a run passes on any machine; its teardown removes it and fails the run when a test left a sandbox directory
-    include: ["src/**/*.test.ts"], // Tests live beside their sources; `include` narrowed from the default so `node_modules` never houses a stray test runner target
+    include: ["src/**/*.test.ts"], // Tests live in __tests__ folders beside their sources; `include` narrowed from the default so `node_modules` never houses a stray test runner target
     coverage: {
       enabled: true, // `npm test` never runs without the gate
       provider: "v8", // Default provider; speeds over istanbul with equivalent accuracy since vitest's ast-aware v8 remapping

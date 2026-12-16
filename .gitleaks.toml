@@ -4,11 +4,13 @@
 [extend]
 useDefault = true
 
-# src/case-hash.test.ts pins the hex digests of a case hash and a run key so
-# that results of earlier versions stay readable; a digest is not a secret,
-# but the generic-api-key rule reads the long hex string after "KEY =" as one.
+# src/__tests__/case-hash.test.ts pins the hex digests of a case hash and a
+# run key so that results of earlier versions stay readable; a digest is not a
+# secret, but the generic-api-key rule reads the long hex string after "KEY ="
+# as one. The path also matches src/case-hash.test.ts, where older commits that
+# the history scan reads keep the file.
 [[allowlists]]
 description = "pinned hex digests in the case-hash test"
 condition = "AND"
-paths = ['''^src/case-hash\.test\.ts$''']
+paths = ['''^src/(__tests__/)?case-hash\.test\.ts$''']
 regexes = ['''^[0-9a-f]{64}$''']
