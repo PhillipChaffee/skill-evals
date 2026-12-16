@@ -1,4 +1,4 @@
-import type { Lint } from "./commands/validate.js";
+import type { Lint } from "./lint.js";
 import { textHits } from "./blinding.js";
 import { rulesFilesOf } from "./subject-rules.js";
 import type { Subject } from "./subject.js";

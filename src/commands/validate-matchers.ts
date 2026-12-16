@@ -1,7 +1,7 @@
 import type { Case } from "../cases.js";
 import { allChecks } from "../case-checks.js";
 import { matchersOf } from "../checks/by-needs.js";
-import type { Lint } from "./validate.js";
+import type { Lint } from "../lint.js";
 
 /**
  * Warns about matchers that can never fit a call: `dispatches` fits a `subagent` call only, so a `kind` beside it that
