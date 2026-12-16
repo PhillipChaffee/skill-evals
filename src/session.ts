@@ -202,6 +202,22 @@ function confined(
 }
 
 /**
+ * Names which worker processes had to discover the mock servers.
+ * @param harness - Whether the adapter verifies its per-prompt receipts.
+ * @param turns - The actual turns, or null for a single-prompt run.
+ * @returns Zero-based prompt indices; undefined for adapters without receipts.
+ */
+const discoveryTurns = (
+  harness: SessionInput["harness"],
+  turns: Done["userTurns"],
+) =>
+  harness.mcpDiscovery === "journal"
+    ? (turns?.flatMap(({ kind, skipped, turn }) =>
+        kind === "prompt" && skipped === null ? [turn - 1] : [],
+      ) ?? [0])
+    : undefined;
+
+/**
  * Runs one prompt, or the turns of a case, in one harness, in a fresh home and workspace that are removed afterwards.
  * @param input - The harness, the prompt or turns, and what to load.
  * @param use - Reads the result while the workspace still exists.
@@ -255,8 +271,7 @@ export async function session<T>(
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
     // run's own temp directory, never in the shared one that a sibling run's agent can list.
     const graderDir = prepared?.copies?.copyGrader(tmp.dir) ?? null;
-    const requiredTurns =
-      harness.mcpDiscovery === "journal" && !run.turns ? [0] : undefined;
+    const requiredTurns = discoveryTurns(harness, done.userTurns);
     const read = withMockLog(harness, done.end.parsed, mcp, requiredTurns);
     return await use(
       resultOf(run, {

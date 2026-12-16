@@ -1,19 +1,11 @@
 import { isObject } from "../scope.js";
 import type { EventInput } from "../transcript.js";
-import { callsOf, numbered, textPart } from "../transcript.js";
+import { callsOf, lifecyclePart, numbered, textPart } from "../transcript.js";
+import type { End } from "./cursor-end.js";
+import { count, endFrame, isEnd, nonempty, stepNumber } from "./cursor-end.js";
 import { cursorTool, isCursorToolEvent } from "./cursor-tools.js";
-import type { Parsed, Tokens, TurnState } from "./shared.js";
+import type { Parsed, TurnState } from "./shared.js";
 import { jsonLine, NOT_REPORTED } from "./shared.js";
-
-type End = {
-  v: 1;
-  type: "end";
-  sessionId: string | null;
-  finalText: string;
-  tokens: Tokens | null;
-  error: string | null;
-  hitMaxTurns: boolean;
-};
 
 export type CursorFrame =
   | { v: 1; type: "step"; step: number }
@@ -35,59 +27,39 @@ const START = "tool-call-started";
 const COMPLETED = "tool-call-completed";
 const TOOL_CALL = "tool_call";
 const TEXT_FIELD_COUNT = 4;
+const LIFECYCLE_FIELD_COUNT = 3;
 const BAD_STREAM = "invalid or incomplete Cursor SDK evidence";
 
-const count = (value: unknown): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-const stepNumber = (value: unknown): value is number =>
-  count(value) && value > 0;
-const nonempty = (value: unknown): value is string =>
-  typeof value === "string" && value.length > 0;
-const nullableString = (value: unknown): value is string | null =>
-  value === null || typeof value === "string";
-
-const tokensOf = (usage: unknown): Tokens | null =>
-  isObject(usage) && count(usage["inputTokens"]) && count(usage["outputTokens"])
-    ? { input: usage["inputTokens"], output: usage["outputTokens"] }
-    : null;
-
 /**
- * Takes the single usage snapshot produced by `wait()`, and classifies its stop.
- * @param result - The terminal SDK run result, never a streamed usage delta.
- * @param sessionId - The SDK agent ID, not the ID of this run.
- * @param maxSteps - The cap supplied to the SDK; null for an uncapped run.
- * @returns The terminal frame, without raw SDK error details.
+ * Reports compaction only when the summary and its run both succeeded.
+ * @param result - The terminal SDK run, whose result text stays private.
+ * @param evidence - The agent ID, summary outcome and safe failure category.
+ * @param evidence.agentId - The SDK agent that was compacted.
+ * @param evidence.completed - The stream confirmed a non-fallback summary.
+ * @param evidence.safeError - A fixed category for a recognized SDK failure.
+ * @param emit - The worker's protocol sink.
  */
-function endFrame(
+export function finishCursorCompaction(
   result: unknown,
-  sessionId: string | null,
-  maxSteps: number | null,
-): End {
-  const run = isObject(result) ? result : {};
-  const { status, error, usage } = run;
-  const reply = run["result"];
-  const hitMaxTurns =
-    status === "error" &&
-    stepNumber(maxSteps) &&
-    isObject(error) &&
-    error["code"] === "run_limit_reached";
-  const success =
-    status === "finished" &&
-    error === undefined &&
-    (reply === undefined || typeof reply === "string");
-  return {
-    v: 1,
-    type: "end",
-    sessionId,
-    finalText:
-      (success || hitMaxTurns) && typeof reply === "string" ? reply : "",
-    tokens: tokensOf(usage),
-    error:
-      success || hitMaxTurns
-        ? null
-        : "Cursor SDK run did not finish successfully",
-    hitMaxTurns,
-  };
+  evidence: {
+    agentId: string;
+    completed: boolean;
+    safeError: string | undefined;
+  },
+  emit: Emit,
+): void {
+  const { agentId, completed, safeError } = evidence;
+  const { status, error, usage } = isObject(result) ? result : {};
+  const end = endFrame({ status, error, usage }, agentId, null);
+  if (end.error !== null || !completed) {
+    emit({
+      ...end,
+      error: safeError ?? "Cursor SDK compaction did not finish successfully",
+    });
+    return;
+  }
+  emit({ v: 1, type: "event", event: lifecyclePart("compact") });
+  emit(end);
 }
 
 const evidence = () => ({
@@ -105,6 +77,7 @@ type Evidence = ReturnType<typeof evidence>;
  */
 function accept(state: Evidence, part: EventInput): boolean {
   if (part.type === "text") return part.turn === state.step;
+  if (part.type === "lifecycle") return state.step === 0;
   const { callId, kind, name, turn } = part;
   if (!nonempty(callId)) return false;
   if (part.type === TOOL_CALL) {
@@ -254,29 +227,6 @@ const isStep = (
   stepNumber(frame["step"]);
 
 /**
- * Checks the part of the end frame that can change scoring, in particular the error/limit combination.
- * @param frame - An untrusted JSON object from the private stream.
- * @returns Whether it states a valid ending.
- */
-function isEnd(
-  frame: Record<string, unknown>,
-): frame is End & Record<string, unknown> {
-  const { type, sessionId, finalText, tokens, error, hitMaxTurns } = frame;
-  return (
-    type === "end" &&
-    nullableString(sessionId) &&
-    typeof finalText === "string" &&
-    (tokens === null ||
-      (isObject(tokens) &&
-        count(tokens["input"]) &&
-        count(tokens["output"]))) &&
-    (error === null || nonempty(error)) &&
-    typeof hitMaxTurns === "boolean" &&
-    !(hitMaxTurns && error !== null)
-  );
-}
-
-/**
  * Checks an event's step and excludes metadata the worker does not produce.
  * @param value - One serialized event from the worker.
  * @returns Whether the event can be safely handed to `numbered`.
@@ -284,6 +234,13 @@ function isEnd(
 function isPart(value: unknown): value is EventInput {
   if (!isObject(value)) return false;
   const { type, role, turn, text } = value;
+  if (type === "lifecycle") {
+    return (
+      role === "system" &&
+      value["name"] === "compact" &&
+      Object.keys(value).length === LIFECYCLE_FIELD_COUNT
+    );
+  }
   if (type === "text") {
     return (
       role === "assistant" &&
@@ -316,22 +273,41 @@ function readFrame(line: string): CursorFrame | null {
 function readStream(stdout: string) {
   const state = evidence();
   const parts: EventInput[] = [];
+  const lifecycle = () => parts[0]?.type === "lifecycle";
+  const invalid = () => ({
+    parts: lifecycle() ? [] : parts,
+    end: null,
+    invalid: true,
+  });
   let end: End | null = null;
   for (const line of stdout.split("\n")) {
     if (line === "") continue;
     const frame = readFrame(line);
-    if (!frame || end) return { parts, end: null, invalid: true };
+    if (!frame || end) return invalid();
     if (frame.type === "end") end = frame;
+    else if (lifecycle()) return invalid();
     else if (frame.type === "step" && frame.step === state.step + 1)
       state.step = frame.step;
     else if (frame.type === "event" && accept(state, frame.event))
       parts.push(frame.event);
-    else return { parts, end: null, invalid: true };
+    else return invalid();
   }
-  return state.open.size > 0
-    ? { parts, end: null, invalid: true }
+  return state.open.size > 0 || (lifecycle() && !completedCompaction(end))
+    ? invalid()
     : { parts, end, invalid: false };
 }
+
+/**
+ * Checks the bare terminal evidence that must accompany a compact event.
+ * @param end - The ending after the lifecycle event, if present.
+ * @returns Whether the compact event can enter the transcript.
+ */
+const completedCompaction = (end: End | null): boolean =>
+  end !== null &&
+  end.error === null &&
+  !end.hitMaxTurns &&
+  nonempty(end.sessionId) &&
+  end.finalText === "";
 
 /**
  * Reads a worker's versioned JSONL. A missing end is excusable only if all observed calls are paired.

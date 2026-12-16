@@ -5,8 +5,8 @@ import { captureCursor, parseCursor } from "../harnesses/cursor-stream.js";
 import type { CursorFrame } from "../harnesses/cursor-stream.js";
 import { withMockLog } from "../mcp/stage.js";
 import { endOf } from "../session-end.js";
-import { lines } from "../testing/streams.js";
-import { resultsByCall } from "../transcript.js";
+import { cursorEnd, lines } from "../testing/streams.js";
+import { lifecyclePart, resultsByCall } from "../transcript.js";
 
 const read = (path: string) => ({ type: "read", args: { path } });
 const step = { v: 1, type: "step", step: 1 };
@@ -41,6 +41,34 @@ const timeout = (stdout: string) =>
     exec: { kind: "timeout", stopped: false, exit: null, signal: "SIGTERM" },
     onTimeout: "score",
   });
+
+const compact = lifecyclePart("compact");
+const compactEvent = frame(compact);
+const compactEnd = { ...cursorEnd, sessionId: "local-agent" };
+
+test.each([
+  [compactEvent],
+  [compactEvent, { ...compactEnd, finalText: "private summary" }],
+  [compactEvent, cursorEnd],
+  [compactEvent, { ...compactEnd, error: "failed" }],
+  [compactEvent, { ...compactEnd, hitMaxTurns: true }],
+  [step, compactEvent, compactEnd],
+  [compactEvent, step, compactEnd],
+  [compactEvent, compactEvent, compactEnd],
+  [compactEvent, compactEnd, compactEnd],
+  [frame({ ...compact, role: "assistant" }), compactEnd],
+  [frame({ ...compact, name: "clear" }), compactEnd],
+  [frame({ ...compact, text: "private summary" }), compactEnd],
+])(
+  "requires one bare compact event with a matching successful ending",
+  (...wire) => {
+    const parsed = parseCursor(lines(...wire));
+    expect(parsed.error).not.toBeNull();
+    expect(parsed.unfinished).toBe(false);
+    expect(parsed.transcript).toEqual([]);
+    expect(parsed.finalText).toBe("");
+  },
+);
 
 test.each([false, true])(
   "conflicting read paths cannot score (terminal: %s)",

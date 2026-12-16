@@ -21,6 +21,10 @@ const cursor: Harness = {
     "assistantText",
     "turnGrouping",
     "mcp",
+    "multiTurn",
+    "resume",
+    "clear",
+    "compact",
   ]),
   argvRevision: 2,
   status: "unverified",
@@ -32,7 +36,16 @@ const cursor: Harness = {
   mcpCalls: "stream",
   mcpDiscovery: "journal",
 
-  invocation({ subject, home, prompt, model, turn, maxTurns, mcpDir }) {
+  invocation({
+    subject,
+    home,
+    prompt,
+    model,
+    turn,
+    maxTurns,
+    mcpDir,
+    session,
+  }) {
     const config = path.join(home, ".cursor");
     const request: CursorRequest = {
       v: 1,
@@ -41,6 +54,8 @@ const cursor: Harness = {
       turnIndex: turn.index,
       maxSteps: maxTurns ?? null,
       mcpDir: mcpDir ?? null,
+      sessionId: session,
+      compact: turn.event === "compact",
     };
     return {
       ...(turn.index === 0 && {

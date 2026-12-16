@@ -126,6 +126,18 @@ test("every capability has a one-sentence meaning, and the names are the fixed l
   expect(() => readNeeds(["bin:a b"], "f")).toThrow(UsageError);
 });
 
+const CURSOR_CAPABILITIES = [
+  "subagents",
+  "history",
+  "assistantText",
+  "turnGrouping",
+  "mcp",
+  "multiTurn",
+  "resume",
+  "clear",
+  "compact",
+];
+
 test("the adapters declare what their parsers and fixtures show today", () => {
   const declared = Object.fromEntries(
     HARNESSES.map((h) => [h.id, [h.status, [...h.capabilities]]]),
@@ -160,10 +172,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "sessionStore",
       ],
     ],
-    cursor: [
-      "unverified",
-      ["subagents", "history", "assistantText", "turnGrouping", "mcp"],
-    ],
+    cursor: ["unverified", CURSOR_CAPABILITIES],
     opencode: [
       "scripted",
       [

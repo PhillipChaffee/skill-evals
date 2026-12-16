@@ -56,7 +56,7 @@ A [variant](organise-a-suite.md#variants) may give its own `turns`, in place of 
 
 ## How a run goes
 
-- Each turn is one harness process, started in the same workspace and the same home. The adapter continues the session by its own means: Claude Code gets `--resume <session id>`, where the id is the one the turn before stated.
+- Each message, skill invocation, and compaction starts a new harness process in the same workspace and home. Claude Code gets `--resume <session id>`; Cursor reopens the session from the attempt's private local store. The runner handles `resume` and `clear` without starting a process.
 - A turn that states no session id ends the run, which is invalid with the message `turn N gave no session id to continue`. The turns after it are not sent.
 - `timeoutSeconds` and `maxTurns` apply to each turn. The whole run may take `timeoutSeconds` times the number of turns, or the case's `totalTimeoutSeconds` when it sets one.
 - A turn that hits `maxTurns` or a time limit ends the run, as it does for one prompt: `stoppedBy` names the limit. The turns after it are not sent and are recorded as skipped (`"skipped": "stopped"` in the record's `userTurns`). A check of a turn that was not sent scores 0 and says that the turn was not run.

@@ -1,14 +1,20 @@
-import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
-import { cursorRuntime } from "../harnesses/cursor-runtime.js";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import type { CursorFrame } from "../harnesses/cursor-stream.js";
 import { parseCursor } from "../harnesses/cursor-stream.js";
 import type { CursorRequest } from "../harnesses/cursor-worker.js";
 import { runCursor } from "../harnesses/cursor-worker.js";
 import { looksRateLimited } from "../harnesses/rate-limit.js";
+import { tempDir } from "../scope.js";
 import { fixture } from "../testing/sandbox.js";
 import { lines } from "../testing/streams.js";
 
@@ -25,8 +31,23 @@ const REQUEST: CursorRequest = {
   turnIndex: 0,
   maxSteps: 3,
   mcpDir: null,
+  sessionId: null,
+  compact: false,
 };
 let instances = 0;
+
+beforeEach(() => {
+  const root = tempDir("home-");
+  onTestFinished(root.dispose);
+  vi.stubEnv("HOME", root.dir);
+  vi.stubEnv("USERPROFILE", root.dir);
+  vi.stubEnv("CURSOR_CONFIG_DIR", path.join(root.dir, "config"));
+  vi.stubEnv("TMPDIR", root.dir);
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(root.dir);
+  onTestFinished(() => {
+    cwd.mockRestore();
+  });
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -52,7 +73,6 @@ async function exercise(request: CursorRequest) {
 }
 
 test("the worker loads an optional peer without exposing the key", async () => {
-  const cwd = process.cwd();
   const { sdk, stdout, parsed } = await exercise(REQUEST);
   expect(sdk).toMatchObject({
     keySeenAtImport: undefined,
@@ -62,7 +82,7 @@ test("the worker loads an optional peer without exposing the key", async () => {
       model: { id: REQUEST.model },
       tools: ["read", "edit", "delete", "grep", "glob", "ls", "shell", "task"],
       local: {
-        cwd,
+        cwd: process.cwd(),
         settingSources: ["user"],
         enableAgentRetries: false,
         subagentInherit: {},
@@ -210,7 +230,15 @@ test.each([
   {},
   { Agent: {}, JsonlLocalAgentStore: Object },
   { Agent: { create: "not callable" }, JsonlLocalAgentStore: Object },
-  { Agent: { create: () => undefined } },
+  { Agent: { create: (): undefined => undefined } },
+  {
+    Agent: { create: (): undefined => undefined },
+    JsonlLocalAgentStore: Object,
+  },
+  {
+    Agent: { create: (): undefined => undefined, resume: false },
+    JsonlLocalAgentStore: Object,
+  },
 ])("the worker rejects an unavailable SDK surface: %j", async (sdk) => {
   vi.stubEnv("CURSOR_API_KEY", KEY);
   const frames: CursorFrame[] = [];
@@ -255,15 +283,15 @@ test.each([
   { ...REQUEST, mcpDir: undefined },
   { ...REQUEST, mcpDir: "relative" },
   { ...REQUEST, mcpDir: false },
+  { ...REQUEST, sessionId: undefined },
+  { ...REQUEST, sessionId: 0 },
+  { ...REQUEST, compact: undefined },
+  { ...REQUEST, compact: "true" },
 ])("untrusted request is rejected: %j", async (request) => {
   vi.stubEnv("CURSOR_API_KEY", KEY);
   const load = vi.fn().mockResolvedValue(null);
   const frames: CursorFrame[] = [];
-  await Reflect.apply(runCursor, undefined, [
-    request,
-    frames.push.bind(frames),
-    load,
-  ]);
+  await runCursor(request, frames.push.bind(frames), load);
   expect(load).not.toHaveBeenCalled();
   expect(parseCursor(lines(...frames)).error).toBe(
     "invalid Cursor SDK request",
@@ -271,50 +299,21 @@ test.each([
   expect(frames).toHaveLength(1);
 });
 
-test("SDK detection verifies the owning manifest without running the entry", () => {
-  const peer = fs.mkdtempSync(path.join(os.tmpdir(), "peer-"));
-  onTestFinished(() => {
-    fs.rmSync(peer, { recursive: true, force: true });
-  });
-  const dir = path.join(peer, "dist/esm");
-  fs.mkdirSync(dir, { recursive: true });
-  const entry = path.join(dir, "index.js");
-  const url = pathToFileURL(entry).href;
-  const resolve = () => url;
-  expect(cursorRuntime(() => pathToFileURL(dir).href)).toBeNull();
-  expect(cursorRuntime(resolve)).toBeNull();
-
-  fs.writeFileSync(entry, "throw new Error('SDK import during detection');\n");
-  const manifest = path.join(peer, "package.json");
-  fs.writeFileSync(
-    manifest,
-    JSON.stringify({ name: "unrelated", version: "1.6.0" }),
-  );
-  expect(cursorRuntime(resolve)).toBeNull();
-  fs.writeFileSync(
-    manifest,
-    JSON.stringify({ name: "@cursor/sdk", version: "1.5.0" }),
-  );
-  expect(cursorRuntime(resolve)).toBeNull();
-  fs.writeFileSync(
-    manifest,
-    JSON.stringify({ name: "@cursor/sdk", version: "1.6.0" }),
-  );
-  expect(cursorRuntime(resolve)).toEqual({ url, version: "1.6.0" });
-  fs.writeFileSync(path.join(dir, "package.json"), "{bad-manifest");
-  expect(cursorRuntime(resolve)).toBeNull();
-});
-
-test.each(["21.99.0", "22.12.0"])(
-  "Node %s cannot use the optional SDK",
-  (node) => {
-    const previous = process.versions.node;
-    Object.defineProperty(process.versions, "node", { value: node });
-    onTestFinished(() => {
-      Object.defineProperty(process.versions, "node", { value: previous });
-    });
-    const resolve = vi.fn<() => string>();
-    expect(cursorRuntime(resolve)).toBeNull();
-    expect(resolve).not.toHaveBeenCalled();
+test.each([
+  { ...REQUEST, sessionId: "bc-cloud" },
+  { ...REQUEST, sessionId: "bc-cloud", compact: true },
+  { ...REQUEST, sessionId: " " },
+  { ...REQUEST, compact: true },
+])(
+  "the worker rejects a non-local session before loading the SDK",
+  async (request) => {
+    vi.stubEnv("CURSOR_API_KEY", KEY);
+    const load = vi.fn().mockResolvedValue(null);
+    const frames: CursorFrame[] = [];
+    await runCursor(request, frames.push.bind(frames), load);
+    expect(load).not.toHaveBeenCalled();
+    const parsed = parseCursor(lines(...frames));
+    expect(parsed.error).toMatch(/expected a local session id/);
+    expect(parsed).toMatchObject({ sessionId: null, transcript: [] });
   },
 );

@@ -89,6 +89,24 @@ function installCursorPeer(dir: string, version: string): void {
 }
 
 /**
+ * Isolates every settings root and supplies only a dummy credential to a packed worker.
+ * @param project - The installed project's directory inside a test-owned root.
+ * @returns A reusable, neutral environment for direct worker launches.
+ */
+function workerEnv(project: string) {
+  const settings = path.join(path.dirname(project), "settings");
+  fs.mkdirSync(settings);
+  return {
+    PATH: process.env["PATH"],
+    HOME: settings,
+    USERPROFILE: settings,
+    CURSOR_CONFIG_DIR: path.join(settings, "cursor"),
+    CURSOR_API_KEY: DUMMY_KEY,
+    TMPDIR: settings,
+  };
+}
+
+/**
  * Exercises peer resolution and the private entry from a case workspace.
  * @param project - The project the tarball was installed into.
  * @param cwd - The case directory; an SDK planted here must not be used.
@@ -98,7 +116,6 @@ function expectCursorWorker(project: string, cwd: string): void {
     project,
     "node_modules/skill-evals/dist/harnesses/cursor-worker.js",
   );
-  const key = "fixture-key";
   const request = {
     v: 1,
     model: "fixture-model",
@@ -106,17 +123,20 @@ function expectCursorWorker(project: string, cwd: string): void {
     turnIndex: 0,
     maxSteps: null,
     mcpDir: null,
+    sessionId: null,
+    compact: false,
   };
+  const env = workerEnv(project);
   const run = (input = JSON.stringify(request)) => {
     const result = spawnSync(process.execPath, [worker], {
       input,
       cwd,
-      env: { PATH: process.env["PATH"], CURSOR_API_KEY: key, TMPDIR: cwd },
+      env,
       encoding: "utf8",
     });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe("");
-    expect(result.stdout).not.toContain(key);
+    expect(result.stdout).not.toContain(DUMMY_KEY);
     expect(result.stdout.match(/"type":"end"/g)).toHaveLength(1);
     return parseCursor(result.stdout);
   };
@@ -130,7 +150,7 @@ function expectCursorWorker(project: string, cwd: string): void {
     expect(run()).toMatchObject({ finalText: "pong", error: null });
   else expect(run().error).toMatch(/unavailable/i);
   expect(run(JSON.stringify(null)).error).toMatch(/invalid.*request/i);
-  expect(run(`not JSON ${key}`).error).toMatch(/invalid.*request/i);
+  expect(run(`not JSON ${DUMMY_KEY}`).error).toMatch(/invalid.*request/i);
   expect(
     run(`${JSON.stringify(request)}\n${JSON.stringify(request)}`).error,
   ).toMatch(/invalid.*request/i);
@@ -144,6 +164,7 @@ function expectCursorWorker(project: string, cwd: string): void {
       cwd,
       encoding: "utf8",
       input: JSON.stringify(request),
+      env,
     },
   );
   expect(imported.status, imported.stderr).toBe(0);
