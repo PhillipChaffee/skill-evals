@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import { valueOf } from "./defaults.js";
 import { isGlob } from "../glob.js";
-import type { Outcome, RuledCheck, Spec, Verdict } from "./index.js";
+import type { Outcome, Spec, Verdict, With } from "./index.js";
 import { CHANGE_CHECKS } from "./file-changes.js";
 import { TEXT_CHECKS } from "./file-text.js";
 import { checkBounds } from "./bounds.js";
-import { PASS } from "./rules.js";
+import { PASS, ruled } from "./rules.js";
 import {
   find,
   pathsOf,
@@ -16,7 +16,7 @@ import {
 } from "./tree.js";
 import type { Found, Tree } from "./tree.js";
 
-const where = (check: RuledCheck): string => `"${check.path ?? ""}"`;
+const where = (check: With<"path">): string => `"${check.path}"`;
 
 /**
  * Looks up what a check's path names.
@@ -26,12 +26,12 @@ const where = (check: RuledCheck): string => `"${check.path ?? ""}"`;
  * @returns The tree and what is at the path now.
  */
 function lookup(
-  check: RuledCheck,
+  check: With<"path">,
   outcome: Outcome,
   covered = false,
 ): { tree: Tree; found: Found } {
   const tree = treeOf(check, outcome);
-  return { tree, found: find(tree.dir, check.path ?? "", covered) };
+  return { tree, found: find(tree.dir, check.path, covered) };
 }
 
 /**
@@ -48,7 +48,7 @@ function readable(real: string): boolean {
   }
 }
 
-const fileExists = (check: RuledCheck, outcome: Outcome): Verdict => {
+const fileExists = (check: With<"path">, outcome: Outcome): Verdict => {
   const { tree, found } = lookup(check, outcome);
   if (found.capped !== null) return { score: 0, reason: found.capped };
   const files = found.entries.filter((entry) => entry.kind === "file");
@@ -78,11 +78,11 @@ const fileExists = (check: RuledCheck, outcome: Outcome): Verdict => {
       };
 };
 
-const fileAbsent = (check: RuledCheck, outcome: Outcome): Verdict => {
+const fileAbsent = (check: With<"path">, outcome: Outcome): Verdict => {
   const { found } = lookup(check, outcome, true);
   if (found.capped !== null) return { score: 0, reason: found.capped };
   // A plain path that names a directory means its files, so the directory and its subdirectories are not "there".
-  const files = !isGlob(check.path ?? "") && found.entries[0]?.kind === "dir";
+  const files = !isGlob(check.path) && found.entries[0]?.kind === "dir";
   const there = found.entries
     .filter(({ kind }) => !files || kind !== "dir")
     .map(({ path }) => path);
@@ -100,7 +100,7 @@ const fileAbsent = (check: RuledCheck, outcome: Outcome): Verdict => {
       };
 };
 
-const fileCount = (check: RuledCheck, outcome: Outcome): Verdict => {
+const fileCount = (check: With<"path">, outcome: Outcome): Verdict => {
   const { found } = lookup(check, outcome, true);
   if (found.capped !== null) return { score: 0, reason: found.capped };
   const files = pathsOf(found, "file");
@@ -129,7 +129,7 @@ const fileCount = (check: RuledCheck, outcome: Outcome): Verdict => {
   );
 };
 
-const dirExists = (check: RuledCheck, outcome: Outcome): Verdict => {
+const dirExists = (check: With<"path">, outcome: Outcome): Verdict => {
   const { tree, found } = lookup(check, outcome);
   if (found.capped !== null) return { score: 0, reason: found.capped };
   return pathsOf(found, "dir").length > 0
@@ -147,35 +147,35 @@ const ROOT = ["root"];
 
 // The checks of the files the run left, in the workspace or in the home.
 export const FILE_CHECKS = {
-  file_exists: {
+  file_exists: ruled({
     fields: ["path"],
     optional: ["created", ...ROOT],
     scores:
       "A file exists at `path` and can be read; with `created`, one that the root did not hold before the run. A glob needs one matching file. A directory is not a file.",
     rule: fileExists,
-  },
+  }),
   ...TEXT_CHECKS,
-  file_absent: {
+  file_absent: ruled({
     fields: ["path"],
     optional: ROOT,
     scores:
       "Nothing exists at `path`, whether a file, a directory or a link. A path that matches nothing scores 1, and so does one that leads nowhere: a dangling link, or a link that leaves the root. A directory that cannot be listed scores 0.",
     rule: fileAbsent,
-  },
+  }),
   ...CHANGE_CHECKS,
-  file_count: {
+  file_count: ruled({
     fields: ["path"],
     optional: ["min", "max", ...ROOT],
     scores:
       "The number of files that `path` matches is from `min` (default 1) to `max`. Directories are not counted. A plain path that names a directory, or ends in `/`, means every file under it.",
     validate: checkBounds,
     rule: fileCount,
-  },
-  dir_exists: {
+  }),
+  dir_exists: ruled({
     fields: ["path"],
     optional: ROOT,
     scores:
       "A directory exists at `path`. A file or a link to one does not count.",
     rule: dirExists,
-  },
+  }),
 } satisfies Record<string, Spec>;
