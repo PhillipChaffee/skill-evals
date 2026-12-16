@@ -3,6 +3,8 @@ import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { loadCases } from "../cases.js";
 import type { Case } from "../cases.js";
+import cursor from "../harnesses/cursor.js";
+import * as runtime from "../harnesses/cursor-runtime.js";
 import { caseHash, runKey, toolVersion } from "../run-key.js";
 import type { RunPlan } from "../run-plan.js";
 import { resolveSubject } from "../subject.js";
@@ -101,6 +103,28 @@ const PLAN = {
   isolated: false,
   lenient: false,
 } as unknown as Omit<RunPlan, "caseDef">;
+
+test("the Cursor SDK never gives a matching slot the CLI run key", () => {
+  const box = sandbox();
+  box.write("greet/evals/trigger/prompt.md", "say hello");
+  box.write("greet/evals/trigger/case.json", { checks: [SUMMARY] });
+  const [caseDef] = loadCases(path.join(box.root, "greet/evals"), "**", {
+    prefix: "greet",
+  });
+  if (!caseDef) throw new Error("missing fixture case");
+  const slot = { ...PLAN, caseDef, bin: process.execPath, harness: cursor };
+  const marker = vi.spyOn(runtime, "cursorIdentity").mockReturnValue(undefined);
+  const oldKey = runKey({ ...slot, harness: { ...cursor, argvRevision: 1 } });
+  marker.mockRestore();
+  const sdkKey = runKey(slot);
+  const sdkWithoutArgvChange = runKey({
+    ...slot,
+    harness: { ...cursor, argvRevision: 1 },
+  });
+  expect(caseDef.id).toBe("greet/trigger");
+  expect(oldKey).not.toBe(sdkKey);
+  expect(oldKey).not.toBe(sdkWithoutArgvChange);
+});
 
 test("a run key changes with every part that decides the result, and with nothing else", () => {
   const { load } = planted();

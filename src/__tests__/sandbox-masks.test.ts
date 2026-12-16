@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
+import * as runtime from "../harnesses/cursor-runtime.js";
 import { maskingOf, requireExposable } from "../sandbox-masks.js";
+import { sandbox } from "../testing/sandbox.js";
+import { SUMMARY, startsOf } from "../testing/suite.js";
 
 const EXECUTABLE = 0o755;
 const LOCAL = ".local/bin";
@@ -9,6 +12,67 @@ const SUBJECT_DIR = "proj/subject";
 const ELSEWHERE = "elsewhere/cases";
 const NO_TOOL = "no-such-tool";
 const GONE = "/nonexistent";
+
+test.skipIf(process.platform !== "linux")(
+  "a masked Cursor worker fails without an unconfined launch",
+  async () => {
+    const box = sandbox();
+    const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue({
+      url: "file:///unused/sdk/index.mjs",
+      version: "1.6.0",
+    });
+    onTestFinished(() => {
+      peer.mockRestore();
+    });
+    box.write("greet/evals/trigger/prompt.md", "say hello");
+    box.write("greet/evals/trigger/case.json", { checks: [SUMMARY] });
+    const launcher = box.write(
+      "bin/node-stand-in",
+      `#!/usr/bin/env node
+import fs from "node:fs";
+fs.appendFileSync(${JSON.stringify(box.started)}, "unconfined\\n");
+`,
+    );
+    const wrapped = path.join(path.dirname(box.started), "wrapped.log");
+    const bwrap = path.join(path.dirname(box.started), "bwrap");
+    fs.chmodSync(launcher, EXECUTABLE);
+    fs.writeFileSync(
+      bwrap,
+      `#!/usr/bin/env node
+import fs from "node:fs";
+const at = process.argv.indexOf("--");
+if (at < 0) process.exit(0);
+const worker = process.argv[at + 2];
+fs.appendFileSync(${JSON.stringify(wrapped)}, "confined\\n");
+console.error("Error: Cannot find module '" + worker + "'");
+process.exitCode = 1;
+`,
+      { mode: EXECUTABLE },
+    );
+    const result = await box.cli(
+      [
+        "score",
+        "--subject",
+        "none",
+        "--harness",
+        "cursor",
+        "--model",
+        "m",
+        "--reps",
+        "1",
+        "--sandbox",
+      ],
+      { CURSOR_API_KEY: "fixture-key", SKILL_EVALS_BIN_CURSOR: launcher },
+    );
+    expect(result.status).toBe(3);
+    expect(result.stderr).toMatch(
+      /Cursor SDK worker installation.*--sandbox.*@cursor\/sdk/,
+    );
+    expect(fs.readFileSync(wrapped, "utf8")).toBe("confined\n");
+    const unconfinedStarts = startsOf(box);
+    expect(unconfinedStarts).toBe(0);
+  },
+);
 
 /**
  * Lays out an operator's machine outside the temp directories, which are always hidden: a home with a harness installed

@@ -2,6 +2,7 @@ import path from "node:path";
 import { childEnv } from "./env.js";
 import type { ExecResult } from "./exec.js";
 import { exec } from "./exec.js";
+import { CURSOR_REQUIREMENTS } from "./harnesses/cursor-runtime.js";
 import type {
   Harness,
   Invocation,
@@ -380,8 +381,16 @@ export async function attempt(
     reapOnExit: true,
     onStdout: watch?.onStdout,
   });
+  const failure =
+    session.harness.id === "cursor" &&
+    session.sandbox &&
+    result.failure &&
+    result.stderr.includes(`Cannot find module '${invocation.args[0] ?? ""}'`)
+      ? `Cursor SDK worker installation is not visible inside --sandbox; requires ${CURSOR_REQUIREMENTS}`
+      : result.failure;
   return {
     ...result,
+    failure,
     exec: result,
     turns: watch?.turns() ?? null,
     fault: watch?.fault() ?? null,

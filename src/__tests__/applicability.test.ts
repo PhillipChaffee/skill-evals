@@ -159,7 +159,10 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "sessionStore",
       ],
     ],
-    cursor: ["unverified", ["subagents", "history"]],
+    cursor: [
+      "unverified",
+      ["subagents", "history", "assistantText", "turnGrouping"],
+    ],
     opencode: [
       "scripted",
       [

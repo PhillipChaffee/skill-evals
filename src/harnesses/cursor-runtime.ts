@@ -9,6 +9,20 @@ const NODE_MAJOR = 22;
 const NODE_MINOR = 13;
 
 export const CURSOR_RUNTIME = `${PEER}@${VERSION}`;
+export const CURSOR_REQUIREMENTS = `${CURSOR_RUNTIME} beside skill-evals and Node >=${String(NODE_MAJOR)}.${String(NODE_MINOR)}`;
+export const CURSOR_PLUGIN_ERROR =
+  "Cursor SDK cannot load a plugin subject; use a skills subject or none";
+export const CURSOR_MODEL_ERROR =
+  "Cursor SDK needs an explicit model; set --model or the case model";
+
+/**
+ * Versions evidence for the Cursor actor without resolving or importing the SDK.
+ * @param id - The actor harness id.
+ * @returns The runtime marker for Cursor, absent for every other actor.
+ */
+export const cursorIdentity = (id: string): string | undefined =>
+  id === "cursor" ? CURSOR_RUNTIME : undefined;
+
 const resolvePeer = () => import.meta.resolve(PEER);
 
 /**

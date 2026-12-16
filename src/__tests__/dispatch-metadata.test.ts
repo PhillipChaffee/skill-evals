@@ -4,7 +4,7 @@ import type { Dispatch } from "../harnesses/shared.js";
 import { skillsFolder } from "../testing/plant.js";
 import { play, scoreSubject, writeCase } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
-import { lines, parseText } from "../testing/streams.js";
+import { cursorEnd, lines, parseText } from "../testing/streams.js";
 import { CLAUDE_CODE } from "../testing/attribution.js";
 
 const NO_DISPATCH: Dispatch = { type: null, model: null, effort: null };
@@ -185,14 +185,6 @@ test.each([
     },
   ],
   [
-    "cursor",
-    {
-      type: "tool_call",
-      subtype: "started",
-      tool_call: { taskToolCall: { args: { prompt: "go" } } },
-    },
-  ],
-  [
     "opencode",
     {
       type: "tool_use",
@@ -203,4 +195,46 @@ test.each([
   const [call] = parseText(id, lines(event)).toolCalls;
   expect(call?.kind).toBe("subagent");
   expect(call?.dispatch).toEqual(SHAPE);
+});
+
+test("cursor: synthetic v1 dispatch evidence carries the requested type and model", () => {
+  const parsed = parseText(
+    "cursor",
+    lines(
+      { v: 1, type: "step", step: 1 },
+      {
+        v: 1,
+        type: "event",
+        event: {
+          type: "tool_call",
+          role: "assistant",
+          turn: 1,
+          callId: "task-1",
+          name: "task",
+          kind: "subagent",
+          input: { prompt: "go" },
+          dispatch: { type: "planner", model: "fixture-model", effort: null },
+        },
+      },
+      {
+        v: 1,
+        type: "event",
+        event: {
+          type: "tool_result",
+          role: "tool",
+          turn: 1,
+          callId: "task-1",
+          name: "task",
+          kind: "subagent",
+          isError: false,
+        },
+      },
+      cursorEnd,
+    ),
+  );
+  expect(parsed.error).toBeNull();
+  expect(parsed.toolCalls[0]).toMatchObject({
+    kind: "subagent",
+    dispatch: { type: "planner", model: "fixture-model", effort: null },
+  });
 });

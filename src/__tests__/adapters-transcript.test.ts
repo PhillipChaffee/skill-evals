@@ -63,11 +63,11 @@ const FIXTURES = [
       [...CALL, "read"],
       [...RESULT, "read"],
       TEXT,
-      [...CALL, "write"],
-      [...RESULT, "write"],
+      [...CALL, "edit"],
+      [...RESULT, "edit"],
       TEXT,
     ],
-    session: null,
+    session: "fixture-cursor",
     output: /# Project/,
     duration: undefined,
   },
@@ -116,7 +116,13 @@ test("only the adapters whose fixtures show them declare the transcript capabili
       .map((h) => h.id)
       .sort();
   const four = [CLAUDE_CODE, "codex", "opencode", "pi"];
-  expect(has("assistantText")).toEqual(four);
+  expect(has("assistantText")).toEqual([
+    CLAUDE_CODE,
+    "codex",
+    "cursor",
+    "opencode",
+    "pi",
+  ]);
   expect(has("toolOutputs")).toEqual(four);
   expect(has("toolDurations")).toEqual(["opencode"]);
 });

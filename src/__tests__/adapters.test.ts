@@ -1,7 +1,13 @@
 import { expect, test } from "vitest";
 import { HARNESSES } from "../harnesses/index.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
-import { lines, parse, parseText, withoutAgent } from "../testing/streams.js";
+import {
+  cursorEnd,
+  lines,
+  parse,
+  parseText,
+  withoutAgent,
+} from "../testing/streams.js";
 
 const plainWords =
   /^In plain words: it keeps fixing things until they match\.$/;
@@ -10,9 +16,8 @@ const KIT_COPY = "/run/kit-1";
 const CODEX_STREAM = "codex.stream.jsonl";
 const CURSOR_STREAM = "cursor.stream.jsonl";
 
-// Every stream below was captured from the real CLI, with ids and paths scrubbed. For pi, opencode, and codex the
-// CLI was driven by a scripted local model endpoint. cursor.stream.jsonl is the one exception: it is the example
-// sequence from Cursor's output-format documentation, because no authenticated Cursor CLI was available.
+// The CLI captures have scrubbed IDs and paths. Pi, OpenCode, and Codex used a scripted endpoint.
+// Cursor's fixture is synthetic v1 SDK worker output.
 const STREAMS = [
   {
     id: CLAUDE_CODE,
@@ -100,18 +105,18 @@ const STREAMS = [
     name: CURSOR_STREAM,
     finalText: /^Done! I've created the summary in summary\.txt$/,
     toolCalls: [
-      { name: "read", kind: "read", input: { path: "README.md" } },
+      { name: "read", kind: "read", input: { path: "README.md" }, turn: 1 },
       {
-        name: "write",
-        kind: "write",
+        name: "edit",
+        kind: "edit",
+        turn: 2,
         input: {
           path: "summary.txt",
-          fileText: "# README Summary\n\nThis project contains...",
-          toolCallId: "toolu_vrtx_01Q3VHVnWFSKygaRPT7WDxrv",
+          content: "# README Summary\n\nThis is a sample project.",
         },
       },
     ],
-    tokens: null,
+    tokens: { input: 36, output: 12 },
     costUsd: null,
     loaded: NOT_REPORTED,
   },
@@ -206,13 +211,13 @@ const FAILED_WITHOUT_TEXT: [string, string, string][] = [
   ],
   [
     "cursor",
-    lines({ type: "result", subtype: "error", is_error: true }),
-    "error",
+    lines({ ...cursorEnd, error: "Cursor SDK worker failed" }),
+    "Cursor SDK worker failed",
   ],
   [
     "cursor",
-    lines({ type: "result", subtype: "error", is_error: true, result: "boom" }),
-    "boom",
+    lines({ ...cursorEnd, error: "Cursor SDK permission denied" }),
+    "Cursor SDK permission denied",
   ],
   ["codex", lines({ type: "turn.failed" }), "turn failed"],
   ["opencode", lines({ type: "error", error: { name: "Timeout" } }), "Timeout"],
@@ -269,22 +274,20 @@ test("claude-code gives every call without a message id a turn of its own", () =
   expect(toolCalls.map((call) => call.turn)).toEqual([1, 1, 2]);
 });
 
-test("claude-code, opencode and pi declare turnGrouping, each with a fixture", () => {
+test("the adapters that declare turnGrouping have fixtures", () => {
   expect(
     HARNESSES.filter((h) => h.capabilities.has("turnGrouping"))
       .map((h) => h.id)
       .sort(),
-  ).toEqual([CLAUDE_CODE, "opencode", "pi"]);
+  ).toEqual([CLAUDE_CODE, "cursor", "opencode", "pi"]);
 });
 
 test.each([
   ["pi", "pi-turns.stream.jsonl", [0, 0, 1]],
   ["opencode", "opencode-turns.stream.jsonl", [1, 1, 2]],
-])(
-  "%s puts two calls of one turn together and the next call in a later turn",
-  (id, name, turns) => {
-    const parsed = parse(id, name);
-    expect(parsed.toolCalls.map((call) => call.turn)).toEqual(turns);
-    expect(parsed.error).toBeNull();
-  },
-);
+  ["cursor", CURSOR_STREAM, [1, 2]],
+])("%s groups calls by their turn", (id, name, turns) => {
+  const parsed = parse(id, name);
+  expect(parsed.toolCalls.map((call) => call.turn)).toEqual(turns);
+  expect(parsed.error).toBeNull();
+});
