@@ -140,7 +140,7 @@ function resolver(
 
 /**
  * Lists what a pattern names before links are resolved.
- * @param tree - The tree to look in.
+ * @param dir - The directory of the tree to look in.
  * @param pattern - A plain path or a glob.
  * @param scope - How to read the pattern, and where to report.
  * @param scope.covered - Whether a plain path that names a directory also names everything under it.
@@ -151,7 +151,7 @@ function resolver(
  *   path that goes through a link inside the tree is listed from its real directory, under the path it was given.
  */
 function candidates(
-  tree: Tree,
+  dir: string,
   pattern: string,
   scope: {
     covered: boolean;
@@ -163,7 +163,7 @@ function candidates(
   const { found } = scope;
   const walked = (glob: string): string[] => {
     try {
-      return expandGlob(tree.dir, glob, {
+      return expandGlob(dir, glob, {
         onUnreadable: (relative) =>
           found.unreadable.push(relative === "" ? "." : relative),
       });
@@ -191,7 +191,7 @@ function candidates(
 
 /**
  * Finds what is at a path or glob now.
- * @param tree - The tree to look in.
+ * @param dir - The directory of the tree to look in, as the run left it; it may be gone.
  * @param pattern - A plain path or a glob.
  * @param covered - True for a check that reads a plain path naming a directory as everything under it. A path that
  *   ends in `/` still names only a directory when this is false.
@@ -200,18 +200,18 @@ function candidates(
  *   inside the tree. A glob never goes through a link, and a link that leads outside is not an entry. A tree that is
  *   gone has no entries.
  */
-export function find(tree: Tree, pattern: string, covered = false): Found {
+export function find(dir: string, pattern: string, covered = false): Found {
   const found: Found = { entries: [], capped: null, unreadable: [] };
   let root: string;
   try {
-    root = fs.realpathSync.native(tree.dir);
+    root = fs.realpathSync.native(dir);
   } catch (error) {
     if (!isMissing(error)) found.unreadable.push(".");
     return found;
   }
-  const real = resolver(tree.dir, found.unreadable);
+  const real = resolver(dir, found.unreadable);
   const slash = !isGlob(pattern) && pattern.endsWith("/");
-  const relatives = candidates(tree, pattern, {
+  const relatives = candidates(dir, pattern, {
     covered,
     found,
     resolve: real,
@@ -249,7 +249,7 @@ export function treeScope(
 ): (relative: string) => boolean {
   const directoryNow =
     !isGlob(pattern) &&
-    find(tree, pattern).entries.some(
+    find(tree.dir, pattern).entries.some(
       ({ kind, path: at }) => kind === "dir" && at === plainOf(pattern),
     );
   return scopeTest(pattern, tree.seed, directoryNow);
@@ -263,6 +263,37 @@ export function treeScope(
  */
 export const pathsOf = (found: Found, kind: Entry["kind"]): string[] =>
   found.entries.filter((entry) => entry.kind === kind).map(({ path: p }) => p);
+
+/** What a list of paths or globs found in one tree. */
+interface Named {
+  /** Each file once, as its relative path and its real path, in path order. */
+  files: [relative: string, real: string][];
+  /** What each path or glob found, in the order given. */
+  searches: [glob: string, found: Found][];
+}
+
+/**
+ * Finds the files that a list of paths or globs names, by the rules of the file checks: a link that leaves the tree
+ * is not an entry, and a path that names a directory means the files under it.
+ * @param dir - The directory of the tree to look in, as the run left it.
+ * @param globs - Plain paths or globs.
+ * @returns The files, and what each path or glob found, for a caller that reports a cap or an unlisted directory.
+ */
+export function filesNamed(dir: string, globs: string[]): Named {
+  const files = new Map<string, string>();
+  const searches: Named["searches"] = [];
+  for (const glob of globs) {
+    const found = find(dir, glob, true);
+    for (const entry of found.entries) {
+      if (entry.kind === "file") files.set(entry.path, entry.real);
+    }
+    searches.push([glob, found]);
+  }
+  return {
+    files: [...files].sort(([a], [b]) => a.localeCompare(b)),
+    searches,
+  };
+}
 
 /**
  * Says which directories could not be listed, for the end of a reason.

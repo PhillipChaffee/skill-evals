@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import type { Sees } from "./checks/judge-fields.js";
 import { valueOf } from "./checks/defaults.js";
-import { find } from "./checks/tree.js";
+import { filesNamed } from "./checks/tree.js";
 import { GLOB_LIMIT } from "./glob.js";
 import type { TranscriptEvent } from "./harnesses/shared.js";
 import type { Attachment } from "./judge-api.js";
@@ -226,20 +226,9 @@ export function renderFiles(
   attached: Attachment[] = [],
 ): string {
   const sent = new Set(attached.map(({ name }) => name));
-  const tree = {
-    dir: workspace,
-    seed: new Map<string, string>(),
-    changed: { created: [], modified: [], deleted: [] },
-    name: "workspace" as const,
-    unlisted: [],
-  };
-  const files = new Map<string, string>();
+  const { files, searches } = filesNamed(workspace, globs);
   const notes = new Set<string>();
-  for (const glob of globs) {
-    const found = find(tree, glob, true);
-    for (const entry of found.entries) {
-      if (entry.kind === "file") files.set(entry.path, entry.real);
-    }
+  for (const [glob, found] of searches) {
     if (found.capped !== null) {
       notes.add(
         `[… "${glob}" matches more than ${String(GLOB_LIMIT)} paths, so none of it is shown …]`,
@@ -250,11 +239,9 @@ export function renderFiles(
     }
   }
   const shown =
-    files.size === 0
+    files.length === 0
       ? [`No file matches: ${globs.join(", ")}`]
-      : [...files]
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([relative, real]) => fileBlock(relative, real, sent));
+      : files.map(([relative, real]) => fileBlock(relative, real, sent));
   return [...shown, ...notes].join("\n");
 }
 

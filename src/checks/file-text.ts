@@ -77,7 +77,7 @@ const closedReason = (
  */
 function overText(how: TextRule, check: RuledCheck, outcome: Outcome): Verdict {
   const tree = treeOf(check, outcome);
-  const found = find(tree, check.path ?? "", how.cover);
+  const found = find(tree.dir, check.path ?? "", how.cover);
   if (found.capped !== null) return { score: 0, reason: found.capped };
   if (how.closed && found.unreadable.length > 0) {
     return {

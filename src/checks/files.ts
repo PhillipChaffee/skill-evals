@@ -31,7 +31,7 @@ function lookup(
   covered = false,
 ): { tree: Tree; found: Found } {
   const tree = treeOf(check, outcome);
-  return { tree, found: find(tree, check.path ?? "", covered) };
+  return { tree, found: find(tree.dir, check.path ?? "", covered) };
 }
 
 /**
