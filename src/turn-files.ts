@@ -1,22 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isWithin } from "./paths.js";
 import { UsageError } from "./scope.js";
-
-/**
- * Tells whether a path is strictly inside a directory.
- * @param root - The directory.
- * @param target - The path.
- * @returns True when `target` is below `root` and is not `root` itself.
- */
-function inside(root: string, target: string): boolean {
-  const relative = path.relative(root, target);
-  return (
-    relative !== "" &&
-    relative !== ".." &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
-}
 
 /**
  * Reads the prompt file of a turn. The path is relative to the case's directory and follows the rules of the case's
@@ -36,11 +21,11 @@ export function promptFileOf(
   const fail = (problem: string): UsageError =>
     new UsageError(`${where}: prompt ${named} ${problem}`);
   const resolved = path.resolve(dir, named);
-  if (!inside(dir, resolved)) throw fail("must stay inside the case");
+  if (!isWithin(dir, resolved)) throw fail("must stay inside the case");
   if (!fs.existsSync(resolved)) throw fail("does not exist");
   const real = fs.realpathSync(resolved);
   const root = fs.realpathSync(dir);
-  if (!inside(root, real)) throw fail("must stay inside the case");
+  if (!isWithin(root, real)) throw fail("must stay inside the case");
   if (!fs.statSync(real).isFile()) throw fail("is not a file");
   if (path.relative(root, real).split(path.sep)[0] === "grader") {
     throw fail("is in grader/, whose files the agent must not see");
