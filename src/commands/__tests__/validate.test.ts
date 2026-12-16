@@ -6,7 +6,8 @@ import { skillsFolder } from "../../testing/plant.js";
 import { sandbox } from "../../testing/sandbox.js";
 import type { Sandbox } from "../../testing/sandbox.js";
 import type { Case } from "../../cases.js";
-import type { Lint, LintContext } from "../validate.js";
+import type { Lint } from "../../lint.js";
+import type { LintContext } from "../validate.js";
 import { LINTS } from "../validate.js";
 
 const USAGE_ERROR = 2;

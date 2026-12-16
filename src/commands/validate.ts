@@ -8,6 +8,8 @@ import { allChecks } from "../case-checks.js";
 import { applicabilityUnder, hostCapabilities } from "../applicability.js";
 import { requireHistoryMode } from "../evaluate-setup.js";
 import type { HistoryMode } from "../history-types.js";
+import type { Lint } from "../lint.js";
+import { lintLine } from "../lint.js";
 import { EXIT } from "../exit-codes.js";
 import type { Case } from "../cases.js";
 import { scopeTest } from "../checks/tree.js";
@@ -25,15 +27,6 @@ import { rulesClashes } from "../rules-clash.js";
 import { dispatchKinds } from "./validate-matchers.js";
 import type { Subject } from "../subject.js";
 import type { Options } from "../usage.js";
-
-/** One thing `validate` has to say about a suite. */
-export interface Lint {
-  /** A problem makes the command exit 2; a warning does not. */
-  level: "problem" | "warning";
-  /** The case's id, or the cases directory for a fault of the suite as a whole. */
-  caseId: string;
-  text: string;
-}
 
 /** What a lint may look at besides the cases. */
 export interface LintContext {
@@ -279,9 +272,6 @@ export const LINTS: LintRule[] = [
   dispatchKinds,
 ];
 
-const line = ({ level, caseId, text }: Lint): string =>
-  `${level} ${caseId}: ${text}`;
-
 /**
  * Runs every lint on the loaded cases, and the deep scan of the setup paths when `--deep` is set.
  * @param cases - The loaded cases.
@@ -369,7 +359,7 @@ export async function validate(
   const warnings = found.filter(({ level }) => level === "warning");
   console.log(
     [
-      ...[...problems, ...warnings].map(line),
+      ...[...problems, ...warnings].map(lintLine),
       `${String(cases.length)} cases, ${String(problems.length)} problems, ${String(warnings.length)} warnings`,
     ].join("\n"),
   );

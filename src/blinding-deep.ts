@@ -1,6 +1,6 @@
 import { activeWords, pathLints, pathsUnder } from "./blinding-case.js";
 import type { Case } from "./cases.js";
-import type { Lint } from "./commands/validate.js";
+import type { Lint } from "./lint.js";
 import type { Snapshot } from "./snapshot.js";
 import { messageOf, tempDir } from "./scope.js";
 import { prepareRun } from "./workspace.js";

@@ -2,7 +2,7 @@ import path from "node:path";
 import { agentSources } from "./blinding-agent.js";
 import { readUnblinded, textHits } from "./blinding.js";
 import type { Case } from "./cases.js";
-import type { Lint } from "./commands/validate.js";
+import type { Lint } from "./lint.js";
 import { walkTree } from "./walk.js";
 
 const SHOWN_EXAMPLES = 3;
