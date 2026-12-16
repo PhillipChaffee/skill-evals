@@ -67,9 +67,7 @@ export function requireTar(
 interface Banned {
   /** Receives the archive path of each file left out because it holds a login file's content. */
   omitted: string[];
-  /** The home directory that `paths` are relative to, when the directory being copied is the home. */
-  home?: string;
-  /** The login files' paths, relative to the home. */
+  /** The login files' paths, relative to the root being staged. */
   paths: string[];
   /** The sha256 of each login file's content, by its size in bytes. */
   hashes: Map<number, Set<string>>;
@@ -129,7 +127,7 @@ function holdsLogin(file: string, hashes: Map<number, Set<string>>): boolean {
  * becomes an empty one. Nothing is deleted afterwards, so no link can lead a removal out of the copy.
  * @param from - The directory, or null.
  * @param to - The target.
- * @param banned - What to leave out. Its paths apply when it names the `home` that `from` is.
+ * @param banned - What to leave out, including paths relative to `from`.
  */
 function stage(from: string | null, to: string, banned: Banned): void {
   if (from === null || !fs.existsSync(from)) {
@@ -141,11 +139,10 @@ function stage(from: string | null, to: string, banned: Banned): void {
     verbatimSymlinks: true,
     filter: (source) => {
       if (
-        banned.home !== undefined &&
-        isLogin(path.relative(banned.home, source), banned.paths)
-      ) {
+        banned.paths.length &&
+        isLogin(path.relative(from, source), banned.paths)
+      )
         return false;
-      }
       if (!holdsLogin(source, banned.hashes)) return true;
       banned.omitted.push(
         path.posix.join(
@@ -159,9 +156,9 @@ function stage(from: string | null, to: string, banned: Banned): void {
 }
 
 /**
- * Tells whether a path of the home is, or is under, a login file.
- * @param relative - A path relative to the home.
- * @param authFiles - The harness's login files, relative to the home.
+ * Tells whether a path is, or is under, a login file.
+ * @param relative - A path relative to an archive root.
+ * @param authFiles - The excluded login paths for that root.
  * @returns True when it is one of them or lies inside one.
  */
 const isLogin = (relative: string, authFiles: string[]): boolean =>
@@ -183,23 +180,27 @@ export interface Staged {
  * harness's login files and any file that has their content. Nothing is removed from a copy, so a link in the home cannot
  * lead a removal anywhere. The grader's copy is never given to this function, so it cannot be staged.
  * @param source - What the run left, while it still exists.
+ * @param protectedPaths - Login paths to exclude from every archive root, including the workspace.
  * @returns The staging directory, the names to archive, and a `dispose`.
  * @throws {Error} When a file cannot be copied; nothing is left staged.
  */
-export function stageRun(source: Archivable): Staged {
+export function stageRun(
+  source: Archivable,
+  protectedPaths: string[] = [],
+): Staged {
   const area = tempDir(STAGE_PREFIX, (dir) => {
     setWritable(dir, true);
   });
   try {
     const banned: Banned = {
       omitted: [],
-      paths: source.authFiles,
+      paths: protectedPaths,
       hashes: loginHashes(source.authFiles, [os.homedir(), source.home]),
     };
     stage(source.workspace, path.join(area.dir, WORKSPACE), banned);
     stage(source.home, path.join(area.dir, HOME), {
       ...banned,
-      home: source.home,
+      paths: source.authFiles,
     });
     const names = [WORKSPACE, HOME, HOME_SEED];
     if (source.seedDir !== null) {

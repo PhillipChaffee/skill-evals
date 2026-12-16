@@ -11,6 +11,7 @@ import { mockLogVerdict } from "./checks/mock-log.js";
 import { OverBudget, budgeted } from "./checks/big-match.js";
 import { removeLogin } from "./command.js";
 import { cursorJudgeIdentity } from "./harnesses/cursor-runtime.js";
+import { loginPaths } from "./harnesses/harness.js";
 import type { Via } from "./score-models.js";
 import { decideAll, judgedResult } from "./score-models.js";
 import type { CheckResult, ScoringPlan, Usage } from "./run-plan.js";
@@ -91,7 +92,7 @@ async function runCommands(
   const { checks } = plan.caseDef;
   const stuck =
     run.judgeable && checks.some((check) => check.type === "command")
-      ? removeLogin(plan.harness.authFiles, run.outcome.home)
+      ? removeLogin(loginPaths(plan.harness), run.outcome.home)
       : null;
   for (const [index, check] of checks.entries()) {
     if (check.type !== "command" || slots[index] !== undefined) continue;
