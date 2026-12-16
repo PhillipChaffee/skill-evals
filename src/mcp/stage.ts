@@ -173,7 +173,7 @@ function tally(names: string[]): Map<string, number> {
  * @param parsed - What the adapter read from the stream.
  * @param calls - What the mock servers logged.
  * @param servers - Legacy adapters compare only these servers. Null requires complete evidence for every MCP call.
- * @returns The count or content discrepancies, independent of concurrent completion order.
+ * @returns Discrepancies in counts, content, or (for complete evidence) proven call order.
  */
 function disagreement(
   parsed: Parsed,
@@ -195,27 +195,73 @@ function disagreement(
       (name) =>
         `${name}: the stream shows ${String(seen.get(name) ?? 0)}, the log ${String(logged.get(name) ?? 0)}`,
     );
-  if (differing.length === 0) {
-    differing.push(
-      ...answerDifferences(parsed, calls, {
-        observed,
-        strict: servers === null,
-      }),
-    );
-  }
-  return differing.length === 0
+  const problems =
+    differing.length > 0
+      ? differing
+      : servers === null
+        ? orderedDifferences(parsed.transcript, calls, observed)
+        : answerDifferences(parsed, calls, observed);
+  return problems.length === 0
     ? []
-    : [`the mock log and the stream disagree: ${differing.join("; ")}`];
+    : [`the mock log and the stream disagree: ${problems.join("; ")}`];
 }
 
-const completeMcpEvidence = (
-  input: unknown,
-  result: TranscriptEvent | undefined,
-): boolean =>
-  isObject(input) &&
-  typeof result?.output === "string" &&
-  !result.truncated &&
-  typeof result.isError === "boolean";
+type ObservedCall = { name: string; input: unknown; index: number };
+type CallInterval = { start: number; end: number; signature: string };
+const REPLY_MISMATCH = "inputs or replies differ";
+
+/**
+ * Matches exact stream evidence to journal admissions without imposing an order on overlaps.
+ * A call is eligible only if it starts before the earliest outstanding result; otherwise one of its predecessors
+ * is still outstanding. Among equal eligible calls, take the earliest result: an equal call with a later result
+ * cannot be a predecessor of any call that could occur before the earlier result, so the two matches can swap.
+ * @param transcript - The stream supplying both endpoints of each call.
+ * @param calls - The journal's verified calls, in admission order.
+ * @param observed - The stream's MCP calls and their positions among all tool calls.
+ * @returns The first contradiction, if any.
+ */
+function orderedDifferences(
+  transcript: TranscriptEvent[],
+  calls: McpCall[],
+  observed: ObservedCall[],
+): string[] {
+  const starts = transcript.filter(({ type }) => type === "tool_call");
+  const results = resultsByCall(transcript);
+  const outstanding: CallInterval[] = [];
+  for (const { name, input, index } of observed) {
+    const start = starts[index];
+    const result = results.get(index);
+    if (
+      !start ||
+      !isObject(input) ||
+      typeof result?.output !== "string" ||
+      result.truncated ||
+      typeof result.isError !== "boolean"
+    )
+      return [`${name}: ${REPLY_MISMATCH}`];
+    outstanding.push({
+      start: start.index,
+      end: result.index,
+      signature: canonical([name, input, result.output, result.isError]),
+    });
+  }
+  outstanding.sort((a, b) => a.end - b.end);
+  for (const { server, tool, input, response } of calls) {
+    const name = toolKey(server, tool);
+    const expected = canonical([name, input, response.text, response.isError]);
+    const earliestEnd = outstanding[0]?.end ?? Infinity;
+    const matches = ({ signature }: CallInterval) => signature === expected;
+    const next = outstanding.findIndex(
+      (call) => call.start < earliestEnd && matches(call),
+    );
+    if (next === -1)
+      return [
+        `${name}: ${outstanding.some(matches) ? "the stream contradicts journal admission order" : REPLY_MISMATCH}`,
+      ];
+    outstanding.splice(next, 1);
+  }
+  return [];
+}
 
 /**
  * Builds a signature at each level of completeness seen by the adapter.
@@ -241,18 +287,13 @@ function signatures(
  * Compares input and answer multisets at each level the stream can observe.
  * @param parsed - The parsed harness events.
  * @param calls - The journal's verified calls.
- * @param comparison - Which calls to compare and whether all evidence is mandatory.
- * @param comparison.observed - The stream's calls and their transcript call positions.
- * @param comparison.strict - Whether the stream must show the exact input, output and outcome.
+ * @param observed - The stream's calls and their positions among all tool calls.
  * @returns The qualified names whose observed inputs or replies cannot be accounted for.
  */
 function answerDifferences(
   parsed: Parsed,
   calls: McpCall[],
-  comparison: {
-    observed: { name: string; input: unknown; index: number }[];
-    strict: boolean;
-  },
+  observed: ObservedCall[],
 ): string[] {
   const available = tally(
     calls.flatMap(({ server, tool, input, response }) =>
@@ -265,12 +306,8 @@ function answerDifferences(
   );
   const results = resultsByCall(parsed.transcript);
   const differing = new Set<string>();
-  for (const { name, input, index } of comparison.observed) {
+  for (const { name, input, index } of observed) {
     const result = results.get(index);
-    if (comparison.strict && !completeMcpEvidence(input, result)) {
-      differing.add(name);
-      continue;
-    }
     for (const signature of signatures(
       [name, input ?? {}],
       result?.truncated ? undefined : result?.output,
@@ -281,9 +318,7 @@ function answerDifferences(
       else available.set(signature, left - 1);
     }
   }
-  return [...differing]
-    .sort()
-    .map((name) => `${name}: inputs or replies differ`);
+  return [...differing].sort().map((name) => `${name}: ${REPLY_MISMATCH}`);
 }
 
 /** What reading the mock log after a run came to. */
@@ -317,7 +352,16 @@ export function withMockLog(
   started: McpStarted | null,
   requiredTurns?: readonly number[],
 ): MockLogRead {
-  if (started === null) return { parsed, mcpLog: null, mcpProblems: [] };
+  if (started === null)
+    return {
+      parsed,
+      mcpLog: null,
+      mcpProblems:
+        harness.mcpDiscovery === "journal" &&
+        parsed.toolCalls.some(({ kind }) => kind === "mcp")
+          ? ["the stream shows MCP calls but no mock servers were staged"]
+          : [],
+    };
   const { calls, problems } = checkedJournal(started, requiredTurns);
   const mcpLog = calls.map((call) => `${JSON.stringify(call)}\n`).join("");
   if (

@@ -24,7 +24,10 @@ const INPUT = {
 };
 const LONG = `START_${"X".repeat(45000)}_END`;
 const BAD_STREAM = "invalid or incomplete Cursor SDK evidence";
+const READY = "ready R-01";
+const BLOCKED = "blocked R-01";
 const SINGLE = "mcp:single";
+const REPEAT = "mcp:repeat";
 let instances = 0;
 const SETTINGS_ROOT = {
   home: "home/.cursor",
@@ -129,8 +132,7 @@ async function exercise(
 }
 
 test("two repeated lookups straddle a read", async () => {
-  const { parsed, mcpProblems, mcpLog, sdk, started } =
-    await exercise("mcp:repeat");
+  const { parsed, mcpProblems, mcpLog, sdk, started } = await exercise(REPEAT);
   expect(mcpProblems).toEqual([]);
   expect(parsed.error).toBeNull();
   expect(parsed.toolCalls.map((call) => call.kind)).toEqual([
@@ -149,9 +151,9 @@ test("two repeated lookups straddle a read", async () => {
   const outputs = parsed.transcript
     .filter(({ type }) => type === "tool_result")
     .map(({ output }) => output);
-  expect(outputs.slice(0, 3)).toEqual(["ready R-01", "amber", "blocked R-01"]);
+  expect(outputs.slice(0, 3)).toEqual([READY, "amber", BLOCKED]);
   expect(outputs[3]).toContain("no response matches");
-  expect(parsed.finalText).toContain("blocked R-01");
+  expect(parsed.finalText).toContain(BLOCKED);
   expect(mcpLog?.trim().split("\n")).toHaveLength(3);
   expect(sdk).toMatchObject({
     mockSawKey: false,
@@ -181,6 +183,48 @@ test("two repeated lookups straddle a read", async () => {
     '"ready":"river-desk"',
   );
   expect(parsed.loaded.mcpServers).toBeNull();
+});
+
+test("swapping exact reply pairs between sequential lookups contradicts admission order", async () => {
+  const { parsed, started } = await exercise(REPEAT);
+  const swapped = parsed.transcript
+    .filter(({ type, kind }) => type === "tool_result" && kind === "mcp")
+    .slice(0, 2)
+    .map(({ output, isError }) => ({ output, isError }))
+    .reverse();
+  const transcript = parsed.transcript.map((event) =>
+    event.type === "tool_result" && event.kind === "mcp"
+      ? { ...event, ...swapped.shift() }
+      : event,
+  );
+  expect([...failedCalls(transcript)]).toEqual([0, 3]);
+  const altered = { ...parsed, transcript };
+  const checked = withMockLog(cursor, altered, started, [0]);
+  expect(checked.parsed).toBe(altered);
+  expect(checked.mcpProblems).toEqual([
+    expect.stringMatching(/river-desk\.lookup:.*admission order/),
+  ]);
+  expect(
+    withMockLog({ capabilities: cursor.capabilities }, altered, started, [0])
+      .mcpProblems,
+  ).toEqual([]);
+});
+
+test("overlapping lookups may be admitted in reverse start and result order", async () => {
+  const { parsed, mcpLog, mcpProblems } = await exercise("mcp:overlap");
+  expect(parsed.error).toBeNull();
+  expect(
+    parsed.transcript.flatMap(({ kind, type, callId, output, isError }) =>
+      kind === "mcp" ? [[type, callId, output, isError]] : [],
+    ),
+  ).toEqual([
+    ["tool_call", "0:1", undefined, undefined],
+    ["tool_call", "0:2", undefined, undefined],
+    ["tool_result", "0:1", BLOCKED, true],
+    ["tool_result", "0:2", READY, false],
+  ]);
+  expect(mcpLog).toMatch(/"text":"ready R-01".*\n.*"text":"blocked R-01"/);
+  expect(mcpProblems).toEqual([]);
 });
 
 test.each(["input", "output", "error"])(
@@ -215,7 +259,7 @@ test("the observed text blocks are joined without a separator", async () => {
   expect(parsed.error).toBeNull();
   expect(
     parsed.transcript.find(({ type }) => type === "tool_result")?.output,
-  ).toBe("ready R-01");
+  ).toBe(READY);
   expect(mcpProblems).toEqual([]);
 });
 
@@ -225,8 +269,7 @@ test.each([
   "river__desk.lookup",
   "river-desk.lookup.more",
 ])("the private wire rejects noncanonical MCP name %s", async (name) => {
-  const { frames, mcpProblems } = await exercise(SINGLE);
-  expect(mcpProblems).toEqual([]);
+  const { frames } = await exercise(SINGLE);
   const changed = frames.map((frame) =>
     frame.type === "event" && frame.event.kind === "mcp"
       ? { ...frame, event: { ...frame.event, name } }
@@ -273,7 +316,7 @@ test("the strict comparison cannot use a result with incomplete evidence", async
 test.each(["home", "config", "workspace"] as const)(
   "conflicting MCP settings in %s are refused before loading the SDK",
   async (conflict) => {
-    const { load, parsed, marker, started } = await exercise("mcp:repeat", {
+    const { load, parsed, marker, started } = await exercise(REPEAT, {
       conflict,
     });
     expect(load).not.toHaveBeenCalled();
