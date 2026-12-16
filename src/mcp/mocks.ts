@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { mcpDirectoryOf } from "../case-dirs.js";
+import { byCodeUnit } from "../code-unit-order.js";
 import { UsageError, isObject, messageOf } from "../scope.js";
 import {
   MCP_NAME,
@@ -19,8 +20,6 @@ import {
 type Contracts = Map<string, Map<string, McpContract>>;
 type Where = { dir: string; file: string; root: string };
 
-const byCodeUnit = (a: string, b: string): number =>
-  a < b ? -1 : a > b ? 1 : 0;
 const sortedEntries = <T>(map: Map<string, T>): [string, T][] =>
   [...map.entries()].sort(([a], [b]) => byCodeUnit(a, b));
 

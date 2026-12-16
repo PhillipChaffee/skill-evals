@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { byCodeUnit } from "./code-unit-order.js";
 import { UsageError } from "./scope.js";
 
 /**
@@ -11,15 +12,6 @@ export const hasSkillFile = (dir: string): boolean =>
   fs
     .statSync(path.join(dir, "SKILL.md"), { throwIfNoEntry: false })
     ?.isFile() === true;
-
-/**
- * Orders texts by UTF-16 code unit, which gives the same order on every machine, unlike `localeCompare`.
- * @param x - A text.
- * @param y - Another text.
- * @returns A negative number, zero or a positive number, as `sort` takes.
- */
-export const byCodeUnit = (x: string, y: string): number =>
-  x < y ? -1 : x > y ? 1 : 0;
 
 /**
  * Tells whether a link leads to a directory inside another directory.

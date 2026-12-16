@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Case } from "./cases.js";
 import type { Harness, RulesFile, RulesTarget } from "./harnesses/shared.js";
+import { present } from "./paths.js";
 import { UsageError } from "./scope.js";
 import type { Subject } from "./subject.js";
 import { rulesFilesOf } from "./subject-rules.js";
@@ -11,20 +12,6 @@ export interface Clash {
   caseId: string;
   /** What is wrong and which file to change. */
   text: string;
-}
-
-/**
- * Tells whether anything is at a path.
- * @param file - A path.
- * @returns True when the path is a file, a directory or a link; a link is not followed.
- */
-function present(file: string): boolean {
-  try {
-    fs.lstatSync(file);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
