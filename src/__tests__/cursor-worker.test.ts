@@ -34,6 +34,7 @@ const REQUEST: CursorRequest = {
   sessionId: null,
   compact: false,
   noTools: false,
+  projectRules: false,
 };
 let instances = 0;
 

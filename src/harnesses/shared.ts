@@ -196,6 +196,8 @@ export interface RunInput {
   mcpDir?: string | undefined;
   /** Start with no tools at all: the judge only answers. Only an adapter whose `noTools` is true is given true. */
   noTools?: boolean | undefined;
+  /** The session installed rules into the workspace before taking the seed. */
+  projectRules?: boolean | undefined;
 }
 
 /** The variables that log in to Anthropic's API, to Bedrock and to Vertex. Names are exact, never a prefix. */

@@ -122,6 +122,7 @@ async function workerRequest(
           sessionId: null,
           compact: false,
           noTools: false,
+          projectRules: false,
           ...request,
         },
         frames.push.bind(frames),

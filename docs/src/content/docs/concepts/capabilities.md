@@ -94,7 +94,7 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | `turnGrouping`  | yes  | yes           | yes      | yes        | no      |
 | `childCalls`    | no   | yes           | no       | no         | no      |
 | `childText`     | no   | yes           | no       | no         | no      |
-| `rules`         | no   | yes           | no       | no         | no      |
+| `rules`         | no   | yes           | yes      | no         | no      |
 | `rulesReport`   | no   | no            | no       | no         | no      |
 | `hooks`         | no   | yes           | no       | no         | no      |
 | `history`       | yes  | yes           | yes      | yes        | yes     |

@@ -136,6 +136,7 @@ const CURSOR_CAPABILITIES = [
   "resume",
   "clear",
   "compact",
+  "rules",
 ];
 
 test("the adapters declare what their parsers and fixtures show today", () => {
@@ -188,6 +189,24 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       "scripted",
       ["subagents", "toolOutputs", "assistantText", "history"],
     ],
+  });
+});
+
+test("Cursor installs rules but cannot verify that their text reached the model", () => {
+  const box = sandbox();
+  box.write("cases/ruled/prompt.md", "go\n");
+  box.write("cases/ruled/case.json", {
+    requires: ["rules"],
+    preconditions: [
+      { type: "context_injected", source: "rules", pattern: "x" },
+    ],
+    checks: [{ type: "output_contains", text: "x" }],
+  });
+  const [ruled] = loadCases(path.join(box.root, "cases"));
+  if (!ruled) throw new Error("no rules case");
+  expect(applicability(cursor, ruled)).toMatchObject({
+    applicable: false,
+    missing: ["rulesReport"],
   });
 });
 

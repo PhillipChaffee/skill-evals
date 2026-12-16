@@ -14,16 +14,15 @@ export interface Clash {
 }
 
 /**
- * Tells whether anything is at a path.
+ * Inspects an entry without following a link.
  * @param file - A path.
- * @returns True when the path is a file, a directory or a link; a link is not followed.
+ * @returns The entry if it can be inspected.
  */
-function present(file: string): boolean {
+function entryAt(file: string): fs.Stats | undefined {
   try {
-    fs.lstatSync(file);
-    return true;
+    return fs.lstatSync(file);
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -35,9 +34,19 @@ function present(file: string): boolean {
  * @returns The path of the file in the way; null when there is none.
  */
 function inWay(dir: string, place: string, whole: boolean): string | null {
-  const file = path.join(dir, place);
-  if (!present(file)) return null;
-  if (!whole) return file;
+  const parts = place.split("/");
+  const leaf = parts.pop() ?? "";
+  let parent = dir;
+  for (const part of parts) {
+    parent = path.join(parent, part);
+    const entry = entryAt(parent);
+    if (!entry) return null;
+    if (!entry.isDirectory()) return parent;
+  }
+  const file = path.join(parent, leaf);
+  const entry = entryAt(file);
+  if (!entry) return null;
+  if (!whole || !entry.isDirectory()) return file;
   const [inside] = fs.readdirSync(file);
   return inside === undefined ? null : path.join(file, inside);
 }

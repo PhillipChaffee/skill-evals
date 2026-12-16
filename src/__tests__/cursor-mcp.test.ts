@@ -28,7 +28,7 @@ const READY = "ready R-01";
 const BLOCKED = "blocked R-01";
 const SINGLE = "mcp:single";
 const REPEAT = "mcp:repeat";
-const FRESH_PROMPT = { sessionId: null, compact: false, noTools: false };
+const RULED_ACTOR = { compact: false, noTools: false, projectRules: true };
 const SETTINGS_ROOT = {
   home: "home/.cursor",
   config: "config",
@@ -102,11 +102,7 @@ async function exercise(
   vi.stubEnv("CURSOR_CONFIG_DIR", path.join(box.root, "config"));
   const url = pathToFileURL(fixture("cursor-sdk.mjs"));
   url.searchParams.set("mcp", box.root);
-  let sdk: unknown;
-  const load = vi.fn(async () => {
-    sdk = (await import(url.href)) as unknown;
-    return sdk;
-  });
+  const load = vi.fn(() => import(url.href) as Promise<unknown>);
   const frames: CursorFrame[] = [];
   try {
     await runCursor(
@@ -117,13 +113,15 @@ async function exercise(
         turnIndex: 0,
         maxSteps: null,
         mcpDir: started.staged.dir,
-        ...FRESH_PROMPT,
+        sessionId: null,
+        ...RULED_ACTOR,
       },
       frames.push.bind(frames),
       load,
     );
     const parsed = parseCursor(lines(...frames));
     const checked = withMockLog(cursor, parsed, started, [0]);
+    const sdk: unknown = await load.mock.results[0]?.value;
     return { ...checked, started, sdk, load, frames, marker };
   } finally {
     cwd.mockRestore();

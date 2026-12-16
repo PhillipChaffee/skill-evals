@@ -28,6 +28,7 @@ interface Place {
   state: State;
   /** The block that goes in front of the first message when the case's history is in `preamble` mode; null otherwise. */
   preamble: string | null;
+  projectRules: boolean | undefined;
 }
 
 /**
@@ -98,6 +99,7 @@ function inputFor(run: SessionInput, place: Place): RunInput {
     maxTurns: run.maxTurns,
     isolated: run.isolated,
     mcpDir: place.dirs.mcp,
+    projectRules: place.projectRules,
   };
 }
 
@@ -382,6 +384,7 @@ function withChanges(step: Step, state: State, workspace: string): Step {
  * @param start.seed - The workspace before the first turn.
  * @param start.failure - Why the harness cannot start, such as a failed setup step; null when it can.
  * @param start.seeded - What planting the case's history left: the session to resume, or the block for the first message.
+ * @param start.projectRules - Whether the session staged rules in the workspace.
  * @returns The merged result, and each turn's record and workspace changes.
  * @throws {Error} For an exception while a turn was run, naming the turn.
  */
@@ -392,6 +395,7 @@ export async function runTurns(
     seed: Snapshot;
     failure: string | null;
     seeded: Seeded;
+    projectRules?: boolean | undefined;
   },
 ): Promise<TurnsRun> {
   const turns = run.turns ?? [];
@@ -417,6 +421,7 @@ export async function runTurns(
         index,
         state,
         preamble: start.seeded.preamble,
+        projectRules: start.projectRules,
       });
       steps.push(withChanges(step, state, start.dirs.workspace));
     } catch (error) {
