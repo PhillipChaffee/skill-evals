@@ -26,6 +26,8 @@ export type CursorRequest = {
 
 const INVALID_REQUEST = "invalid Cursor SDK request";
 const CONFIGURATION = "Cursor SDK configuration error";
+const MODEL_UNAVAILABLE =
+  "Cursor SDK model unavailable: choose an available model with --model or --judge-model";
 const MCP_CONFLICT = `${CONFIGURATION}: conflicting .cursor/mcp.json`;
 const BAD_SESSION = `${CONFIGURATION}: expected a local session id`;
 const NO_CHECKPOINT = `${CONFIGURATION}: no local session checkpoint`;
@@ -70,8 +72,8 @@ const ERRORS_BY_CODE = new Map(
     permission_denied: PERMISSION,
     BAD_API_KEY: CONFIGURATION,
     BAD_USER_API_KEY: CONFIGURATION,
-    BAD_MODEL_NAME: CONFIGURATION,
-    MODEL_BLOCKED: CONFIGURATION,
+    BAD_MODEL_NAME: MODEL_UNAVAILABLE,
+    MODEL_BLOCKED: MODEL_UNAVAILABLE,
     NOT_FOUND: CONFIGURATION,
     DEPRECATED: CONFIGURATION,
     USER_NOT_FOUND: CONFIGURATION,
@@ -142,9 +144,10 @@ function category(
 ): string | undefined {
   if (!isObject(error)) return undefined;
   const { status, code } = error;
+  const coded = typeof code === "string" ? ERRORS_BY_CODE.get(code) : undefined;
+  if (coded === MODEL_UNAVAILABLE) return coded;
   const http =
     typeof status === "number" ? HTTP_ERRORS.get(String(status)) : undefined;
-  const coded = typeof code === "string" ? ERRORS_BY_CODE.get(code) : undefined;
   return (
     http ??
     coded ??
