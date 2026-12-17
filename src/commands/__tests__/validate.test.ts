@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../../cases.js";
+import { loadCases } from "../../cases/cases.js";
 import { skillsFolder } from "../../testing/plant.js";
 import { sandbox } from "../../testing/sandbox.js";
 import type { Sandbox } from "../../testing/sandbox.js";
-import type { Case } from "../../cases.js";
+import type { Case } from "../../cases/cases.js";
 import type { Lint } from "../../lint.js";
 import type { LintContext } from "../validate.js";
 import { LINTS } from "../validate.js";

@@ -1,12 +1,12 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createGate } from "../gate.js";
-import type { RunRecord } from "../run.js";
-import { runAttempt } from "../run.js";
-import { runWithRetries, RATE_LIMIT_BACKOFF_MS } from "../run-retry.js";
-import type { RunPlan } from "../run-plan.js";
+import type { RunRecord } from "../run/run.js";
+import { runAttempt } from "../run/run.js";
+import { runWithRetries, RATE_LIMIT_BACKOFF_MS } from "../run/run-retry.js";
+import type { RunPlan } from "../run/run-plan.js";
 import type { RetryKind } from "../retry.js";
 
-vi.mock("../run.js", () => ({ runAttempt: vi.fn() }));
+vi.mock("../run/run.js", () => ({ runAttempt: vi.fn() }));
 
 const plan = {} as RunPlan;
 const LIMITED = "429";

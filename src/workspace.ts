@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { allChecks } from "./case-checks.js";
-import type { Case } from "./cases.js";
+import { allChecks } from "./cases/case-checks.js";
+import type { Case } from "./cases/cases.js";
 import type { CommandCopies } from "./command.js";
 import { commandEnv, copiesForCommands } from "./command.js";
 import { exec } from "./exec.js";

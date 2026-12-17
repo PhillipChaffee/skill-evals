@@ -1,7 +1,7 @@
 import type { Check } from "../checks/index.js";
 import { isDecision, isJudged } from "../checks/index.js";
-import type { RunRecord, Usage } from "../run.js";
-import { formatScore } from "../score.js";
+import type { RunRecord, Usage } from "../run/run.js";
+import { formatScore } from "../score/score.js";
 import { MS_PER_SECOND } from "../seconds.js";
 import { median } from "../stats.js";
 

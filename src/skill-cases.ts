@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { byCodeUnit } from "./code-unit-order.js";
-import { hasSkillFile, skillsIn } from "./subject-skills.js";
+import { hasSkillFile, skillsIn } from "./subject/subject-skills.js";
 import { UsageError } from "./scope.js";
 
 /** A skill with a directory in which it can keep its cases. */

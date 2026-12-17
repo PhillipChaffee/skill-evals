@@ -3,7 +3,7 @@ import type { ToolKind } from "../harnesses/shared.js";
 import type { By } from "../agents.js";
 import type { SkillVia } from "../skill-events.js";
 import type { EndMatcher, ToolMatcher } from "../matchers.js";
-import { isUnitScore } from "../score.js";
+import { isUnitScore } from "../score/score.js";
 import { UsageError } from "../scope.js";
 import { ASKED_CHECKS } from "./asked.js";
 import { COMMAND_CHECKS } from "./command.js";

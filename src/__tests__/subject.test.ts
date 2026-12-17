@@ -3,8 +3,8 @@ import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import type { Project } from "../project.js";
 import { UsageError } from "../scope.js";
-import type { Subject } from "../subject.js";
-import { resolveSubject } from "../subject.js";
+import type { Subject } from "../subject/subject.js";
+import { resolveSubject } from "../subject/subject.js";
 import { caseSkillDirs, discoverCases } from "../skill-cases.js";
 import { gitRepo, sandbox } from "../testing/sandbox.js";
 

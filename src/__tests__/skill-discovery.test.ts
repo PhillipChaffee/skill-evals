@@ -5,8 +5,8 @@ import { gitRepo, sandbox, writeRaw } from "../testing/sandbox.js";
 import type { Sandbox } from "../testing/sandbox.js";
 import { writeCase } from "../testing/runs.js";
 import { searchSkillsFolders } from "../skill-cases.js";
-import { skillsIn } from "../subject-skills.js";
-import { FLAGS } from "../flags.js";
+import { skillsIn } from "../subject/subject-skills.js";
+import { FLAGS } from "../flags/flags.js";
 
 const CLAUDE = ".claude/skills";
 

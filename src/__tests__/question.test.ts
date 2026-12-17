@@ -11,8 +11,8 @@ import {
 import { lines, parseText } from "../testing/streams.js";
 import { call, played, result } from "../testing/transcript.js";
 import { checkRate } from "../report/metrics.js";
-import { unionLoaded } from "../turn-merge.js";
-import type { RunRecord } from "../run.js";
+import { unionLoaded } from "../turns/turn-merge.js";
+import type { RunRecord } from "../run/run.js";
 
 const CLAUDE = "claude-code";
 

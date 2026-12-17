@@ -1,4 +1,4 @@
-import type { RunCount } from "../score.js";
+import type { RunCount } from "../score/score.js";
 
 const PAIR = 2;
 

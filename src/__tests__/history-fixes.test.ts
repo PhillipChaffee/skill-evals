@@ -11,8 +11,8 @@ import {
   projectName,
   sessionIdOf,
 } from "../harnesses/claude-code-history.js";
-import { plantHistory } from "../history-plant.js";
-import type { PriorSession } from "../history-types.js";
+import { plantHistory } from "../history/history-plant.js";
+import type { PriorSession } from "../history/history-types.js";
 import {
   plantSeeded,
   scoreSeeded,

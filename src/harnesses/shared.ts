@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Subject } from "../subject.js";
+import type { Subject } from "../subject/subject.js";
 import type { HookEvent } from "./hook.js";
 import type { Loaded } from "./loaded.js";
 import type { ToolKind } from "./tool-kinds.js";

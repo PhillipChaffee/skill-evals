@@ -2,7 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { materialFor, renderFiles, renderTranscript } from "../judge-render.js";
+import {
+  materialFor,
+  renderFiles,
+  renderTranscript,
+} from "../judge/judge-render.js";
 import { call, result } from "../testing/transcript.js";
 import { numbered, textPart } from "../transcript.js";
 

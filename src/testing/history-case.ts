@@ -1,6 +1,6 @@
 import path from "node:path";
-import { loadCases } from "../cases.js";
-import type { History } from "../history-types.js";
+import { loadCases } from "../cases/cases.js";
+import type { History } from "../history/history-types.js";
 import type { Sandbox } from "./sandbox.js";
 import { readResults, sandbox, seenBy } from "./sandbox.js";
 

@@ -1,7 +1,7 @@
 import type { Capability } from "../capabilities.js";
-import type { HistoryAdapter } from "../history-types.js";
+import type { HistoryAdapter } from "../history/history-types.js";
 import type { McpRegistration, McpServerEntry } from "../mcp/types.js";
-import type { Stripped, SubjectOptions } from "../subject-options.js";
+import type { Stripped, SubjectOptions } from "../subject/subject-options.js";
 import type { Loaded } from "./loaded.js";
 import type { RulesFile, RulesTarget } from "./rules.js";
 import type { Invoke, TurnState } from "./turn-input.js";

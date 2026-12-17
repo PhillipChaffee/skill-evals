@@ -1,4 +1,4 @@
-import { allChecks } from "../case-checks.js";
+import { allChecks } from "../cases/case-checks.js";
 import type { CaseDelta, HarnessDelta } from "../comparison.js";
 import {
   FAILING_CEILING,
@@ -10,8 +10,8 @@ import {
 import { verdictText } from "../delta-format.js";
 import { describeCheck } from "../checks/index.js";
 import type { Evaluation } from "../evaluate.js";
-import { invalidReason } from "../run.js";
-import type { RunRecord } from "../run.js";
+import { invalidReason } from "../run/run.js";
+import type { RunRecord } from "../run/run.js";
 import { runsByCell } from "../run-cells.js";
 import { CONFIDENCE, RESAMPLES } from "../stats.js";
 

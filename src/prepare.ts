@@ -1,14 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { caseSkillDirs } from "./skill-cases.js";
-import { requireBlindRun } from "./blinding-runtime.js";
-import { DEFAULT_BLINDING_WORDS } from "./blinding.js";
+import { requireBlindRun } from "./blinding/blinding-runtime.js";
+import { DEFAULT_BLINDING_WORDS } from "./blinding/blinding.js";
 import type { Partition } from "./applicability.js";
 import { requireTar } from "./archive.js";
 import { partitionApplicable } from "./applicability.js";
-import type { Case } from "./cases.js";
+import type { Case } from "./cases/cases.js";
 import type { CaseLocations } from "./skill-cases.js";
-import { dirsOf, rootsOf } from "./case-roots.js";
+import { dirsOf, rootsOf } from "./cases/case-roots.js";
 import type { DecisionService } from "./decision.js";
 import type { EvaluateOptions } from "./evaluate.js";
 import {
@@ -26,9 +26,9 @@ import { exclusionsOf } from "./exclusions.js";
 import { requireLimits } from "./evaluate-limits.js";
 import type { Limits } from "./gate.js";
 import type { Located } from "./harnesses/index.js";
-import type { HistoryMode } from "./history-types.js";
+import type { HistoryMode } from "./history/history-types.js";
 import { requireIsolatedRun, selectHarnesses } from "./harnesses/index.js";
-import type { JudgeApi } from "./judge-api.js";
+import type { JudgeApi } from "./judge/judge-api.js";
 import type { SandboxCapability } from "./os-sandbox.js";
 import { requireSandbox } from "./os-sandbox.js";
 import { requireExposable } from "./sandbox-masks.js";
@@ -36,20 +36,20 @@ import {
   judgeHarnessOf,
   judgeSetup,
   requireSafeJudge,
-} from "./judge-config.js";
+} from "./judge/judge-config.js";
 import type { Config, Project } from "./project.js";
 import { findProject, withConfig } from "./project.js";
 import { requireUnlocked } from "./lock.js";
 import { reportFormats } from "./report/formats.js";
 import { resumeDir } from "./resume.js";
 import { requireFresh } from "./store.js";
-import { modesOf } from "./run.js";
-import { withheld } from "./run-plan.js";
-import type { PlanBase } from "./run-loop.js";
+import { modesOf } from "./run/run.js";
+import { withheld } from "./run/run-plan.js";
+import type { PlanBase } from "./run/run-loop.js";
 import { requireSupportedPlatform } from "./scope.js";
-import type { Label, Subject } from "./subject.js";
-import { barSubjectOf, requireSubjectsFit } from "./subject-labels.js";
-import { resolveSubject } from "./subject.js";
+import type { Label, Subject } from "./subject/subject.js";
+import { barSubjectOf, requireSubjectsFit } from "./subject/subject-labels.js";
+import { resolveSubject } from "./subject/subject.js";
 import { requireNoRulesClash } from "./rules-clash.js";
 
 /** What a command settles before it resolves any subject. */

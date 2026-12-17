@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import type { Case } from "../cases.js";
+import type { Case } from "../cases/cases.js";
 import { selectCases, splitList } from "../select.js";
 import type { Sandbox } from "../testing/sandbox.js";
 import { plant } from "../testing/nested.js";

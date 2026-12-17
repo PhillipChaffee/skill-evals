@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Parsed } from "../harnesses/shared.js";
-import { endOf } from "../session-end.js";
+import { endOf } from "../session/session-end.js";
 import { lines } from "../testing/streams.js";
 
 const byId = (id: string) => HARNESSES.find((harness) => harness.id === id);

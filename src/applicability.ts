@@ -1,12 +1,12 @@
 import type { Capability, Need } from "./capabilities.js";
 import { findOnPath } from "./capabilities.js";
-import type { Case } from "./cases.js";
-import { allChecks, dropChecks, turnNeeds } from "./case-checks.js";
+import type { Case } from "./cases/cases.js";
+import { allChecks, dropChecks, turnNeeds } from "./cases/case-checks.js";
 import type { Check } from "./checks/index.js";
 import { CHECKS, describeCheck } from "./checks/index.js";
 import type { Harness } from "./harnesses/shared.js";
-import { historyNeeds } from "./history-needs.js";
-import type { HistoryMode } from "./history-types.js";
+import { historyNeeds } from "./history/history-needs.js";
+import type { HistoryMode } from "./history/history-types.js";
 import type { SandboxCapability } from "./os-sandbox.js";
 import { UsageError } from "./scope.js";
 

@@ -1,7 +1,7 @@
-import { CASE_KEYS } from "../cases.js";
+import { CASE_KEYS } from "../cases/cases.js";
 import type { FieldDef } from "../checks/fields.js";
 import { FIELDS, WEIGHT } from "../checks/fields.js";
-import { preconditionTypes } from "../case-preconditions.js";
+import { preconditionTypes } from "../cases/case-preconditions.js";
 import { CHECKS } from "../checks/index.js";
 import { ENV_NAME_PATTERN } from "../env.js";
 import {
@@ -12,7 +12,7 @@ import {
 } from "../project.js";
 import { FORMATS } from "../report/formats.js";
 import { SCHEMA_KEY } from "../schema-key.js";
-import { LIFECYCLE_EVENTS, TURN_KEYS } from "../turn-spec.js";
+import { LIFECYCLE_EVENTS, TURN_KEYS } from "../turns/turn-spec.js";
 import { VARIANT_KEYS } from "../variants.js";
 import { configMeaning } from "./reference.js";
 import type { Schema } from "./schema-fields.js";

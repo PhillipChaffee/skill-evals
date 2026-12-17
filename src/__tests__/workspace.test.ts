@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { script, skillsFolder } from "../testing/plant.js";
 import { exec as agentRuns } from "../testing/runs.js";
 import { readResults, sandbox } from "../testing/sandbox.js";

@@ -4,7 +4,7 @@ import { describeCheck } from "../checks/index.js";
 import { script } from "../testing/plant.js";
 import { exec } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
-import { emptyParse, mergeTurns } from "../turn-merge.js";
+import { emptyParse, mergeTurns } from "../turns/turn-merge.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import { numbered, callPart, textPart } from "../transcript.js";
 

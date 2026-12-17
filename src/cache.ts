@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DecisionResult } from "./decision.js";
 import type { Scale } from "./checks/judge-fields.js";
-import type { Attachment } from "./judge-api.js";
-import type { Memo, Spot } from "./judge.js";
-import type { Usage } from "./run-plan.js";
+import type { Attachment } from "./judge/judge-api.js";
+import type { Memo, Spot } from "./judge/judge.js";
+import type { Usage } from "./run/run-plan.js";
 import { messageOf } from "./scope.js";
 
 const CACHE_FILE = "judge-cache.jsonl";

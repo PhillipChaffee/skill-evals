@@ -1,8 +1,8 @@
-import type { Case } from "../cases.js";
+import type { Case } from "../cases/cases.js";
 import type { Evaluation } from "../evaluate.js";
-import { invalidReason } from "../run.js";
-import type { RunRecord } from "../run.js";
-import { formatScore } from "../score.js";
+import { invalidReason } from "../run/run.js";
+import type { RunRecord } from "../run/run.js";
+import { formatScore } from "../score/score.js";
 
 const RECALL_CHECK = "skill_loaded";
 const FALSE_CHECK = "skill_not_loaded";

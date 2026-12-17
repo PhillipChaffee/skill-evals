@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { CHECKS, plant } from "../testing/nested.js";
 import { sandbox } from "../testing/sandbox.js";
 

@@ -1,7 +1,7 @@
-import { unblindedOf } from "../blinding.js";
+import { unblindedOf } from "../blinding/blinding.js";
 import type { Evaluation } from "../evaluate.js";
-import type { RunRecord } from "../run.js";
-import { invalidReason } from "../run.js";
+import type { RunRecord } from "../run/run.js";
+import { invalidReason } from "../run/run.js";
 import { plannedRuns } from "../not-run.js";
 import { MS_PER_SECOND } from "../seconds.js";
 

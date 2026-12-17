@@ -1,8 +1,8 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
-import { caseHash, runKey } from "../run-key.js";
-import type { RunPlan } from "../run-plan.js";
+import { loadCases } from "../cases/cases.js";
+import { caseHash, runKey } from "../run/run-key.js";
+import type { RunPlan } from "../run/run-plan.js";
 import { sandbox } from "../testing/sandbox.js";
 
 // Pinned so that a change to what the hashes cover is deliberate: `diff` and `--resume` match results by these values.

@@ -1,5 +1,5 @@
-import type { Case } from "../cases.js";
-import { allChecks } from "../case-checks.js";
+import type { Case } from "../cases/cases.js";
+import { allChecks } from "../cases/case-checks.js";
 import { matchersOf } from "../checks/by-needs.js";
 import type { Lint } from "../lint.js";
 

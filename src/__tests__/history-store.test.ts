@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { sessionIdOf } from "../harnesses/claude-code-history.js";
-import type { PriorSession } from "../history-types.js";
+import type { PriorSession } from "../history/history-types.js";
 import {
   plantSeeded,
   scoreSeeded,

@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { applicability, partitionApplicable } from "../applicability.js";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import claudeCode from "../harnesses/claude-code.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
-import { runKey } from "../run-key.js";
-import type { RunPlan } from "../run-plan.js";
-import { unionLoaded } from "../turn-merge.js";
+import { runKey } from "../run/run-key.js";
+import type { RunPlan } from "../run/run-plan.js";
+import { unionLoaded } from "../turns/turn-merge.js";
 import { script } from "../testing/plant.js";
 import {
   installInPlaceOfClaude,

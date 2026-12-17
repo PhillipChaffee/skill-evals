@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { mcpDirectoryOf } from "../case-dirs.js";
+import { mcpDirectoryOf } from "../cases/case-dirs.js";
 import { byCodeUnit } from "../code-unit-order.js";
 import { UsageError, isObject, messageOf } from "../scope.js";
 import {

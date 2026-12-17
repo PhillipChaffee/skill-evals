@@ -1,7 +1,7 @@
 import type { DecisionCheck } from "./checks/index.js";
 import type { Tokens } from "./harnesses/shared.js";
-import type { Seen } from "./judge-render.js";
-import { tagged } from "./judge-render.js";
+import type { Seen } from "./judge/judge-render.js";
+import { tagged } from "./judge/judge-render.js";
 import { messageOf } from "./scope.js";
 
 const ATTEMPTS = 2;

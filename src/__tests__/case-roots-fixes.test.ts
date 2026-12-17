@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { rootsOf } from "../case-roots.js";
+import { rootsOf } from "../cases/case-roots.js";
 import { triggerHeading, triggerTable } from "../report/trigger.js";
 import { requireExposable } from "../sandbox-masks.js";
 import { sandbox } from "../testing/sandbox.js";

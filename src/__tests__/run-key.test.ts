@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { loadCases } from "../cases.js";
-import type { Case } from "../cases.js";
-import { caseHash, runKey, toolVersion } from "../run-key.js";
-import type { RunPlan } from "../run-plan.js";
-import { resolveSubject } from "../subject.js";
+import { loadCases } from "../cases/cases.js";
+import type { Case } from "../cases/cases.js";
+import { caseHash, runKey, toolVersion } from "../run/run-key.js";
+import type { RunPlan } from "../run/run-plan.js";
+import { resolveSubject } from "../subject/subject.js";
 import { gitRepo, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
 

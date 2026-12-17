@@ -1,5 +1,5 @@
-import { allChecks } from "../case-checks.js";
-import type { Case } from "../cases.js";
+import { allChecks } from "../cases/case-checks.js";
+import type { Case } from "../cases/cases.js";
 import type { HarnessDelta } from "../comparison.js";
 import { describeCheck, isJudged } from "../checks/index.js";
 import type { Evaluation } from "../evaluate.js";
@@ -17,15 +17,15 @@ import {
 import { discriminationLines } from "./discrimination-table.js";
 import { noteSections } from "./notes.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
-import type { RunRecord } from "../run.js";
-import { invalidReason } from "../run.js";
+import type { RunRecord } from "../run/run.js";
+import { invalidReason } from "../run/run.js";
 import type { RunsOf } from "../run-cells.js";
 import { runsByCell } from "../run-cells.js";
-import type { SuiteScore } from "../score.js";
-import { formatScore } from "../score.js";
+import type { SuiteScore } from "../score/score.js";
+import { formatScore } from "../score/score.js";
 import type { Coverage } from "../select.js";
 import { coverageOf } from "../select.js";
-import { describeSubject } from "../subject.js";
+import { describeSubject } from "../subject/subject.js";
 
 const SHOWN_REASON_LENGTH = 300;
 

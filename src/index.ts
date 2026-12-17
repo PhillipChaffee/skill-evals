@@ -1,7 +1,7 @@
 export type { Capability, Need } from "./capabilities.js";
-export { loadCases } from "./cases.js";
-export type { Case, LoadOptions } from "./cases.js";
-export type { CaseMeta } from "./case-meta.js";
+export { loadCases } from "./cases/cases.js";
+export type { Case, LoadOptions } from "./cases/cases.js";
+export type { CaseMeta } from "./cases/case-meta.js";
 export type { Check } from "./checks/index.js";
 export { evaluate } from "./evaluate.js";
 export { EXIT, exitCodeOf } from "./exit-codes.js";
@@ -22,8 +22,13 @@ export type {
 export type { RunMeta } from "./meta.js";
 export type { Progress } from "./progress.js";
 export type { NotRun } from "./not-run.js";
-export type { CheckResult, RunRecord } from "./run.js";
-export type { CaseScore, CommonSet, RunCount, SuiteScore } from "./score.js";
+export type { CheckResult, RunRecord } from "./run/run.js";
+export type {
+  CaseScore,
+  CommonSet,
+  RunCount,
+  SuiteScore,
+} from "./score/score.js";
 export type { Summary, SummarySuite } from "./summary.js";
-export type { SubjectSummary } from "./subject.js";
+export type { SubjectSummary } from "./subject/subject.js";
 export type { Variant } from "./variants.js";
