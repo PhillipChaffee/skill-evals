@@ -50,15 +50,9 @@ export interface Judge {
   model?: string | undefined;
 }
 
-/** One run to make: one case, one harness, one subject. */
-export interface RunPlan {
-  harness: Harness;
-  bin: string;
-  subject: Subject;
-  caseDef: Case;
-  rep: number;
+/** The settings of a command that every one of its runs shares, made once for the command. */
+export interface RunSettings {
   model?: string | undefined;
-  judge: Judge;
   /** Start the harness with nothing loaded but the subject, and invalidate a run that reports anything else. */
   isolated?: boolean | undefined;
   /** `--history-mode`: how a case's history reaches the agent. Absent: the harness's own mode. */
@@ -85,10 +79,20 @@ export interface RunPlan {
   casesDirs?: string[] | undefined;
   /** The config's `sandboxExpose`: paths the sandbox binds back read-only. */
   sandboxExpose?: string[] | undefined;
-  /** The project root, which `no_writes_outside_workspace` watches before and after the run. */
+  /** The project root, which `no_writes_outside_workspace` watches before and after the run; absent: it watches no project. */
   projectRoot?: string | undefined;
   /** The blinding words that the seed workspace is checked against, once for each case; absent: not checked. */
   blinding?: SeedBlinding | undefined;
+}
+
+/** One run to make: one case, one harness, one subject. */
+export interface RunPlan extends RunSettings {
+  harness: Harness;
+  bin: string;
+  subject: Subject;
+  caseDef: Case;
+  rep: number;
+  judge: Judge;
   /** What the judge answered before, in this output directory; none for no cache. */
   cache?: Cache | undefined;
   /**
