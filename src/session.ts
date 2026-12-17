@@ -197,6 +197,34 @@ function confined(
 }
 
 /**
+ * Primes the run: plants the case's history and sessions, then installs the subject's rules, the last steps before the
+ * harness starts. Each runs only when every step before it succeeded.
+ * @param run - The session's input, confined to its directories.
+ * @param dirs - The run's home and workspace, and the mock servers' directory.
+ * @param before - What the earlier steps left.
+ * @param before.setupFailure - The failed setup step of the case; null when none failed.
+ * @param before.mcp - The mock servers; null when none were started.
+ * @returns What was planted, the rules installed, and why the harness never starts: the first failure of the setup
+ *   steps, the history, the rules and the mock servers, in that order; null when it starts.
+ */
+function primed(
+  run: SessionInput,
+  dirs: Dirs,
+  before: { setupFailure: string | null; mcp: McpStarted | null },
+) {
+  const { setupFailure, mcp } = before;
+  const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
+  // The rules go in once, before the first process, so that every turn of the case reads them.
+  const rules =
+    setupFailure === null && seeded.failure === null && run.rules
+      ? installRulesFor(run.harness, run.rules, dirs)
+      : null;
+  const failure =
+    setupFailure ?? seeded.failure ?? rules?.failure ?? mcp?.failure ?? null;
+  return { seeded, rules, failure };
+}
+
+/**
  * Runs one prompt, or the turns of a case, in one harness, in a fresh home and workspace that are removed afterwards.
  * @param input - The harness, the prompt or turns, and what to load.
  * @param use - Reads the result while the workspace still exists.
@@ -234,14 +262,7 @@ export async function session<T>(
       remote: prepared?.remoteDir,
       log: mcp?.staged.log,
     });
-    const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
-    // The rules go in once, before the first process, so that every turn of the case reads them.
-    const rules =
-      setupFailure === null && seeded.failure === null && run.rules
-        ? installRulesFor(harness, run.rules, dirs)
-        : null;
-    const failure =
-      setupFailure ?? seeded.failure ?? rules?.failure ?? mcp?.failure ?? null;
+    const { seeded, rules, failure } = primed(run, dirs, { setupFailure, mcp });
     const watched = run.canaries ? watchCanaries(run.canaries) : null;
     const done = run.turns
       ? await runTurns(run, { dirs, seed, failure, seeded })
@@ -253,8 +274,15 @@ export async function session<T>(
     const read = withMockLog(harness, done.end.parsed, mcp);
     return await use(
       resultOf(run, {
-        ...{ seeded, done, read, dirs, seed },
-        ...{ prepared, graderDir, rules, canaryChanges },
+        seeded,
+        done,
+        read,
+        dirs,
+        seed,
+        prepared,
+        graderDir,
+        rules,
+        canaryChanges,
       }),
     );
   } finally {
