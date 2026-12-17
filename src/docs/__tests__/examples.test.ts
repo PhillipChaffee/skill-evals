@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../../cases.js";
+import { loadCases } from "../../cases/cases.js";
 import { CHECKS } from "../../checks/index.js";
 import { TOOL } from "../../testing/mcp.js";
 import type { Sandbox } from "../../testing/sandbox.js";

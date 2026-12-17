@@ -1,4 +1,4 @@
-import type { RunRecord } from "./run-plan.js";
+import type { RunRecord } from "./run/run-plan.js";
 
 /**
  * Adds up what runs cost. `summary.json`, `diff` and `plan` all count cost with this one function.

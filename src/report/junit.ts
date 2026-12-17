@@ -1,10 +1,10 @@
 import type { Evaluation } from "../evaluate.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import type { RunsOf } from "../run-cells.js";
 import { runsByCell } from "../run-cells.js";
-import { formatScore, missesBar } from "../score.js";
+import { formatScore, missesBar } from "../score/score.js";
 import { MS_PER_SECOND } from "../seconds.js";
-import { sourceChangedMessage } from "../subject.js";
+import { sourceChangedMessage } from "../subject/subject.js";
 import type { CaseRow } from "./rows.js";
 import { caseRows } from "./rows.js";
 import { escapeXml } from "./xml.js";

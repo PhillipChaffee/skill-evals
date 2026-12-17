@@ -1,6 +1,6 @@
 import fs from "node:fs";
-import type { RunRecord } from "./run.js";
-import { isUnitScore } from "./score.js";
+import type { RunRecord } from "./run/run.js";
+import { isUnitScore } from "./score/score.js";
 import { UsageError, isObject, messageOf } from "./scope.js";
 import type { Stratum } from "./stats.js";
 import type { NoiseSubject } from "./noise-subject.js";

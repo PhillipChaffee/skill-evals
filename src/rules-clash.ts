@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Case } from "./cases.js";
+import type { Case } from "./cases/cases.js";
 import type { Harness, RulesFile, RulesTarget } from "./harnesses/shared.js";
 import { present } from "./paths.js";
 import { UsageError } from "./scope.js";
-import type { Subject } from "./subject.js";
-import { rulesFilesOf } from "./subject-rules.js";
+import type { Subject } from "./subject/subject.js";
+import { rulesFilesOf } from "./subject/subject-rules.js";
 
 /** A file of a case that a subject's rules would be installed over, or into the directory of. */
 export interface Clash {

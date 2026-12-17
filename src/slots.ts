@@ -1,4 +1,4 @@
-import type { Case } from "./cases.js";
+import type { Case } from "./cases/cases.js";
 
 /** One run of a plan, before it is made. */
 export interface Slot<Harness, Subject> {

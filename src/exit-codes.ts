@@ -1,5 +1,5 @@
 import type { Results } from "./evaluate.js";
-import { invalidReason } from "./run.js";
+import { invalidReason } from "./run/run.js";
 import { UsageError } from "./scope.js";
 
 /** What the process exits with. `docs/.../reference/exit-codes.md` is written from this table. */

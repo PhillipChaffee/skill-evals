@@ -1,5 +1,5 @@
 import path from "node:path";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import type { Sandbox } from "./sandbox.js";
 
 export const CHECK = { type: "output_contains", text: "x" };

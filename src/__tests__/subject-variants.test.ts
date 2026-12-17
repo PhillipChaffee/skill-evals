@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { copyOf } from "../run-copy.js";
+import { copyOf } from "../run/run-copy.js";
 import { UsageError } from "../scope.js";
-import { parseSpec } from "../subject-options.js";
+import { parseSpec } from "../subject/subject-options.js";
 import { skillsFolder } from "../testing/plant.js";
-import { resolveSubject } from "../subject.js";
+import { resolveSubject } from "../subject/subject.js";
 import { sandbox } from "../testing/sandbox.js";
 import { jsonIn, resolved, ruggedKit } from "../testing/variants.js";
 

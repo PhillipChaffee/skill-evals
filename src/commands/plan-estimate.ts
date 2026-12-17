@@ -1,5 +1,5 @@
 import { median } from "../stats.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { costOf } from "../run-cost.js";
 import { MS_PER_SECOND } from "../seconds.js";
 

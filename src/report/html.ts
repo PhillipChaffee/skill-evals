@@ -1,6 +1,6 @@
 import type { Evaluation } from "../evaluate.js";
-import { describeSubject } from "../subject.js";
-import { formatScore } from "../score.js";
+import { describeSubject } from "../subject/subject.js";
+import { formatScore } from "../score/score.js";
 import {
   discriminationRows,
   discriminationRule,

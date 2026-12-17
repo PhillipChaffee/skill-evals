@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { applicability } from "../applicability.js";
-import type { Case } from "../cases.js";
-import { loadCases } from "../cases.js";
+import type { Case } from "../cases/cases.js";
+import { loadCases } from "../cases/cases.js";
 import claudeCode from "../harnesses/claude-code.js";
 import type { Harness } from "../harnesses/shared.js";
 import { script } from "../testing/plant.js";
@@ -12,7 +12,7 @@ import { lacking } from "../testing/lacking.js";
 import type { Sandbox } from "../testing/sandbox.js";
 import { sandbox } from "../testing/sandbox.js";
 import { planted, played, say, scored } from "../testing/turns-run.js";
-import type { Turn } from "../turn-spec.js";
+import type { Turn } from "../turns/turn-spec.js";
 
 test("an invoke turn reaches the harness in its user syntax", async () => {
   const box = sandbox();

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Results } from "../evaluate.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { REPLIES_FILE } from "./judged.js";
 import { plantCase, plugin } from "./plant.js";
 import { readResults, sandbox } from "./sandbox.js";

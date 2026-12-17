@@ -7,12 +7,12 @@ import { formatDelta } from "../delta-format.js";
 import type { DeltaVerdict } from "../stats.js";
 import type { Results } from "../evaluate.js";
 import { overBudget } from "../exit-codes.js";
-import type { RunRecord } from "../run.js";
-import { invalidReason } from "../run.js";
+import type { RunRecord } from "../run/run.js";
+import { invalidReason } from "../run/run.js";
 import type { RunsOf } from "../run-cells.js";
 import { runsByCell } from "../run-cells.js";
-import type { CaseScore, SuiteScore } from "../score.js";
-import { formatScore, missesBar } from "../score.js";
+import type { CaseScore, SuiteScore } from "../score/score.js";
+import { formatScore, missesBar } from "../score/score.js";
 
 /** How a case went for one harness and subject. */
 type CaseStatus = "pass" | "below" | "invalid" | "not-applicable" | "not-run";

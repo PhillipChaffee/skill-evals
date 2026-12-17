@@ -1,5 +1,5 @@
 import { UsageError } from "../scope.js";
-import { parseNamed, requireNamed } from "../subject-labels.js";
+import { parseNamed, requireNamed } from "../subject/subject-labels.js";
 import type { Project } from "../project.js";
 
 /** The subjects of a command, as `evaluate` takes them. */

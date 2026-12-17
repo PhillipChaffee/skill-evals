@@ -1,8 +1,12 @@
 import { expect, test } from "vitest";
-import { scanCase, scanCases } from "../blinding-case.js";
-import { scanRuntime } from "../blinding-runtime.js";
-import { loadCases } from "../cases.js";
-import { DEFAULT_BLINDING_WORDS, textHits, unblindedOf } from "../blinding.js";
+import { scanCase, scanCases } from "../blinding/blinding-case.js";
+import { scanRuntime } from "../blinding/blinding-runtime.js";
+import { loadCases } from "../cases/cases.js";
+import {
+  DEFAULT_BLINDING_WORDS,
+  textHits,
+  unblindedOf,
+} from "../blinding/blinding.js";
 import { referencePages } from "../docs/reference.js";
 import { childEnv } from "../env.js";
 import { CONFIG_FILE } from "../project.js";

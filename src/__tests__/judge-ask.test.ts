@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { askApi } from "../judge-api.js";
-import type { JudgeApi } from "../judge-api.js";
+import { askApi } from "../judge/judge-api.js";
+import type { JudgeApi } from "../judge/judge-api.js";
 import { API_KEY } from "../testing/judged.js";
 import { failure, judgeServer, reply } from "../testing/judge-server.js";
 

@@ -9,8 +9,8 @@ const INTERRUPTED = 130;
 const seen: { out: string; partial: unknown } = { out: "", partial: undefined };
 
 // The check of the subjects after the last run is where the command spends its last moments.
-vi.mock("../subject.js", async (original) => {
-  const real = await original<typeof import("../subject.js")>();
+vi.mock("../subject/subject.js", async (original) => {
+  const real = await original<typeof import("../subject/subject.js")>();
   return {
     ...real,
     changedAtSource: (...args: Parameters<typeof real.changedAtSource>) => {

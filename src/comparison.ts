@@ -1,10 +1,10 @@
-import type { Case } from "./cases.js";
+import type { Case } from "./cases/cases.js";
 import type { NoiseFile } from "./noise.js";
-import type { RunRecord } from "./run.js";
+import type { RunRecord } from "./run/run.js";
 import type { RunsOf } from "./run-cells.js";
 import { runsByCell } from "./run-cells.js";
 import { formatDelta } from "./delta-format.js";
-import { missesBar } from "./score.js";
+import { missesBar } from "./score/score.js";
 import type { DeltaVerdict, Interval, Stratum } from "./stats.js";
 import {
   RESAMPLES,

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import type { FakeScript } from "./plant.js";
 import { script } from "./plant.js";
 import type { Sandbox } from "./sandbox.js";

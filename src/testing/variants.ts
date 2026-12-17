@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import claudeCode from "../harnesses/claude-code.js";
-import type { Subject } from "../subject.js";
-import { resolveSubject } from "../subject.js";
+import type { Subject } from "../subject/subject.js";
+import { resolveSubject } from "../subject/subject.js";
 import { plugin } from "./plant.js";
 import type { Sandbox } from "./sandbox.js";
 

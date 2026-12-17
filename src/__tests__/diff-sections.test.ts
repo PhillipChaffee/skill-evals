@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { diffResults } from "../diff.js";
-import { renderDiff } from "../diff-render.js";
+import { diffResults } from "../diff/diff.js";
+import { renderDiff } from "../diff/diff-render.js";
 import type { Results } from "../evaluate.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { record, result, results } from "../testing/diff.js";
 
 test("a diff covers every subject label both have, and warns about a label that only one has", () => {

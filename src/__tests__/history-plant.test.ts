@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { caseHash } from "../run-key.js";
+import { caseHash } from "../run/run-key.js";
 import claudeCode from "../harnesses/claude-code.js";
 import type { Harness } from "../harnesses/shared.js";
-import { recordedMode } from "../history.js";
-import { plantHistory } from "../history-plant.js";
+import { recordedMode } from "../history/history.js";
+import { plantHistory } from "../history/history-plant.js";
 import { inputHash } from "../input-hash.js";
 import {
   plantSeeded,

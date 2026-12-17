@@ -6,7 +6,7 @@ import type {
   HistoryMessage,
   PriorSession,
   Seeding,
-} from "../history-types.js";
+} from "../history/history-types.js";
 import { MS_PER_SECOND } from "../seconds.js";
 
 /**

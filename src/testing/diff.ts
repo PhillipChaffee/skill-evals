@@ -1,5 +1,5 @@
 import type { Results } from "../evaluate.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 
 const HALF = 0.5;
 
