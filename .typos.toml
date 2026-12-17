@@ -10,7 +10,7 @@ retruns = "retruns"
 [default.extend-words]
 Pn = "Pn"
 
-# Word stems the blinding lint matches (src/blinding.ts, its generated docs
+# Word stems the blinding lint matches (src/blinding/blinding.ts, its generated docs
 # and a target case's regex), and cut-off words that tests write on purpose:
 # a truncated JSON line, "café" without its accent, a padded command.
 candidat = "candidat"
