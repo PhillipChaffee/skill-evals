@@ -1,18 +1,14 @@
-import type { SeedBlinding } from "./blinding-seed.js";
 import type { Case } from "./cases.js";
-import type { DecisionService } from "./decision.js";
 import { openCache, scopedCache } from "./cache.js";
 import { killRunning } from "./exec.js";
 import type { Gate, Limits, StopReason } from "./gate.js";
 import { createGate } from "./gate.js";
 import type { Located } from "./harnesses/index.js";
-import type { HistoryMode } from "./history-types.js";
-import type { JudgeApi } from "./judge-api.js";
-import type { SandboxCapability } from "./os-sandbox.js";
 import { runKey } from "./run-key.js";
 import type { Progress } from "./progress.js";
 import { etaOf } from "./progress.js";
 import type { Judge, RunPlan, RunRecord } from "./run.js";
+import type { RunSettings } from "./run-plan.js";
 import { runWithRetries } from "./run-retry.js";
 import { pool } from "./schedule.js";
 import { slotsOf } from "./slots.js";
@@ -26,37 +22,16 @@ import type { Subject } from "./subject.js";
 export interface PlanBase {
   chosen: Located[];
   judgeOf: (located: Located) => Judge;
-  decision: DecisionService | null;
-  decisionModel: string | undefined;
-  decisionUrl: string | undefined;
-  pass: string[] | undefined;
   /** For each harness id, the cases it runs. */
   applied: Record<string, Case[]>;
   reps: number;
   subjects: Subject[];
-  model: string | undefined;
-  isolated: boolean;
-  /** `--history-mode`; undefined leaves each harness its own mode. */
-  historyMode: HistoryMode | undefined;
-  lenient: boolean;
-  /** Archive each run's files, less the login files. */
-  keepWorkspaces: boolean;
-  outDir: string;
-  judgeApi: JudgeApi | null;
   /** How many runs may be in flight at once. */
   jobs: number;
   /** The retries and the cost and time limits of the command. */
   limits: Limits;
-  /** What the machine's sandbox can enforce; null or absent without `--sandbox`. */
-  sandbox?: SandboxCapability | null | undefined;
-  /** The cases directories, which the sandbox hides from the agent. */
-  casesDirs?: string[] | undefined;
-  /** The config's `sandboxExpose`. */
-  sandboxExpose?: string[] | undefined;
-  /** The project root, for the `no_writes_outside_workspace` check; absent: the check watches no project. */
-  projectRoot?: string | undefined;
-  /** The blinding words that each case's seed workspace is checked against. */
-  blinding?: SeedBlinding | undefined;
+  /** The settings that every run gets as they are; each key is set, to undefined when the command has no value. */
+  settings: Required<RunSettings>;
 }
 
 /** The runs to make, in order: for each harness, each case, each rep, each subject. */
@@ -114,26 +89,11 @@ export const runsOf = (plan: PlanBase): Planned[] =>
   slotsOf(plan).map(({ located, caseDef, rep, subject }) => {
     const run: RunPlan = {
       ...located,
+      ...plan.settings,
       subject,
       caseDef,
       rep,
-      model: plan.model,
       judge: plan.judgeOf(located),
-      decision: plan.decision,
-      decisionModel: plan.decisionModel,
-      decisionUrl: plan.decisionUrl,
-      pass: plan.pass,
-      isolated: plan.isolated,
-      historyMode: plan.historyMode,
-      lenient: plan.lenient,
-      keepWorkspaces: plan.keepWorkspaces,
-      outDir: plan.outDir,
-      judgeApi: plan.judgeApi ?? undefined,
-      sandbox: plan.sandbox ?? undefined,
-      projectRoot: plan.projectRoot,
-      casesDirs: plan.casesDirs,
-      sandboxExpose: plan.sandboxExpose,
-      blinding: plan.blinding,
     };
     return { subject, run, key: runKey(run) };
   });
@@ -279,7 +239,7 @@ export async function runAll(
   }
   const shared = {
     // Read at the start, and added to after each judged answer.
-    cache: openCache(plan.outDir, plan.useCache),
+    cache: openCache(plan.settings.outDir, plan.useCache),
     flushSoon: throttled(
       (records: RunRecord[]) => {
         plan.flush(records);
@@ -294,7 +254,7 @@ export async function runAll(
     killRunning();
     plan.flush(sofar(tally), "interrupted");
     console.error(
-      `skill-evals: interrupted after ${String(sofar(tally).length)} of ${String(planned.length)} runs; continue with --resume ${plan.outDir}`,
+      `skill-evals: interrupted after ${String(sofar(tally).length)} of ${String(planned.length)} runs; continue with --resume ${plan.settings.outDir}`,
     );
   });
   try {
