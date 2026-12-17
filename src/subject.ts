@@ -7,7 +7,7 @@ import { exportSubject, leaveOut } from "./isolate.js";
 import type { Stripped } from "./subject-options.js";
 import { parseSpec } from "./subject-options.js";
 import { findSkills } from "./subject-skills.js";
-import type { Stripper } from "./subject-variant.js";
+import type { Stripper, Variant } from "./subject-variant.js";
 import {
   applyOptions,
   requireStrippable,
@@ -225,25 +225,28 @@ function skillsInside(root: string, skills: readonly string[]): string[] {
 }
 
 /**
- * Exports a subject, and words a failure with the flag it came from.
- * @param flag - How the user named the subject, such as `--a main`, for the message.
+ * Exports a subject and applies the options of its spec to the export, and words a failure with the flag it came from.
  * @param source - Where the files are.
- * @param shape - What the export leaves out, and what it changes before it is hashed.
- * @param shape.globs - What the export leaves out.
- * @param shape.modify - Changes the export; the options of the spec are applied here.
- * @returns The directory of the export and the `dispose` that removes it.
- * @throws {UsageError} When the export fails.
+ * @param globs - What the export leaves out.
+ * @param variant - The options of the spec, and what they need; its `flag` names the subject in the message.
+ * @returns The directory of the export, the `dispose` that removes it, and the agents and skills that the options
+ *   removed from it.
+ * @throws {UsageError} When the export fails, or the options cannot be applied.
  */
 function exportNamed(
-  flag: string,
   source: Parameters<typeof exportSubject>[0],
-  shape: { globs: string[]; modify: (dir: string) => void },
-): ReturnType<typeof exportSubject> {
+  globs: string[],
+  variant: Variant,
+): ReturnType<typeof exportSubject> & { stripped: Stripped } {
+  let stripped: Stripped = { agents: [], skills: [] };
   try {
-    return exportSubject(source, shape.globs, shape.modify);
+    const exported = exportSubject(source, globs, (dir) => {
+      stripped = applyOptions(dir, variant);
+    });
+    return { ...exported, stripped };
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
-    throw new UsageError(`${flag}: ${error.message}`);
+    throw new UsageError(`${variant.flag}: ${error.message}`);
   }
 }
 
@@ -320,26 +323,24 @@ export function resolveSubject(
   );
   const ownName = path.basename(source.dir);
   const caseSkills = skillsInside(source.dir, scope.caseSkills ?? []);
-  let stripped: Stripped = { agents: [], skills: [] };
-  const shape = {
-    globs: left,
-    modify: (dir: string): void => {
-      stripped = applyOptions(dir, {
-        ...{ options, flag, strippers: scope.strippers },
-        ...{ ownName, shown: source.dir, caseSkills },
-      });
-    },
-  };
-  const exported = exportNamed(
+  const exported = exportNamed({ ...source, repoRoot: scope.root }, left, {
+    options,
     flag,
-    { ...source, repoRoot: scope.root },
-    shape,
-  );
+    strippers: scope.strippers,
+    ownName,
+    shown: source.dir,
+    caseSkills,
+  });
   try {
     return {
       ...contentOf(exported.dir, { source, flag, ownName, spec, caseSkills }),
-      ...{ label, spec, options: text, rulesOption: options.rules ?? null },
-      ...{ commit: source.commit, exported: exported.dir, stripped },
+      label,
+      spec,
+      options: text,
+      rulesOption: options.rules ?? null,
+      commit: source.commit,
+      exported: exported.dir,
+      stripped: exported.stripped,
       exportChanged: exported.changed,
       rules: rulesUnder(options.rules, {
         config: scope.rules ?? {},
