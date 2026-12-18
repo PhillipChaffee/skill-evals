@@ -23,8 +23,8 @@ export function promptFileOf(
   const resolved = path.resolve(dir, named);
   if (!isWithin(dir, resolved)) throw fail("must stay inside the case");
   if (!fs.existsSync(resolved)) throw fail("does not exist");
-  const real = fs.realpathSync(resolved);
-  const root = fs.realpathSync(dir);
+  const real = fs.realpathSync.native(resolved);
+  const root = fs.realpathSync.native(dir);
   if (!isWithin(root, real)) throw fail("must stay inside the case");
   if (!fs.statSync(real).isFile()) throw fail("is not a file");
   if (path.relative(root, real).split(path.sep)[0] === "grader") {

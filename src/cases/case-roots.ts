@@ -31,7 +31,7 @@ export const listOf = (value: string | string[] | undefined): string[] =>
  */
 function realOf(dir: string): string {
   try {
-    return fs.realpathSync(dir);
+    return fs.realpathSync.native(dir);
   } catch {
     return path.resolve(dir);
   }

@@ -271,7 +271,7 @@ export function installClaudeHistory(
   where: Seeding,
 ): { session: string } {
   // The binary names the directory after the real path of its working directory.
-  const cwd = fs.realpathSync(where.workspace);
+  const cwd = fs.realpathSync.native(where.workspace);
   const session = uuidOf(JSON.stringify(history));
   writeSession(
     path.join(where.home, ".claude"),
@@ -290,7 +290,7 @@ export function installClaudeSessions(
   sessions: PriorSession[],
   where: Seeding,
 ): void {
-  const workspace = fs.realpathSync(where.workspace);
+  const workspace = fs.realpathSync.native(where.workspace);
   for (const session of sessions) {
     writeSession(
       path.join(where.home, ".claude"),

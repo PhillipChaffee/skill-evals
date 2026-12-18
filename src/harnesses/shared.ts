@@ -237,7 +237,7 @@ export const OPENAI_ENV = ["OPENAI_API_KEY", "OPENAI_BASE_URL"];
 export function samePath(x: string, y: string): boolean {
   const real = (p: string): string => {
     try {
-      return fs.realpathSync(p);
+      return fs.realpathSync.native(p);
     } catch {
       return path.resolve(p);
     }

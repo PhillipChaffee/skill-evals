@@ -25,11 +25,11 @@ function jsonOf(dir: string, relative: string): unknown {
   if (!present(file)) return undefined;
   let real: string;
   try {
-    real = fs.realpathSync(file);
+    real = fs.realpathSync.native(file);
   } catch {
     throw fail("is a link to nothing");
   }
-  const root = fs.realpathSync(dir);
+  const root = fs.realpathSync.native(dir);
   if (!isWithin(root, real)) throw fail("must stay inside the case");
   if (path.relative(root, real).split(path.sep)[0] === "grader") {
     throw fail("is in grader/, whose files the agent must not see");
@@ -67,11 +67,11 @@ function sessionsOf(dir: string): PriorSession[] | undefined {
   if (!present(folder)) return undefined;
   let real: string;
   try {
-    real = fs.realpathSync(folder);
+    real = fs.realpathSync.native(folder);
   } catch {
     throw new UsageError(`${folder}: is a link to nothing`);
   }
-  if (!isWithin(fs.realpathSync(dir), real)) {
+  if (!isWithin(fs.realpathSync.native(dir), real)) {
     throw new UsageError(`${folder}: must stay inside the case`);
   }
   if (!fs.statSync(real).isDirectory()) {

@@ -32,7 +32,7 @@ export function findProject(cwd: string): Project {
     );
     return { root: root.trim(), isGitRepo: true, cwd };
   } catch {
-    return { root: fs.realpathSync(cwd), isGitRepo: false, cwd };
+    return { root: fs.realpathSync.native(cwd), isGitRepo: false, cwd };
   }
 }
 

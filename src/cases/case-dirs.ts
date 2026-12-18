@@ -206,17 +206,22 @@ function directoryNamed(
     new UsageError(`${where.file}: ${key}: ${named} ${problem}`);
   if (!isWithin(where.inside, resolved)) throw fail(where.outside);
   if (!fs.existsSync(resolved)) throw fail("does not exist");
-  if (!isWithin(fs.realpathSync(where.inside), fs.realpathSync(resolved))) {
+  if (
+    !isWithin(
+      fs.realpathSync.native(where.inside),
+      fs.realpathSync.native(resolved),
+    )
+  ) {
     throw fail(where.outside);
   }
   if (!fs.statSync(resolved).isDirectory()) throw fail("is not a directory");
   const realFrom = fs.existsSync(where.from)
-    ? fs.realpathSync(where.from)
+    ? fs.realpathSync.native(where.from)
     : undefined;
   if (
     exposesCase(
-      fs.realpathSync(resolved),
-      fs.realpathSync(where.root),
+      fs.realpathSync.native(resolved),
+      fs.realpathSync.native(where.root),
       realFrom,
     )
   ) {
@@ -294,7 +299,7 @@ export function mcpDirectoryOf(
     outside: OUTSIDE_CASES,
   });
   const relative = path
-    .relative(fs.realpathSync(root), fs.realpathSync(resolved))
+    .relative(fs.realpathSync.native(root), fs.realpathSync.native(resolved))
     .split(path.sep)
     .join("/");
   return { dir: resolved, relative };
