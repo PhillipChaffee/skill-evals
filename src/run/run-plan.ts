@@ -37,8 +37,9 @@ export type CheckResult = Check & {
   /** For a command check: what the command did, each stream cut to its last 2,000 bytes. */
   command?: Verdict["command"];
   /**
-   * True for a check of a conditional reply turn that was not sent because the agent did not ask: its score is null,
-   * and the run's score and validity leave it out. Absent otherwise.
+   * Not supported yet: a reply turn needs `askUser`, which no shipped harness declares. True for a check of a
+   * conditional reply turn that was not sent because the agent did not ask: its score is null, and the run's score and
+   * validity leave it out. Absent otherwise.
    */
   notScored?: true;
 };
@@ -162,7 +163,7 @@ export interface RunRecord extends Usage, LimitFields {
   transcriptFile?: string | null;
   /** The sha256 of what the agent saw: the prompt, files, setup, harness, model, `maxTurns` and env names; not the checks. Absent from earlier records. */
   inputHash?: string;
-  /** What the harness reported of stopping for the user's answer (`Parsed.askedUser`), for `ended_awaiting_user` at case level; null when it reports nothing. Absent from a record made before the question kind, which `rescore` does not score `asked_user` and `ended_awaiting_user` from. */
+  /** Not supported yet: `ended_awaiting_user` needs `askUser`, which no shipped harness declares. What the harness reported of stopping for the user's answer (`Parsed.askedUser`), for `ended_awaiting_user` at case level; null when it reports nothing. Absent from a record made before the question kind, which `rescore` does not score `asked_user` and `ended_awaiting_user` from. */
   askedUser?: boolean | null;
   /** Each turn of a case with `turns`, in order, with what it said and whether it was sent. Absent for a single prompt. */
   userTurns?: TurnRecord[];

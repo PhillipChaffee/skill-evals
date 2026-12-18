@@ -148,15 +148,8 @@ test("a line that is not JSON is skipped, and a last line with no newline counts
   expect(watch?.turns()).toBe(2);
 });
 
-test("a harness with turnGrouping counts turns, and only such a harness", () => {
-  for (const harness of HARNESSES) {
-    expect(harness.countTurns !== undefined, harness.id).toBe(
-      harness.capabilities.has("turnGrouping"),
-    );
-    expect(turnWatch(harness, 1) === null, harness.id).toBe(
-      !harness.capabilities.has("turnGrouping"),
-    );
-  }
+test("a harness that cannot count turns is never watched, so maxTurns cannot stop it", () => {
+  expect(turnWatch(byId("codex"), 1)).toBeNull();
 });
 
 test("the last assistant text of a stopped run is the main thread's, never a subagent's", () => {

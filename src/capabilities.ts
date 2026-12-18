@@ -23,7 +23,7 @@ export const CAPABILITIES = {
   rules:
     "The adapter installs the subject's rules and instruction file (the config's `rules` and `instructionFile`) the way the harness reads them, so a case can plant a rule and see it obeyed.",
   rulesReport:
-    "The harness reports the rule and instruction texts it loaded, so a check can show that a rule reached the model.",
+    "Not supported yet: no shipped harness declares it. The harness reports the rule and instruction texts it loaded, so a check can show that a rule reached the model.",
   hooks:
     "The stream shows each hook that ran, with its event, exit code and the context it added, so a check can read a hook's result.",
   history:
@@ -31,7 +31,7 @@ export const CAPABILITIES = {
   historyNative:
     "A case can start from a conversation written into the harness's own session store and resumed from it.",
   askUser:
-    "The stream shows when the agent asks the user a question, so a case can answer it.",
+    "Not supported yet: no shipped harness declares it. The stream shows when the agent asks the user a question, so a case can answer it.",
   toolDurations:
     "The stream says how long each tool call took, so a check can bound it.",
   sessionStore:

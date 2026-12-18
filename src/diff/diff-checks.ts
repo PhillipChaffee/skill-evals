@@ -58,8 +58,8 @@ function checkMeans(
  * @param runs - The runs of one case and harness on each side, each of the subject compared there.
  * @param runs.a - The runs in the earlier results.
  * @param runs.b - The runs in the later results.
- * @returns The checks that pass on one side and not on the other, matched by description, then by position among
- *   those that share one.
+ * @returns The checks that pass on one side and not on the other. A check matches one whose every field is equal, and
+ *   equal checks match by position.
  */
 export function checkChanges(runs: {
   a: readonly RunRecord[];

@@ -91,6 +91,17 @@ test("a read-kind call of SKILL.md is a file_read load, and a file under the dir
   expect(skillsLoaded(found)).toEqual(["foo"]);
 });
 
+test("a file in a folder of the skill whose name starts with two dots is a file_read event of that skill", () => {
+  const { foo, events } = world();
+  const guide = "..refs/guide.md";
+  fs.mkdirSync(path.join(foo, "..refs"));
+  fs.writeFileSync(path.join(foo, guide), "g\n");
+  const found = events([read(path.join(foo, guide))]);
+  expect(found.map(({ type, skill, file }) => [type, skill, file])).toEqual([
+    ["file_read", "foo", guide],
+  ]);
+});
+
 test("only a read command of a shell call reads: cat, head, tail, less, bat, nl and sed -n count; grep, rg, ls, find and wc do not", () => {
   const { foo, events } = world();
   const file = path.join(foo, SKILL_MD);

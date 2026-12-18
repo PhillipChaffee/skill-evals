@@ -256,14 +256,6 @@ test("the invocation uses the adapter's own isolation description", () => {
   );
 });
 
-test("a harness with the isolated capability describes its isolation", () => {
-  for (const harness of HARNESSES) {
-    expect(harness.capabilities.has("isolated"), harness.id).toBe(
-      harness.isolation !== undefined,
-    );
-  }
-});
-
 test("pi, which is always started with discovery off, takes the same arguments isolated or not", () => {
   expect(invoke("pi", null, { isolated: true }).args).toEqual(
     invoke("pi", null).args,

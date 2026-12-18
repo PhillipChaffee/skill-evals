@@ -10,8 +10,9 @@ export interface Loaded {
   hooks: string[] | null;
   mcpServers: string[] | null;
   /**
-   * The text of each rule and instruction file the harness says it loaded, for a harness that states the text. Absent
-   * or null: the harness states none, so `context_injected` cannot read rule text from it.
+   * Not supported yet: no shipped adapter declares `rulesReport`, so no shipped harness states rule text. The text of
+   * each rule and instruction file the harness says it loaded, for a harness that states the text. Absent or null: the
+   * harness states none, so `context_injected` cannot read rule text from it.
    */
   ruleTexts?: string[] | null;
   /** The skill names as the harness listed them, with any plugin prefix, for an adapter that has one. */

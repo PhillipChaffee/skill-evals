@@ -202,14 +202,17 @@ test("a skill of the same name without cases can still be left out with subjectE
   );
 });
 
-test("a linked skills folder that leads inside the subject loads its skills, also those without cases", async () => {
-  const { box } = project();
-  skill(box, "shared/helper", false);
-  fs.symlinkSync("shared", path.join(box.root, "skills"));
-  skill(box, `${CLAUDE}/greet`);
-  expect(await ids(box)).toEqual([ID]);
-  expect(await subjectSkills(box)).toBe("greet, helper");
-});
+test.each(["shared", "..shared"])(
+  "a linked skills folder that leads inside the subject, to %s, loads its skills, also those without cases",
+  async (target) => {
+    const { box } = project();
+    skill(box, `${target}/helper`, false);
+    fs.symlinkSync(target, path.join(box.root, "skills"));
+    skill(box, `${CLAUDE}/greet`);
+    expect(await ids(box)).toEqual([ID]);
+    expect(await subjectSkills(box)).toBe("greet, helper");
+  },
+);
 
 test("only the subject's skills folders follow a link, and only to a folder inside the subject", () => {
   const box = sandbox();

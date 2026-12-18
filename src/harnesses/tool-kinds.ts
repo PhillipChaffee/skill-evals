@@ -11,7 +11,7 @@ export const TOOL_KIND_MEANINGS = {
   subagent:
     "Started another agent. A check or matcher of this kind needs `subagents`, since a harness that cannot show a dispatch would pass every claim that none was made.",
   question:
-    "Asked the user a question, as Claude Code's `AskUserQuestion` does. A check or matcher of this kind needs `askUser`.",
+    "Asked the user a question, as Claude Code's `AskUserQuestion` does. A check or matcher of this kind needs `askUser`, which no shipped harness declares yet.",
   mcp: "Called a tool of an MCP server. The call's name is `<server>.<tool>`. A check or matcher of this kind needs `mcp`.",
   other:
     "Any tool the harness's adapter has no kind for. A check of kind `other` with no `name` also matches `mcp` and `question` calls, as it did before those kinds existed: in 0.0.1 every MCP tool and Claude Code's `AskUserQuestion` had kind `other`.",

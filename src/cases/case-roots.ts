@@ -3,6 +3,7 @@ import path from "node:path";
 import type { CaseLocations } from "../skill-cases.js";
 import { skillOf } from "../skill-cases.js";
 import { nameProblem } from "./case-id.js";
+import { leaves } from "../paths.js";
 import { UsageError } from "../scope.js";
 
 const ONE = 1;
@@ -43,8 +44,7 @@ function realOf(dir: string): string {
  * @returns True when `inner` is `outer` or is below it.
  */
 function holds(outer: string, inner: string): boolean {
-  const down = path.relative(outer, inner);
-  return down === "" || !(down.startsWith("..") || path.isAbsolute(down));
+  return !leaves(path.relative(outer, inner));
 }
 
 /**
