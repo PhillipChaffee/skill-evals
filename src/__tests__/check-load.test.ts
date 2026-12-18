@@ -201,6 +201,7 @@ const COMMANDS: [string, string[]][] = [
   ["validate", ["validate", "--subject", "none"]],
   ["score", ["score", "--subject", "none", "--lenient"]],
   ["run", ["run", "--a", "none", "--b", "none", "--lenient"]],
+  ["list", ["list"]],
 ];
 
 test.each(COMMANDS)(
@@ -214,7 +215,7 @@ test.each(COMMANDS)(
     const ran = await box.cli([...command, "--cases", cases]);
     expect(ran.status).toBe(2);
     expect(ran.stdout + ran.stderr).toMatch(
-      /"via" must be one of skill_tool, file_read, shell_read, or a list of them/,
+      /"via" "injected" is not supported yet: no harness produces it\. Name skill_tool, file_read, shell_read, or a list of them/,
     );
   },
 );

@@ -2,16 +2,25 @@ import { REAL_VIAS } from "../skill-events.js";
 import { UsageError } from "../scope.js";
 import type { FieldDef, FieldParser } from "./fields.js";
 
+// The mechanism a harness that puts a skill into the context itself would report; no harness produces it yet.
+const RESERVED_VIA = "injected";
+
 /**
  * Reads a `via`: one mechanism, or a non-empty list of them.
  * @param value - The parsed value.
  * @param at - Where it is, and what it is.
  * @returns The value, unchanged.
- * @throws {UsageError} When it is not one of the field's allowed words, or a non-empty list of them.
+ * @throws {UsageError} When it names `"injected"`, which is reserved, or is not one of the field's allowed words, or a
+ *   non-empty list of them.
  */
 export const parseVias: FieldParser = (value, at) => {
   const given: unknown[] = Array.isArray(value) ? value : [value];
   const allowed = at.def.values ?? [];
+  if (given.includes(RESERVED_VIA)) {
+    throw new UsageError(
+      `${at.where}: "${at.name}" "${RESERVED_VIA}" is not supported yet: no harness produces it. Name ${allowed.join(", ")}, or a list of them`,
+    );
+  }
   if (
     given.length === 0 ||
     !given.every((one) => typeof one === "string" && allowed.includes(one))
