@@ -107,7 +107,7 @@ export const COMMANDS: Record<string, Command> = {
   },
   rejudge: {
     description:
-      "Score the runs of an earlier command again, against the cases as they are now, without starting the agent. It reads the directory under its lock and never changes its results.json or results.jsonl: it writes results.rejudged.json beside them and prints the report, or the full set of files into --out. Judge answers come from the judge cache of the directory. A run whose prompt, files or setup changed is not re-scored; a run without a workspace archive (--keep-workspaces) keeps the old score of each check that needs files.",
+      "Score the runs of an earlier command again, against the cases as they are now, without starting the agent. It reads the directory under its lock and never changes its results.json or results.jsonl: it writes results.rejudged.json beside them and prints the report, or the full set of files into --out. Judge answers come from the judge cache of the directory. A run whose prompt, files or setup changed is not re-scored; a run without a workspace archive (--keep-workspaces) keeps the old score of each check that needs files and is unchanged; an edited or new one has no score, so the run is invalid.",
     handler: rejudge,
     positionals: ["out dir"],
     flags: [

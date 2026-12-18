@@ -223,7 +223,7 @@ const inOrder = (
  * harness error, an isolation breach and a subject that did not load, stay as the record has them: only the checks
  * change. A run that was stored with its judged checks skipped is finished. A run without an archive keeps the old
  * score of every check that needs the workspace or the home, with the reason `not re-scored: no workspace archive`; such
- * a check that is new to the case has no score.
+ * a check that is new to the case, or edited in any field, has no score.
  * @param record - The stored run.
  * @param caseDef - The case as it is now.
  * @param context - Where the run's files are, and how to score.

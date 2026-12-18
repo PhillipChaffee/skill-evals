@@ -224,3 +224,25 @@ test("an archive without a seed or a remote directory still serves the file chec
     onlyRecord(scored.out, REJUDGED).checks.map((one) => one.score),
   ).toEqual([1, 0]);
 });
+
+test("rejudge without an archive gives an edited check no score, so the run is invalid", async () => {
+  // The edit is past the 60 characters that a check's one-line description shows.
+  const shared = `test -f ${NOTES} && echo the-first-sixty-characters-are-the-same`;
+  const scored = await scoredWith([
+    { type: "command", run: `${shared} && true` },
+    { type: "command", run: "true" },
+  ]);
+  expect(onlyRecord(scored.out).checks.map((one) => one.score)).toEqual([1, 1]);
+  scored.rewrite([
+    { type: "command", run: `${shared} && test -f absent.txt` },
+    { type: "command", run: "true", expectExit: 1 },
+  ]);
+  const ran = await scored.rejudge();
+  const rejudged = onlyRecord(scored.out, REJUDGED);
+  expect(rejudged.checks.map((one) => [one.score, one.reason])).toEqual([
+    [null, NO_ARCHIVE],
+    [null, NO_ARCHIVE],
+  ]);
+  expect(rejudged.score).toBeNull();
+  expect(ran.status).toBe(EXIT.invalid);
+});

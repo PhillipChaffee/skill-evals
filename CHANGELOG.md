@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `rejudge` and `diff` treat a check as the same check only when every field is the same as written. Before, they compared the check's one-line description, which cuts text after 60 characters and leaves out fields such as `expectExit`, `scoreFrom`, `timeoutSeconds` and `rubric.fail`. So `rejudge` without `--keep-workspaces` gave an edited check that needs files its old score and exited 0. Now that check has no score, the run is invalid, and `rejudge` exits 3, as for a new check. `diff` no longer reports an edited check as one that started or stopped passing, and two judge checks with the same first 60 characters no longer swap scores when the case reorders them.
+
 - A run whose `mcpProblems` holds only empty text, which only a hand-edited `results.json` has, is now invalid everywhere, and the invalid list gives the reason `an MCP problem with no description`. The run's score and the report's case row counted it as valid.
 
 - `rejudge` of a run with the `none` subject now keeps the score of 1 that the run gave `subject_unchanged`. It scored the check 0 with `the subject copy could not be observed`, so an A/B comparison against `none` could get a different delta and verdict on rejudge. A `results.rejudged.json` written by an earlier version is not rewritten; run `rejudge` again to correct it.
