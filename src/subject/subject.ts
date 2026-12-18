@@ -172,7 +172,7 @@ interface Located {
 function locate(flag: string, spec: string, project: Project): Located {
   const dir = path.resolve(project.cwd, spec);
   if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
-    return { dir: fs.realpathSync(dir), commit: null };
+    return { dir: fs.realpathSync.native(dir), commit: null };
   }
   if (!project.isGitRepo) {
     throw new UsageError(

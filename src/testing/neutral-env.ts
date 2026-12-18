@@ -31,7 +31,9 @@ export default function setup(): () => void {
     textHits(os.tmpdir(), DEFAULT_BLINDING_WORDS).length === 0
       ? os.tmpdir()
       : "/tmp";
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(base, SANDBOX_PREFIX)));
+  const tmp = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(base, SANDBOX_PREFIX)),
+  );
   process.env["TMPDIR"] = tmp;
   return () => {
     const left = leftovers(tmp);

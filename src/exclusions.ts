@@ -49,7 +49,7 @@ export function exclusionsOf(
  */
 function realish(target: string): string {
   try {
-    return fs.realpathSync(target);
+    return fs.realpathSync.native(target);
   } catch {
     const parent = path.dirname(path.resolve(target));
     return parent === target
