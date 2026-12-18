@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { leaves } from "../paths.js";
 import type { FakeScript } from "./plant.js";
 import { script } from "./plant.js";
 import type { Sandbox } from "./sandbox.js";
@@ -163,9 +164,5 @@ export const configOf = (seen: Seen): McpConfig =>
  * @returns True when `file` is `dir` or lies below it.
  */
 export function inside(dir: string, file: string): boolean {
-  const relative = path.relative(dir, file);
-  return (
-    relative === "" ||
-    (!relative.startsWith("..") && !path.isAbsolute(relative))
-  );
+  return !leaves(path.relative(dir, file));
 }

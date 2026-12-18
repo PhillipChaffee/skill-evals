@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { Harness } from "./harnesses/shared.js";
+import { leaves } from "./paths.js";
 import { isObject } from "./scope.js";
 import { diffSnapshots, snapshot, snapshotFiles } from "./snapshot.js";
 import type { Snapshot } from "./snapshot.js";
@@ -60,9 +61,7 @@ export const canariesOf = (
  */
 const labelOf = (home: string, file: string): string => {
   const relative = path.relative(home, file);
-  return relative.startsWith("..") || path.isAbsolute(relative)
-    ? file
-    : `~/${relative.split(path.sep).join("/")}`;
+  return leaves(relative) ? file : `~/${relative.split(path.sep).join("/")}`;
 };
 
 /**
@@ -198,9 +197,9 @@ function takeProject(
   out: string | null,
   problems: string[],
 ): Snapshot {
-  const left =
-    out === null ? "" : path.relative(root, out).split(path.sep).join("/");
-  const inside = left !== "" && !left.startsWith("..");
+  const down = out === null ? "" : path.relative(root, out);
+  const left = down.split(path.sep).join("/");
+  const inside = down !== "" && !leaves(down);
   const skipped = (relative: string): boolean =>
     relative.split("/").some((part) => SKIPPED_DIRS.has(part)) ||
     (inside && (relative === left || relative.startsWith(`${left}/`)));

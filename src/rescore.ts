@@ -11,6 +11,7 @@ import { NO_ARCHIVE, splitChecks } from "./rescore-checks.js";
 import type { RunRecord } from "./run/run.js";
 import { assemble, invalidReason } from "./run/run.js";
 import type { CheckResult, ScoringPlan } from "./run/run-plan.js";
+import { leaves } from "./paths.js";
 import { fileState, outcomeOf } from "./run/run-files.js";
 import { scoreChecks } from "./score/score-checks.js";
 import { UsageError, messageOf, tempDir } from "./scope.js";
@@ -42,8 +43,7 @@ const GRADER_PREFIX = "copy-";
 export function within(outDir: string, relative: string): string {
   const root = path.resolve(outDir);
   const found = path.resolve(root, relative);
-  const inside = path.relative(root, found);
-  if (inside.startsWith("..") || path.isAbsolute(inside)) {
+  if (leaves(path.relative(root, found))) {
     throw new UsageError(`${relative} is not inside ${outDir}`);
   }
   return found;

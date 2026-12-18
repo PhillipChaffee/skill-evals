@@ -40,6 +40,17 @@ test("an evals folder listed twice, or inside another, is a usage error that say
   expect(rootsOf({ cases: [dev, apart] })).toHaveLength(2);
 });
 
+test("an evals folder under a folder of another whose name starts with two dots is inside it", () => {
+  const box = sandbox();
+  const dev = plantRoot(box, "outer", { a: { checks: loads("bro") } });
+  const inner = plantRoot(box, "outer/evals/..x/beta", {
+    b: { checks: loads("bro") },
+  });
+  expect(() => rootsOf({ cases: [dev, inner] })).toThrow(
+    `the evals folder ${inner} is inside the evals folder ${dev}`,
+  );
+});
+
 test("a check with anyOf counts for each named skill that the case targets, and never for an unnamed target", () => {
   const cases = [caseOf("t", { kind: "trigger", targets: ["bro", "oth"] })];
   const records = [

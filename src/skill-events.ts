@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AgentRef, ToolCall } from "./harnesses/shared.js";
 import { skillNameArg } from "./harnesses/shared.js";
+import { leaves } from "./paths.js";
 import { shellWords } from "./shell-words.js";
 
 /**
@@ -139,7 +140,7 @@ function locate(
   if (!isFile(real)) return null;
   for (const { skill, real: root } of where.roots) {
     const relative = path.relative(root, real);
-    if (relative && !relative.startsWith("..") && !path.isAbsolute(relative)) {
+    if (relative && !leaves(relative)) {
       return { skill, relative: relative.split(path.sep).join("/") };
     }
   }

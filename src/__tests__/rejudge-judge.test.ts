@@ -23,6 +23,7 @@ const RUBRIC = "It names the fix.";
 const DIFFERS = "the judge differs";
 const JUDGE_HARNESS = "--judge-harness";
 const STORED = "results/results.json";
+const INSIDE = "is inside the directory being re-judged";
 
 test("the recorded decision model serves both the cache key and the request, whatever the config says", async () => {
   const box = sandbox();
@@ -143,7 +144,40 @@ test("--out inside the directory being re-judged is a usage error", async () => 
   const scored = await scoredWith([FIXED]);
   const ran = await scored.rejudge(["--out", path.join(scored.out, "sub")]);
   expect(ran.status).toBe(EXIT.usage);
-  expect(ran.stderr).toContain("is inside the directory being re-judged");
+  expect(ran.stderr).toContain(INSIDE);
+});
+
+test("--out in a folder of the source whose name starts with two dots is a usage error", async () => {
+  const scored = await scoredWith([FIXED]);
+  const out = path.join(scored.out, "..sub");
+  const ran = await scored.rejudge(["--out", out]);
+  expect(ran.status).toBe(EXIT.usage);
+  expect(ran.stderr).toContain(INSIDE);
+  expect(fs.existsSync(out)).toBe(false);
+});
+
+test("--out that is a link into the directory being re-judged is a usage error", async () => {
+  const scored = await scoredWith([FIXED]);
+  const inner = path.join(scored.out, "inner");
+  fs.mkdirSync(inner);
+  const link = path.join(scored.box.root, "link-out");
+  fs.symlinkSync(inner, link);
+  const ran = await scored.rejudge(["--out", link]);
+  expect(ran.status).toBe(EXIT.usage);
+  expect(ran.stderr).toContain(INSIDE);
+  expect(fs.readdirSync(inner)).toEqual([]);
+});
+
+test("--out not yet made under a link into the directory being re-judged is a usage error", async () => {
+  const scored = await scoredWith([FIXED]);
+  const inner = path.join(scored.out, "inner");
+  fs.mkdirSync(inner);
+  const link = path.join(scored.box.root, "link-out");
+  fs.symlinkSync(inner, link);
+  const ran = await scored.rejudge(["--out", path.join(link, "new")]);
+  expect(ran.status).toBe(EXIT.usage);
+  expect(ran.stderr).toContain(INSIDE);
+  expect(fs.readdirSync(inner)).toEqual([]);
 });
 
 test("rejudge refuses a judge harness that keeps its tools, and names --judge-api only", async () => {
