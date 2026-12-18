@@ -32,7 +32,7 @@ const REJUDGED_FILE = "results.rejudged.json";
  * @returns Its real path; for a missing path, the real path of its deepest existing parent with the rest appended.
  */
 function real(target: string): string {
-  if (fs.existsSync(target)) return fs.realpathSync(target);
+  if (fs.existsSync(target)) return fs.realpathSync.native(target);
   const absolute = path.resolve(target);
   const parent = path.dirname(absolute);
   return parent === absolute
