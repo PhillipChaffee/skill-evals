@@ -1,4 +1,6 @@
+import { withDefaults } from "./checks/defaults.js";
 import type { Check } from "./checks/index.js";
+import { CHECKS } from "./checks/index.js";
 import type { CheckResult } from "./run/run-plan.js";
 
 // Every field that a run adds to a check; the type fails to compile when `CheckResult` gains one that is not here.
@@ -31,20 +33,23 @@ const canonical = (value: unknown): string =>
   );
 
 /**
- * Names a check by everything the case file says about it, and by nothing a run added.
+ * Names a check by everything the case file says about it, with each default written out, and by nothing a run added.
  * @param check - A check of a case, or its result in a stored run.
- * @returns A text that two checks share only when every field of theirs is equal.
+ * @returns A text that two checks share only when every field of theirs is equal once defaults are filled in.
  */
 const identityOf = (check: Check): string =>
   canonical(
     Object.fromEntries(
-      Object.entries(check).filter(([name]) => !RESULT_FIELDS.has(name)),
+      Object.entries(withDefaults(check, CHECKS[check.type])).filter(
+        ([name]) => !RESULT_FIELDS.has(name),
+      ),
     ),
   );
 
 /**
  * Pairs the checks of one list with those of another. Two checks match when every field of the case file is equal in
- * both, as written; checks that are equal pair by position: the first with the first, the second with the second.
+ * both once each default is written out, so a field set to its default is no change; checks that are equal pair by
+ * position: the first with the first, the second with the second.
  * @param from - The checks of one side, such as an earlier run's.
  * @param to - The checks of the other side.
  * @returns For each check of `to`, the index of its match in `from`; null when `from` has none.

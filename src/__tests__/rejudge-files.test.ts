@@ -268,3 +268,21 @@ test("rejudge without an archive gives an edited check no score, so the run is i
   expect(rejudged.score).toBeNull();
   expect(ran.status).toBe(EXIT.invalid);
 });
+
+test("rejudge without an archive keeps the score of a check whose only edit writes out a default", async () => {
+  const scored = await scoredWith([
+    { type: "command", run: `test -f ${NOTES}` },
+    { type: "file_exists", path: NOTES },
+  ]);
+  scored.rewrite([
+    { type: "command", run: `test -f ${NOTES}`, expectExit: 0 },
+    { type: "file_exists", path: NOTES, created: false },
+  ]);
+  const ran = await scored.rejudge();
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  const rejudged = onlyRecord(scored.out, REJUDGED);
+  expect(rejudged.checks.map((one) => [one.score, one.reason])).toEqual([
+    [1, NO_ARCHIVE],
+    [1, NO_ARCHIVE],
+  ]);
+});

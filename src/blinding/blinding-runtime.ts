@@ -89,7 +89,7 @@ interface RuntimeView {
 function tempDirectory(): string {
   const given = process.env["TMPDIR"] ?? os.tmpdir();
   try {
-    return fs.realpathSync(given);
+    return fs.realpathSync.native(given);
   } catch {
     return given;
   }

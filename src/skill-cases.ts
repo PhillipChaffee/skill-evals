@@ -101,7 +101,7 @@ export const discoverCases = (root: string): string[] =>
 export function caseSkillDirs(cases: readonly string[]): string[] {
   const skills = cases.flatMap((dir) => {
     try {
-      return [fs.realpathSync(path.dirname(dir))];
+      return [fs.realpathSync.native(path.dirname(dir))];
     } catch {
       return [];
     }

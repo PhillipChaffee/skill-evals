@@ -65,7 +65,7 @@ export interface Dirs {
  * @returns The directories, and a function that plays the agent and builds the outcome.
  */
 export function dirsWith(seed: Record<string, string> = {}): Dirs {
-  const base = fs.realpathSync(
+  const base = fs.realpathSync.native(
     fs.mkdtempSync(path.join(os.tmpdir(), "files-")),
   );
   onTestFinished(() => {

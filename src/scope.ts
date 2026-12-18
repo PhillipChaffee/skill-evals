@@ -145,7 +145,7 @@ export function tempDir(
   beforeRemove?: (dir: string) => void,
   parent: string = os.tmpdir(),
 ): { dir: string; dispose: () => void } {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(parent, prefix)));
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(parent, prefix)));
   return {
     dir,
     dispose: onDispose(() => {

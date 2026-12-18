@@ -173,7 +173,9 @@ process.on("exit", () => {
  * @returns Its real path.
  */
 function scratch(prefix: "runs-" | "runs-bin-"): string {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  const dir = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), prefix)),
+  );
   unremoved.add(dir);
   onTestFinished(() => {
     fs.rmSync(dir, { recursive: true, force: true });

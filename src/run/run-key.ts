@@ -71,7 +71,7 @@ function binOf(
   bin: string,
 ): { realpath: string; size: number; mtimeMs: number } | null {
   try {
-    const realpath = fs.realpathSync(bin);
+    const realpath = fs.realpathSync.native(bin);
     const { size, mtimeMs } = fs.statSync(realpath);
     return { realpath, size, mtimeMs };
   } catch {
