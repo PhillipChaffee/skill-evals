@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { globToRegExp } from "./glob.js";
+import { leaves } from "./paths.js";
 import { UsageError, tempDir } from "./scope.js";
 import type { ChangedFiles, Snapshot } from "./snapshot.js";
 import {
@@ -179,11 +180,9 @@ export function requireLinksInside(root: string, owner = "the subject"): void {
     visit: ({ relative, file, dirent }) => {
       if (!dirent.isSymbolicLink()) return undefined;
       const target = fs.readlinkSync(file);
-      const leaves = path.relative(real, leadsTo(file, target));
       if (
         path.isAbsolute(target) ||
-        leaves === ".." ||
-        leaves.startsWith(`..${path.sep}`)
+        leaves(path.relative(real, leadsTo(file, target)))
       ) {
         throw new UsageError(
           `${relative} is a link to ${target}${path.isAbsolute(target) ? ", an absolute path" : ""}; links outside ${owner} are not allowed`,
