@@ -2,19 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AgentRef, ToolCall } from "./harnesses/shared.js";
 import { skillNameArg } from "./harnesses/shared.js";
+import { leaves } from "./paths.js";
 import { shellWords } from "./shell-words.js";
 
-/** How the agent got at a skill's text. `injected` is reserved for a harness that puts a skill into the context itself. */
-export type SkillVia = "skill_tool" | "file_read" | "shell_read" | "injected";
+/**
+ * How the agent got at a skill's text. A harness that puts a skill into the context itself would add `injected`; until
+ * one does, a case that names it does not load, because no event could ever carry it.
+ */
+export type SkillVia = "skill_tool" | "file_read" | "shell_read";
 
-/** Every `via`, in the order the docs list them. */
-export const SKILL_VIAS: readonly SkillVia[] = [
-  "skill_tool",
-  "file_read",
-  "shell_read",
-  "injected",
-];
-/** The mechanisms that a check without `via` accepts: the ones an agent really uses. */
+/** Every `via`, in the order the docs list them; a check without `via` accepts them all. */
 export const REAL_VIAS: readonly SkillVia[] = [
   "skill_tool",
   "file_read",
@@ -143,7 +140,7 @@ function locate(
   if (!isFile(real)) return null;
   for (const { skill, real: root } of where.roots) {
     const relative = path.relative(root, real);
-    if (relative && !relative.startsWith("..") && !path.isAbsolute(relative)) {
+    if (relative && !leaves(relative)) {
       return { skill, relative: relative.split(path.sep).join("/") };
     }
   }

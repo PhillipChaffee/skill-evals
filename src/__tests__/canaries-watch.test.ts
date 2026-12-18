@@ -77,6 +77,32 @@ test("a canary may be a file or a directory, the project is optional, and an out
   expect(unnamed().changed).toEqual(["project:src/b.ts (created)"]);
 });
 
+test("a canary whose name starts with two dots is named under the home", () => {
+  const home = tree({ "..tool": "1" });
+  const watch = watchCanaries({
+    home,
+    canaries: [{ path: "..tool" }],
+    root: null,
+    out: null,
+  });
+  fs.writeFileSync(path.join(home, "..tool"), "2");
+  expect(watch().changed).toEqual(["~/..tool (modified)"]);
+});
+
+test("an output directory in the project whose name starts with two dots is skipped", () => {
+  const project = tree({ "src/a.ts": "1" });
+  const out = path.join(project, "..out");
+  fs.mkdirSync(out);
+  const watch = watchCanaries({
+    home: tree({}),
+    canaries: [],
+    root: project,
+    out,
+  });
+  fs.writeFileSync(path.join(out, "results.json"), "{}");
+  expect(watch().changed).toEqual([]);
+});
+
 test("a json canary hashes only the keys it names, and wildcards reach every project", () => {
   const first = {
     numStartups: 1,

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { NO_EXCLUSIONS, globsFor, leaves } from "../exclusions.js";
+import { NO_EXCLUSIONS, globsFor } from "../exclusions.js";
 import type { Exclusions } from "../exclusions.js";
 import { exportSubject, leaveOut } from "../isolate.js";
 import type { Stripped } from "./subject-options.js";
@@ -15,6 +15,7 @@ import {
 } from "./subject-variant.js";
 import type { Project } from "../project.js";
 import { UsageError } from "../scope.js";
+import { leaves } from "../paths.js";
 import { hashTree } from "../tree-hash.js";
 import type { RulesOptions, SubjectRules } from "./subject-rules.js";
 import { allChanged, diffSnapshots, snapshot } from "../snapshot.js";

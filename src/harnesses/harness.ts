@@ -52,7 +52,7 @@ export interface Harness extends HistoryAdapter {
    */
   noTools?: boolean;
   /**
-   * The text that a user types to invoke a skill: the harness's own syntax, such as `/skill args`. Present exactly for
+   * The text that a user types to invoke a skill: the harness's own syntax, such as `/skill args`. Required for
    * an adapter with the `userInvoke` capability, which declares it only once the syntax is confirmed from the CLI.
    * @param invoke - The skill, and the arguments the user gives it.
    * @returns The prompt to send.
@@ -75,8 +75,9 @@ export interface Harness extends HistoryAdapter {
    */
   pathOf: (call: ToolCall) => string | null;
   /**
-   * Reads what a question-kind call asks, from its input, for an adapter with a question tool. Absent: the question is
-   * the whole input as JSON.
+   * Not supported yet: only `asked_user` and `reply` turns read the text, and they need `askUser`, which no shipped
+   * adapter declares. Reads what a question-kind call asks, from its input, for an adapter with a question tool.
+   * Absent: the question is the whole input as JSON.
    * @returns The question text; null for an input that the adapter cannot read.
    */
   questionText?: (input: unknown) => string | null;
@@ -102,20 +103,22 @@ export interface Harness extends HistoryAdapter {
    */
   registerMcp?: (servers: McpServerEntry[], input: McpRegistration) => void;
   /**
-   * Where the calls to a run's mock MCP servers are seen, for an adapter with the `mcp` capability. `stream` (the
-   * default): the stream shows them, so the mock log is only a cross-check and a run whose log and stream disagree is
-   * invalid. `log`: the stream cannot show them, so the runner merges the mock log into the transcript.
+   * The `log` value is not supported yet: no shipped adapter sets it, so a mock log has been merged only for a test's
+   * stub adapter. Where the calls to a run's mock MCP servers are seen, for an adapter with the `mcp` capability.
+   * `stream` (the default): the stream shows them, so the mock log is only a cross-check and a run whose log and stream
+   * disagree is invalid. `log`: the stream cannot show them, so the runner merges the mock log into the transcript.
    */
   mcpCalls?: "stream" | "log";
   /**
-   * The harness's own name of an MCP tool, which a call that only the mock log shows gets as its `native` name, as the
-   * stream would have named it. Absent: such a call has no native name.
+   * Not used yet: the runner reads it only under `mcpCalls: "log"`, which no shipped adapter sets, so the names Claude
+   * Code gives here are never read. The harness's own name of an MCP tool, which a call that only the mock log shows
+   * gets as its `native` name, as the stream would have named it. Absent: such a call has no native name.
    */
   mcpToolName?: (server: string, tool: string) => string;
   /** May throw on a stream it does not understand; the caller reports that as a failed run. */
   parse: (stdout: string) => Parsed;
   /**
-   * Counts turns as the stream arrives, so that the runner can stop a run at `maxTurns`. Present exactly for an adapter
+   * Counts turns as the stream arrives, so that the runner can stop a run at `maxTurns`. Required for an adapter
    * with the `turnGrouping` capability. A turn is a main-thread assistant turn as that adapter's `turn` numbering has
    * it; a subagent's turns never count. Called once per line of standard output that is a JSON value, in order.
    * @param line - One parsed line of the stream.
@@ -144,7 +147,7 @@ export interface Harness extends HistoryAdapter {
   rulesTargets?: (files: RulesFile[]) => RulesTarget[];
   /**
    * Installs a subject's rule files the way the harness reads them: a native rules directory, an instruction-file
-   * import, or both. Present exactly for an adapter with the `rules` capability. Called once per run, before the
+   * import, or both. Required for an adapter with the `rules` capability. Called once per run, before the
    * harness starts; it never overwrites a file.
    * @param files - The rule files and the instruction file, in the run's copy of the subject.
    * @param input - The run's home and workspace.

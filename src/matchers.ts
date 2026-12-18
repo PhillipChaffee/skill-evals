@@ -1,13 +1,11 @@
-import type { FieldDef, FieldParser } from "./checks/fields.js";
-import { FIELDS, readField, registerParser } from "./checks/fields.js";
-import { checkLineBounds } from "./checks/bounds.js";
+import type { FieldDef } from "./checks/fields.js";
+import { FIELDS } from "./checks/fields.js";
 import { regex } from "./checks/rules.js";
 import type { By } from "./agents.js";
 import { fitsBy, normalizeAgent } from "./agents.js";
 import { ruleOf } from "./dispatch-rule.js";
 import type { ToolCall, ToolKind } from "./harnesses/shared.js";
 import { countLines, longestString } from "./lines.js";
-import { UsageError } from "./scope.js";
 
 /**
  * Describes tool calls: the one shape that every check that looks at calls uses. Every key that is set must fit.
@@ -55,67 +53,10 @@ const KEYS = [
   "by",
   "dispatches",
 ];
-const SUBJECT_KEYS = ["kind", "name", "inputMatches", "by", "dispatches"];
-
 /** The keys of a matcher that load, each with its definition. The JSON Schema is written from this. */
 export const MATCHER_KEYS = Object.fromEntries(
   KEYS.map((key) => [key, FIELDS[key]]),
 ) as Record<string, FieldDef>;
-
-/**
- * Reads one matcher.
- * @param raw - The parsed value.
- * @param where - Names the file, the check and the key in an error message.
- * @param extras - Keys the matcher takes besides its own, such as `which`, with their definitions. They come back
- *   in the result, read with their types.
- * @returns The matcher, and the extras that were set.
- * @throws {UsageError} For a value that is not an object, a key that is unknown, a value of the wrong type, or a
- *   matcher that names none of `kind`, `name`, `inputMatches` and `by`.
- */
-export function parseMatcher(
-  raw: unknown,
-  where: string,
-  extras: Record<string, FieldDef> = {},
-): ToolMatcher {
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new UsageError(`${where}: a matcher must be an object`);
-  }
-  const given = raw as Record<string, unknown>;
-  const defs = { ...MATCHER_KEYS, ...extras };
-  const at = { where, owner: "a matcher", siblings: given };
-  const unknown = Object.keys(given).find((key) => !Object.hasOwn(defs, key));
-  if (unknown !== undefined) {
-    throw new UsageError(
-      `${where}: unknown key "${unknown}" for a matcher; allowed: ${Object.keys(defs).join(", ")}`,
-    );
-  }
-  const read = Object.fromEntries(
-    Object.keys(given).map((key) => [key, readField(defs, key, at)]),
-  );
-  checkLineBounds(read, where);
-  if (!SUBJECT_KEYS.some((key) => key in read)) {
-    throw new UsageError(
-      `${where}: a matcher needs at least one of ${SUBJECT_KEYS.map((key) => `"${key}"`).join(", ")}`,
-    );
-  }
-  return read;
-}
-
-// Reads a list of matchers, each with the extras of the field.
-const parseMatchers: FieldParser = (value, at) => {
-  const where = `${at.where}.${at.name}`;
-  if (!Array.isArray(value) || value.length === 0) {
-    throw new UsageError(`${where}: must be a non-empty list of matchers`);
-  }
-  return value.map((item, position) =>
-    parseMatcher(item, `${where}[${String(position)}]`, at.def.extras),
-  );
-};
-
-registerParser("matcher", (value, at) =>
-  parseMatcher(value, `${at.where}.${at.name}`, at.def.extras),
-);
-registerParser("matchers", parseMatchers);
 
 /** A matcher with the end of the matching calls that counts, for `before` and `after`. */
 export type EndMatcher = ToolMatcher & { which?: "first" | "last" };

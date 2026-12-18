@@ -7,10 +7,11 @@ import { existingHistory } from "./history/history-file.js";
 import type { Case } from "./cases/cases.js";
 import type { Outcome } from "./checks/index.js";
 import { commandContext } from "./command.js";
-import { NO_ARCHIVE, splitChecks } from "./rescore-checks.js";
+import { NO_ARCHIVE, NO_MATCH, splitChecks } from "./rescore-checks.js";
 import type { RunRecord } from "./run/run.js";
 import { assemble, invalidReason } from "./run/run.js";
 import type { CheckResult, ScoringPlan } from "./run/run-plan.js";
+import { leaves } from "./paths.js";
 import { fileState, outcomeOf } from "./run/run-files.js";
 import { scoreChecks } from "./score/score-checks.js";
 import { UsageError, messageOf, tempDir } from "./scope.js";
@@ -18,7 +19,7 @@ import { allChanged, snapshot } from "./snapshot.js";
 import type { TranscriptEvent } from "./harnesses/shared.js";
 import { storedSlices } from "./turns/turn-outcome.js";
 
-export { NO_ARCHIVE };
+export { NO_ARCHIVE, NO_MATCH };
 
 /** What `rescore` needs besides the record and the case. */
 export interface RescoreContext {
@@ -42,8 +43,7 @@ const GRADER_PREFIX = "copy-";
 export function within(outDir: string, relative: string): string {
   const root = path.resolve(outDir);
   const found = path.resolve(root, relative);
-  const inside = path.relative(root, found);
-  if (inside.startsWith("..") || path.isAbsolute(inside)) {
+  if (leaves(path.relative(root, found))) {
     throw new UsageError(`${relative} is not inside ${outDir}`);
   }
   return found;
@@ -107,11 +107,11 @@ function unpacked(archive: string): Unpacked {
 /**
  * Rebuilds what the `subject_unchanged` check observes.
  * @param record - The stored run.
- * @returns The paths the record says changed, and whether the copy could be watched.
+ * @returns The paths the record says changed. A record keeps no flag for an unwatched copy, and its null
+ *   `subjectChanges` is the "none" subject, which the run scored as unchanged.
  */
 const subjectOf = (record: RunRecord): Outcome["subject"] => ({
   mutated: record.subjectChanges ? allChanged(record.subjectChanges) : [],
-  observed: record.subjectChanges !== null,
 });
 
 /**
@@ -223,7 +223,7 @@ const inOrder = (
  * harness error, an isolation breach and a subject that did not load, stay as the record has them: only the checks
  * change. A run that was stored with its judged checks skipped is finished. A run without an archive keeps the old
  * score of every check that needs the workspace or the home, with the reason `not re-scored: no workspace archive`; such
- * a check that is new to the case has no score.
+ * a check that is new to the case, or edited in any field, has no score and says so in its reason.
  * @param record - The stored run.
  * @param caseDef - The case as it is now.
  * @param context - Where the run's files are, and how to score.

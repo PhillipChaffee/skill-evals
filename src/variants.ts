@@ -1,7 +1,7 @@
 import type { FieldDef, Mode } from "./checks/fields.js";
 import { readUnblinded } from "./blinding/blinding.js";
 import { extensionsOf } from "./checks/extensions.js";
-import { readField } from "./checks/fields.js";
+import { readField } from "./checks/field-parsers.js";
 import { UsageError } from "./scope.js";
 import type { Turn } from "./turns/turn-spec.js";
 import { readTurns, taskOf } from "./turns/turn-spec.js";

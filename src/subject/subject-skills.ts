@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { byCodeUnit } from "../code-unit-order.js";
+import { leaves } from "../paths.js";
 import { UsageError } from "../scope.js";
 
 /**
@@ -22,10 +23,7 @@ export const hasSkillFile = (dir: string): boolean =>
 function leadsInside(link: string, root: string): boolean {
   try {
     const down = path.relative(fs.realpathSync(root), fs.realpathSync(link));
-    return (
-      !(down.startsWith("..") || path.isAbsolute(down)) &&
-      fs.statSync(link).isDirectory()
-    );
+    return !leaves(down) && fs.statSync(link).isDirectory();
   } catch {
     return false;
   }

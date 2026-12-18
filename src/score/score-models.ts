@@ -12,6 +12,7 @@ import { cacheKey, memoOf } from "../cache.js";
 import { judge } from "../judge/judge.js";
 import type { Attachment } from "../judge/judge-api.js";
 import { imagesOf } from "../judge/judge-images.js";
+import type { Seen } from "../judge/judge-render.js";
 import { materialFor } from "../judge/judge-render.js";
 import type { CheckResult, Usage } from "../run/run-plan.js";
 
@@ -35,24 +36,33 @@ export interface Via {
 }
 
 /**
+ * Tells whether a check shows the model only the final answer, which is what a request without `seen` shows.
+ * @param check - The first check of a request.
+ * @returns True for no `sees` and for `["final"]`, so the two spellings of one request share a cache key.
+ */
+const seesOnlyFinal = (check: DecisionCheck): boolean =>
+  (check.sees ?? ["final"]).every((one) => one === "final");
+
+/**
  * Names one request to the decision model in the cache.
  * @param run - What the model scores a run from, and its id.
  * @param run.task - The prompt the agent got.
  * @param run.outcome - What the run left behind.
  * @param run.modelId - The id of the model that is asked.
  * @param group - The checks that the request carries.
+ * @param seen - What the request shows besides the task and the final answer; null for nothing more.
  * @returns The cache key.
  */
 function decisionKey(
   run: Material & { modelId?: string | undefined },
   group: DecisionCheck[],
+  seen: Seen | null,
 ): string {
-  const [first] = group;
   return cacheKey({
     prompt: JSON.stringify([
       run.task,
       run.outcome.finalText,
-      first?.sees === undefined ? null : materialFor(first, run.outcome),
+      seen,
       group.map((one) => [one.question, one.expect, one.options]),
     ]),
     attachments: [],
@@ -61,6 +71,38 @@ function decisionKey(
     vote: 0,
     via: "decision",
   });
+}
+
+/**
+ * Finds what the cache holds for one request to the decision model.
+ * @param run - What the model scores a run from, its id, and the cache.
+ * @param group - The checks that the request carries.
+ * @returns The request's cache key, and the stored results; none when the cache does not hold it.
+ */
+function storedDecision(
+  run: Material & {
+    cache?: Cache | null | undefined;
+    modelId?: string | undefined;
+  },
+  group: DecisionCheck[],
+): { key: string; hit: DecisionResult[] | undefined } {
+  const [first] = group;
+  const final = first === undefined || seesOnlyFinal(first);
+  const key = decisionKey(
+    run,
+    group,
+    first && !final ? materialFor(first, run.outcome) : null,
+  );
+  // Earlier versions stored a request whose first check spelled `sees: ["final"]` under that spelling, and the case
+  // may have dropped the spelling since.
+  const spelled =
+    first && final
+      ? decisionKey(run, group, materialFor(first, run.outcome))
+      : null;
+  const stored =
+    run.cache?.get(key) ??
+    (spelled === null ? undefined : run.cache?.get(spelled));
+  return { key, hit: stored?.decision };
 }
 
 /**
@@ -98,8 +140,7 @@ export async function decideAll(
   }
   for (const group of groups.values()) {
     const [first] = group;
-    const key = decisionKey(run, group);
-    const hit = run.cache?.get(key)?.decision;
+    const { key, hit } = storedDecision(run, group);
     if (hit?.length === group.length) {
       for (const [at, check] of group.entries()) {
         results.set(check, hit[at] as DecisionResult);
@@ -116,12 +157,7 @@ export async function decideAll(
     });
     calls.push(...decided.calls);
     if (decided.results.every((one) => one.score !== null)) {
-      run.cache?.set(key, {
-        score: 0,
-        reason: "",
-        usage: { durationMs: 0, tokens: null, costUsd: null },
-        decision: decided.results,
-      });
+      run.cache?.set(key, { decision: decided.results });
     }
     for (const [at, check] of group.entries()) {
       results.set(check, decided.results[at] as DecisionResult);

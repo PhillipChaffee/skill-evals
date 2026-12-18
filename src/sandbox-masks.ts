@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { findOnPath } from "./capabilities.js";
 import { CA_VARIABLES } from "./env.js";
+import { leaves } from "./paths.js";
 import { UsageError } from "./scope.js";
 
 // How many path parts of an npm package a scoped (`@scope/name`) and a plain name take after `node_modules`.
@@ -31,10 +32,8 @@ function realDir(target: string | undefined): string | null {
  * @param parent - A directory.
  * @returns True for the directory itself and for anything below it.
  */
-const within = (child: string, parent: string): boolean => {
-  const relative = path.relative(parent, child);
-  return !relative.startsWith("..") && !path.isAbsolute(relative);
-};
+const within = (child: string, parent: string): boolean =>
+  !leaves(path.relative(parent, child));
 
 /**
  * Drops the paths that lie inside another of the list, and repeats.

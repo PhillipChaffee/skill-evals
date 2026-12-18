@@ -17,14 +17,20 @@ export interface TurnParts {
   turnChanges: ChangedFiles[];
 }
 
-/** Why a turn was not sent: the run was stopped before it, or it is a reply to a question that was not asked. */
+/**
+ * Why a turn was not sent: the run was stopped before it, or it is a reply to a question that was not asked. Every
+ * reply is "not asked" for now: asking the user is not supported yet, since no shipped harness declares `askUser`.
+ */
 type SkipReason = "stopped" | "not asked";
 
 /** What one turn of a case with `turns` was, and how it went. */
 export interface TurnRecord {
   /** The turn's number, counted from 1. */
   turn: number;
-  /** What the turn was: a message, a user invocation of a skill, a conditional reply, or a lifecycle event. */
+  /**
+   * What the turn was: a message, a user invocation of a skill, a conditional reply, or a lifecycle event. A reply is
+   * not supported yet: it needs `askUser`, which no shipped harness declares, so it is never sent.
+   */
   kind: "prompt" | "invoke" | "reply" | "event";
   /** The event, for a turn of kind `event`. */
   event?: LifecycleEvent;

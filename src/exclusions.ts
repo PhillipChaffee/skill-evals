@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { literalGlob } from "./glob.js";
+import { leaves } from "./paths.js";
 import { CONFIG_FILE } from "./project.js";
 import { UsageError } from "./scope.js";
 
@@ -59,16 +60,6 @@ function realish(target: string): string {
 
 /** Where a directory is, seen from a subject's root. */
 type Place = "same" | "inside" | "contains" | "apart";
-
-/**
- * Tells whether a relative path leads out of the folder it is relative to.
- * @param relative - The result of `path.relative`.
- * @returns True when it climbs out of the folder or is on another drive.
- */
-export const leaves = (relative: string): boolean =>
-  relative === ".." ||
-  relative.startsWith(`..${path.sep}`) ||
-  path.isAbsolute(relative);
 
 /**
  * Places a directory against a root.

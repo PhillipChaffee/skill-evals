@@ -14,7 +14,7 @@ const BAD: [string, unknown, RegExp][] = [
   [
     "a via that is no mechanism",
     { type: SKILL, skill: "a", via: "telepathy" },
-    /"via" must be one of skill_tool, file_read, shell_read, injected, or a list of them/,
+    /"via" must be one of skill_tool, file_read, shell_read, or a list of them/,
   ],
   [
     "an empty list of vias",
@@ -196,6 +196,29 @@ test("a bad by is an error under --lenient too, never dropped with a warning", a
   expect(ran.stderr).toMatch(/"by" must be one of/);
   expect(ran.stderr).not.toMatch(/ignored unknown key/);
 });
+
+const COMMANDS: [string, string[]][] = [
+  ["validate", ["validate", "--subject", "none"]],
+  ["score", ["score", "--subject", "none", "--lenient"]],
+  ["run", ["run", "--a", "none", "--b", "none", "--lenient"]],
+  ["list", ["list"]],
+];
+
+test.each(COMMANDS)(
+  'a via of "injected", alone or in a list, does not load in %s',
+  async (_name, command) => {
+    const box = sandbox();
+    const cases = plantCase(box, [
+      { type: "skill_not_loaded", skill: "a", via: "injected" },
+      { type: SKILL, skill: "a", via: ["file_read", "injected"] },
+    ]);
+    const ran = await box.cli([...command, "--cases", cases]);
+    expect(ran.status).toBe(2);
+    expect(ran.stdout + ran.stderr).toMatch(
+      /"via" "injected" is not supported yet: no harness produces it\. Name skill_tool, file_read, shell_read, or a list of them/,
+    );
+  },
+);
 
 const shell = (command: string) => ({
   call: { name: "Bash", input: { command } },

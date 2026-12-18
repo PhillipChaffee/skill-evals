@@ -2,13 +2,8 @@ import { expect, test } from "vitest";
 import { UsageError } from "../../scope.js";
 import { extensionsOf } from "../extensions.js";
 import type { FieldDef, FieldType } from "../fields.js";
-import {
-  FIELDS,
-  REGEX_FIELDS,
-  WEIGHT,
-  readField,
-  registerParser,
-} from "../fields.js";
+import { FIELDS, REGEX_FIELDS, WEIGHT } from "../fields.js";
+import { readField } from "../field-parsers.js";
 
 const at = { where: "case.json", owner: "a check", siblings: {} };
 const defs = (type: FieldType, more: Partial<FieldDef> = {}) => ({
@@ -152,11 +147,30 @@ const CASES: Row[] = [
       ["mcp", /"requires" must be a list of capability names/],
     ],
   ],
-  ["matcher", { a: 1 }, [null, [], "a"].map((v): Bad => [v, OBJECT])],
+  [
+    "matcher",
+    { kind: "read" },
+    [
+      [null, /case.json.field: a matcher must be an object/],
+      [{ bogus: 1 }, /unknown key "bogus" for a matcher/],
+      [{ flags: "i" }, /a matcher needs at least one of/],
+    ],
+  ],
   [
     "matchers",
-    [{ a: 1 }],
-    [{}, [1], "a"].map((v): Bad => [v, /"field" must be a list of objects/]),
+    [{ kind: "read" }],
+    [
+      [[], /case.json.field: must be a non-empty list of matchers/],
+      [[{ kind: "read" }, 1], /field\[1\]: a matcher must be an object/],
+    ],
+  ],
+  [
+    "scope",
+    "final_message",
+    [
+      ["last_message", /case.json.field: the scope must be one of/],
+      [{ before: { kind: "read" }, after: { kind: "read" } }, /the scope/],
+    ],
   ],
   ["object", { a: 1 }, [null, [], 1].map((v): Bad => [v, OBJECT])],
 ];
@@ -207,23 +221,6 @@ test("the table types the fields that exist today, and the regex fields come fro
     ...["stdoutMatches", "stdoutLacks"],
   ]);
   expect(read("number", 1, WEIGHT)).toBe(1);
-});
-
-test("another module can register the parser of a type without importing it here", () => {
-  const seen: unknown[] = [];
-  const plain = registerParser("matcher", (value, parserAt) => {
-    seen.push(parserAt.name);
-    if (value === "bad") throw new UsageError(`${parserAt.where}: bad matcher`);
-    return { registered: value };
-  });
-  try {
-    expect(read("matcher", "ok")).toEqual({ registered: "ok" });
-    expect(seen).toEqual(["field"]);
-    expect(() => read("matcher", "bad")).toThrow(/case.json: bad matcher/);
-  } finally {
-    registerParser("matcher", plain);
-  }
-  expect(read("matcher", { a: 1 })).toEqual({ a: 1 });
 });
 
 test("extensionsOf keeps x- keys, fails on others, and in lenient mode warns and drops them", () => {
