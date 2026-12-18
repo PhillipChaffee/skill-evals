@@ -1,5 +1,5 @@
-import type { Case } from "./cases.js";
-import type { RunRecord } from "./run.js";
+import type { Case } from "./cases/cases.js";
+import type { RunRecord } from "./run/run.js";
 import { slotsOf } from "./slots.js";
 
 /** A run of the plan that has no valid finished record: it was not started, or it was started and its graders were skipped. */

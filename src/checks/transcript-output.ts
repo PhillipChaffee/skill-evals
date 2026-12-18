@@ -9,15 +9,15 @@ import {
   tester,
 } from "../matchers.js";
 import { callsOf, resultsByCall } from "../transcript.js";
-import type { Outcome, RuledCheck, Verdict } from "./index.js";
+import type { Outcome, RuledCheck, Verdict, With } from "./index.js";
 import { unseenAgent } from "./by-needs.js";
 import { PASS } from "./rules.js";
 import type { Piece } from "./transcript-slice.js";
 import { quoteEvent, quotePieces } from "./transcript-slice.js";
 
 const SHOWN_LINES = 5;
-const written = (check: RuledCheck): string =>
-  `/${check.pattern ?? ""}/${check.flags ?? ""}`;
+const written = (check: With<"pattern">): string =>
+  `/${check.pattern}/${check.flags ?? ""}`;
 
 /** A call that fits the `tool` matcher, its place among the calls, and the result that answers it. */
 interface Run {
@@ -77,8 +77,11 @@ const whichOf = (check: { type: string }): "first" | "last" | "any" =>
  * @param outcome - What the run left behind.
  * @returns The chosen calls with their compiled pattern, or the failing verdict when no call fits `tool`.
  */
-function pick(check: RuledCheck, outcome: Outcome): Picked | Verdict {
-  const tool = check.tool as ToolMatcher;
+function pick(
+  check: With<"tool" | "pattern">,
+  outcome: Outcome,
+): Picked | Verdict {
+  const { tool } = check;
   const runs = runsOf(outcome.transcript, tool);
   if (runs.length === 0) return noCall(outcome, tool);
   return {
@@ -108,7 +111,10 @@ const hitsIn = ({ picked, fits }: Picked): (Run & { piece: Piece })[] =>
  * @param outcome - What the run left behind.
  * @returns 1 when the output of a chosen call matches. A call with no result does not match.
  */
-export function outputMatches(check: RuledCheck, outcome: Outcome): Verdict {
+export function outputMatches(
+  check: With<"tool" | "pattern">,
+  outcome: Outcome,
+): Verdict {
   const found = pick(check, outcome);
   if ("score" in found) return found;
   if (hitsIn(found).length > 0) return PASS;
@@ -144,7 +150,10 @@ export function outputMatches(check: RuledCheck, outcome: Outcome): Verdict {
  * @returns 1 when no chosen call's output matches. A call with no result cannot be shown to lack the pattern, and
  *   no call that fits the matcher fails too.
  */
-export function outputLacks(check: RuledCheck, outcome: Outcome): Verdict {
+export function outputLacks(
+  check: With<"tool" | "pattern">,
+  outcome: Outcome,
+): Verdict {
   const unseen = unseenAgent(check, outcome);
   if (unseen) return unseen;
   const found = pick(check, outcome);
@@ -172,8 +181,8 @@ export function outputLacks(check: RuledCheck, outcome: Outcome): Verdict {
  * @param outcome - What the run left behind.
  * @returns 1 when no output is over `maxBytes`. A call with no result is ignored.
  */
-export function outputSize(check: RuledCheck, outcome: Outcome): Verdict {
-  const max = check.maxBytes as number;
+export function outputSize(check: With<"maxBytes">, outcome: Outcome): Verdict {
+  const max = check.maxBytes;
   const results = check.tool
     ? runsOf(outcome.transcript, check.tool).flatMap(
         ({ result }) => result ?? [],

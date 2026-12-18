@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { applicability } from "../applicability.js";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import type { Dispatch, ToolCall } from "../harnesses/shared.js";
 import { describeCheck } from "../checks/index.js";
 import { bareOutcome, scored } from "../testing/outcome.js";

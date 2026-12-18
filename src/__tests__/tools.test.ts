@@ -55,7 +55,7 @@ const score = (id: string, name: string, check: Omit<RuledCheck, "weight">) =>
       loaded: NOT_REPORTED,
       workspace: "",
       ...NO_FILES,
-      subject: { dir: null, mutated: [] },
+      subject: { mutated: [] },
     },
   ).score;
 // The Claude Code stream is a captured run that used every tool below; the kinds it lacks are false in all three.

@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { watchCanaries } from "../canaries.js";
 import { HARNESSES } from "../harnesses/index.js";
-import { confinementOf } from "../run-confine.js";
+import { confinementOf } from "../run/run-confine.js";
 import { gitRepo } from "../testing/sandbox.js";
 
 const CHECK = { type: "no_writes_outside_workspace" };

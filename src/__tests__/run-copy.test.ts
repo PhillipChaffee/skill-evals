@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { copyOf, observe } from "../run-copy.js";
-import type { Copy } from "../run-copy.js";
-import type { SessionResult } from "../session.js";
-import type { Subject } from "../subject.js";
+import { copyOf, observe } from "../run/run-copy.js";
+import type { Copy } from "../run/run-copy.js";
+import type { SessionResult } from "../session/session.js";
+import type { Subject } from "../subject/subject.js";
 
 const NONE = { created: [], modified: [], deleted: [] };
 const copy = (kind: "plugin" | "skills"): Copy => ({

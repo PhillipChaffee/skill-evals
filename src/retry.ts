@@ -1,6 +1,6 @@
 import type { ExecResult } from "./exec.js";
 import type { Harness } from "./harnesses/shared.js";
-import type { StoppedBy } from "./session-end.js";
+import type { StoppedBy } from "./session/session-end.js";
 
 /**
  * Why a failed run is worth trying again: the failure is the infrastructure's, not the agent's.

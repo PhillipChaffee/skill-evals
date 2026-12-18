@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { clean } from "./show-text.js";
-import { nameProblem } from "./case-id.js";
+import { nameProblem } from "./cases/case-id.js";
 import { UsageError } from "./scope.js";
 
 /** One case directory that discovery found. */

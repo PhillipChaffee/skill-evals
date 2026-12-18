@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { exec } from "../exec.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
-import { session } from "../session.js";
+import { session } from "../session/session.js";
 import { sandbox } from "../testing/sandbox.js";
 
 const TEST_TIMEOUT_MS = 30_000;

@@ -1,7 +1,7 @@
-import type { Case } from "../cases.js";
-import { allChecks } from "../case-checks.js";
-import { renderPreamble } from "../history.js";
-import { describeTurn } from "../turn-spec.js";
+import type { Case } from "../cases/cases.js";
+import { allChecks } from "../cases/case-checks.js";
+import { renderPreamble } from "../history/history.js";
+import { describeTurn } from "../turns/turn-spec.js";
 
 /**
  * Indents a text under a label.

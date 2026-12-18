@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { applicability, applicabilityUnder } from "../applicability.js";
 import claudeCode from "../harnesses/claude-code.js";
 import { BLINDING, CASES, play, scores } from "../testing/target.js";

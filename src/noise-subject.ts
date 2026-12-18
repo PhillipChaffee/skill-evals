@@ -1,4 +1,4 @@
-import type { SubjectSummary } from "./subject.js";
+import type { SubjectSummary } from "./subject/subject.js";
 import { UsageError, isObject } from "./scope.js";
 
 /** The subject that `calibrate` ran against itself, as `noise.json` records it. */

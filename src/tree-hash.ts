@@ -1,5 +1,6 @@
-import { createHash } from "node:crypto";
-import { snapshot } from "./snapshot.js";
+import { sha256, snapshot } from "./snapshot.js";
+
+export { sha256 };
 
 /**
  * Writes a value as JSON with the keys of every object in sorted order, so equal values give equal text.
@@ -14,14 +15,6 @@ export const canonical = (value: unknown): string =>
         )
       : each,
   );
-
-/**
- * Hashes text.
- * @param text - What to hash.
- * @returns The sha256 in hex.
- */
-export const sha256 = (text: string): string =>
-  createHash("sha256").update(text).digest("hex");
 
 /**
  * Hashes the content of a directory: its sorted relative paths and the bytes of each file. A link is hashed by its

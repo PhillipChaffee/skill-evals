@@ -1,4 +1,4 @@
-import { formatScore } from "../score.js";
+import { formatScore } from "../score/score.js";
 import type { DiscriminationRow } from "./delta.js";
 import { discriminationRule } from "./delta.js";
 

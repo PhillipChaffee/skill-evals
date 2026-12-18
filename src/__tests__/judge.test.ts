@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { parseVerdict } from "../judge.js";
+import { parseVerdict } from "../judge/judge.js";
 import { CONFIG_FILE } from "../project.js";
 import { decisionServer, yesNo } from "../testing/decision-server.js";
 import { fakeBwrap } from "../testing/os-sandbox.js";

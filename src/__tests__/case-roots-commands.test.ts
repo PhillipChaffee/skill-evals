@@ -4,7 +4,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { digestOf } from "../approval.js";
 import { exclusionsOf } from "../exclusions.js";
 import { maskingOf } from "../sandbox-masks.js";
-import { resolveSubject } from "../subject.js";
+import { resolveSubject } from "../subject/subject.js";
 import { readResults, sandbox, writeRaw } from "../testing/sandbox.js";
 import { broKit, loads, plantRoot, stays } from "../testing/roots.js";
 

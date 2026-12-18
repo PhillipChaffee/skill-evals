@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import type { TranscriptEvent } from "../harnesses/shared.js";
-import { renderPreamble } from "../history.js";
+import { renderPreamble } from "../history/history.js";
 import {
   plantSeeded,
   scoreSeeded,

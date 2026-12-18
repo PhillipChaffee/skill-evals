@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import { idProblem, nameProblem } from "../../case-id.js";
-import { loadCases } from "../../cases.js";
+import { idProblem, nameProblem } from "../../cases/case-id.js";
+import { loadCases } from "../../cases/cases.js";
 import { TEMPLATES } from "../../init-templates.js";
 import { sandbox } from "../../testing/sandbox.js";
 import type { Sandbox } from "../../testing/sandbox.js";

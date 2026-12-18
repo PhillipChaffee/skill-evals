@@ -1,4 +1,4 @@
-import { allChecks } from "../case-checks.js";
+import { allChecks } from "../cases/case-checks.js";
 import type { CaseDelta, HarnessDelta } from "../comparison.js";
 import {
   FAILING_CEILING,
@@ -10,8 +10,9 @@ import {
 import { verdictText } from "../delta-format.js";
 import { describeCheck } from "../checks/index.js";
 import type { Evaluation } from "../evaluate.js";
-import { invalidReason } from "../run.js";
-import type { RunRecord } from "../run.js";
+import { invalidReason } from "../run/run.js";
+import type { RunRecord } from "../run/run.js";
+import { runsByCell } from "../run-cells.js";
 import { CONFIDENCE, RESAMPLES } from "../stats.js";
 
 /** A rep passes a check when the check's score is at least this. A flake is a rep that disagrees with the majority. */
@@ -257,16 +258,15 @@ export interface FlakeRow {
  * @returns One row for each harness, subject, case and check, in report order.
  */
 export function flakeRows(evaluation: Evaluation): FlakeRow[] {
+  const runsOf = runsByCell(evaluation.records);
   return evaluation.harnesses.flatMap((harness) =>
     (evaluation.applied[harness] ?? []).flatMap((caseDef) =>
       evaluation.subjects.flatMap(({ label }) => {
-        const valid = evaluation.records.filter(
-          (record) =>
-            record.harness === harness &&
-            record.caseId === caseDef.id &&
-            record.subject === label &&
-            invalidReason(record) === null,
-        );
+        const valid = runsOf({
+          harness,
+          caseId: caseDef.id,
+          subject: label,
+        }).filter((record) => invalidReason(record) === null);
         return allChecks(caseDef).map((check, index) => ({
           harness,
           subject: label,

@@ -7,7 +7,7 @@ import type { Outcome, RuledCheck, Verdict } from "../checks/index.js";
 import { checkScore } from "../checks/index.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
-import { fileState } from "../run-files.js";
+import { fileState } from "../run/run-files.js";
 import { snapshot } from "../snapshot.js";
 
 /** The state of the files of a run that changed nothing. */
@@ -44,7 +44,7 @@ export const bareOutcome = (more: Partial<Outcome> = {}): Outcome => ({
   skillEvents: [],
   loaded: NOT_REPORTED,
   workspace: "",
-  subject: { dir: null, mutated: [] },
+  subject: { mutated: [] },
   ...NO_FILES,
   ...more,
 });

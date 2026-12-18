@@ -78,18 +78,19 @@ function readGit(git: unknown, fail: (problem: string) => UsageError) {
 /**
  * Reads one step.
  * @param step - One entry of the `setup` list, as parsed.
- * @param fail - Builds the error for this step.
+ * @param fail - Builds the error for this step. `whole` is true for a problem of the step as a whole, which reads on
+ *   from the step's name; a problem of one of its parts comes after a colon.
  * @returns The checked step, ready to run.
  * @throws {UsageError} When it is not one valid step.
  */
 function readStep(
   step: unknown,
-  fail: (problem: string) => UsageError,
+  fail: (problem: string, whole?: boolean) => UsageError,
 ): SetupStep {
-  if (!isObject(step)) throw fail("must be an object");
+  if (!isObject(step)) throw fail("must be an object", true);
   const hasRun = "run" in step;
   if (hasRun === "git" in step) {
-    throw fail('must have exactly one of "run" and "git"');
+    throw fail('must have exactly one of "run" and "git"', true);
   }
   const allowed = hasRun ? ["run", "timeoutSeconds"] : ["git"];
   const unknown = Object.keys(step).find((key) => !allowed.includes(key));
@@ -122,9 +123,9 @@ export function readSteps(value: unknown, where: string): SetupStep[] {
   return value.map((step: unknown, index) =>
     readStep(
       step,
-      (problem) =>
+      (problem, whole = false) =>
         new UsageError(
-          `${where}: setup step ${String(index + 1)}${problem.startsWith("must") ? " " : ": "}${problem}`,
+          `${where}: setup step ${String(index + 1)}${whole ? " " : ": "}${problem}`,
         ),
     ),
   );
