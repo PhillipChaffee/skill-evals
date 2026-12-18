@@ -35,6 +35,14 @@ export interface Via {
 }
 
 /**
+ * Tells whether a check shows the model only the final answer, which is what a request without `seen` shows.
+ * @param check - The first check of a request.
+ * @returns True for no `sees` and for `["final"]`, so the two spellings of one request share a cache key.
+ */
+const seesOnlyFinal = (check: DecisionCheck): boolean =>
+  (check.sees ?? ["final"]).every((one) => one === "final");
+
+/**
  * Names one request to the decision model in the cache.
  * @param run - What the model scores a run from, and its id.
  * @param run.task - The prompt the agent got.
@@ -52,7 +60,7 @@ function decisionKey(
     prompt: JSON.stringify([
       run.task,
       run.outcome.finalText,
-      first?.sees === undefined ? null : materialFor(first, run.outcome),
+      first && !seesOnlyFinal(first) ? materialFor(first, run.outcome) : null,
       group.map((one) => [one.question, one.expect, one.options]),
     ]),
     attachments: [],
