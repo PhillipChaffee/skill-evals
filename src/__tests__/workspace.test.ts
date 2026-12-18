@@ -127,6 +127,22 @@ test("a later layer wins: fixtures in order, then workspace", async () => {
   ]);
 });
 
+test("a fixture directory named through a link is copied as the directory it leads to", async () => {
+  const box = sandbox();
+  box.write("cases/evals/_shared/one/a.txt", "fixture\n");
+  fs.symlinkSync("one", path.join(box.root, "cases/evals/_shared/lnk"));
+  const got = await go(box, {
+    case: {
+      fixtures: ["../_shared/lnk"],
+      checks: [{ type: "file_matches", path: "a.txt", pattern: "^fixture" }],
+    },
+  });
+  expect(got.results?.invalid).toEqual([]);
+  expect(got.results?.records[0]?.checks.map((check) => check.score)).toEqual([
+    1,
+  ]);
+});
+
 test("a failed setup step invalidates the run and the harness never starts", async () => {
   const box = sandbox();
   const got = await go(box, {
