@@ -226,35 +226,42 @@ test("a decision answer stored in the judge's shape by an earlier version is sti
   expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
 });
 
-test('a decision answer stored under sees ["final"] by an earlier version is still served', async () => {
-  const decided = await decidedWith([{ ...PLAIN, sees: ["final"] }]);
-  const keyWith = (seen: unknown): string =>
-    cacheKey({
-      prompt: JSON.stringify([
-        "say it in plain words",
-        ANSWER,
-        seen,
-        [[PLAIN.question, PLAIN.expect, undefined]],
-      ]),
-      attachments: [],
-      model: "decider",
-      scale: "0-1",
-      vote: 0,
-      via: "decision",
-    });
-  const [line] = cacheLines(decided.out);
-  const [slot, key] = String(line?.["key"]).split("|");
-  expect(key).toBe(keyWith(null));
-  const old = { ...line, key: `${String(slot)}|${keyWith({ final: true })}` };
-  fs.writeFileSync(
-    path.join(decided.out, JUDGE_CACHE),
-    `${JSON.stringify(old)}\n`,
-  );
-  const ran = await decided.rejudge();
-  expect(ran.status, ran.stderr).toBe(EXIT.ok);
-  expect(decided.received).toHaveLength(1);
-  expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
-});
+test.each([
+  ["still spells it", [{ ...PLAIN, sees: ["final"] }]],
+  ["no longer spells it", [PLAIN]],
+])(
+  'a decision answer stored under sees ["final"] by an earlier version is still served when the case %s',
+  async (_name, now) => {
+    const decided = await decidedWith([{ ...PLAIN, sees: ["final"] }]);
+    decided.rewrite(now);
+    const keyWith = (seen: unknown): string =>
+      cacheKey({
+        prompt: JSON.stringify([
+          "say it in plain words",
+          ANSWER,
+          seen,
+          [[PLAIN.question, PLAIN.expect, undefined]],
+        ]),
+        attachments: [],
+        model: "decider",
+        scale: "0-1",
+        vote: 0,
+        via: "decision",
+      });
+    const [line] = cacheLines(decided.out);
+    const [slot, key] = String(line?.["key"]).split("|");
+    expect(key).toBe(keyWith(null));
+    const old = { ...line, key: `${String(slot)}|${keyWith({ final: true })}` };
+    fs.writeFileSync(
+      path.join(decided.out, JUDGE_CACHE),
+      `${JSON.stringify(old)}\n`,
+    );
+    const ran = await decided.rejudge();
+    expect(ran.status, ran.stderr).toBe(EXIT.ok);
+    expect(decided.received).toHaveLength(1);
+    expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
+  },
+);
 
 test("a run scored with --lenient is rejudged with it", async () => {
   const box = sandbox();

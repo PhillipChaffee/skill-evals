@@ -93,9 +93,10 @@ function storedDecision(
     group,
     first && !final ? materialFor(first, run.outcome) : null,
   );
-  // Earlier versions stored a request whose first check spelled `sees: ["final"]` under that spelling.
+  // Earlier versions stored a request whose first check spelled `sees: ["final"]` under that spelling, and the case
+  // may have dropped the spelling since.
   const spelled =
-    first?.sees !== undefined && final
+    first && final
       ? decisionKey(run, group, materialFor(first, run.outcome))
       : null;
   const stored =
