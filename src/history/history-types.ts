@@ -56,8 +56,8 @@ export interface HistoryAdapter {
    */
   historyMode?: HistoryMode;
   /**
-   * Writes a history into the harness's own session store, where the harness resumes it as its active session. Present
-   * exactly for an adapter with the `historyNative` capability. Called after the setup steps and the login files, and
+   * Writes a history into the harness's own session store, where the harness resumes it as its active session. Required
+   * for an adapter with the `historyNative` capability. Called after the setup steps and the login files, and
    * before the harness starts.
    * @param history - The messages of `history.json`.
    * @param where - The run's home and workspace.
@@ -65,7 +65,7 @@ export interface HistoryAdapter {
    */
   installHistory?: (history: History, where: Seeding) => { session: string };
   /**
-   * Writes earlier sessions into the harness's prior-session store. Present exactly for an adapter with the
+   * Writes earlier sessions into the harness's prior-session store. Required for an adapter with the
    * `sessionStore` capability. Called at the same time as `installHistory`.
    * @param sessions - The sessions of `sessions/sessions.json`.
    * @param where - The run's home and workspace.

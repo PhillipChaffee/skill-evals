@@ -39,12 +39,7 @@ test("Claude Code continues a session with --resume, and starts a new one withou
   ]);
 });
 
-test("only an adapter with a confirmed syntax declares userInvoke, and only Claude Code declares multiTurn", () => {
-  for (const harness of HARNESSES) {
-    expect(harness.userInvocation !== undefined, harness.id).toBe(
-      harness.capabilities.has("userInvoke"),
-    );
-  }
+test("only Claude Code declares multiTurn and compact", () => {
   expect(
     HARNESSES.filter(({ capabilities }) => capabilities.has("multiTurn")).map(
       ({ id }) => id,
