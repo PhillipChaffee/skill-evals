@@ -21,7 +21,7 @@ import type { Plan } from "./rejudge-plan.js";
 import type { Source } from "./rejudge-source.js";
 import type { Results } from "../evaluate.js";
 import type { RunMeta } from "../meta.js";
-import { NO_ARCHIVE, rescore } from "../rescore.js";
+import { NO_ARCHIVE, NO_MATCH, rescore } from "../rescore.js";
 import type { Config } from "../project.js";
 import type { RunRecord } from "../run/run.js";
 import type { Judge } from "../run/run-plan.js";
@@ -269,12 +269,12 @@ async function rescoreKept(
     const again = await rescoreOne(run, how);
     console.error(`${name}: score ${formatScore(again.score)} (re-scored)`);
     const unscored = again.checks.filter(
-      (check) => check.reason === NO_ARCHIVE,
+      (check) => check.reason === NO_ARCHIVE || check.reason === NO_MATCH,
     );
     return {
       record: again,
       notes: unscored.map(
-        (check) => `${name}: ${describeCheck(check)}: ${NO_ARCHIVE}`,
+        (check) => `${name}: ${describeCheck(check)}: ${String(check.reason)}`,
       ),
     };
   } catch (error) {

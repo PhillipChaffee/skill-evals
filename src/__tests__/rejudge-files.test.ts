@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { archiveRun, unpackArchive } from "../archive.js";
 import { EXIT } from "../exit-codes.js";
-import { NO_ARCHIVE } from "../rescore.js";
+import { NO_ARCHIVE, NO_MATCH } from "../rescore.js";
 import { keptArchive, stageKept } from "../run/run-archive.js";
 import type { RunPlan } from "../run/run-plan.js";
 import type { SessionResult } from "../session/session.js";
@@ -31,12 +31,13 @@ test("rejudge without an archive lists the checks it did not re-score", async ()
   scored.rewrite([exists, added, NEVER]);
   const ran = await scored.rejudge();
   expect(ran.stderr).toContain(`file_exists ${NOTES}: ${NO_ARCHIVE}`);
-  expect(ran.stderr).toContain(`file_exists other.txt: ${NO_ARCHIVE}`);
+  expect(ran.stderr).toContain(`file_exists other.txt: ${NO_MATCH}`);
   const [kept, unscored, again] = onlyRecord(scored.out, REJUDGED).checks;
   // The old check keeps its old score; the new one has none, so the run is invalid; the pattern is scored again.
   expect(kept?.score).toBe(1);
   expect(kept?.reason).toBe(NO_ARCHIVE);
   expect(unscored?.score).toBeNull();
+  expect(unscored?.reason).toBe(NO_MATCH);
   expect(again?.score).toBe(0);
   expect(onlyRecord(scored.out, REJUDGED).score).toBeNull();
   expect(ran.status).toBe(EXIT.invalid);
@@ -240,8 +241,8 @@ test("rejudge without an archive gives an edited check no score, so the run is i
   const ran = await scored.rejudge();
   const rejudged = onlyRecord(scored.out, REJUDGED);
   expect(rejudged.checks.map((one) => [one.score, one.reason])).toEqual([
-    [null, NO_ARCHIVE],
-    [null, NO_ARCHIVE],
+    [null, NO_MATCH],
+    [null, NO_MATCH],
   ]);
   expect(rejudged.score).toBeNull();
   expect(ran.status).toBe(EXIT.invalid);
