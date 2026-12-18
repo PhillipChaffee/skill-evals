@@ -12,6 +12,7 @@ import { cacheKey, memoOf } from "../cache.js";
 import { judge } from "../judge/judge.js";
 import type { Attachment } from "../judge/judge-api.js";
 import { imagesOf } from "../judge/judge-images.js";
+import type { Seen } from "../judge/judge-render.js";
 import { materialFor } from "../judge/judge-render.js";
 import type { CheckResult, Usage } from "../run/run-plan.js";
 
@@ -49,18 +50,19 @@ const seesOnlyFinal = (check: DecisionCheck): boolean =>
  * @param run.outcome - What the run left behind.
  * @param run.modelId - The id of the model that is asked.
  * @param group - The checks that the request carries.
+ * @param seen - What the request shows besides the task and the final answer; null for nothing more.
  * @returns The cache key.
  */
 function decisionKey(
   run: Material & { modelId?: string | undefined },
   group: DecisionCheck[],
+  seen: Seen | null,
 ): string {
-  const [first] = group;
   return cacheKey({
     prompt: JSON.stringify([
       run.task,
       run.outcome.finalText,
-      first && !seesOnlyFinal(first) ? materialFor(first, run.outcome) : null,
+      seen,
       group.map((one) => [one.question, one.expect, one.options]),
     ]),
     attachments: [],
@@ -69,6 +71,37 @@ function decisionKey(
     vote: 0,
     via: "decision",
   });
+}
+
+/**
+ * Finds what the cache holds for one request to the decision model.
+ * @param run - What the model scores a run from, its id, and the cache.
+ * @param group - The checks that the request carries.
+ * @returns The request's cache key, and the stored results; none when the cache does not hold it.
+ */
+function storedDecision(
+  run: Material & {
+    cache?: Cache | null | undefined;
+    modelId?: string | undefined;
+  },
+  group: DecisionCheck[],
+): { key: string; hit: DecisionResult[] | undefined } {
+  const [first] = group;
+  const final = first === undefined || seesOnlyFinal(first);
+  const key = decisionKey(
+    run,
+    group,
+    first && !final ? materialFor(first, run.outcome) : null,
+  );
+  // Earlier versions stored a request whose first check spelled `sees: ["final"]` under that spelling.
+  const spelled =
+    first?.sees !== undefined && final
+      ? decisionKey(run, group, materialFor(first, run.outcome))
+      : null;
+  const stored =
+    run.cache?.get(key) ??
+    (spelled === null ? undefined : run.cache?.get(spelled));
+  return { key, hit: stored?.decision };
 }
 
 /**
@@ -106,8 +139,7 @@ export async function decideAll(
   }
   for (const group of groups.values()) {
     const [first] = group;
-    const key = decisionKey(run, group);
-    const hit = run.cache?.get(key)?.decision;
+    const { key, hit } = storedDecision(run, group);
     if (hit?.length === group.length) {
       for (const [at, check] of group.entries()) {
         results.set(check, hit[at] as DecisionResult);
