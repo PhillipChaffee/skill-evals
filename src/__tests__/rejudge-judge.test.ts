@@ -180,6 +180,40 @@ test("--out not yet made under a link into the directory being re-judged is a us
   expect(fs.readdirSync(inner)).toEqual([]);
 });
 
+test("--out through a link whose target climbs out of another link into the source is a usage error", async () => {
+  const scored = await scoredWith([FIXED]);
+  const inside = path.join(scored.out, "deep", "w");
+  fs.mkdirSync(path.join(scored.out, "deep", "b"), { recursive: true });
+  fs.mkdirSync(inside);
+  fs.mkdirSync(path.join(scored.box.root, "w"));
+  fs.symlinkSync(
+    path.join(scored.out, "deep", "b"),
+    path.join(scored.box.root, "other"),
+  );
+  const link = path.join(scored.box.root, "lnk");
+  fs.symlinkSync(["other", "..", "w"].join(path.sep), link);
+  const ran = await scored.rejudge(["--out", link]);
+  expect(ran.status).toBe(EXIT.usage);
+  expect(ran.stderr).toContain(INSIDE);
+  expect(fs.readdirSync(inside)).toEqual([]);
+});
+
+test("--out through a link whose target climbs out of another link elsewhere is followed", async () => {
+  const scored = await scoredWith([FIXED]);
+  const far = path.join(scored.box.root, "far", "a");
+  fs.mkdirSync(path.join(far, "b"), { recursive: true });
+  fs.mkdirSync(path.join(far, "x"));
+  fs.symlinkSync(path.join(far, "b"), path.join(scored.box.root, "other"));
+  const link = path.join(scored.box.root, "lnk");
+  fs.symlinkSync(["other", "..", "x"].join(path.sep), link);
+  for (const out of [link, path.join(link, "new")]) {
+    const ran = await scored.rejudge(["--out", out]);
+    expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  }
+  expect(fs.existsSync(path.join(far, "x", "results.json"))).toBe(true);
+  expect(fs.existsSync(path.join(far, "x", "new", "results.json"))).toBe(true);
+});
+
 test("rejudge refuses a judge harness that keeps its tools, and names --judge-api only", async () => {
   const scored = await scoredWith([judged(RUBRIC)], { replies: [PASS] });
   const before = startsOf(scored.box);
