@@ -6,6 +6,7 @@ import type { Case } from "../cases/cases.js";
 import type { ExitCode } from "../exit-codes.js";
 import type { Format } from "../report/formats.js";
 import { lockDir } from "../lock.js";
+import { leaves } from "../paths.js";
 import type { Project } from "../project.js";
 import { rootsOf } from "../cases/case-roots.js";
 import { withConfig } from "../project.js";
@@ -26,14 +27,26 @@ import type { Options } from "../usage.js";
 const REJUDGED_FILE = "results.rejudged.json";
 
 /**
+ * Resolves the links in a path, also one that does not exist yet.
+ * @param target - A path.
+ * @returns Its real path; for a missing path, the real path of its deepest existing parent with the rest appended.
+ */
+function real(target: string): string {
+  if (fs.existsSync(target)) return fs.realpathSync(target);
+  const absolute = path.resolve(target);
+  const parent = path.dirname(absolute);
+  return parent === absolute
+    ? absolute
+    : path.join(real(parent), path.basename(absolute));
+}
+
+/**
  * Tells whether two paths name one directory, links resolved.
  * @param first - A path.
  * @param second - A path.
  * @returns True when they are the same directory.
  */
 function sameDir(first: string, second: string): boolean {
-  const real = (target: string): string =>
-    fs.existsSync(target) ? fs.realpathSync(target) : path.resolve(target);
   return real(first) === real(second);
 }
 
@@ -166,8 +179,7 @@ export async function rejudge(
       `--out ${outDir} is the directory being re-judged; leave --out out to write ${REJUDGED_FILE} beside its results, or name another directory`,
     );
   }
-  const inside = path.relative(dir, out ?? dir);
-  if (out !== null && !inside.startsWith("..") && !path.isAbsolute(inside)) {
+  if (out !== null && !leaves(path.relative(real(dir), real(out)))) {
     throw new UsageError(
       `--out ${String(outDir)} is inside the directory being re-judged; name a directory outside it`,
     );

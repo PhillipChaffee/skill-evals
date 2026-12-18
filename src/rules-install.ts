@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Harness } from "./harnesses/shared.js";
 import type { RulesFile } from "./harnesses/rules.js";
+import { leaves } from "./paths.js";
 import { messageOf } from "./scope.js";
 
 /**
@@ -16,9 +17,7 @@ export function relativeToHome(
   return (
     reported?.map((file) => {
       const relative = path.relative(home, file);
-      return relative.startsWith("..") || path.isAbsolute(relative)
-        ? file
-        : relative.split(path.sep).join("/");
+      return leaves(relative) ? file : relative.split(path.sep).join("/");
     }) ?? null
   );
 }
