@@ -124,12 +124,7 @@ export async function decideAll(
     });
     calls.push(...decided.calls);
     if (decided.results.every((one) => one.score !== null)) {
-      run.cache?.set(key, {
-        score: 0,
-        reason: "",
-        usage: { durationMs: 0, tokens: null, costUsd: null },
-        decision: decided.results,
-      });
+      run.cache?.set(key, { decision: decided.results });
     }
     for (const [at, check] of group.entries()) {
       results.set(check, decided.results[at] as DecisionResult);

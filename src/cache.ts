@@ -11,16 +11,24 @@ import { messageOf } from "./scope.js";
 const CACHE_FILE = "judge-cache.jsonl";
 
 /** What the cache keeps of one usable judge answer. */
-interface CacheValue {
+interface JudgeAnswer {
   score: number;
   reason: string;
   /** What the call cost when it was made. A hit costs nothing. */
   usage: Usage;
-  /** For a decision request: the result of each of its checks. `score` is then 0 and means nothing. */
-  decision?: DecisionResult[];
+  decision?: never;
 }
 
-/** Judge answers by key. */
+/** What the cache keeps of one usable decision request: the result of each of its checks, in order. */
+interface DecisionAnswer {
+  decision: DecisionResult[];
+  score?: never;
+}
+
+/** What the cache keeps of one usable answer. */
+type CacheValue = JudgeAnswer | DecisionAnswer;
+
+/** Judge and decision answers by key. */
 export interface Cache {
   get(key: string): CacheValue | undefined;
   set(key: string, value: CacheValue): void;
@@ -68,7 +76,7 @@ export const cacheKey = (question: Question): string =>
  * @param read - Whether answers are served from the cache. Default: false, so a fresh run asks every question and
  *   only writes; `--resume` and `rejudge` turn it on.
  * @returns A cache that, when it reads, holds what `judge-cache.jsonl` there holds now, and every answer added since;
- *   a line that is damaged or has no score is left out. `set` adds a line to the file; when that fails it keeps the answer, and warns once.
+ *   a line that is damaged, or has neither a score nor decision results, is left out. `set` adds a line to the file; when that fails it keeps the answer, and warns once.
  */
 export function openCache(outDir: string, read = false): Cache {
   const file = path.join(outDir, CACHE_FILE);
@@ -79,7 +87,12 @@ export function openCache(outDir: string, read = false): Cache {
         const { key, ...value } = JSON.parse(line) as {
           key: string;
         } & CacheValue;
-        if (typeof value.score === "number") kept.set(key, value);
+        // A decision line from an earlier version also holds a judge score of 0 that means nothing.
+        if (value.decision) {
+          kept.set(key, { decision: value.decision });
+        } else if (typeof value.score === "number") {
+          kept.set(key, value);
+        }
       } catch {
         // A damaged line is a question to ask again.
       }
@@ -135,7 +148,10 @@ export function memoOf(
 ): Memo<Usage> {
   const keyOf = (spot: Spot): string => cacheKey({ ...fixed, ...spot });
   return {
-    recall: (spot) => cache.get(keyOf(spot)),
+    recall(spot) {
+      const hit = cache.get(keyOf(spot));
+      return hit?.decision ? undefined : hit;
+    },
     remember(spot, given, reply) {
       const { durationMs, tokens, costUsd } = reply;
       cache.set(keyOf(spot), {
