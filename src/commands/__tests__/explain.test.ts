@@ -86,6 +86,17 @@ test("explain lists the layers in order, the capabilities, and each installed ha
   expect(fs.existsSync(box.started)).toBe(false);
 });
 
+test("explain shows the paths of a case whose name starts with two dots relative to its cases directory", async () => {
+  const box = sandbox();
+  plant(box, "..dotted", { checks: [{ type: "file_exists", path: "a" }] });
+  box.write("skills/greet/evals/..dotted/workspace/b.txt", "b\n");
+  const ran = await box.cli(["explain", "greet/..dotted"]);
+  expect(ran.status, ran.stderr).toBe(0);
+  expect(block(ran.stdout)["files"]).toMatchObject({
+    layers: [{ layer: "workspace", path: "..dotted/workspace" }],
+  });
+});
+
 test("explain says applicable, and which checks a harness skips", async () => {
   const box = sandbox();
   plant(box, "plain", { checks: [{ type: "file_exists", path: "a" }] });

@@ -16,6 +16,7 @@ import {
   REJUDGED,
   onlyRecord,
   plantGrader,
+  resultsIn,
   scoreInto,
   scoredWith,
 } from "../testing/rejudge.js";
@@ -147,6 +148,26 @@ test("a run without a transcript file is kept and listed", async () => {
   const ran = await scored.rejudge();
   expect(ran.stderr).toContain("has no transcript file");
   expect(onlyRecord(scored.out, REJUDGED).score).toBe(1);
+});
+
+test("a transcript file in a folder whose name starts with two dots is inside the output directory", async () => {
+  const scored = await scoredWith([FIXED]);
+  const stored = resultsIn(scored.out);
+  const [record] = stored.records;
+  const moved = path.join("..moved", "run.transcript.json");
+  fs.mkdirSync(path.join(scored.out, "..moved"));
+  fs.renameSync(
+    path.join(scored.out, record?.transcriptFile ?? ""),
+    path.join(scored.out, moved),
+  );
+  scored.box.write("results/results.json", {
+    ...stored,
+    records: [{ ...record, transcriptFile: moved }],
+  });
+  scored.rewrite([NEVER]);
+  const ran = await scored.rejudge();
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  expect(onlyRecord(scored.out, REJUDGED).checks[0]?.score).toBe(0);
 });
 
 test("inputHash ignores the checks, rubrics and grader, and follows what the agent sees", async () => {
