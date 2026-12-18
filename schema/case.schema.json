@@ -598,18 +598,18 @@
         },
         "via": {
           "title": "via",
-          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"` is reserved: nothing produces it yet.",
+          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
           "anyOf": [
             {
               "type": "string",
-              "enum": ["skill_tool", "file_read", "shell_read", "injected"]
+              "enum": ["skill_tool", "file_read", "shell_read"]
             },
             {
               "type": "array",
               "minItems": 1,
               "items": {
                 "type": "string",
-                "enum": ["skill_tool", "file_read", "shell_read", "injected"]
+                "enum": ["skill_tool", "file_read", "shell_read"]
               }
             }
           ]
@@ -676,18 +676,18 @@
         },
         "via": {
           "title": "via",
-          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"` is reserved: nothing produces it yet.",
+          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
           "anyOf": [
             {
               "type": "string",
-              "enum": ["skill_tool", "file_read", "shell_read", "injected"]
+              "enum": ["skill_tool", "file_read", "shell_read"]
             },
             {
               "type": "array",
               "minItems": 1,
               "items": {
                 "type": "string",
-                "enum": ["skill_tool", "file_read", "shell_read", "injected"]
+                "enum": ["skill_tool", "file_read", "shell_read"]
               }
             }
           ]
@@ -839,18 +839,18 @@
         },
         "via": {
           "title": "via",
-          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"` is reserved: nothing produces it yet.",
+          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
           "anyOf": [
             {
               "type": "string",
-              "enum": ["skill_tool", "file_read", "shell_read", "injected"]
+              "enum": ["skill_tool", "file_read", "shell_read"]
             },
             {
               "type": "array",
               "minItems": 1,
               "items": {
                 "type": "string",
-                "enum": ["skill_tool", "file_read", "shell_read", "injected"]
+                "enum": ["skill_tool", "file_read", "shell_read"]
               }
             }
           ]
