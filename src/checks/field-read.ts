@@ -78,7 +78,7 @@ export const whole =
  * @param at - Where it is.
  * @returns The list.
  */
-export const objects: FieldParser = (value, at) => {
+const objects: FieldParser = (value, at) => {
   if (!Array.isArray(value) || !value.every(isObject)) {
     throw failure(at, `"${at.name}" must be a list of objects`);
   }
