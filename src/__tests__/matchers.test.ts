@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readField } from "../checks/fields.js";
+import { readField } from "../checks/field-parsers.js";
 import type { ToolCall } from "../harnesses/shared.js";
 import { matches, parseMatcher, quoteCalls } from "../matchers.js";
 import { UsageError } from "../scope.js";

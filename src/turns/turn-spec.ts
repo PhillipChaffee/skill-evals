@@ -2,7 +2,7 @@ import type { Check } from "../checks/index.js";
 import { isDecision, isJudged, readCheck } from "../checks/index.js";
 import { extensionsOf } from "../checks/extensions.js";
 import type { FieldDef, Mode } from "../checks/fields.js";
-import { readField } from "../checks/fields.js";
+import { readField } from "../checks/field-parsers.js";
 import type { Invoke, LifecycleEvent } from "../harnesses/shared.js";
 import { UsageError } from "../scope.js";
 import { promptFileOf } from "./turn-files.js";

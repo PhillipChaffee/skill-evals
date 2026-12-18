@@ -1,6 +1,6 @@
 import { parseMatcher } from "../matchers.js";
 import { UsageError } from "../scope.js";
-import { registerParser } from "./fields.js";
+import { registerParser } from "./field-parsers.js";
 import type { Scope } from "./transcript-slice.js";
 
 const WORDS = ["first_message", "final_message", "any"];

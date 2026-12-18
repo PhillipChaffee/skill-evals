@@ -2,13 +2,8 @@ import { expect, test } from "vitest";
 import { UsageError } from "../../scope.js";
 import { extensionsOf } from "../extensions.js";
 import type { FieldDef, FieldType } from "../fields.js";
-import {
-  FIELDS,
-  REGEX_FIELDS,
-  WEIGHT,
-  readField,
-  registerParser,
-} from "../fields.js";
+import { FIELDS, REGEX_FIELDS, WEIGHT } from "../fields.js";
+import { readField, registerParser } from "../field-parsers.js";
 
 const at = { where: "case.json", owner: "a check", siblings: {} };
 const defs = (type: FieldType, more: Partial<FieldDef> = {}) => ({

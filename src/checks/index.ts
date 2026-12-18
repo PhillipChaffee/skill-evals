@@ -13,7 +13,8 @@ import { HOOK_CHECKS } from "./hooks.js";
 import type { Source } from "./hook-fields.js";
 import type { Mode } from "./fields.js";
 import type { Outcome } from "./rules.js";
-import { FIELDS, REGEX_FIELDS, readField } from "./fields.js";
+import { FIELDS, REGEX_FIELDS } from "./fields.js";
+import { readField } from "./field-parsers.js";
 import {
   describeCalls,
   describeFiles,
