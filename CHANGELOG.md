@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The docs now say which features no shipped harness supports yet: asking the user (`asked_user`, `ended_awaiting_user`, `reply` turns and the tool kind `question`, which need `askUser`), `context_injected` with `source: "rules"` (which needs `rulesReport`), and `mcpCalls: "log"`. The checks reference, the multi-turn and rules guides, Add a harness, and the API reference entries of the members that only these features use say so. Nothing else changes.
+
 - `rejudge` and `diff` treat a check as the same check only when every field is the same as written. Before, they compared the check's one-line description, which cuts text after 60 characters and leaves out fields such as `expectExit`, `scoreFrom`, `timeoutSeconds` and `rubric.fail`. So `rejudge` without `--keep-workspaces` gave an edited check that needs files its old score and exited 0. Now that check has no score, the run is invalid, and `rejudge` exits 3, as for a new check. `diff` no longer reports an edited check as one that started or stopped passing, and two judge checks with the same first 60 characters no longer swap scores when the case reorders them.
 
 - A run whose `mcpProblems` holds only empty text, which only a hand-edited `results.json` has, is now invalid everywhere, and the invalid list gives the reason `an MCP problem with no description`. The run's score and the report's case row counted it as valid.

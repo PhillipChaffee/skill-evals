@@ -57,7 +57,7 @@ export const TURN_KEYS: Record<string, FieldDef> = {
   reply: {
     type: "object",
     meaning:
-      'A conditional reply to the agent\'s question: `{ "whenAsked": "<regex>", "prompt": "<file>" }`. The prompt file is sent only when the previous sent turn ended awaiting the user (see `ended_awaiting_user`) and one of its questions matches `whenAsked`; otherwise the turn is skipped as "not asked", and its checks are not scored. It needs the harness capabilities `multiTurn` and `askUser`, and may not be the first turn. Give exactly one of `prompt`, `invoke`, `reply` and `event`.',
+      'Not supported yet: no shipped harness declares `askUser`, so a case with a reply turn is not applicable on any of them. A conditional reply to the agent\'s question: `{ "whenAsked": "<regex>", "prompt": "<file>" }`. The prompt file is sent only when the previous sent turn ended awaiting the user (see `ended_awaiting_user`) and one of its questions matches `whenAsked`; otherwise the turn is skipped as "not asked", and its checks are not scored. It needs the harness capabilities `multiTurn` and `askUser`, and may not be the first turn. Give exactly one of `prompt`, `invoke`, `reply` and `event`.',
   },
   event: {
     type: "enum",

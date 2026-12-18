@@ -78,7 +78,7 @@ A field the stream does not carry is null. `context` is what the hook put in fro
 }
 ```
 
-`source` is `hooks`, `rules` or `any` (the default). It needs `hooks` for `hooks`, `rulesReport` for `rules`, and one of them for `any`. `rulesReport` means that the harness reports the rule and instruction texts it loaded; installing them (`rules`) proves nothing about what the model saw. The check never reads the files that the run installed. Claude Code reports no rule text, so it does not declare `rulesReport`: a case that needs `source: "rules"` is not applicable there, and costs nothing, until a harness can report its rules.
+`source` is `hooks`, `rules` or `any` (the default). It needs `hooks` for `hooks`, `rulesReport` for `rules`, and one of them for `any`. `rulesReport` means that the harness reports the rule and instruction texts it loaded; installing them (`rules`) proves nothing about what the model saw. The check never reads the files that the run installed. `source: "rules"` is not supported on any shipped harness yet. No adapter declares `rulesReport` (Claude Code reports no rule text), so a case that needs it is not applicable on any harness and costs nothing, and `any` finds only hook contexts.
 
 ## Make a run invalid instead of zero
 
