@@ -276,7 +276,7 @@ test("rejudge without an archive keeps the score of a check whose only edit writ
   ]);
   scored.rewrite([
     { type: "command", run: `test -f ${NOTES}`, expectExit: 0 },
-    { type: "file_exists", path: NOTES, weight: 1 },
+    { type: "file_exists", path: NOTES, created: false },
   ]);
   const ran = await scored.rejudge();
   expect(ran.status, ran.stderr).toBe(EXIT.ok);
