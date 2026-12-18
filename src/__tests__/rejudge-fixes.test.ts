@@ -181,6 +181,49 @@ test('a decision check without sees and one with sees ["final"] send one request
   expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
 });
 
+/**
+ * Reads the judge cache of an output directory.
+ * @param out - The output directory.
+ * @returns Each line, parsed.
+ */
+const cacheLines = (out: string): Record<string, unknown>[] =>
+  fs
+    .readFileSync(path.join(out, "judge-cache.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+test("a decision answer is stored as its own entry, with no judge score, and served from it", async () => {
+  const decided = await decidedWith([PLAIN]);
+  const lines = cacheLines(decided.out);
+  expect(lines.map((line) => Object.keys(line).sort())).toEqual([
+    ["decision", "key"],
+  ]);
+  expect(lines[0]?.["decision"]).toMatchObject([{ score: 0.9 }]);
+  const ran = await decided.rejudge();
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  expect(decided.received).toHaveLength(1);
+  expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
+});
+
+test("a decision answer stored in the judge's shape by an earlier version is still served", async () => {
+  const decided = await decidedWith([PLAIN]);
+  const old = cacheLines(decided.out).map((line) => ({
+    ...line,
+    score: 0,
+    reason: "",
+    usage: { durationMs: 0, tokens: null, costUsd: null },
+  }));
+  fs.writeFileSync(
+    path.join(decided.out, "judge-cache.jsonl"),
+    old.map((line) => `${JSON.stringify(line)}\n`).join(""),
+  );
+  const ran = await decided.rejudge();
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  expect(decided.received).toHaveLength(1);
+  expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
+});
+
 test("a run scored with --lenient is rejudged with it", async () => {
   const box = sandbox();
   const mine = skillsFolder(box, "mine", { foo: "# foo\n" });
