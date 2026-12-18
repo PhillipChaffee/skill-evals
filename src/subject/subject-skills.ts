@@ -22,7 +22,10 @@ export const hasSkillFile = (dir: string): boolean =>
  */
 function leadsInside(link: string, root: string): boolean {
   try {
-    const down = path.relative(fs.realpathSync(root), fs.realpathSync(link));
+    const down = path.relative(
+      fs.realpathSync.native(root),
+      fs.realpathSync.native(link),
+    );
     return !leaves(down) && fs.statSync(link).isDirectory();
   } catch {
     return false;
@@ -95,7 +98,7 @@ export function findSkills(
     ...(hasSkillFile(dir) ? [[lookup.ownName, dir] as [string, string]] : []),
     ...[...folders].flatMap((folder) => skillsIn(path.join(dir, folder), dir)),
   ].filter(([, skill]) => {
-    const real = fs.realpathSync(skill);
+    const real = fs.realpathSync.native(skill);
     if (reached.has(real)) return false;
     reached.add(real);
     return true;

@@ -19,7 +19,7 @@ const RESOLV_CONF = "/etc/resolv.conf";
 function realDir(target: string | undefined): string | null {
   if (!target) return null;
   try {
-    const real = fs.realpathSync(target);
+    const real = fs.realpathSync.native(target);
     return fs.statSync(real).isDirectory() ? real : null;
   } catch {
     return null;
@@ -60,7 +60,7 @@ function installOf(bin: string, pathVariable: string | undefined): string[] {
     : findOnPath(bin, { PATH: pathVariable });
   if (found === null) return [];
   try {
-    const real = fs.realpathSync(found);
+    const real = fs.realpathSync.native(found);
     const parts = real.split(path.sep);
     const at = parts.lastIndexOf("node_modules");
     const scoped = parts[at + 1]?.startsWith("@") === true;
@@ -106,7 +106,7 @@ const warned = new Set<string>();
  */
 function realOrNull(file: string | undefined): string | null {
   try {
-    return file ? fs.realpathSync(file) : null;
+    return file ? fs.realpathSync.native(file) : null;
   } catch {
     return null;
   }
