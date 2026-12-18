@@ -57,7 +57,7 @@ The [exit code](../reference/exit-codes.md) reflects the new scores. `rejudge` c
 
 - If the prompt or another input changes, `rejudge` keeps the whole case and reports `the case changed beyond its checks`. The `inputHash` excludes checks, rubrics, and `grader/`. If the original record lacks this hash, `rejudge` warns once and scores the run again.
 - If the case disappears, no longer applies to the harness, or has an unreadable transcript or archive, `rejudge` keeps the original scores.
-- If a check needs files and the run has no workspace archive, `rejudge` keeps the old score only when every field of the check is the same as written. A change to any field, even `weight`, makes it a new check. A new check has no score, which makes the run invalid and gives exit code 3.
+- If a check needs files and the run has no workspace archive, `rejudge` keeps the old score only when every field of the check is the same as written. A change to any field, even `weight`, makes it a new check. A new check has no score, with the reason that it is new or changed since the run, which makes the run invalid and gives exit code 3.
 
 ## Keep the files of a run
 
