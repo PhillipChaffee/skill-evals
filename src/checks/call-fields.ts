@@ -3,7 +3,7 @@ import { minOf } from "./min-of.js";
 import type { FieldDef } from "./fields.js";
 import { SKILL_FIELDS } from "./skill-fields.js";
 
-// The skill fields and their parser belong to skill-fields.ts; fields.ts reads them through this table of fields.
+// The skill fields and their parser belong to skill-fields.ts; fields.ts and field-parsers.ts read them through this module.
 export { parseVias } from "./skill-fields.js";
 export { parseBy } from "../agents.js";
 

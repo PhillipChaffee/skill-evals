@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Need } from "../capabilities.js";
 import type { FieldAt, Mode } from "../checks/fields.js";
 import { extensionsOf } from "../checks/extensions.js";
-import { readField } from "../checks/fields.js";
+import { readField } from "../checks/field-parsers.js";
 import type { Check } from "../checks/index.js";
 import { readCheck } from "../checks/index.js";
 import type { Found } from "../discover.js";

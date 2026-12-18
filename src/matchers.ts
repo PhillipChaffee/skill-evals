@@ -1,5 +1,6 @@
 import type { FieldDef, FieldParser } from "./checks/fields.js";
-import { FIELDS, readField, registerParser } from "./checks/fields.js";
+import { FIELDS } from "./checks/fields.js";
+import { readField, registerParser } from "./checks/field-parsers.js";
 import { checkLineBounds } from "./checks/bounds.js";
 import { regex } from "./checks/rules.js";
 import type { By } from "./agents.js";
