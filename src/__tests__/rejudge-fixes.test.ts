@@ -132,6 +132,55 @@ test("decision answers are cached by slot and served to rejudge", async () => {
   expect(onlyRecord(out, REJUDGED).checks[0]?.score).toBe(first);
 });
 
+const DECIDE_ENV = { BASETEN_API_KEY: "skill-evals-decision-key" };
+const PLAIN = { type: "decision", question: "Is it plain?", expect: "yes" };
+
+/**
+ * Scores the planted case with a stand-in decision model that answers yes to every request.
+ * @param checks - The checks of the case.
+ * @returns The output directory, every request the model received, and what a test needs to rejudge it.
+ */
+async function decidedWith(checks: unknown[]): Promise<{
+  out: string;
+  received: unknown[];
+  rewrite: (next: unknown[]) => void;
+  rejudge: () => ReturnType<ReturnType<typeof sandbox>["cli"]>;
+}> {
+  const box = sandbox();
+  const server = await decisionServer([{ answers: { q1: yesNo(0.9) } }]);
+  const owned = plugin(box, "plugin-owned", { answer: ANSWER });
+  box.write(CONFIG_FILE, {
+    env: ["BASETEN_API_KEY"],
+    decisionModel: "decider",
+    decisionUrl: server.url,
+  });
+  const cases = plantCase(box, checks);
+  const out = path.join(box.root, "results");
+  await box.cli(
+    [
+      ...["score", "--subject", owned, "--cases", cases],
+      ...["--reps", "1", "--out", out],
+    ],
+    DECIDE_ENV,
+  );
+  return {
+    out,
+    received: server.received,
+    rewrite: (next) => plantCase(box, next),
+    rejudge: () => box.cli(["rejudge", out, "--cases", cases], DECIDE_ENV),
+  };
+}
+
+test('a decision check without sees and one with sees ["final"] send one request and share its cached answer', async () => {
+  const decided = await decidedWith([{ ...PLAIN, sees: ["final"] }]);
+  expect(decided.received).toHaveLength(1);
+  decided.rewrite([PLAIN]);
+  const ran = await decided.rejudge();
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  expect(decided.received).toHaveLength(1);
+  expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
+});
+
 test("a run scored with --lenient is rejudged with it", async () => {
   const box = sandbox();
   const mine = skillsFolder(box, "mine", { foo: "# foo\n" });
