@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Results } from "./evaluate.js";
-import type { RunRecord } from "./run.js";
-import { invalidReason } from "./run.js";
+import type { RunRecord } from "./run/run.js";
+import { invalidReason } from "./run/run.js";
 import { UsageError } from "./scope.js";
 import { isStoredRun } from "./store-shape.js";
 import type { Summary } from "./summary.js";

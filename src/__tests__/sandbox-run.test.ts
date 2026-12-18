@@ -5,7 +5,7 @@ import { readResults, sandbox } from "../testing/sandbox.js";
 import { scoreSubject } from "../testing/runs.js";
 import { SUMMARY, startsOf } from "../testing/suite.js";
 import { GET_ISSUE, plantLookup } from "../testing/mcp.js";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { inputHash } from "../input-hash.js";
 
 const NONE = "none";

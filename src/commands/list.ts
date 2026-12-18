@@ -1,7 +1,7 @@
-import { allChecks } from "../case-checks.js";
+import { allChecks } from "../cases/case-checks.js";
 import fs from "node:fs";
 import { UsageError } from "../scope.js";
-import { dirsOf, rootsOf } from "../case-roots.js";
+import { dirsOf, rootsOf } from "../cases/case-roots.js";
 import { unreadableEvals } from "../discover.js";
 import { HARNESSES, findBin } from "../harnesses/index.js";
 import type { Project } from "../project.js";

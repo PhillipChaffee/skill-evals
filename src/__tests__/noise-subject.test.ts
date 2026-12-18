@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { noiseSubjectOf } from "../noise-subject.js";
-import type { SubjectSummary } from "../subject.js";
+import type { SubjectSummary } from "../subject/subject.js";
 
 const summary = (more: Partial<SubjectSummary>): SubjectSummary => ({
   label: "a",

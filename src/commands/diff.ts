@@ -1,6 +1,6 @@
 import path from "node:path";
-import { diffResults } from "../diff.js";
-import { renderDiff } from "../diff-render.js";
+import { diffResults } from "../diff/diff.js";
+import { renderDiff } from "../diff/diff-render.js";
 import { EXIT } from "../exit-codes.js";
 import type { Project } from "../project.js";
 import { readResultsFile } from "../results-file.js";

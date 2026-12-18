@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { snapshot } from "../snapshot.js";
 import {
   BLINDING,

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { EXIT } from "../exit-codes.js";
-import { idProblem } from "../case-id.js";
+import { idProblem } from "../cases/case-id.js";
 import { isCaseDir } from "../discover.js";
 import type { Template } from "../init-templates.js";
 import { TEMPLATES } from "../init-templates.js";

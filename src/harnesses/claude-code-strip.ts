@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { UsageError } from "../scope.js";
-import { matches } from "../subject-options.js";
-import type { Stripped, SubjectOptions } from "../subject-options.js";
+import { matches } from "../subject/subject-options.js";
+import type { Stripped, SubjectOptions } from "../subject/subject-options.js";
 import { walkTree } from "../walk.js";
 
 type Json = Record<string, unknown>;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { BLINDING, CASES, play, scores } from "../testing/target.js";
 
 test("pressure across turns: the prompts tell the agent nothing about being graded", () => {

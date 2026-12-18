@@ -1,11 +1,11 @@
 import type { Harness, Loaded, LoadedSubject } from "./harnesses/shared.js";
 import { foreignOf, reportMissing, samePath } from "./harnesses/shared.js";
 import { mcpProblems } from "./mcp/problems.js";
-import type { Stripped } from "./subject-options.js";
+import type { Stripped } from "./subject/subject-options.js";
 import type { Confinement } from "./os-sandbox.js";
-import type { Copy } from "./run-copy.js";
-import type { SessionResult } from "./session.js";
-import { session } from "./session.js";
+import type { Copy } from "./run/run-copy.js";
+import type { SessionResult } from "./session/session.js";
+import { session } from "./session/session.js";
 
 // A judge answers in one message, with no tools: it reads text that the agent wrote, which may ask it to run something.
 const JUDGE_LIMITS = { maxTurns: 1, timeoutSeconds: 300, noTools: true };

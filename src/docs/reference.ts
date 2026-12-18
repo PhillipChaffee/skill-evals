@@ -1,4 +1,4 @@
-import { CASE_KEYS } from "../cases.js";
+import { CASE_KEYS } from "../cases/cases.js";
 import { describeDefault } from "../checks/defaults.js";
 import type { FieldDef } from "../checks/fields.js";
 import { FIELDS } from "../checks/fields.js";
@@ -7,13 +7,16 @@ import { CHECKS } from "../checks/index.js";
 import { COMMANDS } from "../cli.js";
 import { HARNESSES, overrideVar } from "../harnesses/index.js";
 import { TOOL_KIND_MEANINGS } from "../harnesses/shared.js";
-import { BLINDING_ENDINGS, DEFAULT_BLINDING_WORDS } from "../blinding.js";
+import {
+  BLINDING_ENDINGS,
+  DEFAULT_BLINDING_WORDS,
+} from "../blinding/blinding.js";
 import { ENV_NAME_RULE } from "../env.js";
 import { CONFIG_FILE, CONFIG_KEYS } from "../project.js";
-import { TURN_KEYS } from "../turn-spec.js";
+import { TURN_KEYS } from "../turns/turn-spec.js";
 import { VARIANT_KEYS } from "../variants.js";
-import type { Flag, FlagSpec } from "../flags.js";
-import { FLAGS } from "../flags.js";
+import type { Flag, FlagSpec } from "../flags/flags.js";
+import { FLAGS } from "../flags/flags.js";
 import { commandsTaking, defaultText, flagSyntax, nameWith } from "../usage.js";
 import { apiReference } from "./api.js";
 import { capabilitiesPage } from "./capabilities-page.js";

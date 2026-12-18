@@ -4,8 +4,8 @@ import type { Capability } from "./capabilities.js";
 import { CAPABILITIES } from "./capabilities.js";
 import type { Harness, Loaded } from "./harnesses/shared.js";
 import { NOT_REPORTED } from "./harnesses/shared.js";
-import type { RunRecord } from "./run.js";
-import { invalidReason } from "./run.js";
+import type { RunRecord } from "./run/run.js";
+import { invalidReason } from "./run/run.js";
 
 /** What `check --json` says of one harness. */
 export interface Probed {

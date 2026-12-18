@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { diffResults } from "../diff.js";
-import { renderDiff } from "../diff-render.js";
+import { diffResults } from "../diff/diff.js";
+import { renderDiff } from "../diff/diff-render.js";
 import { EXIT } from "../exit-codes.js";
 import type { Results } from "../evaluate.js";
 import { record, results } from "../testing/diff.js";

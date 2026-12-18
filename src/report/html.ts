@@ -1,6 +1,6 @@
 import type { Evaluation } from "../evaluate.js";
-import { describeSubject } from "../subject.js";
-import { formatScore } from "../score.js";
+import { describeSubject } from "../subject/subject.js";
+import { formatScore } from "../score/score.js";
 import {
   discriminationRows,
   discriminationRule,
@@ -11,7 +11,7 @@ import {
   suiteVerdictCell,
   verdictCell,
 } from "./delta.js";
-import { caseRows } from "./rows.js";
+import { caseRows, ownComparison } from "./rows.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
 import { escapeXml } from "./xml.js";
 
@@ -70,12 +70,12 @@ function comparisonHtml(evaluation: Evaluation): string {
       ? ""
       : `<h2>Discrimination</h2><p>${e(discriminationRule())}</p>${table(
           [
-            ...[
-              "Harness",
-              "Case",
-              ...(many ? ["Subject arm", "None arm"] : []),
-            ],
-            ...["None", "Subject", "Discrimination"],
+            "Harness",
+            "Case",
+            ...(many ? ["Subject arm", "None arm"] : []),
+            "None",
+            "Subject",
+            "Discrimination",
           ],
           found.map((row) => ({
             cells: [
@@ -127,10 +127,7 @@ function tablesHtml(evaluation: Evaluation): string {
   const { comparisons } = evaluation;
   const verdict = (cells: string[]): string[] =>
     comparisons.length === 0 ? [] : cells;
-  // The comparison that a subject's row shows: its own, or for two subjects the one comparison on both rows.
-  const ownOf = (label: string) =>
-    comparisons.find((one) => one.subject === label) ??
-    (comparisons.length === 1 ? comparisons[0] : undefined);
+  const ownOf = (label: string) => ownComparison(comparisons, label);
   const suites = evaluation.suites.flatMap((suite) =>
     evaluation.subjects.map(({ label }) => ({
       cells: [

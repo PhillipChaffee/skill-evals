@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import type { Check, Outcome } from "../checks/index.js";
 import claudeCode from "../harnesses/claude-code.js";
-import { session } from "../session.js";
+import { session } from "../session/session.js";
 import { lacking } from "../testing/lacking.js";
 import { sandbox } from "../testing/sandbox.js";
-import { emptyParse, mergeTurns } from "../turn-merge.js";
-import { slicesOf, storedSlices, viewFor } from "../turn-outcome.js";
-import type { Turn } from "../turn-spec.js";
+import { emptyParse, mergeTurns } from "../turns/turn-merge.js";
+import { slicesOf, storedSlices, viewFor } from "../turns/turn-outcome.js";
+import type { Turn } from "../turns/turn-spec.js";
 
 const CHECKS: Check[] = [];
 

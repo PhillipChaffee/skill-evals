@@ -1,9 +1,9 @@
 import path from "node:path";
-import { dirsOf, rootsOf } from "./case-roots.js";
+import { dirsOf, rootsOf } from "./cases/case-roots.js";
 import { CONFIG_FILE } from "./project.js";
-import type { CaseMeta } from "./case-meta.js";
+import type { CaseMeta } from "./cases/case-meta.js";
 import type { Comparison, SubjectComparison } from "./comparison.js";
-import type { Case } from "./cases.js";
+import type { Case } from "./cases/cases.js";
 import type { ExitCode } from "./exit-codes.js";
 import { exitCodeOf } from "./exit-codes.js";
 import {
@@ -20,16 +20,16 @@ import { basePlan, prepare, resolveAll } from "./prepare.js";
 import type { Prepared } from "./prepare.js";
 import { lockDir } from "./lock.js";
 import type { Progress } from "./progress.js";
-import type { RunRecord } from "./run.js";
-import { runAll } from "./run-loop.js";
+import type { RunRecord } from "./run/run.js";
+import { runAll } from "./run/run-loop.js";
 import { warnOptionsChanged } from "./resume-options.js";
 import { warnUnselected } from "./resume.js";
 import { openStore, requireFresh } from "./store.js";
-import type { CommonSet, SuiteScore } from "./score.js";
+import type { CommonSet, SuiteScore } from "./score/score.js";
 import type { SelectionOptions } from "./select.js";
 import { outputDir } from "./output-dir.js";
 import { warnNoiseSubject } from "./noise-subject.js";
-import type { Subject, SubjectSummary } from "./subject.js";
+import type { Subject, SubjectSummary } from "./subject/subject.js";
 import type { Partition } from "./applicability.js";
 import type { NotRun } from "./not-run.js";
 

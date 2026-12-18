@@ -2,10 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { basePlan, prepare, resolveAll } from "../prepare.js";
-import { FLUSH_INTERVAL_MS, runAll } from "../run-loop.js";
+import { FLUSH_INTERVAL_MS, runAll } from "../run/run-loop.js";
 import { openStore } from "../store.js";
-import type { RunRecord } from "../run.js";
-import type { Subject } from "../subject.js";
+import type { RunRecord } from "../run/run.js";
+import type { Subject } from "../subject/subject.js";
 import { asProcess, sandbox } from "../testing/sandbox.js";
 import { plantSuite } from "../testing/suite.js";
 

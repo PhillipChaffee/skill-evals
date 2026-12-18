@@ -5,9 +5,9 @@ import { expect, test, vi } from "vitest";
 import { archiveRun, unpackArchive } from "../archive.js";
 import { EXIT } from "../exit-codes.js";
 import { NO_ARCHIVE } from "../rescore.js";
-import { keptArchive, stageKept } from "../run-archive.js";
-import type { RunPlan } from "../run-plan.js";
-import type { SessionResult } from "../session.js";
+import { keptArchive, stageKept } from "../run/run-archive.js";
+import type { RunPlan } from "../run/run-plan.js";
+import type { SessionResult } from "../session/session.js";
 import {
   FIXED,
   KEEP,

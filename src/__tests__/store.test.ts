@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Results } from "../evaluate.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { LINE_FIELDS } from "../store-shape.js";
 import { UsageError } from "../scope.js";
 import {

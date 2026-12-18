@@ -1,10 +1,10 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { LINTS } from "../commands/validate.js";
-import { diffResults } from "../diff.js";
+import { diffResults } from "../diff/diff.js";
 import { EXIT } from "../exit-codes.js";
-import { invalidReason } from "../run.js";
+import { invalidReason } from "../run/run.js";
 import { script } from "../testing/plant.js";
 import { record, results } from "../testing/diff.js";
 import { scoreSubject } from "../testing/runs.js";

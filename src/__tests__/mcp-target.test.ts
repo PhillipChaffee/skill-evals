@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import type { McpCall } from "../mcp/types.js";
 import { scoreSubject } from "../testing/runs.js";

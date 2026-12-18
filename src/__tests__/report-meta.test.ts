@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { dirtyOf, harnessVersions } from "../meta.js";
-import { caseHash } from "../run-key.js";
-import type { Subject } from "../subject.js";
+import { caseHash } from "../run/run-key.js";
+import type { Subject } from "../subject/subject.js";
 import { scoreArgs, scriptedCase } from "../testing/budget.js";
 import { fakeBwrap } from "../testing/os-sandbox.js";
 import { gitRepo, readResults, sandbox } from "../testing/sandbox.js";

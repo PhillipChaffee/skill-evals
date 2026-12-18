@@ -5,7 +5,7 @@ import { scoredNow } from "../testing/outcome.js";
 import { call, played } from "../testing/transcript.js";
 import { textPart } from "../transcript.js";
 import { applicability } from "../applicability.js";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import type { Harness } from "../harnesses/shared.js";
 import { HARNESSES } from "../harnesses/index.js";
 import { plantCase, script, skillsFolder } from "../testing/plant.js";

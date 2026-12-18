@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { EXIT } from "../exit-codes.js";
-import { invalidReason } from "../run.js";
-import { requireNamed } from "../subject-labels.js";
+import { invalidReason } from "../run/run.js";
+import { requireNamed } from "../subject/subject-labels.js";
 import { plantCase } from "../testing/plant.js";
 import { readResults, sandbox } from "../testing/sandbox.js";
 import {

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { evaluate } from "../evaluate.js";
 import type { Exiting } from "../exit-codes.js";
 import { EXIT, exitCodeOf, strongest } from "../exit-codes.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { UsageError } from "../scope.js";
 import { priced, scoreArgs, scriptedCase } from "../testing/budget.js";
 import { plugin } from "../testing/plant.js";

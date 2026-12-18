@@ -5,9 +5,9 @@ import { callNo, firstOutside, quoteCalls } from "../matchers.js";
 import { UsageError } from "../scope.js";
 import type { SkillLoad, SkillVia } from "../skill-events.js";
 import { legacySkillLoads } from "../skill-events.js";
-import type { Outcome, RuledCheck, Spec, Verdict } from "./index.js";
+import type { Outcome, RuledCheck, Spec, Verdict, With } from "./index.js";
 import { byNeeds, unseenAgent } from "./by-needs.js";
-import { PASS } from "./rules.js";
+import { PASS, ruled } from "./rules.js";
 
 const positions = (loads: SkillLoad[]): number[] =>
   loads.map(({ index }) => index);
@@ -116,7 +116,7 @@ function skillLoaded(check: RuledCheck, outcome: Outcome): Verdict {
  * @returns 1 when no counted load names the skill, and the call of the first one otherwise. With `by` naming an agent
  *   that never ran, 0.
  */
-function skillNotLoaded(check: RuledCheck, outcome: Outcome): Verdict {
+function skillNotLoaded(check: With<"skill">, outcome: Outcome): Verdict {
   const unseen = unseenAgent(check, outcome);
   if (unseen) return unseen;
   const loads = loadsOf(check, outcome).filter(
@@ -125,7 +125,7 @@ function skillNotLoaded(check: RuledCheck, outcome: Outcome): Verdict {
   if (loads.length === 0) return PASS;
   return {
     score: 0,
-    reason: `"${String(check.skill)}" was loaded (call #${callNo(outcome.toolCalls, loads[0]?.index ?? 0)})\n${quoteCalls(outcome.toolCalls, positions(loads))}`,
+    reason: `"${check.skill}" was loaded (call #${callNo(outcome.toolCalls, loads[0]?.index ?? 0)})\n${quoteCalls(outcome.toolCalls, positions(loads))}`,
   };
 }
 
@@ -135,9 +135,12 @@ function skillNotLoaded(check: RuledCheck, outcome: Outcome): Verdict {
  * @param outcome - What the run left behind.
  * @returns 1 when the agent read a file of the skill that the glob `path` matches, relative to the skill's directory.
  */
-function skillFileRead(check: RuledCheck, outcome: Outcome): Verdict {
+function skillFileRead(
+  check: With<"skill" | "path">,
+  outcome: Outcome,
+): Verdict {
   const vias = viasOf(check);
-  const glob = globToRegExp(check.path ?? "");
+  const glob = globToRegExp(check.path);
   const reads = outcome.skillEvents.filter(
     (event) =>
       event.type === "file_read" &&
@@ -148,7 +151,7 @@ function skillFileRead(check: RuledCheck, outcome: Outcome): Verdict {
   const seen = list(reads.map(({ file }) => String(file))) || "none";
   return {
     score: 0,
-    reason: `no file of "${String(check.skill)}" matching ${String(check.path)} was read (read: ${seen})\n${quoteCalls(outcome.toolCalls, positions(reads))}`,
+    reason: `no file of "${check.skill}" matching ${check.path} was read (read: ${seen})\n${quoteCalls(outcome.toolCalls, positions(reads))}`,
   };
 }
 
@@ -201,15 +204,15 @@ export const SKILL_CHECKS = {
     validate: checkSkillFields,
     rule: skillLoaded,
   },
-  skill_not_loaded: {
+  skill_not_loaded: ruled({
     fields: ["skill"],
     optional: ["via", "resolved", "by"],
     needs: byNeeds,
     scores: "The agent did not load that skill.",
     note: "It counts loads as `skill_loaded` does, including `via`, `resolved` and `by`, and keeps the 0.0.1 rule under `--lenient` in the same way.",
     rule: skillNotLoaded,
-  },
-  skill_available: {
+  }),
+  skill_available: ruled({
     fields: ["skill"],
     precondition: true,
     scores: "The harness listed that skill among the skills it loaded.",
@@ -217,33 +220,33 @@ export const SKILL_CHECKS = {
     needs: () => ["skillListing"],
     rule: (check, outcome) =>
       listing(outcome) ??
-      (outcome.loaded.skills?.includes(String(check.skill))
+      (outcome.loaded.skills?.includes(check.skill)
         ? PASS
         : {
             score: 0,
-            reason: `"${String(check.skill)}" is not in the harness's listing (listed: ${list(outcome.loaded.skills ?? []) || "none"})`,
+            reason: `"${check.skill}" is not in the harness's listing (listed: ${list(outcome.loaded.skills ?? []) || "none"})`,
           }),
-  },
-  skill_not_available: {
+  }),
+  skill_not_available: ruled({
     fields: ["skill"],
     scores: "The harness did not list that skill among the skills it loaded.",
     note: LISTING_NOTE,
     needs: () => ["skillListing"],
     rule: (check, outcome) =>
       listing(outcome) ??
-      (outcome.loaded.skills?.includes(String(check.skill))
+      (outcome.loaded.skills?.includes(check.skill)
         ? {
             score: 0,
-            reason: `"${String(check.skill)}" is in the harness's listing`,
+            reason: `"${check.skill}" is in the harness's listing`,
           }
         : PASS),
-  },
-  skill_file_read: {
+  }),
+  skill_file_read: ruled({
     fields: ["skill", "path"],
     optional: ["via"],
     scores:
       "The agent read a file of that skill's directory other than `SKILL.md`, whose path relative to the directory matches the glob `path`.",
     note: "Reads count through a read-kind call or a `cat`-style shell command, as for `skill_loaded`; `path` is relative to the skill's directory, not to the workspace, and may be a glob such as `references/*.md`.",
     rule: skillFileRead,
-  },
+  }),
 } satisfies Record<string, Spec>;

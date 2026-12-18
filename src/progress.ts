@@ -1,5 +1,6 @@
+import { MS_PER_SECOND } from "./seconds.js";
 import { median } from "./stats.js";
-const MS_PER_SECOND = 1000;
+
 const DIGITS = 2;
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;

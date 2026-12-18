@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { listOf } from "./case-roots.js";
+import { listOf } from "./cases/case-roots.js";
 import { UsageError } from "./scope.js";
 import { canonical, hashTree, sha256 } from "./tree-hash.js";
 

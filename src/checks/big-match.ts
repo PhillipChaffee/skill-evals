@@ -1,4 +1,5 @@
 import { Worker } from "node:worker_threads";
+import { MS_PER_SECOND } from "../seconds.js";
 
 /** How long one pattern may take on one large text, in a worker thread, before its check is unscored. */
 const CHECK_MATCH_BUDGET_MS = 10_000;
@@ -8,7 +9,6 @@ const LARGE_TEXT_BYTES = 16_384;
 // The most bytes a UTF-8 character takes, so that a text this many times shorter than the limit is never large.
 const MOST_BYTES_PER_CHAR = 4;
 const BYTES_PER_KB = 1024;
-const MS_PER_SECOND = 1000;
 
 let budgetMs = CHECK_MATCH_BUDGET_MS;
 

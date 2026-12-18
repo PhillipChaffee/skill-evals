@@ -1,28 +1,24 @@
 import type { Evaluation } from "../evaluate.js";
-import { formatScore, missesBar } from "../score.js";
-import { sourceChangedMessage } from "../subject.js";
+import type { RunRecord } from "../run/run.js";
+import type { RunsOf } from "../run-cells.js";
+import { runsByCell } from "../run-cells.js";
+import { formatScore, missesBar } from "../score/score.js";
+import { MS_PER_SECOND } from "../seconds.js";
+import { sourceChangedMessage } from "../subject/subject.js";
 import type { CaseRow } from "./rows.js";
 import { caseRows } from "./rows.js";
 import { escapeXml } from "./xml.js";
 
-const MS_PER_SECOND = 1000;
 const TIME_DECIMALS = 3;
 
 /**
  * Seconds of the runs of one case, one harness and one subject, which a JUnit reader shows as the test's time.
- * @param evaluation - What `evaluate` returned.
+ * @param runsOf - The runs of the evaluation, by harness, case and subject label.
  * @param row - The case.
  * @returns The seconds, summed over the runs of the case that finished.
  */
-function secondsOf(evaluation: Evaluation, row: CaseRow): string {
-  const ms = evaluation.records
-    .filter(
-      (record) =>
-        record.harness === row.harness &&
-        record.subject === row.subject &&
-        record.caseId === row.caseId,
-    )
-    .reduce((sum, record) => sum + record.durationMs, 0);
+function secondsOf(runsOf: RunsOf<RunRecord>, row: CaseRow): string {
+  const ms = runsOf(row).reduce((sum, record) => sum + record.durationMs, 0);
   return (ms / MS_PER_SECOND).toFixed(TIME_DECIMALS);
 }
 
@@ -48,18 +44,18 @@ const KINDS: Record<CaseRow["status"], "failure" | "error" | "skipped" | null> =
 /**
  * Makes the testcase of one case. A case whose invalid runs are within `--max-invalid`, and that has a valid run, is
  * scored by its score, and its invalid runs are named in `system-err`; the others are filed by their status.
- * @param evaluation - What `evaluate` returned.
+ * @param runsOf - The runs of the evaluation, by harness, case and subject label.
  * @param row - The case.
  * @returns The testcase.
  */
-function testOf(evaluation: Evaluation, row: CaseRow): Test {
+function testOf(runsOf: RunsOf<RunRecord>, row: CaseRow): Test {
   const tolerated = row.status === "invalid" && row.tolerated;
   const used = tolerated ? row.byScore : row;
   const kind = KINDS[used.status];
   const counted = `${String(row.validRuns)} of ${String(row.plannedRuns)} runs`;
   return {
     name: row.caseId,
-    time: secondsOf(evaluation, row),
+    time: secondsOf(runsOf, row),
     ...(kind === null
       ? {}
       : {
@@ -173,6 +169,7 @@ const countsOf = (tests: Test[]): string => {
  */
 export function renderJunit(evaluation: Evaluation): string {
   const rows = caseRows(evaluation);
+  const runsOf = runsByCell(evaluation.records);
   const keys = [
     ...new Set(rows.map((row) => `${row.harness}\u0000${row.subject}`)),
   ];
@@ -185,7 +182,7 @@ export function renderJunit(evaluation: Evaluation): string {
     const harness = first?.harness ?? "";
     const label = first?.subject ?? "";
     const tests = [
-      ...mine.map((row) => testOf(evaluation, row)),
+      ...mine.map((row) => testOf(runsOf, row)),
       ...suiteTests(evaluation, harness, label),
     ];
     all.push(...tests);

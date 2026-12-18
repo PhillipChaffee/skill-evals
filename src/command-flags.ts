@@ -1,4 +1,4 @@
-import type { Flag } from "./flags.js";
+import type { Flag } from "./flags/flags.js";
 
 /** The flags that name the directories of cases, which most commands take together. */
 export const ROOT_FLAGS: Flag[] = ["cases"];

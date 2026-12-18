@@ -1,15 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { exec } from "./exec.js";
 import fs from "node:fs";
-import type { Case } from "./cases.js";
+import type { Case } from "./cases/cases.js";
 import type { Located } from "./harnesses/index.js";
-import type { HistoryMode } from "./history-types.js";
+import type { HistoryMode } from "./history/history-types.js";
 import type { SandboxCapability } from "./os-sandbox.js";
-import { caseHash, toolVersion } from "./run-key.js";
-import type { Subject } from "./subject.js";
+import { caseHash, toolVersion } from "./run/run-key.js";
+import { MS_PER_SECOND } from "./seconds.js";
+import type { Subject } from "./subject/subject.js";
 
 const VERSION_TIMEOUT_MS = 10_000;
-const MS_PER_SECOND = 1000;
 
 /** What a command records about how its runs were made, so that a number can be traced to its tools. */
 export interface RunMeta {
@@ -94,8 +94,14 @@ export function dirtyOf(subject: Subject): boolean | null {
     const status = execFileSync(
       "git",
       [
-        ...["-C", subject.dir, "status", "--porcelain"],
-        ...["--untracked-files=all", "--ignored", "--", "."],
+        "-C",
+        subject.dir,
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+        "--ignored",
+        "--",
+        ".",
       ],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     );

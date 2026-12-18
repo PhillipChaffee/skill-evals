@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { plantCase } from "../testing/plant.js";
 import { sandbox } from "../testing/sandbox.js";
 

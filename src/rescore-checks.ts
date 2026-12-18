@@ -2,8 +2,8 @@ import { matchChecks } from "./check-match.js";
 import type { Check } from "./checks/index.js";
 import { COMMAND_CHECKS } from "./checks/command.js";
 import { FILE_CHECKS } from "./checks/files.js";
-import { WRITES_CHECK } from "./run-confine.js";
-import type { CheckResult } from "./run-plan.js";
+import { WRITES_CHECK } from "./run/run-confine.js";
+import type { CheckResult } from "./run/run-plan.js";
 
 /** Why a check of a stored run keeps its old score, or has none. */
 export const NO_ARCHIVE = "not re-scored: no workspace archive";

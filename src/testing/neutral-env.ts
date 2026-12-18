@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DEFAULT_BLINDING_WORDS, textHits } from "../blinding.js";
+import { DEFAULT_BLINDING_WORDS, textHits } from "../blinding/blinding.js";
 
 // The start of the name of the directories that `sandbox()` makes, which it removes when each test ends.
 const SANDBOX_PREFIX = "runs-";

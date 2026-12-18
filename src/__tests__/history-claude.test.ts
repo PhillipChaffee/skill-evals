@@ -8,7 +8,7 @@ import {
   projectName,
   sessionIdOf,
 } from "../harnesses/claude-code-history.js";
-import type { PriorSession } from "../history-types.js";
+import type { PriorSession } from "../history/history-types.js";
 import { twelveMessages } from "../testing/history-case.js";
 
 /** One line of a session file, as far as the tests read it. */
