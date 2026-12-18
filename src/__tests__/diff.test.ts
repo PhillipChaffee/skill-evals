@@ -91,8 +91,8 @@ test("diff takes two results and refuses what is not one", async () => {
   expect(odd.stderr).toContain("not the results of skill-evals");
 });
 
-test("diff matches duplicate descriptions by position", () => {
-  // Two checks with one description: the first passed and still does, the second passed and now fails.
+test("diff matches equal checks by position", () => {
+  // Two equal checks: the first passed and still does, the second passed and now fails.
   const a = results([record([1, 1])]);
   const b = results([record([1, 0])]);
   const [one] = diffResults(a, b).sections[0]?.cases ?? [];
@@ -106,6 +106,25 @@ test("diff matches duplicate descriptions by position", () => {
   ).sections[0]?.cases[0];
   expect(swapped?.newlyFailing).toHaveLength(1);
   expect(swapped?.newlyPassing).toHaveLength(1);
+});
+
+test("diff follows two judge checks with one long lead-in when the case reorders them", () => {
+  const lead =
+    "The answer names the file it changed and the reason for the change, ";
+  const judged = (rubrics: string[], scores: number[]) =>
+    record(scores, {
+      checks: rubrics.map((rubric, index) => ({
+        type: "judge",
+        rubric: `${lead}${rubric}`,
+        weight: 1,
+        score: scores[index] ?? null,
+      })),
+    });
+  const a = results([judged(["in one line.", "in plain words."], [1, 0])]);
+  const b = results([judged(["in plain words.", "in one line."], [0, 1])]);
+  const [one] = diffResults(a, b).sections[0]?.cases ?? [];
+  expect(one?.newlyFailing).toEqual([]);
+  expect(one?.newlyPassing).toEqual([]);
 });
 
 test("a check passes at a mean of 0.5 over the valid runs, and invalid runs do not count", () => {

@@ -1,4 +1,5 @@
 import type { Partition } from "../applicability.js";
+import { RESULT_FIELDS } from "../check-match.js";
 import type { CaseMeta } from "../cases/case-meta.js";
 import type { Case } from "../cases/cases.js";
 import type { Check } from "../checks/index.js";
@@ -9,15 +10,6 @@ import { summarize } from "../finish.js";
 import { readNoise } from "../noise.js";
 import { messageOf } from "../scope.js";
 import type { RunRecord } from "../run/run.js";
-
-/** The fields of a check result that are not the check's own. */
-const RESULT_FIELDS = new Set([
-  "score",
-  "reason",
-  "ballots",
-  "probabilities",
-  "command",
-]);
 
 // What a case that `caseMeta` does not list has: nothing.
 const NO_META: CaseMeta = {
