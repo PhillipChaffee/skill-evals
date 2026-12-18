@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A run whose `mcpProblems` holds only empty text, which only a hand-edited `results.json` has, is now invalid everywhere, and the invalid list gives the reason `an MCP problem with no description`. The run's score and the report's case row counted it as valid.
+
 - `rejudge` of a run with the `none` subject now keeps the score of 1 that the run gave `subject_unchanged`. It scored the check 0 with `the subject copy could not be observed`, so an A/B comparison against `none` could get a different delta and verdict on rejudge. A `results.rejudged.json` written by an earlier version is not rewritten; run `rejudge` again to correct it.
 
 - Breaking: a check whose `via` names `"injected"`, alone or in a list, no longer loads. `validate`, `score` and `run` stop with exit code 2 and list the three mechanisms a `via` may name: `skill_tool`, `file_read` and `shell_read`. No harness produces an injected load yet, so such a check judged nothing: `skill_not_loaded` passed every run, even when the skill loaded, and `skill_loaded` and `skill_file_read` never passed. The value stays reserved for a harness that puts a skill into the context itself. In the API, `Check["via"]` no longer accepts `"injected"`.

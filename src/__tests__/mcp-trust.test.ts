@@ -6,6 +6,13 @@ import { plugin } from "../testing/plant.js";
 import { scoreSubject } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
 import {
+  FIXED,
+  REJUDGED,
+  RESULTS,
+  resultsIn,
+  scoredWith,
+} from "../testing/rejudge.js";
+import {
   FORGED_ISSUE,
   GET_ISSUE,
   TAMPERED_SERVER,
@@ -137,4 +144,20 @@ test("an agent that edits the files the mock servers run from makes the run inva
     cases: plantLookup(honest, [GET_ISSUE]),
   });
   expect(same.records[0]?.mcpProblems).toBeUndefined();
+});
+
+test("an MCP problem with no text still makes the run invalid, with a reason", async () => {
+  const scored = await scoredWith([FIXED]);
+  const stored = resultsIn(scored.out);
+  scored.box.write(path.join("results", RESULTS), {
+    ...stored,
+    records: stored.records.map((one) => ({ ...one, mcpProblems: ["", ""] })),
+  });
+  const ran = await scored.rejudge();
+  expect(ran.status).toBe(EXIT.invalid);
+  expect(resultsIn(scored.out, REJUDGED).records[0]?.score).toBeNull();
+  expect(ran.stdout).toContain("0 of 1 runs");
+  expect(ran.stdout).toContain(
+    "restate` rep 1: an MCP problem with no description",
+  );
 });
