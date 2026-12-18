@@ -120,7 +120,7 @@ export const HOOK_CHECKS = {
     precondition: true,
     scores:
       "A hook's context, or a rule or instruction text that the harness reported it loaded, matches the regular expression.",
-    note: 'It never reads the rule files that the run installed itself, which would make the check true of every run. With `source` "hooks" it needs `hooks`, with "rules" it needs `rulesReport` (the harness reports the rule texts it loaded; installing them is the `rules` capability and proves nothing), and with "any", the default, it needs `hooks` or `rulesReport`.',
+    note: 'It never reads the rule files that the run installed itself, which would make the check true of every run. With `source` "hooks" it needs `hooks`, with "rules" it needs `rulesReport` (the harness reports the rule texts it loaded; installing them is the `rules` capability and proves nothing), and with "any", the default, it needs `hooks` or `rulesReport`. `source` "rules" is not supported yet: no shipped harness declares `rulesReport`, so it is not applicable on any of them, and "any" finds only hook contexts.',
     needs: injectedNeeds,
     needsAny: injectedEither,
     rule: contextInjected,

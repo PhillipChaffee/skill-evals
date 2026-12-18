@@ -13,7 +13,7 @@ export const ASKED_CHECKS = {
     optional: ["min", "max", "pattern", "by"],
     scores:
       "The number of question calls the agent made, of those whose question fits `pattern`, is from `min` to `max`.",
-    note: "It counts calls of the tool kind `question` (`AskUserQuestion` in Claude Code), and nothing else: an answer that ends with a question mark is not asking. The question is what the harness's adapter reads from the call (for Claude Code, the `questions[].question` texts joined with newlines), or the call's whole input as JSON where the adapter reads none. `pattern` is a regular expression for that text, case-sensitive. `min` defaults to 1, and to 0 when `max` is 0. `by` counts the calls of those agents. Needs a harness with `askUser`.",
+    note: "Not supported yet: it needs a harness with `askUser`, and no shipped harness declares it, so the check is not applicable on any of them. It counts calls of the tool kind `question` (`AskUserQuestion` in Claude Code), and nothing else: an answer that ends with a question mark is not asking. The question is what the harness's adapter reads from the call (for Claude Code, the `questions[].question` texts joined with newlines), or the call's whole input as JSON where the adapter reads none. `pattern` is a regular expression for that text, case-sensitive. `min` defaults to 1, and to 0 when `max` is 0. `by` counts the calls of those agents.",
     needs: (check) => ["askUser", ...byNeeds(check)],
     validate: checkBounds,
     rule: (check, outcome) => {
@@ -51,7 +51,7 @@ export const ASKED_CHECKS = {
     fields: [],
     scores:
       "The last event of the main agent is a question call: the agent stopped for the user's answer.",
-    note: "In a turn's `checks` it looks at that turn's last event; at case level, at the run's. The results of question calls are not counted as events, since a headless process answers a question with a refusal. A question that a subagent asked, or that the agent went on after, does not count, and nor does a final message that ends with a question mark. Needs a harness with `askUser`.",
+    note: "Not supported yet: it needs a harness with `askUser`, and no shipped harness declares it, so the check is not applicable on any of them. In a turn's `checks` it looks at that turn's last event; at case level, at the run's. The results of question calls are not counted as events, since a headless process answers a question with a refusal. A question that a subagent asked, or that the agent went on after, does not count, and nor does a final message that ends with a question mark.",
     needs: () => ["askUser"],
     rule: (_check, outcome) =>
       endsAwaiting(outcome.transcript, outcome.askedUser)
