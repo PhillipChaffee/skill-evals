@@ -18,7 +18,6 @@ import { describeBy } from "../agents.js";
 import type { Piece } from "./transcript-slice.js";
 import { pieces, quotePieces } from "./transcript-slice.js";
 import { outputLacks, outputMatches, outputSize } from "./transcript-output.js";
-import "./transcript-scope.js";
 
 const FIELDS_OF_TEXT = { optional: ["flags", "where", "scope", "by"] };
 const CAP_NOTE =
