@@ -104,7 +104,7 @@ async function exercise(
   vi.stubEnv("TMPDIR", os.tmpdir());
   vi.stubEnv("HOME", home);
   vi.stubEnv("CURSOR_CONFIG_DIR", path.join(box.root, "config"));
-  const url = pathToFileURL(fixture("cursor-sdk.mjs"));
+  const url = pathToFileURL(fixture("cursor-sdk/index.mjs"));
   url.searchParams.set("mcp", box.root);
   const load = vi.fn(() => import(url.href) as Promise<unknown>);
   const frames: CursorFrame[] = [];

@@ -67,7 +67,7 @@ afterEach(() => {
  */
 async function exercise(request: CursorRequest) {
   vi.stubEnv("CURSOR_API_KEY", KEY);
-  const url = pathToFileURL(fixture("cursor-sdk.mjs"));
+  const url = pathToFileURL(fixture("cursor-sdk/index.mjs"));
   url.searchParams.set("instance", String(++instances));
   const frames: CursorFrame[] = [];
   let sdk: unknown;
@@ -238,7 +238,7 @@ test.each([
   { request: REQUEST, key: " ", tmp: os.tmpdir() },
   { request: REQUEST, key: KEY, tmp: undefined },
   { request: REQUEST, key: KEY, tmp: "relative" },
-  { request: REQUEST, key: KEY, tmp: fixture("cursor-sdk.mjs") },
+  { request: REQUEST, key: KEY, tmp: fixture("cursor-sdk/index.mjs") },
   { request: REQUEST, key: KEY, tmp: path.join(os.tmpdir(), "absent") },
 ])(
   "invalid setup is rejected before loading the SDK: %j",

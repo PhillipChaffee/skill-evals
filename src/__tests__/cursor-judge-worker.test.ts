@@ -34,8 +34,9 @@ const MODEL_UNAVAILABLE =
  */
 async function exercise(request: unknown, loadPeer?: () => Promise<unknown>) {
   const box = sandbox();
-  const peer = path.join(box.root, "cursor-sdk.mjs");
-  fs.copyFileSync(fixture("cursor-sdk.mjs"), peer);
+  const peerDir = path.join(box.root, "cursor-sdk");
+  fs.cpSync(fixture("cursor-sdk"), peerDir, { recursive: true });
+  const peer = path.join(peerDir, "index.mjs");
   const load = vi.fn(
     loadPeer ?? (() => import(pathToFileURL(peer).href) as Promise<unknown>),
   );
@@ -54,7 +55,7 @@ async function exercise(request: unknown, loadPeer?: () => Promise<unknown>) {
   );
   expect(frames.filter((frame) => frame.type === "end")).toHaveLength(1);
   const stdout = lines(...frames);
-  return { parsed: parseCursor(stdout), load, root: box.root, stdout, frames };
+  return { parsed: parseCursor(stdout), load, root: peerDir, stdout, frames };
 }
 
 test.each([

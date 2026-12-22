@@ -42,7 +42,7 @@ A call step whose `name` is `mcp__<server>__<tool>`, for a server in the config,
 
 ## Installed Cursor acceptance
 
-`cursor-sdk.mjs` is a fake `@cursor/sdk` peer. The packed CLI uses it with the unchanged greeting and tracker cases and the five controls under `test/cursor/`. It reads staged skill and workspace files and runs the packaged MCP server over stdio. It does not get the subject label or the actor checks. The test swaps the arms, changes the installed skill's body marker, and changes the mock reply without changing the prompt or the checks. The output follows the files and the reply, including when the lookup's answer check fails.
+`cursor-sdk/` is a fake `@cursor/sdk` peer. The packed CLI uses it with the unchanged greeting and tracker cases and the five controls under `test/cursor/`. It reads staged skill and workspace files and runs the packaged MCP server over stdio. It does not get the subject label or the actor checks. The test swaps the arms, changes the installed skill's body marker, and changes the mock reply without changing the prompt or the checks. The output follows the files and the reply, including when the lookup's answer check fails.
 
 The fake demonstrates the runner boundary. The separate live fixture comes from `greet/cursor/greet/trigger/b1.stream.jsonl` of the packed candidate `c67c13c`, run on 2026-12-16 with `@cursor/sdk@1.6.0`, Node 22.24.0, and `gemini-4-neon` at one repetition. The reviewed capture was sanitized with `scripts/capture-streams.sh` and copied byte-for-byte. Its SHA-256 is `1ff5b9b6cbf5f0b1478883c1668de31353abf53c8cc49535ad41214a396ee7df`. See the [live verification results](../../docs/src/content/docs/agents/verified.md#cursor-sdk-160-with-a-real-model).
 

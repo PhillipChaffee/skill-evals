@@ -23,25 +23,43 @@ export const MODEL = "session-model";
 export const CASE = "cases/evals/talk";
 const PEER = "node_modules/@cursor/sdk";
 
+let cachedCompileDir: string | null = null;
+
 /**
- * Compiles the actual worker and installs a fixture peer beside it for child processes.
+ * Compiles the worker once per test process into a read-only template directory reused across worker builds.
+ * @returns Path to the compiled ESM directory.
+ */
+function compiledWorkerDir(): string {
+  if (cachedCompileDir !== null && fs.existsSync(cachedCompileDir))
+    return cachedCompileDir;
+  const compiled = tempDir("tmp-");
+  const root = path.resolve(import.meta.dirname, "../..");
+  execFileSync(process.execPath, [
+    path.join(root, "node_modules/typescript/bin/tsc"),
+    "-p",
+    path.join(root, "tsconfig.build.json"),
+    "--outDir",
+    compiled.dir,
+  ]);
+  fs.writeFileSync(
+    path.join(compiled.dir, "package.json"),
+    '{"type":"module"}',
+  );
+  cachedCompileDir = compiled.dir;
+  process.once("exit", compiled.dispose);
+  return compiled.dir;
+}
+
+/**
+ * Compiles the actual worker once and copies it beside an isolated fixture peer for child processes.
  * @returns The build directory and its cleanup, isolated from package tests.
  */
 export function buildCursorWorker() {
   const build = tempDir("tmp-");
   try {
-    const root = path.resolve(import.meta.dirname, "../..");
-    execFileSync(process.execPath, [
-      path.join(root, "node_modules/typescript/bin/tsc"),
-      "-p",
-      path.join(root, "tsconfig.build.json"),
-      "--outDir",
-      build.dir,
-    ]);
-    fs.writeFileSync(path.join(build.dir, "package.json"), '{"type":"module"}');
+    fs.cpSync(compiledWorkerDir(), build.dir, { recursive: true });
     const peer = path.join(build.dir, PEER);
-    fs.mkdirSync(peer, { recursive: true });
-    fs.copyFileSync(fixture("cursor-sdk.mjs"), path.join(peer, "index.mjs"));
+    fs.cpSync(fixture("cursor-sdk"), peer, { recursive: true });
     fs.writeFileSync(
       path.join(peer, "package.json"),
       '{"name":"@cursor/sdk","version":"1.6.0","exports":"./index.mjs"}',
