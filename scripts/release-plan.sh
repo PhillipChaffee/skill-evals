@@ -18,11 +18,17 @@ fail() {
 # has none. Any failure other than "not found" stops the release: an unreachable
 # registry must not look like an unpublished version.
 registry_version() {
-	local out
-	if out=$(npm view "$1" version 2>&1); then
-		echo "$out"
-	elif [[ $out != *E404* ]]; then
-		fail "could not ask the registry about $1: $out"
+	local out err msg
+	err=$(mktemp)
+	if out=$(npm view "$1" version 2>"$err"); then
+		rm -f "$err"
+		printf '%s\n' "$out"
+	else
+		msg=$(cat "$err")
+		rm -f "$err"
+		if [[ $msg != *E404* ]]; then
+			fail "could not ask the registry about $1: $msg"
+		fi
 	fi
 }
 
