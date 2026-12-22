@@ -6,6 +6,8 @@
 
 - Cursor supports `none` and skills subjects, not plugin subjects. It does not report startup loading or costs and refuses `--isolated` and `--max-cost`. A scored tracker lookup does not prove a skill loaded. The two pipeline-status cases still need `toolOutputs` and are not applicable. Old Cursor CLI runs and cached judge votes are not reused for SDK runs.
 
+- A failed `read` tool call no longer counts as a `file_read` skill load on any harness; a successful retry still earns credit at its own call index. `rejudge` of an `--isolated` source now also enforces the isolation capability on the judge harness, matching `score --isolated`.
+
 - `rejudge` and `diff` count a field set to its default value as no change to a check. Before, writing out a default, such as `"expectExit": 0` or `"created": false`, made the check a new one, so `rejudge` without archives gave it no score and exited 3. Any other edit still makes a new check.
 
 - A case's `workspace/`, `fixture/` or `home` directory, or a shared `fixtures` directory, that is a symbolic link is now copied into the run as the directory it leads to. Before, the case loaded, but each run of it failed with `EEXIST` and was invalid, so the case had no score.

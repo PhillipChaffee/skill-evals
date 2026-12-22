@@ -3,11 +3,10 @@ title: Migrate from 0.0.1
 description: What changes for a suite written for 0.0.1, and what stays unproven on real harnesses.
 ---
 
-Move a 0.0.1 suite to the skill-local layout first. Then review the checks and flags below for changes that affect scores or exit codes.
+A suite written for 0.0.1 still loads in 0.1.0, and most of its scores do not move. Eight changes can make a command fail or a score change. Read them first. Items 2, 3 and 7 change what a 0.0.1 suite scores; the others make a command fail or exit with a different code.
 
-## Move to skill-local cases and the Cursor SDK
+## Cursor SDK changes
 
-- Move project-wide cases into each skill's `evals/` folder beside `SKILL.md`. Moving `morning` under `skills/greet/evals/` gives it the ID `greet/morning`. Update filters and stored-result lookups to use that ID. `--cases` takes the skill's `evals/` path, and `--case` filters by the prefixed ID even when `--cases` names only one directory.
 - For Cursor, install `@cursor/sdk@1.6.0` alongside `skill-evals` and use Node 22.13 or later. Set `CURSOR_API_KEY` and an explicit model. A Cursor CLI login is not used. Earlier CLI results and judge votes are not reused for SDK runs.
 - Change a Cursor plugin comparison to a skills-directory comparison or use a harness that supports plugin subjects. Cursor does not have a startup load report or report cost, so `--isolated` and `--max-cost` are refused. A Cursor judge needs its own explicit model choice or the command's model as a fallback. See [Judged checks](judged-checks.md).
 
