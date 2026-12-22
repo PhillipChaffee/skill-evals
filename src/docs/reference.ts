@@ -211,7 +211,11 @@ export const configMeaning = (key: string): string =>
     .map((flag) => FLAGS[flag].description)
     .join(" ");
 
-const configPage = (): ReferencePage => ({
+/**
+ * Writes the config reference page from the code's config tables.
+ * @returns The generated `reference/config.md` page.
+ */
+export const configPage = (): ReferencePage => ({
   file: "reference/config.md",
   markdown: `${header(
     {
