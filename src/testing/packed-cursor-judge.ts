@@ -68,7 +68,7 @@ function judgingFixture(project: string, run: Run) {
     }),
   );
   const launcher = put(
-    "arithmetic-claude",
+    "arithmetic-claude.mjs",
     `#!/usr/bin/env node\nprocess.env.FAKE_DIR = ${JSON.stringify(fake)}; await import(${JSON.stringify(fakeHarness)});\n`,
   );
   fs.chmodSync(launcher, EXECUTABLE);
