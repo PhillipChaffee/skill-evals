@@ -80,35 +80,38 @@ process.exitCode = 1;
   },
 );
 
-test.each(["proj", "home/kit/evals", "home/kit", "proj/..evals"])(
-  "Cursor binds only the launcher instead of exposing %s",
-  (layout) => {
-    const box = cursorMachine();
-    const launcherDir = box.at(layout);
-    const cases = box.at("home/kit/evals");
-    const dottedCases = box.at("proj/..evals");
-    const linkedCases = box.at("linked-evals");
-    const binDir = path.join(launcherDir, "bin");
-    const launcher = path.join(launcherDir, "launcher");
-    const bin = box.at("node-link");
-    fs.mkdirSync(cases, { recursive: true });
-    fs.mkdirSync(dottedCases, { recursive: true });
-    fs.mkdirSync(binDir, { recursive: true });
-    fs.writeFileSync(launcher, "", { mode: EXECUTABLE });
-    fs.writeFileSync(path.join(binDir, "node"), "", { mode: EXECUTABLE });
-    fs.symlinkSync(cases, linkedCases);
-    fs.symlinkSync(launcher, bin);
-    vi.stubEnv("PATH", `${binDir}:/usr/bin`);
-    const where = {
-      outDir: box.at("proj/out"),
-      projectRoot: box.at("proj"),
-      casesDirs: [linkedCases, dottedCases],
-      bin,
-    };
-    expect(maskingOf(where).exposed).toContain(launcherDir);
-    const { exposed, masked } = maskingOf({ ...where, keepInputsMasked: true });
-    expect(masked).toContain(box.home);
-    expect(exposed).not.toContain(launcherDir);
-    expect(exposed).toContain(launcher);
-  },
-);
+test.each([
+  "proj",
+  "home/kit/evals",
+  "home/kit",
+  "home/dotted/..evals",
+  "home/dotted",
+])("Cursor binds only the launcher instead of exposing %s", (layout) => {
+  const box = cursorMachine();
+  const launcherDir = box.at(layout);
+  const cases = box.at("home/kit/evals");
+  const dottedCases = box.at("home/dotted/..evals");
+  const linkedCases = box.at("linked-evals");
+  const binDir = path.join(launcherDir, "bin");
+  const launcher = path.join(launcherDir, "launcher");
+  const bin = box.at("node-link");
+  fs.mkdirSync(cases, { recursive: true });
+  fs.mkdirSync(dottedCases, { recursive: true });
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.writeFileSync(launcher, "", { mode: EXECUTABLE });
+  fs.writeFileSync(path.join(binDir, "node"), "", { mode: EXECUTABLE });
+  fs.symlinkSync(cases, linkedCases);
+  fs.symlinkSync(launcher, bin);
+  vi.stubEnv("PATH", `${binDir}:/usr/bin`);
+  const where = {
+    outDir: box.at("proj/out"),
+    projectRoot: box.at("proj"),
+    casesDirs: [linkedCases, dottedCases],
+    bin,
+  };
+  expect(maskingOf(where).exposed).toContain(launcherDir);
+  const { exposed, masked } = maskingOf({ ...where, keepInputsMasked: true });
+  expect(masked).toContain(box.home);
+  expect(exposed).not.toContain(launcherDir);
+  expect(exposed).toContain(launcher);
+});

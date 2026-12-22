@@ -105,7 +105,11 @@ test("direct stageRun excludes protectedPaths from home, homeSeed, and loginHash
   const root = fs.realpathSync.native(
     fs.mkdtempSync(path.join(os.tmpdir(), "stage-protected-")),
   );
+  const operatorHome = path.join(root, "operator-home");
+  fs.mkdirSync(operatorHome, { recursive: true });
+  vi.stubEnv("HOME", operatorHome);
   onTestFinished(() => {
+    vi.unstubAllEnvs();
     fs.rmSync(root, { recursive: true, force: true });
   });
   const workspace = path.join(root, "workspace");
@@ -116,13 +120,15 @@ test("direct stageRun excludes protectedPaths from home, homeSeed, and loginHash
   fs.writeFileSync(path.join(workspace, CURSOR_AUTH), "{}");
   fs.writeFileSync(path.join(workspace, "copy.json"), DUMMY_LOGIN);
   fs.writeFileSync(path.join(workspace, "kept.txt"), "ok");
+  const homeSeed = snapshot(home);
+  homeSeed.set(CURSOR_AUTH, "distinct-seed-hash-for-path-only-check");
   const staged = stageRun(
     {
       workspace,
       home,
       seedDir: null,
       remoteDir: null,
-      homeSeed: snapshot(home),
+      homeSeed,
       authFiles: [],
     },
     [CURSOR_AUTH],
