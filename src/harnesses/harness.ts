@@ -104,16 +104,14 @@ export interface Harness extends HistoryAdapter {
    */
   registerMcp?: (servers: McpServerEntry[], input: McpRegistration) => void;
   /**
-   * The `log` value is not supported yet: no shipped adapter sets it, so a mock log has been merged only for a test's
-   * stub adapter. Where the calls to a run's mock MCP servers are seen, for an adapter with the `mcp` capability.
-   * `stream` (the default): the stream shows them, so the mock log is only a cross-check and a run whose log and stream
-   * disagree is invalid. `log`: the stream cannot show them, so the runner merges the mock log into the transcript.
+   * How a harness with the `mcp` capability proves its mock MCP calls.
+   * `stream` (the default): the stream shows them, so the mock log is a cross-check and disagreement invalidates the run.
+   * `complete`: requires per-prompt discovery receipts plus complete, admission-order-consistent stream evidence.
+   * `log` (not supported yet; test stubs only): merges the mock log into the transcript when the stream cannot show calls.
    */
-  mcpCalls?: "stream" | "log";
-  /** Requires per-prompt discovery receipts and complete MCP call evidence from the stream. */
-  mcpDiscovery?: "journal";
+  mcpEvidence?: "stream" | "complete" | "log";
   /**
-   * Not used yet: the runner reads it only under `mcpCalls: "log"`, which no shipped adapter sets, so the names Claude
+   * Not used yet: the runner reads it only under `mcpEvidence: "log"`, which no shipped adapter sets, so the names Claude
    * Code gives here are never read. The harness's own name of an MCP tool, which a call that only the mock log shows
    * gets as its `native` name, as the stream would have named it. Absent: such a call has no native name.
    */

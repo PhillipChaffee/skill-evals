@@ -93,7 +93,7 @@ function positionOf(events: TranscriptEvent[], at: string): number {
  * @returns `parsed` itself when the log is empty or the stream already has MCP calls. Otherwise the transcript with each
  *   logged call as a `tool_call` and a `tool_result` marked `source: "mock-log"`, placed by time among the events that
  *   state one and last when none do, and the calls list rebuilt. Their agent is of type `unknown` at depth -1: the log
- *   cannot say who made them, so only a `by` of `{ agent: "unknown" }` fits them. Only an adapter whose `mcpCalls` is
+ *   cannot say who made them, so only a `by` of `{ agent: "unknown" }` fits them. Only an adapter whose `mcpEvidence` is
  *   `log` has its transcript merged; for any other the log is a cross-check.
  */
 export function mergeMockLog(

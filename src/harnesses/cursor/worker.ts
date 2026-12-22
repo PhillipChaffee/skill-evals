@@ -125,6 +125,7 @@ function isRequest(value: unknown): value is CursorRequest {
         !projectRules &&
         sessionId === null &&
         mcpDir === null)) &&
+    (!compact || mcpDir === null) &&
     (sessionId === null || typeof sessionId === "string") &&
     integerAtLeast(turnIndex, 0) &&
     (maxSteps === null || integerAtLeast(maxSteps, 1)) &&
@@ -209,7 +210,7 @@ async function execute(
   const { request, apiKey, tmp } = input;
   const { compact, mcpDir, sessionId, turnIndex, prompt, noTools } = request;
   const maxSteps = noTools ? 1 : request.maxSteps;
-  const servers = !compact && mcpDir ? cursorServers(mcpDir, turnIndex) : {};
+  const servers = mcpDir ? cursorServers(mcpDir, turnIndex) : {};
   const agent = await openLocalAgent(sdk, { ...request, apiKey, tmp }, servers);
   if (agent === null) {
     fail(emit, NO_CHECKPOINT);

@@ -19,6 +19,18 @@ import type { TurnRecord } from "./turn-outcome.js";
 import type { Turn } from "./turn-spec.js";
 import { describeTurn } from "./turn-spec.js";
 
+/**
+ * Returns the zero-based indices of prompt turns that actually ran (excluding skips and lifecycle events).
+ * @param userTurns - Recorded user turns from a multi-turn run, or null/undefined for a single prompt.
+ * @returns Zero-based prompt turn indices requiring MCP discovery receipts.
+ */
+export const sentPromptIndices = (
+  userTurns: readonly TurnRecord[] | null | undefined,
+): number[] =>
+  userTurns?.flatMap(({ kind, skipped, turn }) =>
+    kind === "prompt" && skipped === null ? [turn - 1] : [],
+  ) ?? [0];
+
 /** Where a turn is: the run's directories, the turn, its place and where the run stands. */
 interface Place {
   dirs: Dirs;

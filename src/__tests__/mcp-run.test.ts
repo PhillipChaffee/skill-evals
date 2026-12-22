@@ -4,7 +4,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { EXIT } from "../exit-codes.js";
 import { HARNESSES } from "../harnesses/index.js";
-import { startMcp, stageMcp, withMockLog } from "../mcp/stage.js";
+import { startMcp, stageMcp } from "../mcp/stage.js";
+import { withMockLog } from "../mcp/verify.js";
 import { loadCatalog } from "../mcp/mocks.js";
 import { scoreSubject } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
@@ -165,7 +166,7 @@ test("a harness without mcp reads the log and changes nothing, one that shows MC
     "the mock log and the stream disagree: tracker.get: the stream shows 0, the log 1",
   ]);
   // The stream cannot show them: the log is merged, and nothing disagrees.
-  const hidden = { ...STREAM_MCP, mcpCalls: "log" as const };
+  const hidden = { ...STREAM_MCP, mcpEvidence: "log" as const };
   const merged = withMockLog(hidden, parsed, started);
   expect(merged.parsed.toolCalls.map((call) => call.source)).toEqual([
     "mock-log",

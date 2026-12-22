@@ -1,6 +1,6 @@
 import path from "node:path";
+import type { StdioMcpServers } from "../../mcp/stdio.js";
 import { isObject } from "../../scope.js";
-import type { cursorServers } from "./mcp.js";
 
 type JsonlStore = {
   agents: {
@@ -13,7 +13,7 @@ type AgentOptions = {
   apiKey: string;
   model: { id: string };
   tools: string[];
-  mcpServers?: ReturnType<typeof cursorServers>;
+  mcpServers?: StdioMcpServers;
   local: {
     cwd: string;
     store: JsonlStore;
@@ -92,7 +92,7 @@ export async function openLocalAgent(
     noTools: boolean;
     projectRules: boolean;
   },
-  mcpServers: ReturnType<typeof cursorServers>,
+  mcpServers: StdioMcpServers,
 ): Promise<LocalAgent | null> {
   const { apiKey, model, tmp, sessionId, compact, noTools, projectRules } =
     input;

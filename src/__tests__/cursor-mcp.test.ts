@@ -4,11 +4,11 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test, vi } from "vitest";
 import cursor from "../harnesses/cursor/index.js";
-import type { CursorFrame } from "../harnesses/cursor/stream.js";
-import { parseCursor } from "../harnesses/cursor/stream.js";
+import { type CursorFrame, parseCursor } from "../harnesses/cursor/stream.js";
 import { runCursor } from "../harnesses/cursor/worker.js";
 import { loadCatalog } from "../mcp/mocks.js";
-import { startMcp, withMockLog } from "../mcp/stage.js";
+import { startMcp } from "../mcp/stage.js";
+import { withMockLog } from "../mcp/verify.js";
 import { fixture, sandbox, type Sandbox } from "../testing/sandbox.js";
 import { lines } from "../testing/streams.js";
 import { failedCalls } from "../transcript.js";
@@ -22,12 +22,16 @@ const INPUT = {
   ticket: "R-01",
   payload: { count: 2, flags: ["blue", "green"] },
 };
-const LONG = `START_${"X".repeat(45000)}_END`;
 const BAD_STREAM = "invalid or incomplete Cursor SDK evidence";
 const READY = "ready R-01";
 const BLOCKED = "blocked R-01";
 const SINGLE = "mcp:single";
 const REPEAT = "mcp:repeat";
+const check = (
+  parsed: ReturnType<typeof parseCursor>,
+  started: ReturnType<typeof startMcp>,
+  harness: Pick<typeof cursor, "capabilities" | "mcpEvidence"> = cursor,
+) => withMockLog(harness, parsed, { started, promptTurns: [0] });
 const RULED_ACTOR = { compact: false, noTools: false, projectRules: true };
 const SETTINGS_ROOT = {
   home: "home/.cursor",
@@ -120,7 +124,7 @@ async function exercise(
       load,
     );
     const parsed = parseCursor(lines(...frames));
-    const checked = withMockLog(cursor, parsed, started, [0]);
+    const checked = check(parsed, started);
     const sdk: unknown = await load.mock.results[0]?.value;
     return { ...checked, started, sdk, load, frames, marker };
   } finally {
@@ -197,14 +201,13 @@ test("swapping exact reply pairs between sequential lookups contradicts admissio
   );
   expect([...failedCalls(transcript)]).toEqual([0, 3]);
   const altered = { ...parsed, transcript };
-  const checked = withMockLog(cursor, altered, started, [0]);
+  const checked = check(altered, started);
   expect(checked.parsed).toBe(altered);
   expect(checked.mcpProblems).toEqual([
     expect.stringMatching(/river-desk\.lookup:.*admission order/),
   ]);
   expect(
-    withMockLog({ capabilities: cursor.capabilities }, altered, started, [0])
-      .mcpProblems,
+    check(altered, started, { capabilities: cursor.capabilities }).mcpProblems,
   ).toEqual([]);
 });
 
@@ -236,22 +239,19 @@ test.each(["input", "output", "error"])(
   },
 );
 
-test.each([
-  "missing",
-  "no-bit",
-  "bad-text",
-  "null-block",
-  "ambiguous",
-  "image",
-  "completion-input",
-  "outer-error",
-  "unpaired",
-  "foreign",
-])("%s is not usable Cursor MCP evidence", async (field) => {
-  const { parsed, mcpLog } = await exercise(`mcp:single:${field}`);
-  expect(parsed.error).toBe(BAD_STREAM);
-  expect(mcpLog?.trim()).not.toBe("");
-});
+const CORRUPTIONS =
+  "missing no-bit bad-text null-block ambiguous image completion-input outer-error unpaired foreign".split(
+    " ",
+  );
+
+test.each(CORRUPTIONS)(
+  "%s is not usable Cursor MCP evidence",
+  async (field) => {
+    const { parsed, mcpLog } = await exercise(`mcp:single:${field}`);
+    expect(parsed.error).toBe(BAD_STREAM);
+    expect(mcpLog?.trim()).not.toBe("");
+  },
+);
 
 test("the observed text blocks are joined without a separator", async () => {
   const { parsed, mcpProblems } = await exercise("mcp:single:split");
@@ -286,7 +286,7 @@ test("a well-shaped foreign provider on the private wire still contradicts disco
   );
   const parsed = parseCursor(lines(...changed));
   expect(parsed.error).toBeNull();
-  const { mcpProblems } = withMockLog(cursor, parsed, started, [0]);
+  const { mcpProblems } = check(parsed, started);
   expect(mcpProblems.join(" ")).toMatch(
     /foreign\.lookup: the stream shows 1, the log 0/,
   );
@@ -294,7 +294,7 @@ test("a well-shaped foreign provider on the private wire still contradicts disco
 
 test("the strict comparison cannot use a result with incomplete evidence", async () => {
   const { parsed, started, mcpProblems } = await exercise(SINGLE, {
-    responses: [{ text: LONG }],
+    responses: [{ text: `START_${"X".repeat(45000)}_END` }],
   });
   expect(mcpProblems).toEqual([]);
   for (const field of ["truncated", "isError", "output"]) {
@@ -305,8 +305,7 @@ test("the strict comparison cannot use a result with incomplete evidence", async
       else Reflect.deleteProperty(damaged, field);
       return damaged;
     });
-    const read = withMockLog(cursor, { ...parsed, transcript }, started, [0]);
-    expect(read.mcpProblems).toEqual([
+    expect(check({ ...parsed, transcript }, started).mcpProblems).toEqual([
       expect.stringMatching(/river-desk\.lookup: inputs or replies differ/),
     ]);
   }

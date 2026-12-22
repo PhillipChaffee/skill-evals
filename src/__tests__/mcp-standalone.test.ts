@@ -173,8 +173,7 @@ test.each([
     const served = serve(
       { name: TRACKER, tools: {} },
       { input, output },
-      log,
-      2,
+      { log, discoveryTurn: 2 },
     );
     const settled = vi.fn();
     void served.then(settled, settled);

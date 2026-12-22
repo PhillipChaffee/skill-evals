@@ -34,12 +34,12 @@ const jl = (value: unknown): string => `${JSON.stringify(value)}\n`;
 const discovery = ["initialize", "tools/list"]
   .map((method, id) => jl({ jsonrpc: "2.0", id, method }))
   .join("");
-const callMsg = (tool: string, args: Record<string, unknown>) =>
+const callMsg = (name: string, args: Record<string, unknown>) =>
   jl({
     jsonrpc: "2.0",
     id: 1,
     method: "tools/call",
-    params: { name: tool, arguments: args },
+    params: { name, arguments: args },
   });
 const claim = (id: string, input: unknown = { pipeline_id: "9201" }, at = T1) =>
   jl({ claim: id, server: SERVER, tool: TOOL, input, at });
@@ -111,7 +111,11 @@ function sendOne(
 ) {
   const input = new PassThrough();
   const output = new PassThrough();
-  const settled = serve(spec, { input, output }, log, discover ? 0 : undefined);
+  const settled = serve(
+    spec,
+    { input, output },
+    discover ? { log, discoveryTurn: 0 } : { log },
+  );
   input.end((discover ? discovery : "") + callMsg(TOOL, {}));
   return { settled, output };
 }
@@ -121,20 +125,13 @@ test("only the head can match", () => {
     { when: { id: "^1$" }, text: "failed", isError: true },
     { when: { id: "^2$" }, text: "{{who}}" },
   ];
-  const steps: [
-    McpResponse[],
-    number,
-    Record<string, unknown>,
-    string,
-    boolean,
-    number,
-  ][] = [
+  const steps = [
     [q, 0, { id: "2" }, NO_MATCH, true, 0],
     [q, 0, { id: "1" }, "failed", true, 1],
     [q, 1, { id: "2" }, 'missing argument "who"', true, 2],
     [q, 2, { id: "1" }, NO_MATCH, true, 2],
     [[], 0, {}, NO_MATCH, true, 0],
-  ];
+  ] as const;
   for (const [seq, idx, args, text, isError, next] of steps) {
     expect(nextReply(seq, idx, args)).toEqual({
       answer: { text, isError },
@@ -291,9 +288,9 @@ test("finishJournal accepts empty logs, reversed completions, and file-order rep
 
 test("finishJournal rejects incomplete, duplicate, orphaned, contradictory, bare McpCall, and unframed records", () => {
   const catalog = makeCatalog([{ text: "running" }, { text: "success" }]);
-  const c1 = claim("c1");
-  const d1 = done("c1", "running");
-  const valid = c1 + d1;
+  const c1 = claim("c1"),
+    d1 = done("c1", "running"),
+    valid = c1 + d1;
 
   const incRes = finishJournal(valid + claim("c2"), catalog);
   expect(incRes.problems[0]).toMatch(/incomplete admission.*"c2"/);
@@ -309,14 +306,16 @@ test("finishJournal rejects incomplete, duplicate, orphaned, contradictory, bare
     [c1.slice(0, -1), new RegExp(UNFRAMED)],
   ] as [string, RegExp][]) {
     const res = finishJournal(raw, catalog);
-    expect(res.problems[0], raw).toMatch(pattern);
-    expect(res.calls, raw).toEqual([]);
+    expect([res.problems[0], res.calls], raw).toEqual([
+      expect.stringMatching(pattern),
+      [],
+    ]);
   }
-
   const bareRes = finishJournal(BARE + valid, catalog);
-  expect(bareRes.problems).toEqual(["journal line 1: unexpected record shape"]);
-  expect(bareRes.calls.map((one) => one.response.text)).toEqual(["running"]);
-
+  expect([
+    bareRes.problems,
+    bareRes.calls.map((one) => one.response.text),
+  ]).toEqual([["journal line 1: unexpected record shape"], ["running"]]);
   for (const tail of [
     '{"claim":"c2"',
     claim("c2").slice(0, -1),
@@ -324,12 +323,8 @@ test("finishJournal rejects incomplete, duplicate, orphaned, contradictory, bare
   ]) {
     const res = finishJournal(valid + tail, catalog);
     expect(
-      res.problems.some((p) => p.includes(UNFRAMED)),
+      [res.problems.some((p) => p.includes(UNFRAMED)), res.calls.length],
       tail,
-    ).toBe(true);
-    expect(
-      res.calls.map((one) => one.response.text),
-      tail,
-    ).toEqual(["running"]);
+    ).toEqual([true, 1]);
   }
 });

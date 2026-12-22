@@ -117,7 +117,7 @@ const cursor: Harness = {
   parse: parseCursor,
   countTurns: countCursorTurns,
   registerMcp: writeMcpConfig,
-  mcpDiscovery: "journal",
+  mcpEvidence: "complete",
   rulesTargets: cursorRulesTargets,
   installRules: installCursorRules,
 
@@ -137,15 +137,16 @@ const cursor: Harness = {
     const projectRules =
       !noTools &&
       (rulesInstalled ?? []).some((one) => one.startsWith("workspace/"));
+    const compact = turn.event === "compact";
     const request: CursorRequest = {
       v: 1,
       model: model ?? "",
       prompt,
       turnIndex: turn.index,
       maxSteps: maxTurns ?? null,
-      mcpDir: mcpDir ?? null,
+      mcpDir: compact ? null : (mcpDir ?? null),
       sessionId: session,
-      compact: turn.event === "compact",
+      compact,
       noTools,
       projectRules,
     };

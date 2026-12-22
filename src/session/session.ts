@@ -12,12 +12,14 @@ import type { Seeded } from "../history/history-plant.js";
 import { UNSEEDED, plantHistory } from "../history/history-plant.js";
 import type { RulesInstalled } from "../rules-install.js";
 import { installRulesFor } from "../rules-install.js";
-import type { McpStarted, MockLogRead } from "../mcp/stage.js";
-import { startMcp, withMockLog } from "../mcp/stage.js";
+import type { McpStarted } from "../mcp/stage.js";
+import { startMcp } from "../mcp/stage.js";
+import type { MockLogRead } from "../mcp/verify.js";
+import { withMockLog } from "../mcp/verify.js";
 import type { Snapshot } from "../snapshot.js";
 import { snapshot } from "../snapshot.js";
 import { endingOf, runProcess } from "./session-process.js";
-import { runTurns } from "../turns/turns.js";
+import { runTurns, sentPromptIndices } from "../turns/turns.js";
 import type { PreparedRun } from "../workspace.js";
 import { prepareRun } from "../workspace.js";
 
@@ -236,12 +238,14 @@ const readMockLog = (
   withMockLog(
     harness,
     done.end.parsed,
-    mcp,
-    harness.mcpDiscovery === "journal"
-      ? (done.userTurns?.flatMap(({ kind, skipped, turn }) =>
-          kind === "prompt" && skipped === null ? [turn - 1] : [],
-        ) ?? [0])
-      : undefined,
+    mcp === null
+      ? null
+      : {
+          started: mcp,
+          ...(harness.mcpEvidence === "complete" && {
+            promptTurns: sentPromptIndices(done.userTurns),
+          }),
+        },
   );
 
 /**
