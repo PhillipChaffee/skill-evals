@@ -80,8 +80,8 @@ export interface SessionInput {
   mcp?: McpCatalog | undefined;
   /** The run's own temp directory, which the harness gets as `TMPDIR`; set by the session. */
   tmp?: string | undefined;
-  /** Whether the session staged rules in the workspace before taking the seed; set by the session. */
-  projectRules?: boolean | undefined;
+  /** Rule paths installed during preparation (`home/<path>` or `workspace/<path>`); set by the session. */
+  rulesInstalled?: readonly string[] | undefined;
   /** Run the harness process in the sandbox. The session adds `tmp`. Setup steps and checks run outside it. */
   sandbox?: Confinement | undefined;
   /** What `no_writes_outside_workspace` watches before and after the harness runs; absent for a case without that check. */
@@ -450,5 +450,7 @@ export const inputOf = (
   maxTurns: run.maxTurns,
   isolated: run.isolated,
   mcpDir: dirs.mcp,
-  ...(run.projectRules !== undefined && { projectRules: run.projectRules }),
+  ...(run.rulesInstalled !== undefined && {
+    rulesInstalled: run.rulesInstalled,
+  }),
 });

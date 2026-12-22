@@ -131,9 +131,12 @@ const cursor: Harness = {
     mcpDir,
     session,
     noTools = false,
-    projectRules = false,
+    rulesInstalled,
   }) {
     const config = path.join(home, ".cursor");
+    const projectRules =
+      !noTools &&
+      (rulesInstalled ?? []).some((one) => one.startsWith("workspace/"));
     const request: CursorRequest = {
       v: 1,
       model: model ?? "",
@@ -144,7 +147,7 @@ const cursor: Harness = {
       sessionId: session,
       compact: turn.event === "compact",
       noTools,
-      projectRules: !noTools && projectRules,
+      projectRules,
     };
     return {
       ...(!noTools &&

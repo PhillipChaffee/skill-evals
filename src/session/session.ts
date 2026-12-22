@@ -46,36 +46,34 @@ function copyAuthFiles(authFiles: string[], home: string): void {
 interface Preparation {
   prepared: PreparedRun | null;
   failure: string | null;
-  workspaceRules: RulesInstalled | null;
+  rules: RulesInstalled | null;
 }
 
 /**
- * Builds the workspace and installs workspace-only rules before taking the seed.
+ * Builds the workspace and installs subject rules once before taking the workspace seed.
  * @param run - The case's layers, the selected rules and whether the run is kept.
  * @param dirs - The run's empty workspace and throwaway home.
  * @param dirs.workspace - The directory that the case's files are copied into.
  * @param dirs.home - The throwaway home that the setup steps get as `HOME`.
- * @returns Preparation, which has no case copies when there are no layers, and the workspace rules it installed.
+ * @returns Preparation, which has no case copies when there are no layers, and any installed rules.
  */
 async function prepareOf(run: SessionInput, dirs: Dirs): Promise<Preparation> {
   const { harness, rules } = run;
-  const targets = rules && harness.rulesTargets?.(rules);
-  let workspaceRules: RulesInstalled | null = null;
-  const beforeSeed =
-    rules && targets?.length && targets.every((one) => one.root === "workspace")
-      ? () => {
-          workspaceRules = installRulesFor(harness, rules, dirs);
-          return workspaceRules.failure;
-        }
-      : undefined;
-  const prepared = run.layers
-    ? await prepareRun(run.layers, dirs, {
-        keepSeed: run.keepSeed ?? false,
-        ...(beforeSeed && { beforeSeed }),
-      })
-    : null;
-  const failure = prepared ? prepared.failure : (beforeSeed?.() ?? null);
-  return { prepared, failure, workspaceRules };
+  if (run.layers) {
+    const prepared = await prepareRun(run.layers, dirs, {
+      keepSeed: run.keepSeed ?? false,
+      ...(rules && {
+        beforeSeed: () => installRulesFor(harness, rules, dirs),
+      }),
+    });
+    return { prepared, failure: prepared.failure, rules: prepared.staged };
+  }
+  const installed = rules ? installRulesFor(harness, rules, dirs) : null;
+  return {
+    prepared: null,
+    failure: installed?.failure ?? null,
+    rules: installed,
+  };
 }
 
 /** What a session made of its prompt or its turns, before the workspace is read. */
@@ -192,8 +190,8 @@ function resultOf(run: SessionInput, made: Made): SessionResult {
  * @param made.tmp - The run's temp directory.
  * @param made.prepared - The prepared workspace, which holds bare remotes when present.
  * @param made.mcp - The staged mock servers, which hold the call log when present.
- * @param made.workspaceRules - Workspace rules installed before the seed, when any.
- * @returns The input with its `tmp` and `projectRules`, and with the sandbox filled in when there is one.
+ * @param made.rules - Rules installed during preparation, when any.
+ * @returns The input with its `tmp` and `rulesInstalled`, and with the sandbox filled in when there is one.
  */
 function confined(
   input: SessionInput,
@@ -201,12 +199,16 @@ function confined(
     tmp: string;
     prepared: PreparedRun | null;
     mcp: McpStarted | null;
-    workspaceRules: RulesInstalled | null;
+    rules: RulesInstalled | null;
   },
 ): SessionInput {
   const { sandbox } = input;
-  const projectRules = (made.workspaceRules?.installed.length ?? 0) > 0;
-  const base = { ...input, tmp: made.tmp, projectRules };
+  const rulesInstalled = made.rules?.installed;
+  const base = {
+    ...input,
+    tmp: made.tmp,
+    ...(rulesInstalled !== undefined && { rulesInstalled }),
+  };
   if (!sandbox) return base;
   return {
     ...base,
@@ -243,35 +245,23 @@ const readMockLog = (
   );
 
 /**
- * Primes the run: plants the case's history and sessions, then installs the subject's rules unless workspace rules
- * were already staged before the seed. Each runs only when every step before it succeeded.
+ * Primes the run: plants the case's history and sessions once preparation and rules installation succeeded.
  * @param run - The session's input, confined to its directories.
  * @param dirs - The run's home and workspace, and the mock servers' directory.
  * @param before - What the earlier steps left.
- * @param before.preparation - Preparation outcome and any workspace rules staged before seeding.
+ * @param before.preparation - Preparation outcome and any rules staged before seeding.
  * @param before.mcp - The mock servers; null when none were started.
  * @returns What was planted, the rules installed, and why the harness never starts: the first failure of the setup
- *   steps, the history, the rules and the mock servers, in that order; null when it starts.
+ *   steps, the rules, the history and the mock servers, in that order; null when it starts.
  */
 function primed(
   run: SessionInput,
   dirs: Dirs,
   before: { preparation: Preparation; mcp: McpStarted | null },
 ) {
-  const { failure: setupFailure, workspaceRules } = before.preparation;
+  const { failure: setupFailure, rules } = before.preparation;
   const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
-  // The rules go in once, before the first process, so that every turn of the case reads them.
-  const rules =
-    workspaceRules ??
-    (setupFailure === null && seeded.failure === null && run.rules
-      ? installRulesFor(run.harness, run.rules, dirs)
-      : null);
-  const failure =
-    setupFailure ??
-    seeded.failure ??
-    rules?.failure ??
-    before.mcp?.failure ??
-    null;
+  const failure = setupFailure ?? seeded.failure ?? before.mcp?.failure ?? null;
   return { seeded, rules, failure };
 }
 
@@ -309,7 +299,7 @@ export async function session<T>(
       tmp: tmp.dir,
       prepared,
       mcp,
-      workspaceRules: preparation.workspaceRules,
+      rules: preparation.rules,
     });
     const { seeded, rules, failure } = primed(run, dirs, { preparation, mcp });
     const watched = run.canaries ? watchCanaries(run.canaries) : null;

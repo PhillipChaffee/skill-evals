@@ -180,29 +180,22 @@ export interface Staged {
  * harness's login files and any file that has their content. Nothing is removed from a copy, so a link in the home cannot
  * lead a removal anywhere. The grader's copy is never given to this function, so it cannot be staged.
  * @param source - What the run left, while it still exists.
- * @param protectedPaths - Login paths to exclude from every archive root, including the workspace.
  * @returns The staging directory, the names to archive, and a `dispose`.
  * @throws {Error} When a file cannot be copied; nothing is left staged.
  */
-export function stageRun(
-  source: Archivable,
-  protectedPaths: string[] = [],
-): Staged {
+export function stageRun(source: Archivable): Staged {
   const area = tempDir(STAGE_PREFIX, (dir) => {
     setWritable(dir, true);
   });
   try {
-    const homeAuth = [...new Set([...source.authFiles, ...protectedPaths])];
+    const auth = [...new Set(source.authFiles)];
     const banned: Banned = {
       omitted: [],
-      paths: protectedPaths,
-      hashes: loginHashes(homeAuth, [os.homedir(), source.home]),
+      paths: auth,
+      hashes: loginHashes(auth, [os.homedir(), source.home]),
     };
     stage(source.workspace, path.join(area.dir, WORKSPACE), banned);
-    stage(source.home, path.join(area.dir, HOME), {
-      ...banned,
-      paths: homeAuth,
-    });
+    stage(source.home, path.join(area.dir, HOME), banned);
     const names = [WORKSPACE, HOME, HOME_SEED];
     if (source.seedDir !== null) {
       stage(source.seedDir, path.join(area.dir, SEED), banned);
@@ -214,7 +207,7 @@ export function stageRun(
     }
     const kept = [...source.homeSeed].filter(
       ([relative, hash]) =>
-        !isLogin(relative, homeAuth) &&
+        !isLogin(relative, auth) &&
         ![...banned.hashes.values()].some((sums) => sums.has(hash)),
     );
     fs.writeFileSync(

@@ -129,17 +129,14 @@ test("direct stageRun excludes protectedPaths from home, homeSeed, and loginHash
   fs.writeFileSync(path.join(workspace, "kept.txt"), "ok");
   const homeSeed = snapshot(home);
   homeSeed.set(CURSOR_AUTH, "distinct-seed-hash-for-path-only-check");
-  const staged = stageRun(
-    {
-      workspace,
-      home,
-      seedDir: null,
-      remoteDir: null,
-      homeSeed,
-      authFiles: [],
-    },
-    [CURSOR_AUTH],
-  );
+  const staged = stageRun({
+    workspace,
+    home,
+    seedDir: null,
+    remoteDir: null,
+    homeSeed,
+    authFiles: [CURSOR_AUTH],
+  });
   onTestFinished(() => {
     staged.dispose();
   });
