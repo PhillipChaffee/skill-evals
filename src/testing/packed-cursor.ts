@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
 import { EXIT } from "../exit-codes.js";
+import { supportsCursorNode } from "../harnesses/cursor-runtime.js";
 import { requireSandbox } from "../os-sandbox.js";
 import { gitRepo, readResults, writeRaw } from "./sandbox.js";
 
@@ -16,17 +17,9 @@ const CASE_ID = "greet/trigger";
 const SKILL = ".cursor/skills/greet";
 const COMMITTED = "committed hello";
 const EDITED = "working-tree hello";
-const SDK_NODE_MAJOR = 22;
-const SDK_NODE_MINOR = 13;
 const EXECUTABLE = 0o755;
 
-export const supportsCursor = (() => {
-  const [major = 0, minor = 0] = process.versions.node.split(".").map(Number);
-  return (
-    major > SDK_NODE_MAJOR ||
-    (major === SDK_NODE_MAJOR && minor >= SDK_NODE_MINOR)
-  );
-})();
+export const supportsCursor = supportsCursorNode();
 
 /**
  * Parses the first check row from the installed command.

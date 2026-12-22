@@ -25,7 +25,7 @@ import type { DeltaSetup } from "./evaluate-setup.js";
 import { exclusionsOf } from "./exclusions.js";
 import { requireLimits } from "./evaluate-limits.js";
 import type { Limits } from "./gate.js";
-import { CURSOR_PLUGIN_ERROR } from "./harnesses/cursor-runtime.js";
+import { runtimeOf } from "./harnesses/runtime.js";
 import type { Located } from "./harnesses/index.js";
 import type { HistoryMode } from "./history/history-types.js";
 import { requireIsolatedRun, selectHarnesses } from "./harnesses/index.js";
@@ -36,7 +36,7 @@ import { requireExposable } from "./sandbox-masks.js";
 import {
   judgeHarnessOf,
   judgeSetup,
-  requireCursorModels,
+  requireHarnessModels,
   requireSafeJudge,
 } from "./judge/judge-config.js";
 import type { Config, Project } from "./project.js";
@@ -208,7 +208,7 @@ export function prepare(
   });
   const limits = requireLimits(options, spending);
   const parts = partitionApplicable(selection.chosen, cases, settings);
-  requireCursorModels(parts.ran, options.model, judging);
+  requireHarnessModels(parts.ran, options.model, judging);
   const context: Context = {
     options,
     decision,
@@ -320,11 +320,12 @@ export function resolveAll(prepared: Prepared, into: Subject[]): void {
       }),
     );
   }
-  if (
-    (context.parts.ran["cursor"]?.length ?? 0) > 0 &&
-    into.some(({ kind }) => kind === "plugin")
-  )
-    throw new UsageError(CURSOR_PLUGIN_ERROR);
+  if (into.some(({ kind }) => kind === "plugin")) {
+    for (const [id, cases] of Object.entries(context.parts.ran)) {
+      const error = cases.length > 0 ? runtimeOf(id)?.pluginError : undefined;
+      if (error !== undefined) throw new UsageError(error);
+    }
+  }
   requireNoRulesClash(
     context.selection.chosen.map(({ harness }) => ({
       harness,

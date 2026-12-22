@@ -1,10 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Case } from "../cases/cases.js";
-import {
-  cursorIdentity,
-  cursorJudgeIdentity,
-} from "../harnesses/cursor-runtime.js";
+import { actorIdentityOf, judgeIdentityOf } from "../harnesses/runtime.js";
 import { recordedMode } from "../history/history.js";
 import { mcpHash } from "../mcp/hash.js";
 import type { RunPlan } from "./run-plan.js";
@@ -109,10 +106,8 @@ const passedEnv = (
  */
 export function runKey(plan: RunPlan): string {
   const { judgeApi, judge } = plan;
-  const runtime = cursorIdentity(plan.harness.id);
-  const judgeRuntime = judgeApi
-    ? undefined
-    : cursorJudgeIdentity(judge.harness);
+  const runtime = actorIdentityOf(plan.harness.id);
+  const judgeRuntime = judgeApi ? undefined : judgeIdentityOf(judge.harness);
   return sha256(
     canonical({
       caseHash: caseHash(plan.caseDef),

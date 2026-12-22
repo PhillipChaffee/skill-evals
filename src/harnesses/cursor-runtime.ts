@@ -8,12 +8,27 @@ const VERSION = "1.6.0";
 const NODE_MAJOR = 22;
 const NODE_MINOR = 13;
 
-export const CURSOR_RUNTIME = `${PEER}@${VERSION}`;
-export const CURSOR_REQUIREMENTS = `${CURSOR_RUNTIME} beside skill-evals and Node >=${String(NODE_MAJOR)}.${String(NODE_MINOR)}`;
+const CURSOR_RUNTIME = `${PEER}@${VERSION}`;
+const CURSOR_NODE_FLOOR = `Node >=${String(NODE_MAJOR)}.${String(NODE_MINOR)}`;
+export const CURSOR_REQUIREMENTS = `${CURSOR_RUNTIME} beside skill-evals and ${CURSOR_NODE_FLOOR}`;
+export const CURSOR_UNAVAILABLE = `Cursor SDK unavailable: requires ${CURSOR_RUNTIME} and ${CURSOR_NODE_FLOOR}`;
 export const CURSOR_PLUGIN_ERROR =
   "Cursor SDK cannot load a plugin subject; use a skills subject or none";
 export const CURSOR_MODEL_ERROR =
   "Cursor SDK needs an explicit model; set --model or the case model";
+export const CURSOR_JUDGE_MODEL_ERROR =
+  "the Cursor SDK judge needs an explicit model; set --judge-model, --model or the case judgeModel";
+
+/**
+ * Checks whether the current Node runtime satisfies the Cursor SDK version floor.
+ * @returns Whether `process.versions.node` is at least 22.13.
+ */
+export function supportsCursorNode(): boolean {
+  const [majorText, minorText] = process.versions.node.split(".");
+  const major = Number(majorText);
+  const minor = Number(minorText);
+  return major > NODE_MAJOR || (major === NODE_MAJOR && minor >= NODE_MINOR);
+}
 
 /**
  * Versions evidence for the Cursor actor without resolving or importing the SDK.
@@ -69,11 +84,7 @@ function manifestOf(file: string): unknown {
 export function cursorRuntime(
   resolve = resolvePeer,
 ): { url: string; version: string } | null {
-  const [majorText, minorText] = process.versions.node.split(".");
-  const major = Number(majorText);
-  const minor = Number(minorText);
-  if (major < NODE_MAJOR || (major === NODE_MAJOR && minor < NODE_MINOR))
-    return null;
+  if (!supportsCursorNode()) return null;
   try {
     const url = resolve();
     const file = fileURLToPath(url);

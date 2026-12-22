@@ -92,8 +92,6 @@ interface Where {
   casesDirs?: string[] | undefined;
   outDir: string;
   projectRoot?: string | undefined;
-  /** Do not bind the project or any case root back for the Cursor worker. */
-  keepInputsMasked?: boolean;
   bin: string;
   subjectDir?: string | undefined;
   /** The config's `env`: variables whose values are files that the harness reads. */
@@ -234,11 +232,10 @@ export function maskingOf(where: Where): Masking {
       (dir): dir is string => dir !== null && dir !== path.parse(dir).root,
     );
   const masked = outermost(roots);
-  const protectedRoots = where.keepInputsMasked
-    ? [where.projectRoot, ...(where.casesDirs ?? [])].flatMap(
-        (one) => realDir(one) ?? [],
-      )
-    : [];
+  const protectedRoots = [
+    where.projectRoot,
+    ...(where.casesDirs ?? []),
+  ].flatMap((one) => realDir(one) ?? []);
   const pathVariable = process.env["PATH"];
   const resolver = realOrNull(where.resolvConf ?? RESOLV_CONF);
   const wanted = [

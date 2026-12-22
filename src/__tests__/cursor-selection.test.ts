@@ -7,6 +7,11 @@ import { loadCases } from "../cases/cases.js";
 import { evaluate } from "../evaluate.js";
 import claudeCode from "../harnesses/claude-code.js";
 import * as runtime from "../harnesses/cursor-runtime.js";
+import {
+  actorIdentityOf,
+  judgeIdentityOf,
+  runtimeOf,
+} from "../harnesses/runtime.js";
 import cursor from "../harnesses/cursor.js";
 import { findBin, selectHarnesses } from "../harnesses/index.js";
 import { rulesClashes } from "../rules-clash.js";
@@ -269,4 +274,17 @@ test("rulesClashes allows internal symlinks in Claude home while blocking symlin
   });
   expect(rulesClashes([{ harness: claudeCode, cases }], [subject])).toEqual([]);
   expect(rulesClashes([{ harness: cursor, cases }], [subject])).toHaveLength(1);
+});
+
+test("runtime registry exposes static Cursor identity offline and leaves CLI harnesses undefined", () => {
+  const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(null);
+  onTestFinished(() => {
+    peer.mockRestore();
+  });
+  expect(actorIdentityOf(cursor.id)).toBe("@cursor/sdk@1.6.0");
+  expect(judgeIdentityOf(cursor)).toBe("cursor:@cursor/sdk@1.6.0:3");
+  expect(actorIdentityOf(claudeCode.id)).toBeUndefined();
+  expect(judgeIdentityOf(claudeCode)).toBeUndefined();
+  expect(runtimeOf(claudeCode.id)).toBeUndefined();
+  expect(peer).not.toHaveBeenCalled();
 });

@@ -109,8 +109,7 @@ test.each([
     casesDirs: [linkedCases, dottedCases],
     bin,
   };
-  expect(maskingOf(where).exposed).toContain(launcherDir);
-  const { exposed, masked } = maskingOf({ ...where, keepInputsMasked: true });
+  const { exposed, masked } = maskingOf(where);
   expect(masked).toContain(box.home);
   expect(exposed).not.toContain(launcherDir);
   expect(exposed).toContain(launcher);

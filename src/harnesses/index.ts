@@ -3,11 +3,14 @@ import { findOnPath, isExecutable } from "../capabilities.js";
 import { UsageError } from "../scope.js";
 import claudeCode from "./claude-code.js";
 import codex from "./codex.js";
-import { CURSOR_REQUIREMENTS, cursorRuntime } from "./cursor-runtime.js";
 import cursor from "./cursor.js";
 import opencode from "./opencode.js";
+import { overrideVar } from "./override.js";
 import pi from "./pi.js";
+import { runtimeOf } from "./runtime.js";
 import type { Harness } from "./shared.js";
+
+export { overrideVar };
 
 /**
  * The harness adapters in default-preference order: the first installed one runs when `--harness` is absent.
@@ -24,22 +27,12 @@ export interface Located {
 type Env = Record<string, string | undefined>;
 
 /**
- * Names the environment variable that replaces a harness's executable.
- * @param harness - The harness to start.
- * @returns `SKILL_EVALS_BIN_` and the id in upper case, with underscores for dashes.
- */
-export const overrideVar = (harness: Harness): string =>
-  `SKILL_EVALS_BIN_${harness.id.toUpperCase().replaceAll("-", "_")}`;
-
-/**
  * Explains what must be installed for a harness that could not be located.
  * @param harness - The missing harness.
  * @returns The binary or runtime requirements, without a leading status.
  */
 export const installationOf = (harness: Harness): string =>
-  harness.id === "cursor"
-    ? `requires ${CURSOR_REQUIREMENTS}; ${overrideVar(harness)} overrides the Node launcher only`
-    : `"${harness.bin}" not found`;
+  runtimeOf(harness.id)?.installation(harness) ?? `"${harness.bin}" not found`;
 
 /**
  * Looks for a harness on this machine.
@@ -51,14 +44,16 @@ export function findBin(
   harness: Harness,
   env: Env = process.env,
 ): string | null {
+  const resolveBin = (bin: string): string | null =>
+    !bin.includes(path.sep)
+      ? findOnPath(bin, env)
+      : isExecutable(path.resolve(bin))
+        ? path.resolve(bin)
+        : null;
   const override = env[overrideVar(harness)];
-  if (harness.id === "cursor") {
-    if (!cursorRuntime()) return null;
-    if (!override) return process.execPath;
-  }
-  const bin = override || harness.bin;
-  if (!bin.includes(path.sep)) return findOnPath(bin, env);
-  return isExecutable(path.resolve(bin)) ? path.resolve(bin) : null;
+  const runtime = runtimeOf(harness.id);
+  if (runtime !== undefined) return runtime.locate(override, resolveBin);
+  return resolveBin(override || harness.bin);
 }
 
 /**
@@ -129,7 +124,7 @@ export function selectHarnesses(
       .filter((entry) => !entry.bin)
       .map(
         ({ harness }) =>
-          `${harness.id} (${harness.id === "cursor" ? installationOf(harness) : `no "${harness.bin}" on PATH; set ${overrideVar(harness)}`})`,
+          `${harness.id} (${runtimeOf(harness.id)?.installation(harness) ?? `no "${harness.bin}" on PATH; set ${overrideVar(harness)}`})`,
       );
     if (missing.length) {
       throw new UsageError(`harness not installed: ${missing.join("; ")}`);

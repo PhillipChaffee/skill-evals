@@ -14,7 +14,7 @@ import type { JudgeApi } from "../judge/judge-api.js";
 import {
   judgeHarnessOf,
   judgeSetup,
-  requireCursorJudgeModel,
+  requireJudgeModel,
   requireJudgeWithoutTools,
 } from "../judge/judge-config.js";
 import { QUESTION_CHECKS } from "../question.js";
@@ -175,31 +175,60 @@ function judgingOf(source: Source, cases: Case[], options: Merged): Judging {
  * @param source - The earlier command's results, which name each run's harness.
  * @param plan - What to do with each run.
  * @param judging - Who judges.
+ * @returns The resolved judge harnesses by id, reused during rescoring.
  * @throws {UsageError} When a required judge is not installed, cannot run under the source's safety requirements,
  *   or needs an explicit model that is not set.
  */
-function requireJudge(source: Source, plan: Plan, judging: Judging): void {
-  if (judging.judgeApi !== null) return;
+function requireJudge(
+  source: Source,
+  plan: Plan,
+  judging: Judging,
+): Map<string, Located> {
+  const judges = new Map<string, Located>();
+  if (judging.judgeApi !== null) return judges;
+  const checkedModels = new Set<string>();
   for (const [index, record] of source.results.records.entries()) {
     const verdict = plan.verdicts[index];
-    if (verdict?.kind !== "rescore") continue;
-    if (!verdict.caseDef.checks.some(isJudged)) continue;
-    let judge = judging.judgeHarness;
+    if (verdict?.kind !== "rescore" || !verdict.caseDef.checks.some(isJudged))
+      continue;
+    const judgeId = judging.judgeHarness?.harness.id ?? record.harness;
+    let judge = judges.get(judgeId);
     if (judge === undefined) {
-      const harness = harnessOf(record.harness);
-      const bin = findBin(harness);
-      if (bin === null)
-        throw new UsageError(
-          `a judged check needs the harness ${harness.id}, which is not installed; pass --judge-harness or --judge-api`,
-        );
-      judge = { harness, bin };
+      judge = judging.judgeHarness ?? resolveJudgeHarness(record.harness);
+      judges.set(judgeId, judge);
     }
-    if (source.results.meta.isolated)
-      requireIsolation([judge], "the judge harness");
-    requireJudgeWithoutTools([judge.harness], null);
-    if (judge.harness.id === "cursor")
-      requireCursorJudgeModel(verdict.caseDef, judging.judgeModel);
+    const pair = `${judgeId}:${verdict.caseDef.id}`;
+    if (!checkedModels.has(pair)) {
+      checkedModels.add(pair);
+      requireJudgeModel(judgeId, verdict.caseDef, judging.judgeModel);
+    }
   }
+  const unique = [...judges.values()];
+  if (unique.length > 0) {
+    if (source.results.meta.isolated)
+      requireIsolation(unique, "the judge harness");
+    requireJudgeWithoutTools(
+      unique.map(({ harness }) => harness),
+      null,
+    );
+  }
+  return judges;
+}
+
+/**
+ * Resolves a stored run's own harness as its judge when no `--judge-harness` override is set.
+ * @param id - The harness id from the earlier results.
+ * @returns The located harness.
+ * @throws {UsageError} When the harness is unknown or not installed.
+ */
+function resolveJudgeHarness(id: string): Located {
+  const harness = harnessOf(id);
+  const bin = findBin(harness);
+  if (bin === null)
+    throw new UsageError(
+      `a judged check needs the harness ${harness.id}, which is not installed; pass --judge-harness or --judge-api`,
+    );
+  return { harness, bin };
 }
 
 /**
@@ -219,6 +248,7 @@ const lenientOf = (source: Source, options: Merged): boolean =>
  * @param run.cache - The judge cache, limited to the run's slot.
  * @param how - How the command judges, and where the files are.
  * @param how.judging - Who judges.
+ * @param how.judges - Pre-resolved judge harness binaries keyed by harness id.
  * @param how.source - The earlier command's directory and results.
  * @param how.options - The options after the config file was applied.
  * @returns The new record.
@@ -226,15 +256,18 @@ const lenientOf = (source: Source, options: Merged): boolean =>
  */
 function rescoreOne(
   run: { record: RunRecord; caseDef: Case; cache: Cache },
-  how: { judging: Judging; source: Source; options: Merged },
+  how: {
+    judging: Judging;
+    judges: Map<string, Located>;
+    source: Source;
+    options: Merged;
+  },
 ): Promise<RunRecord> {
   const { judging } = how;
   const harness = harnessOf(run.record.harness);
-  const bin = findBin(harness) ?? "";
-  const judge: Judge = {
-    ...(judging.judgeHarness ?? { harness, bin }),
-    model: judging.judgeModel,
-  };
+  const located = judging.judgeHarness ??
+    how.judges.get(harness.id) ?? { harness, bin: findBin(harness) ?? "" };
+  const judge: Judge = { ...located, model: judging.judgeModel };
   return rescore(run.record, run.caseDef, {
     outDir: how.source.dir,
     lenient: lenientOf(how.source, how.options),
@@ -259,13 +292,19 @@ function rescoreOne(
  * @param run.cache - The judge cache, limited to the run's slot.
  * @param how - How the command judges, and where the files are.
  * @param how.judging - Who judges.
+ * @param how.judges - Pre-resolved judge harness binaries keyed by harness id.
  * @param how.source - The earlier command's directory and results.
  * @param how.options - The options after the config file was applied.
  * @returns The record to keep and what was not re-scored in it.
  */
 async function rescoreKept(
   run: { record: RunRecord; caseDef: Case; cache: Cache },
-  how: { judging: Judging; source: Source; options: Merged },
+  how: {
+    judging: Judging;
+    judges: Map<string, Located>;
+    source: Source;
+    options: Merged;
+  },
 ): Promise<{ record: RunRecord; notes: string[] }> {
   const name = runName(run.record);
   const omitted = run.record.workspaceArchive?.omitted?.length ?? 0;
@@ -322,7 +361,7 @@ export async function rescoreAll(
 ): Promise<Rescored> {
   const cases = [...plan.live.values()];
   const judging = judgingOf(source, cases, options);
-  requireJudge(source, plan, judging);
+  const judges = requireJudge(source, plan, judging);
   const cache = openCache(source.dir, true);
   const records: RunRecord[] = [];
   const notes: string[] = [];
@@ -351,7 +390,7 @@ export async function rescoreAll(
     const slot = scopedCache(cache, slotName(key, record.subject));
     const done = await rescoreKept(
       { record, caseDef: verdict.caseDef, cache: slot },
-      { judging, source, options },
+      { judging, judges, source, options },
     );
     records.push(done.record);
     notes.push(...done.notes);

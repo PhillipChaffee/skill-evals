@@ -6,7 +6,7 @@ import { isObject } from "../scope.js";
 import type { CursorSdk, LocalAgent } from "./cursor-local.js";
 import { loadedSdk, openLocalAgent, usingAgent } from "./cursor-local.js";
 import { cursorServers, hasCursorMcpSettings } from "./cursor-mcp.js";
-import { CURSOR_RUNTIME, cursorRuntime } from "./cursor-runtime.js";
+import { CURSOR_UNAVAILABLE, cursorRuntime } from "./cursor-runtime.js";
 import type { Emit } from "./cursor-stream.js";
 import { captureCursor, finishCursorCompaction } from "./cursor-stream.js";
 import { jsonLine } from "./shared.js";
@@ -35,7 +35,7 @@ const WRONG_SESSION = `${CONFIGURATION}: unexpected local session id`;
 const PERMISSION = "Cursor SDK permission denied";
 const RATE_LIMIT = "Cursor SDK HTTP 429: rate limit reached";
 const FAILED = "Cursor SDK worker failed";
-const UNAVAILABLE = `Cursor SDK unavailable: requires ${CURSOR_RUNTIME} and Node >=22.13`;
+const UNAVAILABLE = CURSOR_UNAVAILABLE;
 const HTTP_ERRORS = new Map(
   Object.entries({
     400: CONFIGURATION,

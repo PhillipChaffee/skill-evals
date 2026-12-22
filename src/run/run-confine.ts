@@ -45,7 +45,6 @@ export function confinementOf(
           ...plan,
           expose: plan.sandboxExpose,
           subjectDir,
-          keepInputsMasked: plan.harness.id === "cursor",
         }),
       },
     }),

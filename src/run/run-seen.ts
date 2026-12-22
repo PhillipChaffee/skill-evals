@@ -1,4 +1,4 @@
-import { cursorIdentity } from "../harnesses/cursor-runtime.js";
+import { actorIdentityOf } from "../harnesses/runtime.js";
 import { recordedMode } from "../history/history.js";
 import type { HistoryMode } from "../history/history-types.js";
 import { inputHash } from "../input-hash.js";
@@ -17,7 +17,7 @@ export function seenFields(plan: RunPlan): {
   options?: string;
 } {
   const { caseDef, harness } = plan;
-  const runtime = cursorIdentity(harness.id);
+  const runtime = actorIdentityOf(harness.id);
   const historyMode = recordedMode({
     caseDef,
     harness,

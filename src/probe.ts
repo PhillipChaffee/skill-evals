@@ -4,10 +4,7 @@ import { EXIT } from "./exit-codes.js";
 import { exclusionsOf } from "./exclusions.js";
 import type { Case } from "./cases/cases.js";
 import { loadCases } from "./cases/cases.js";
-import {
-  CURSOR_MODEL_ERROR,
-  CURSOR_PLUGIN_ERROR,
-} from "./harnesses/cursor-runtime.js";
+import { probePreflightError } from "./harnesses/runtime.js";
 import { findBin, installationOf, namedHarnesses } from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
 import { dirsOf, rootsOf } from "./cases/case-roots.js";
@@ -224,16 +221,6 @@ interface ProbeRun {
 }
 
 /**
- * Validates the Cursor probe inputs without starting a worker.
- * @param run - The probe's subject and model.
- * @returns Why the probe cannot start, or null when it can.
- */
-function cursorProbeError(run: ProbeRun): string | null {
-  if (run.subject.kind === "plugin") return CURSOR_PLUGIN_ERROR;
-  return run.model?.trim() ? null : CURSOR_MODEL_ERROR;
-}
-
-/**
  * Runs the probe in each harness that is installed.
  * @param located - The harnesses, each with the executable that was found for it, if any.
  * @param run - The subject, the output directory and the settings of the runs.
@@ -248,7 +235,7 @@ async function probeAll(
   const probed: Probed[] = [];
   let failed = false;
   for (const { harness, bin } of located) {
-    const error = bin && harness.id === "cursor" ? cursorProbeError(run) : null;
+    const error = bin ? probePreflightError(harness.id, run) : null;
     if (!bin || error) {
       const none = probedOf(harness, null);
       const seen = error

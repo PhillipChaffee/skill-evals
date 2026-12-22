@@ -1,7 +1,7 @@
 import { partitionApplicable } from "../applicability.js";
 import type { Case } from "../cases/cases.js";
 import type { Results } from "../evaluate.js";
-import { cursorIdentity } from "../harnesses/cursor-runtime.js";
+import { actorIdentityOf } from "../harnesses/runtime.js";
 import type { Harness } from "../harnesses/shared.js";
 import { inputHash } from "../input-hash.js";
 import type { RunRecord } from "../run/run.js";
@@ -65,7 +65,7 @@ const hashNow = (
   caseDef: Case,
   model: string | null,
 ): string => {
-  const runtime = cursorIdentity(record.harness);
+  const runtime = actorIdentityOf(record.harness);
   return inputHash(caseDef, {
     harness: record.harness,
     ...(runtime !== undefined && { runtime }),
@@ -110,7 +110,7 @@ export function planRejudge(source: Results, given: Given): Plan {
     const sameInput =
       record.inputHash === undefined
         ? caseDef.mcp === undefined &&
-          cursorIdentity(record.harness) === undefined
+          actorIdentityOf(record.harness) === undefined
         : record.inputHash === hashNow(record, caseDef, source.model);
     if (!sameInput) {
       changed.add(record.caseId);

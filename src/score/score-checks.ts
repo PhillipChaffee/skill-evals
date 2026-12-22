@@ -10,7 +10,7 @@ import { checkScore, isDecision, isJudged } from "../checks/index.js";
 import { mockLogVerdict } from "../checks/mock-log.js";
 import { OverBudget, budgeted } from "../checks/big-match.js";
 import { removeLogin } from "../command.js";
-import { cursorJudgeIdentity } from "../harnesses/cursor-runtime.js";
+import { judgeIdentityOf } from "../harnesses/runtime.js";
 import { loginPaths } from "../harnesses/harness.js";
 import type { Via } from "./score-models.js";
 import { decideAll, judgedResult } from "./score-models.js";
@@ -126,7 +126,6 @@ function judgeSandbox(plan: ScoringPlan): Confinement | undefined {
       outDir,
       bin: plan.judge.bin,
       expose: plan.sandboxExpose,
-      keepInputsMasked: plan.judge.harness.id === "cursor",
     }),
   };
 }
@@ -158,7 +157,7 @@ function judgeOf(plan: ScoringPlan, problems: string[]) {
     model: model ?? "",
     path: judgeApi
       ? "api"
-      : (cursorJudgeIdentity(plan.judge.harness) ?? plan.judge.harness.id),
+      : (judgeIdentityOf(plan.judge.harness) ?? plan.judge.harness.id),
   };
   return { ask, via };
 }
