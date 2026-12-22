@@ -13,10 +13,10 @@ import type {
   ToolCall,
 } from "./shared.js";
 
-/** The adapter of one coding-agent CLI. */
+/** The adapter of one coding-agent CLI or local SDK runtime. */
 export interface Harness extends HistoryAdapter {
   id: string;
-  /** The name of the executable on PATH. */
+  /** The name of the executable on PATH (or the Node runtime for an SDK-backed worker). */
   bin: string;
   /** Login files to copy into the throwaway home, relative to the user's home. */
   authFiles: string[];
@@ -140,7 +140,7 @@ export interface Harness extends HistoryAdapter {
   isolationGap?: string;
   /**
    * Where each of a subject's rule files goes, for an adapter with the `rules` capability, which declares it only once
-   * the mechanism is confirmed from the CLI. A pure function: the loader uses it to refuse a rule that would land on a
+   * the mechanism is confirmed against the CLI or SDK runtime. A pure function: the loader uses it to refuse a rule that would land on a
    * file of a case's workspace or home.
    * @param files - The rule files and the instruction file.
    * @returns One place for each file, in the same order.

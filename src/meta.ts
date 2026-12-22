@@ -16,7 +16,7 @@ const VERSION_TIMEOUT_MS = 10_000;
 export interface RunMeta {
   /** The version of this package. */
   toolVersion: string;
-  /** For each harness that the command could start, the first line of `<bin> --version`; null when that failed. */
+  /** For each harness that the command could start, the first line of `<bin> --version` for CLI harnesses or the pinned peer version for SDK harnesses; null when that failed. */
   harnessVersions: Record<string, string | null>;
   /** The models of the agent, the judge and the decision checks; null when not set. */
   models: {

@@ -29,7 +29,7 @@ export interface ToolCall {
   index?: number;
   /** The assistant turn that issued the call, counted from 1. Only an adapter with the `turnGrouping` capability sets it. */
   turn?: number;
-  /** How long the call took, from its tool result, where the stream says. Only an adapter with the `toolDurations` capability sets it. */
+  /** How long the call took, from its tool result, where the stream or native SDK tool completion states it. Absent when not reported. */
   durationMs?: number;
   /** The user turn the call belongs to, counted from 1, in a case with `turns`. Absent for a single prompt. */
   userTurn?: number;
@@ -155,9 +155,9 @@ export interface Parsed {
   /** True when the harness's own result says it stopped at its turn limit. Such a stop is no error. Absent: false. */
   hitMaxTurns?: boolean;
   /**
-   * True when `error` is only that the stream has no ending (no result, `turn_end` or `step_finish` event), which is
-   * what a stream cut by a stop or a timeout looks like. Any other error, a harness-reported one included, leaves it
-   * false. Absent: false.
+   * True when `error` is only that the stream has no ending (no `result`, `turn_end`, `step_finish`, or protocol `end`
+   * frame), which is what a stream cut by a stop or a timeout looks like. Any other error, a harness-reported one
+   * included, leaves it false. Absent: false.
    */
   unfinished?: boolean;
   /** Main-thread steps witnessed by the adapter's protocol, including empty steps with no events. Absent when not reported. */

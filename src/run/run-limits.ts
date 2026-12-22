@@ -7,8 +7,8 @@ import type { StoppedBy } from "../session/session-end.js";
 export interface LimitFields {
   /**
    * Who ended the run: "agent" when the runner did not stop the process (a crash or a start that failed included, with
-   * `error` saying why), "maxTurns" when the run was stopped at the case's `maxTurns` (by the runner, or by Claude
-   * Code's own `--max-turns`), "timeout" when the time limit stopped it. A run stopped at `maxTurns` is valid and
+   * `error` saying why), "maxTurns" when the run was stopped at the case's `maxTurns` (by the runner, by Claude
+   * Code's own `--max-turns`, or by the Cursor SDK's `limits.maxSteps`), "timeout" when the time limit stopped it. A run stopped at `maxTurns` is valid and
    * scored; a timeout is invalid unless the case sets `onTimeout: "score"`. For a stopped run, `tokens` and `costUsd`
    * are null when the harness writes its totals only at the end. Absent from earlier records.
    */
@@ -22,7 +22,9 @@ export interface LimitFields {
   /**
    * The main-thread turns the runner counted in the stream, subagent turns left out, up to the stop request for a run stopped at `maxTurns`, and also for an exit that was not a stop (output that arrives
    * after the request is not counted), and the lines read until the process was gone for a timeout (the drain included);
-   * null for a harness without `turnGrouping`. A run stopped at `maxTurns` shows at least `maxTurns + 1`, because the runner stops as the next turn begins, and turns that arrive in the same chunk are counted too.
+   * null for a harness without `turnGrouping`. A run stopped by the runner shows at least `maxTurns + 1` (because the
+   * runner stops as the next turn begins, and turns arriving in the same chunk count too), whereas an SDK-native step
+   * cap such as Cursor's `limits.maxSteps` can stop cleanly at `maxTurns`.
    * Absent from earlier records.
    */
   turns?: number | null;
