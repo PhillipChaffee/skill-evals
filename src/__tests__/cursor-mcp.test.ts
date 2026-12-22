@@ -32,7 +32,7 @@ const check = (
   started: ReturnType<typeof startMcp>,
   harness: Pick<typeof cursor, "capabilities" | "mcpEvidence"> = cursor,
 ) => withMockLog(harness, parsed, { started, promptTurns: [0] });
-const RULED_ACTOR = { compact: false, noTools: false, projectRules: true };
+const RULED_ACTOR = { mode: "prompt" as const, projectRules: true };
 const SETTINGS_ROOT = {
   home: "home/.cursor",
   config: "config",

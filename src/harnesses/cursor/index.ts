@@ -6,9 +6,10 @@ import type { Confinement } from "../../os-sandbox.js";
 import { leaves } from "../../paths.js";
 import type { HarnessRuntime } from "../override.js";
 import { overrideVar } from "../override.js";
-import { looksRateLimited } from "../rate-limit.js";
 import type { Harness } from "../shared.js";
 import { placeSkills, stringArg } from "../shared.js";
+import type { CursorRequest } from "./protocol.js";
+import { isCursorRateLimit } from "./protocol.js";
 import { cursorRulesTargets, installCursorRules } from "./rules.js";
 import {
   CURSOR_JUDGE_MODEL_ERROR,
@@ -20,7 +21,6 @@ import {
   cursorRuntime,
 } from "./runtime.js";
 import { countCursorTurns, parseCursor } from "./stream.js";
-import type { CursorRequest } from "./worker.js";
 
 const worker = fileURLToPath(new URL("./worker.js", import.meta.url));
 
@@ -113,7 +113,7 @@ const cursor: Harness = {
   status: "real-model",
   reportsCost: false,
   noTools: true,
-  isRateLimit: looksRateLimited,
+  isRateLimit: isCursorRateLimit,
   parse: parseCursor,
   countTurns: countCursorTurns,
   registerMcp: writeMcpConfig,
@@ -137,19 +137,26 @@ const cursor: Harness = {
     const projectRules =
       !noTools &&
       (rulesInstalled ?? []).some((one) => one.startsWith("workspace/"));
-    const compact = turn.event === "compact";
-    const request: CursorRequest = {
-      v: 1,
-      model: model ?? "",
-      prompt,
-      turnIndex: turn.index,
-      maxSteps: maxTurns ?? null,
-      mcpDir: compact ? null : (mcpDir ?? null),
-      sessionId: session,
-      compact,
-      noTools,
-      projectRules,
-    };
+    const request: CursorRequest = noTools
+      ? { v: 1, mode: "judge", model: model ?? "", prompt }
+      : turn.event === "compact"
+        ? {
+            v: 1,
+            mode: "compact",
+            model: model ?? "",
+            sessionId: session ?? "",
+          }
+        : {
+            v: 1,
+            mode: "prompt",
+            model: model ?? "",
+            prompt,
+            turnIndex: turn.index,
+            maxSteps: maxTurns ?? null,
+            mcpDir: mcpDir ?? null,
+            sessionId: session,
+            projectRules,
+          };
     return {
       ...(!noTools &&
         turn.index === 0 && {

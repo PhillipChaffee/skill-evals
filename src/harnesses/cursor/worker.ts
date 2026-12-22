@@ -3,26 +3,17 @@ import path from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { isObject } from "../../scope.js";
+import { jsonLine } from "../shared.js";
 import type { CursorSdk, LocalAgent } from "./local.js";
 import { loadedSdk, openLocalAgent, usingAgent } from "./local.js";
 import { cursorServers, hasCursorMcpSettings } from "./mcp.js";
+import type { CursorRequest } from "./protocol.js";
+import { CURSOR_RATE_LIMIT, isRequest } from "./protocol.js";
 import { CURSOR_UNAVAILABLE, cursorRuntime } from "./runtime.js";
 import type { Emit } from "./stream.js";
 import { captureCursor, finishCursorCompaction } from "./stream.js";
-import { jsonLine } from "../shared.js";
 
-export type CursorRequest = {
-  v: 1;
-  model: string;
-  prompt: string;
-  turnIndex: number;
-  maxSteps: number | null;
-  mcpDir: string | null;
-  sessionId: string | null;
-  compact: boolean;
-  noTools: boolean;
-  projectRules: boolean;
-};
+export type { CursorRequest } from "./protocol.js";
 
 const INVALID_REQUEST = "invalid Cursor SDK request";
 const CONFIGURATION = "Cursor SDK configuration error";
@@ -33,7 +24,7 @@ const BAD_SESSION = `${CONFIGURATION}: expected a local session id`;
 const NO_CHECKPOINT = `${CONFIGURATION}: no local session checkpoint`;
 const WRONG_SESSION = `${CONFIGURATION}: unexpected local session id`;
 const PERMISSION = "Cursor SDK permission denied";
-const RATE_LIMIT = "Cursor SDK HTTP 429: rate limit reached";
+const RATE_LIMIT = CURSOR_RATE_LIMIT;
 const FAILED = "Cursor SDK worker failed";
 const UNAVAILABLE = CURSOR_UNAVAILABLE;
 const HTTP_ERRORS = new Map(
@@ -90,49 +81,6 @@ const ERROR_CLASSES = Object.entries({
   ConfigurationError: CONFIGURATION,
 });
 
-const integerAtLeast = (value: unknown, min: number): value is number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= min;
-
-/**
- * Validates wire data before the worker resolves or loads any SDK code.
- * @param value - The decoded stdin value.
- * @returns Whether the worker can take the fields as a version 1 request.
- */
-function isRequest(value: unknown): value is CursorRequest {
-  if (!isObject(value)) return false;
-  const {
-    v,
-    model,
-    prompt,
-    turnIndex,
-    maxSteps,
-    mcpDir,
-    sessionId,
-    compact,
-    noTools,
-    projectRules,
-  } = value;
-  return (
-    v === 1 &&
-    typeof model === "string" &&
-    typeof prompt === "string" &&
-    typeof compact === "boolean" &&
-    typeof noTools === "boolean" &&
-    typeof projectRules === "boolean" &&
-    (!noTools ||
-      (turnIndex === 0 &&
-        !compact &&
-        !projectRules &&
-        sessionId === null &&
-        mcpDir === null)) &&
-    (!compact || mcpDir === null) &&
-    (sessionId === null || typeof sessionId === "string") &&
-    integerAtLeast(turnIndex, 0) &&
-    (maxSteps === null || integerAtLeast(maxSteps, 1)) &&
-    (mcpDir === null || (typeof mcpDir === "string" && path.isAbsolute(mcpDir)))
-  );
-}
-
 /**
  * Classifies SDK exceptions and wait errors without reading their messages.
  * @param error - An SDK exception or serialized terminal error.
@@ -153,8 +101,8 @@ function category(
     http ??
     coded ??
     ERROR_CLASSES.find(([name]) => {
-      const constructor = sdk?.[name];
-      return typeof constructor === "function" && error instanceof constructor;
+      const constructor = sdk?.errorClasses.get(name);
+      return constructor !== undefined && error instanceof constructor;
     })?.[1]
   );
 }
@@ -194,10 +142,56 @@ async function summarize(agent: LocalAgent) {
 }
 
 /**
- * Runs a turn in its existing local agent, or creates one for a fresh prompt.
+ * Classifies an SDK terminal result object's error field when status is `"error"`.
+ * @param result - The settled value from `run.wait()`.
+ * @param sdk - The loaded SDK module.
+ * @returns Safe protocol error string, or undefined.
+ */
+const safeTerminalError = (
+  result: unknown,
+  sdk: CursorSdk,
+): string | undefined =>
+  isObject(result) && result["status"] === "error"
+    ? category(result["error"], sdk)
+    : undefined;
+
+/**
+ * Runs one compaction turn against an existing resumed local agent.
+ * @param sdk - The loaded SDK module.
+ * @param agent - The resumed agent owned by this worker.
+ * @param input - The requested session ID and protocol sink.
+ * @param input.sessionId - The requested local session ID that must match `agent.agentId`.
+ * @param input.emit - The worker's protocol sink.
+ */
+async function executeCompact(
+  sdk: CursorSdk,
+  agent: LocalAgent,
+  input: { sessionId: string; emit: Emit },
+): Promise<void> {
+  const { sessionId, emit } = input;
+  const outcome = await usingAgent(agent, async () =>
+    agent.agentId === sessionId ? summarize(agent) : null,
+  );
+  if (outcome === null) {
+    fail(emit, WRONG_SESSION);
+    return;
+  }
+  finishCursorCompaction(
+    outcome.result,
+    {
+      agentId: agent.agentId,
+      completed: outcome.completed,
+      safeError: safeTerminalError(outcome.result, sdk),
+    },
+    emit,
+  );
+}
+
+/**
+ * Runs a turn in its existing local agent, or creates one for a fresh prompt or judge vote.
  * @param sdk - The pinned SDK exposing the local store and agent.
  * @param input - The worker request and its process-local configuration.
- * @param input.request - The prompt or compaction and its session.
+ * @param input.request - The prompt, judge, or compaction request.
  * @param input.apiKey - The credential removed from the environment.
  * @param input.tmp - The attempt's private temp directory.
  * @param emit - The worker's protocol sink.
@@ -207,46 +201,48 @@ async function execute(
   input: { request: CursorRequest; apiKey: string; tmp: string },
   emit: Emit,
 ): Promise<void> {
-  const { request, apiKey, tmp } = input;
-  const { compact, mcpDir, sessionId, turnIndex, prompt, noTools } = request;
-  const maxSteps = noTools ? 1 : request.maxSteps;
-  const servers = mcpDir ? cursorServers(mcpDir, turnIndex) : {};
-  const agent = await openLocalAgent(sdk, { ...request, apiKey, tmp }, servers);
+  const { request } = input;
+  const servers =
+    request.mode === "prompt" && request.mcpDir
+      ? cursorServers(request.mcpDir, request.turnIndex)
+      : {};
+  const agent = await openLocalAgent(sdk, input, servers);
   if (agent === null) {
     fail(emit, NO_CHECKPOINT);
     return;
   }
+  if (request.mode === "compact") {
+    await executeCompact(sdk, agent, { sessionId: request.sessionId, emit });
+    return;
+  }
+  const noTools = request.mode === "judge";
+  const maxSteps = noTools ? 1 : request.maxSteps;
+  const turnIndex = noTools ? 0 : request.turnIndex;
+  const expectedSession = noTools ? null : request.sessionId;
   const capture = captureCursor(
     { turnIndex, maxSteps, servers, noTools },
     emit,
   );
   const outcome = await usingAgent(agent, async () => {
-    if (sessionId !== null && agent.agentId !== sessionId) return null;
-    if (compact) return summarize(agent);
-    const run = await agent.send(prompt, {
+    if (expectedSession !== null && agent.agentId !== expectedSession)
+      return null;
+    const run = await agent.send(request.prompt, {
       onDelta: ({ update }) => {
         capture.update(update);
       },
       ...(maxSteps === null ? {} : { limits: { maxSteps } }),
     });
-    return { completed: false, result: await run.wait() };
+    return { result: await run.wait() };
   });
   if (outcome === null) {
     fail(emit, WRONG_SESSION);
     return;
   }
-  const { result, completed } = outcome;
-  const safeError =
-    isObject(result) && result["status"] === "error"
-      ? category(result["error"], sdk)
-      : undefined;
-  if (compact)
-    finishCursorCompaction(
-      result,
-      { agentId: agent.agentId, completed, safeError },
-      emit,
-    );
-  else capture.finish(result, agent.agentId, safeError);
+  capture.finish(
+    outcome.result,
+    agent.agentId,
+    safeTerminalError(outcome.result, sdk),
+  );
 }
 
 /**
@@ -280,11 +276,11 @@ export async function runCursor(
       fail(emit, CONFIGURATION);
       return;
     }
-    const { sessionId } = request;
+    const sessionId = request.mode === "judge" ? null : request.sessionId;
     // The pinned SDK routes bc- IDs to its cloud API even with local options.
     if (
       sessionId === null
-        ? request.compact
+        ? request.mode === "compact"
         : !sessionId.trim() || sessionId.startsWith("bc-")
     ) {
       fail(emit, BAD_SESSION);

@@ -2,25 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, vi } from "vitest";
+import cursor from "../harnesses/cursor/index.js";
 import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import { parseCursor } from "../harnesses/cursor/stream.js";
-import type { CursorRequest } from "../harnesses/cursor/worker.js";
+import type { JudgeRequest } from "../harnesses/cursor/protocol.js";
 import { runCursor } from "../harnesses/cursor/worker.js";
-import { looksRateLimited } from "../harnesses/rate-limit.js";
 import { asProcess, fixture, sandbox } from "../testing/sandbox.js";
 import { lines } from "../testing/streams.js";
 
-const REQUEST: CursorRequest = {
+const REQUEST: JudgeRequest = {
   v: 1,
+  mode: "judge",
   model: "fixture-judge-pass",
   prompt: "Grade this.",
-  turnIndex: 0,
-  maxSteps: 3,
-  mcpDir: null,
-  sessionId: null,
-  compact: false,
-  noTools: true,
-  projectRules: false,
 };
 const TOOL_ACTIVITY = "reported tool activity";
 const NO_RESULT = "returned no usable result";
@@ -80,7 +74,9 @@ test.each([
       Promise.reject(Object.assign(new Error(KEY), { status, code })),
     );
     expect(parsed.error).toBe(expected);
-    expect(looksRateLimited(parsed.error ?? "")).toBe(expected === THROTTLED);
+    expect(cursor.isRateLimit?.(parsed.error ?? "")).toBe(
+      expected === THROTTLED,
+    );
     expect(frames).toHaveLength(1);
     expect(stdout).not.toContain(KEY);
   },
@@ -111,9 +107,15 @@ test.each(["pass", "replayed-model-call", "no-model-call"])(
 
 test("the judge's model-call limit does not apply to a normal actor", async () => {
   const { parsed } = await exercise({
-    ...REQUEST,
-    noTools: false,
+    v: 1,
+    mode: "prompt",
     model: "fixture-judge-extra-model-call",
+    prompt: "Grade this.",
+    turnIndex: 0,
+    maxSteps: 3,
+    mcpDir: null,
+    sessionId: null,
+    projectRules: false,
   });
   expect(parsed).toMatchObject({
     error: null,
@@ -149,14 +151,14 @@ test.each([
 );
 
 test.each([
-  { noTools: undefined },
-  { noTools: "true" },
+  { mode: undefined },
+  { mode: "judge", maxSteps: 3 },
   { sessionId: "old-agent" },
   { mcpDir: "/staged" },
   { turnIndex: 1 },
   { compact: true },
   { projectRules: true },
-  { projectRules: undefined },
+  { noTools: true },
 ])(
   "the judge rejects a contradictory request before loading the SDK: %j",
   async (change) => {
@@ -165,3 +167,24 @@ test.each([
     expect(parsed.error).toBe("invalid Cursor SDK request");
   },
 );
+
+test("non-constructable SDK error exports never throw uncaught and rate-limit check is anchored", async () => {
+  const { parsed } = await exercise(REQUEST, () =>
+    Promise.resolve({
+      Agent: {
+        create: () => Promise.reject(new Error("boom")),
+        resume: () => Promise.reject(new Error("boom")),
+      },
+      JsonlLocalAgentStore: function Store() {
+        return { agents: { get: () => Promise.resolve(null) } };
+      },
+      RateLimitError: () => undefined,
+    }),
+  );
+  expect(parsed.error).toBe("Cursor SDK worker failed");
+  expect(cursor.isRateLimit?.(THROTTLED)).toBe(true);
+  expect(cursor.isRateLimit?.(`turn 1: ${THROTTLED}`)).toBe(true);
+  expect(
+    cursor.isRateLimit?.("could not prepare the run: script printed http 429"),
+  ).toBe(false);
+});

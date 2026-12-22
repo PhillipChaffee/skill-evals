@@ -96,15 +96,10 @@ test("compact worker request rejects a non-null mcpDir", async () => {
   await runCursor(
     {
       v: 1,
+      mode: "compact",
       model: "m",
-      prompt: "",
-      turnIndex: 1,
-      maxSteps: null,
-      mcpDir: "/tmp/staged-mcp",
       sessionId: "local-1",
-      compact: true,
-      noTools: false,
-      projectRules: false,
+      mcpDir: "/tmp/staged-mcp",
     },
     (frame) => frames.push(frame),
     () => Promise.reject(new Error("should not load SDK")),

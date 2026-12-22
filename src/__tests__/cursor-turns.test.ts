@@ -294,7 +294,10 @@ test.skipIf(!supportsCursor)(
     const { sessionId } = await kit.worker({
       prompt: `${SAVE}:reported-usage`,
     });
-    const summary = await kit.worker({ compact: true, sessionId });
+    const summary = await kit.worker({
+      mode: "compact",
+      sessionId: sessionId ?? "",
+    });
     expect(summary).toMatchObject({
       error: null,
       sessionId,
@@ -303,7 +306,7 @@ test.skipIf(!supportsCursor)(
       transcript: [{ type: "lifecycle", name: "compact", role: "system" }],
     });
     const missing = await kit.worker({
-      compact: true,
+      mode: "compact",
       sessionId: "unknown-local-id",
     });
     expect(missing.error).toMatch(/checkpoint/);

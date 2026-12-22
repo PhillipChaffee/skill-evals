@@ -6,7 +6,12 @@ import { onTestFinished, vi } from "vitest";
 import { evaluate, type EvaluateOptions } from "../evaluate.js";
 import * as runtime from "../harnesses/cursor/runtime.js";
 import { parseCursor, type CursorFrame } from "../harnesses/cursor/stream.js";
-import { runCursor, type CursorRequest } from "../harnesses/cursor/worker.js";
+import type {
+  CompactRequest,
+  CursorRequest,
+  PromptRequest,
+} from "../harnesses/cursor/protocol.js";
+import { runCursor } from "../harnesses/cursor/worker.js";
 import cursor from "../harnesses/cursor/index.js";
 import { tempDir } from "../scope.js";
 import { asProcess, fixture, sandbox, type Sandbox } from "./sandbox.js";
@@ -91,19 +96,40 @@ function redirectWorker(dir: string): () => Action[] {
       : [];
 }
 
+type WorkerInput =
+  | (Partial<Omit<PromptRequest, "v" | "mode">> & { mode?: "prompt" })
+  | ({ mode: "compact"; sessionId: string } & Partial<
+      Pick<CompactRequest, "model">
+    >);
+
 /**
  * Exercises the wire entry in-process so coverage sees the stream and store branches.
  * @param dir - The isolated build with the test peer and its receipts.
  * @param box - The attempt's workspace and temp root.
- * @param request - Fields that differ from a fresh prompt request.
+ * @param request - Fields that differ from a fresh prompt request, or a compact request.
  * @returns The worker's normalized private wire.
  */
-async function workerRequest(
-  dir: string,
-  box: Sandbox,
-  request: Partial<CursorRequest>,
-) {
+async function workerRequest(dir: string, box: Sandbox, request: WorkerInput) {
   const peer = pathToFileURL(path.join(dir, PEER, "index.mjs"));
+  const wire: CursorRequest =
+    request.mode === "compact"
+      ? {
+          v: 1,
+          mode: "compact",
+          model: request.model ?? MODEL,
+          sessionId: request.sessionId,
+        }
+      : {
+          v: 1,
+          mode: "prompt",
+          model: request.model ?? MODEL,
+          prompt: request.prompt ?? "",
+          turnIndex: request.turnIndex ?? 0,
+          maxSteps: request.maxSteps ?? null,
+          mcpDir: request.mcpDir ?? null,
+          sessionId: request.sessionId ?? null,
+          projectRules: request.projectRules ?? false,
+        };
   const { value } = await asProcess(
     {
       env: { ...box.env, TMPDIR: box.root, CURSOR_API_KEY: KEY },
@@ -112,19 +138,7 @@ async function workerRequest(
     async () => {
       const frames: CursorFrame[] = [];
       await runCursor(
-        {
-          v: 1,
-          model: MODEL,
-          prompt: "",
-          turnIndex: 0,
-          maxSteps: null,
-          mcpDir: null,
-          sessionId: null,
-          compact: false,
-          noTools: false,
-          projectRules: false,
-          ...request,
-        },
+        wire,
         frames.push.bind(frames),
         () => import(peer.href) as Promise<unknown>,
       );
@@ -183,8 +197,7 @@ export function cursorRig(dir: string) {
     score,
     run,
     actions,
-    worker: (request: Partial<CursorRequest>) =>
-      workerRequest(dir, box, request),
+    worker: (request: WorkerInput) => workerRequest(dir, box, request),
   };
 }
 

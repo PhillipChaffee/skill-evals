@@ -120,14 +120,13 @@ function expectCursorWorker(project: string, cwd: string): void {
   );
   const request = {
     v: 1,
+    mode: "prompt",
     model: "fixture-model",
     prompt: "loud",
     turnIndex: 0,
     maxSteps: null,
     mcpDir: null,
     sessionId: null,
-    compact: false,
-    noTools: false,
     projectRules: false,
   };
   const env = workerEnv(project);

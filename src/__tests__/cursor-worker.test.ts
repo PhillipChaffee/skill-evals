@@ -9,11 +9,14 @@ import {
   test,
   vi,
 } from "vitest";
+import cursor from "../harnesses/cursor/index.js";
 import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import { parseCursor } from "../harnesses/cursor/stream.js";
-import type { CursorRequest } from "../harnesses/cursor/worker.js";
+import type {
+  CursorRequest,
+  PromptRequest,
+} from "../harnesses/cursor/protocol.js";
 import { runCursor } from "../harnesses/cursor/worker.js";
-import { looksRateLimited } from "../harnesses/rate-limit.js";
 import { tempDir } from "../scope.js";
 import { fixture } from "../testing/sandbox.js";
 import { lines } from "../testing/streams.js";
@@ -26,16 +29,16 @@ const CONFIGURATION = "Cursor SDK configuration error";
 const PERMISSION = "Cursor SDK permission denied";
 const MODEL_UNAVAILABLE =
   "Cursor SDK model unavailable: choose an available model with --model or --judge-model";
-const REQUEST: CursorRequest = {
+const MODEL = "fixture-model";
+const REQUEST: PromptRequest = {
   v: 1,
-  model: "fixture-model",
+  mode: "prompt",
+  model: MODEL,
   prompt: "--ping\nagain",
   turnIndex: 0,
   maxSteps: 3,
   mcpDir: null,
   sessionId: null,
-  compact: false,
-  noTools: false,
   projectRules: false,
 };
 let instances = 0;
@@ -182,7 +185,7 @@ test.each([
       tokens: { input: 6, output: 1 },
       hitMaxTurns: false,
     });
-    expect(looksRateLimited(parsed.error ?? "")).toBe(error === THROTTLED);
+    expect(cursor.isRateLimit?.(parsed.error ?? "")).toBe(error === THROTTLED);
     expect(frames.filter((frame) => frame.type === "end")).toHaveLength(1);
     expect(stdout).not.toContain(KEY);
     expect(stdout).not.toContain(code);
@@ -266,8 +269,10 @@ test.each([
   { ...REQUEST, mcpDir: false },
   { ...REQUEST, sessionId: undefined },
   { ...REQUEST, sessionId: 0 },
-  { ...REQUEST, compact: undefined },
-  { ...REQUEST, compact: "true" },
+  { ...REQUEST, mode: "unknown" },
+  { ...REQUEST, extra: true },
+  { v: 1, mode: "compact", model: "m", sessionId: null },
+  { v: 1, mode: "compact", model: "m", sessionId: "s", prompt: "x" },
 ])("untrusted request is rejected: %j", async (request) => {
   vi.stubEnv("CURSOR_API_KEY", KEY);
   const load = vi.fn().mockResolvedValue(null);
@@ -282,9 +287,9 @@ test.each([
 
 test.each([
   { ...REQUEST, sessionId: "bc-cloud" },
-  { ...REQUEST, sessionId: "bc-cloud", compact: true },
+  { v: 1, mode: "compact", model: MODEL, sessionId: "bc-cloud" },
   { ...REQUEST, sessionId: " " },
-  { ...REQUEST, compact: true },
+  { v: 1, mode: "compact", model: MODEL, sessionId: "" },
 ])(
   "the worker rejects a non-local session before loading the SDK",
   async (request) => {
