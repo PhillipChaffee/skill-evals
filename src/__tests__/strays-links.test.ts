@@ -3,7 +3,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import { strayskills } from "../harnesses/claude-code-strays.js";
+import { strayskills } from "../harnesses/claude-code/strays.js";
 
 /**
  * Makes a throwaway home, removed when the test ends.

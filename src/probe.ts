@@ -4,7 +4,8 @@ import { EXIT } from "./exit-codes.js";
 import { exclusionsOf } from "./exclusions.js";
 import type { Case } from "./cases/cases.js";
 import { loadCases } from "./cases/cases.js";
-import { findBin, namedHarnesses } from "./harnesses/index.js";
+import { probePreflightError } from "./harnesses/runtime.js";
+import { findBin, installationOf, namedHarnesses } from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
 import { dirsOf, rootsOf } from "./cases/case-roots.js";
 import type { CaseLocations } from "./skill-cases.js";
@@ -234,11 +235,18 @@ async function probeAll(
   const probed: Probed[] = [];
   let failed = false;
   for (const { harness, bin } of located) {
-    if (!bin) {
+    const error = bin ? probePreflightError(harness.id, run) : null;
+    if (!bin || error) {
       const none = probedOf(harness, null);
-      const missing = `no ("${harness.bin}" not found)`;
-      probed.push(none);
-      rows.push([harness.id, missing, "", "", "", "", ...extraCells(none)]);
+      const seen = error
+        ? { ...none, installed: true, ran: false, error }
+        : none;
+      const status = error
+        ? ["yes", `NO: ${error}`]
+        : [`no (${installationOf(harness)})`, ""];
+      probed.push(seen);
+      rows.push([harness.id, ...status, "", "", "", ...extraCells(seen)]);
+      failed ||= error !== null;
       continue;
     }
     const record = await runOnce({

@@ -116,6 +116,11 @@ test("the claude-code fixture is normalized as the header says", () => {
   expect(ran.stdout).toContain(`"tool_use_id":"id-004"`);
 });
 
+test("the sanitizer has nothing to change in the live Cursor worker capture", () => {
+  const ran = capture(["--check", fixture("cursor.stream.jsonl")]);
+  expect(ran.status, ran.stderr).toBe(0);
+});
+
 test("a file with nothing to change is printed as it is", () => {
   const text = `${lines({ type: "text", text: "hello", n: 1, path: "/home/u/x" })}\n`;
   const file = planted("clean.jsonl", text);

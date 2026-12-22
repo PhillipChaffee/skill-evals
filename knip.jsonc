@@ -10,6 +10,7 @@
   "entry": [
     "src/index.ts",
     "src/bin.ts",
+    "src/harnesses/cursor/worker.ts",
     "src/mcp/mock-server.ts",
     "src/**/*.test.ts",
   ],

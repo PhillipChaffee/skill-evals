@@ -1,3 +1,4 @@
+import { actorIdentityOf } from "../harnesses/runtime.js";
 import { recordedMode } from "../history/history.js";
 import type { HistoryMode } from "../history/history-types.js";
 import { inputHash } from "../input-hash.js";
@@ -16,6 +17,7 @@ export function seenFields(plan: RunPlan): {
   options?: string;
 } {
   const { caseDef, harness } = plan;
+  const runtime = actorIdentityOf(harness.id);
   const historyMode = recordedMode({
     caseDef,
     harness,
@@ -24,6 +26,7 @@ export function seenFields(plan: RunPlan): {
   return {
     inputHash: inputHash(caseDef, {
       harness: harness.id,
+      ...(runtime !== undefined && { runtime }),
       model: plan.model,
       historyMode,
     }),

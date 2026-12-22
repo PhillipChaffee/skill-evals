@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { yesNo } from "../testing/decision-server.js";
 import { decisionServer } from "../testing/decision-server.js";
 import { reply, judgeServer } from "../testing/judge-server.js";
@@ -14,10 +15,11 @@ const USAGE_ERROR = 2;
 const JUDGE = { type: "judge", rubric: "It says the fix." };
 const SCORE_ONE = '{"reason": "ok", "score": 1}';
 const PI = "pi";
+const JUDGE_HARNESS = "--judge-harness";
 
 /**
  * Plants a box with one case and the flags that make pi both the agent and, by default, the judge. Pi starts with no
- * tools only if its adapter says it can, and no adapter but Claude Code's does.
+ * tools only if its adapter says it can.
  * @param checks - The checks of the one case.
  * @returns The sandbox, the command line, the environment, and the output directory.
  */
@@ -48,7 +50,7 @@ test("a judge harness that --judge-harness names is the one the error names", as
   const cases = plantCase(box, [JUDGE]);
   const ran = await box.cli(
     [...["score", "--subject", "none", "--cases", cases, "--reps", "1"]].concat(
-      ["--judge-harness", "codex"],
+      [JUDGE_HARNESS, "codex"],
     ),
     { SKILL_EVALS_BIN_CODEX: box.pi },
   );
@@ -82,10 +84,49 @@ test("the same suite runs with --judge-api, which starts no judge harness", asyn
 
 test("claude-code as the judge runs: it starts with no tools", async () => {
   const { box, args, env } = pied([JUDGE]);
-  const ran = await box.cli([...args, "--judge-harness", "claude-code"], env);
+  const ran = await box.cli([...args, JUDGE_HARNESS, "claude-code"], env);
   expect(ran.status, ran.stderr).not.toBe(USAGE_ERROR);
   const prompts = path.join(box.root, "fake/judge/prompts.jsonl");
   expect(fs.readFileSync(prompts, "utf8")).toContain('"--tools"');
+});
+
+test("a Cursor judge needs its own effective model, only for applicable judge checks", async () => {
+  const { box, args, env } = pied([JUDGE]);
+  // Planning checks installability, but must never start the worker.
+  const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue({
+    url: "file:///unused",
+    version: "1.6.0",
+  });
+  try {
+    const plan = (...flags: string[]) =>
+      box.cli([...args, JUDGE_HARNESS, "cursor", "--dry-run", ...flags], env);
+    box.write("cases/evals/restate/case.json", {
+      model: "case-actor-model",
+      checks: [JUDGE],
+    });
+    const missing = await plan();
+    expect(missing.status).toBe(USAGE_ERROR);
+    expect(missing.stderr).toContain(
+      "cases/restate: the Cursor SDK judge needs an explicit model",
+    );
+    expect(missing.stderr).toContain("--judge-model");
+    expect((await plan("--model", "command-model")).status).toBe(0);
+    expect((await plan("--judge-model", "command-judge")).status).toBe(0);
+
+    box.write("cases/evals/restate/case.json", {
+      checks: [JUDGE],
+      requires: ["bin:fixture-command-that-does-not-exist"],
+    });
+    box.write("cases/evals/plain/prompt.md", "plain task");
+    box.write("cases/evals/plain/case.json", {
+      checks: [{ type: "output_contains", text: "plain task" }],
+    });
+    const inapplicable = await plan();
+    expect(inapplicable.status, inapplicable.stderr).toBe(0);
+    expect(fs.existsSync(box.started)).toBe(false);
+  } finally {
+    peer.mockRestore();
+  }
 });
 
 test("a suite with no judged check is unaffected, whatever its harness keeps", async () => {

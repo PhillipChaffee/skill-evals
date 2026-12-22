@@ -1,3 +1,4 @@
+import { runtimeOf } from "./harnesses/runtime.js";
 import { execFileSync } from "node:child_process";
 import { exec } from "./exec.js";
 import fs from "node:fs";
@@ -15,7 +16,7 @@ const VERSION_TIMEOUT_MS = 10_000;
 export interface RunMeta {
   /** The version of this package. */
   toolVersion: string;
-  /** For each harness that the command could start, the first line of `<bin> --version`; null when that failed. */
+  /** For each harness that the command could start, the first line of `<bin> --version` for CLI harnesses or the pinned peer version for SDK harnesses; null when that failed. */
   harnessVersions: Record<string, string | null>;
   /** The models of the agent, the judge and the decision checks; null when not set. */
   models: {
@@ -127,10 +128,15 @@ export async function harnessVersions(
     if (entry !== undefined) unique.set(entry.harness.id, entry);
   }
   const asked = await Promise.all(
-    [...unique].map(
-      async ([id, entry]) =>
-        [id, await versionOf(entry.bin, timeoutMs)] as const,
-    ),
+    [...unique].map(async ([id, entry]) => {
+      const runtime = runtimeOf(id);
+      return [
+        id,
+        runtime !== undefined
+          ? runtime.version()
+          : await versionOf(entry.bin, timeoutMs),
+      ] as const;
+    }),
   );
   return Object.fromEntries(asked);
 }

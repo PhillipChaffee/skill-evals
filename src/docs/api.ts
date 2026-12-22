@@ -183,11 +183,14 @@ function section(
   };
 }
 
+let cached: string | undefined;
+
 /**
  * Writes the API reference from the doc comments of what the package exports.
  * @returns The body of the page: the functions and values, then the types.
  */
 export function apiReference(): string {
+  if (cached !== undefined) return cached;
   const entries = readExports();
   const sections = entries.map((item) => section(item, entries));
   const of = (kind: "value" | "type"): string =>
@@ -195,7 +198,7 @@ export function apiReference(): string {
       .filter((entry) => entry.kind === kind)
       .map((entry) => entry.lines.join("\n"))
       .join("\n\n");
-  return `## Functions and values
+  cached = `## Functions and values
 
 ${of("value")}
 
@@ -203,4 +206,5 @@ ${of("value")}
 
 ${of("type")}
 `;
+  return cached;
 }

@@ -60,7 +60,7 @@ function piped(dir: string, opts: { replies?: string; log?: string } = {}) {
   const chunks: string[] = [];
   output.setEncoding("utf8").on("data", (c: string) => chunks.push(c));
   const spec = readServer(SERVER, dir, opts.replies);
-  const done = serve(spec, { input, output }, opts.log);
+  const done = serve(spec, { input, output }, { log: opts.log });
   return {
     spec,
     async send(...messages: unknown[]) {

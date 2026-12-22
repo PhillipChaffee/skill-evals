@@ -37,7 +37,7 @@ export interface PreparedRun {
   seedDir: string | null;
   /** The run's directory outside the workspace, for bare remotes and linked worktrees. It lives until `dispose`. */
   remoteDir: string;
-  /** `setup failed: step <n> (<first words>): <why>` for the first step that failed; null when all worked. */
+  /** Why setup or another step before the seed failed; null when all worked. */
   failure: string | null;
   /** Removes the remote directory and the copies. */
   dispose: () => void;
@@ -102,24 +102,62 @@ async function runSteps(
 }
 
 /**
+ * Builds the neutral setup-step environment for workspace preparation.
+ * @param caseDef - The case layers and case-defined environment variables.
+ * @param dirs - The run's workspace, home, remote, and optional fixture directories.
+ * @param dirs.workspace - The workspace directory.
+ * @param dirs.home - The throwaway home directory.
+ * @param dirs.remoteDir - The bare remotes directory.
+ * @param dirs.fixtureDir - The temporary fixture copy, or null when the case has none.
+ * @returns The environment passed to `runSteps`.
+ */
+const setupEnv = (
+  caseDef: Layers,
+  dirs: {
+    workspace: string;
+    home: string;
+    remoteDir: string;
+    fixtureDir: string | null;
+  },
+) =>
+  commandEnv({
+    workspace: dirs.workspace,
+    home: dirs.home,
+    graderDir: null,
+    seedDir: null,
+    transcriptFile: null,
+    historyFile: null,
+    remoteDir: dirs.remoteDir,
+    env: {
+      ...NEUTRAL_IDENTITY,
+      ...caseDef.env,
+      ...(dirs.fixtureDir !== null && {
+        SKILL_EVALS_FIXTURE_DIR: dirs.fixtureDir,
+      }),
+    },
+  });
+
+/**
  * Builds the workspace the agent starts from: the shared fixtures in order, then the case's `workspace/`, then the
- * setup steps. The case's `fixture/` directory is copied to a temp directory outside the workspace and exposed to the
- * steps only, so that a `git` step cannot record it, and removed when they are done.
+ * setup steps and any final staging. The case's `fixture/` directory is copied outside the workspace, exposed to the
+ * steps only, and removed when they are done.
  * @param caseDef - What the case holds.
  * @param dirs - The run's empty workspace and its throwaway home.
  * @param dirs.workspace - The directory the case's files are copied into and the steps run in.
  * @param dirs.home - The home, which the steps get as `HOME`.
  * @param options - How the run is kept.
  * @param options.keepSeed - Also take the seed copy when the case has no `command` check, for `--keep-workspaces`.
- * @returns The seed, the copies for command checks, the remote directory, and why setup failed if it did. The caller
- *   calls `dispose` when the run's checks are done.
+ * @param options.beforeSeed - Stages files after successful setup and returns the staged result with its failure field.
+ * @returns The seed, the copies for command checks, the remote directory, the staged result, and why preparation failed.
  * @throws {Error} When a file cannot be copied; the remote directory is removed first.
  */
-export async function prepareRun(
+export async function prepareRun<
+  S extends { failure: string | null } = { failure: string | null },
+>(
   caseDef: Layers,
   dirs: { workspace: string; home: string },
-  options: { keepSeed?: boolean } = {},
-): Promise<PreparedRun> {
+  options: { keepSeed?: boolean; beforeSeed?: () => S } = {},
+): Promise<PreparedRun & { staged: S | null }> {
   const remote = tempDir(REMOTE_PREFIX);
   const fixture = caseDef.fixtureDir
     ? { source: caseDef.fixtureDir, ...tempDir(FIXTURE_PREFIX) }
@@ -130,25 +168,19 @@ export async function prepareRun(
       if (layer) copyTree(layer, dirs.workspace);
     }
     if (fixture) copyTree(fixture.source, fixture.dir);
-    const env = commandEnv({
-      workspace: dirs.workspace,
-      home: dirs.home,
-      graderDir: null,
-      seedDir: null,
-      transcriptFile: null,
-      historyFile: null,
+    const env = setupEnv(caseDef, {
+      ...dirs,
       remoteDir: remote.dir,
-      env: {
-        ...NEUTRAL_IDENTITY,
-        ...caseDef.env,
-        ...(fixture && { SKILL_EVALS_FIXTURE_DIR: fixture.dir }),
-      },
+      fixtureDir: fixture?.dir ?? null,
     });
-    const failure = await runSteps(caseDef.setup, {
+    const setupFailure = await runSteps(caseDef.setup, {
       workspace: dirs.workspace,
       env,
     });
     fixture?.dispose();
+    const staged =
+      setupFailure === null ? (options.beforeSeed?.() ?? null) : null;
+    const failure = setupFailure ?? staged?.failure ?? null;
     const wantsCopies =
       failure === null &&
       (options.keepSeed === true ||
@@ -162,6 +194,7 @@ export async function prepareRun(
       seedDir: copies?.seedDir ?? null,
       remoteDir: remote.dir,
       failure,
+      staged,
       dispose: () => {
         copies?.dispose();
         remote.dispose();

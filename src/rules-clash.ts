@@ -1,8 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
 import type { Case } from "./cases/cases.js";
+import { obstacleAt } from "./harnesses/rules.js";
 import type { Harness, RulesFile, RulesTarget } from "./harnesses/shared.js";
-import { present } from "./paths.js";
 import { UsageError } from "./scope.js";
 import type { Subject } from "./subject/subject.js";
 import { rulesFilesOf } from "./subject/subject-rules.js";
@@ -12,21 +10,6 @@ export interface Clash {
   caseId: string;
   /** What is wrong and which file to change. */
   text: string;
-}
-
-/**
- * Finds what a directory of a case has at a place.
- * @param dir - A directory of the case.
- * @param place - A path under it.
- * @param whole - True when the place is an area: any file inside it counts, and the first is named.
- * @returns The path of the file in the way; null when there is none.
- */
-function inWay(dir: string, place: string, whole: boolean): string | null {
-  const file = path.join(dir, place);
-  if (!present(file)) return null;
-  if (!whole) return file;
-  const [inside] = fs.readdirSync(file);
-  return inside === undefined ? null : path.join(file, inside);
 }
 
 /**
@@ -42,10 +25,13 @@ function takenBy(caseDef: Case, target: RulesTarget): string | null {
       ? [caseDef.homeDir]
       : [...caseDef.fixtureDirs, caseDef.workspaceDir]
   ).filter((dir) => dir !== null);
+  const followLinks = target.followLinks ?? true;
   for (const dir of dirs) {
     const found =
-      inWay(dir, target.path, false) ??
-      (target.area === undefined ? null : inWay(dir, target.area, true));
+      obstacleAt(dir, target.path, { whole: false, followLinks }) ??
+      (target.area === undefined
+        ? null
+        : obstacleAt(dir, target.area, { whole: true, followLinks }));
     if (found !== null) return found;
   }
   return null;

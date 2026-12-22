@@ -3,8 +3,11 @@ import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { loadCases } from "../cases/cases.js";
 import type { Case } from "../cases/cases.js";
+import cursor from "../harnesses/cursor/index.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { caseHash, runKey, toolVersion } from "../run/run-key.js";
 import type { RunPlan } from "../run/run-plan.js";
+import { seenFields } from "../run/run-seen.js";
 import { resolveSubject } from "../subject/subject.js";
 import { gitRepo, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
@@ -101,6 +104,50 @@ const PLAN = {
   isolated: false,
   lenient: false,
 } as unknown as Omit<RunPlan, "caseDef">;
+
+test("the Cursor SDK never gives a matching slot the CLI run key", () => {
+  const box = sandbox();
+  box.write("greet/evals/trigger/prompt.md", "say hello");
+  box.write("greet/evals/trigger/case.json", { checks: [SUMMARY] });
+  const [caseDef] = loadCases(path.join(box.root, "greet/evals"), "**", {
+    prefix: "greet",
+  });
+  if (!caseDef) throw new Error("missing fixture case");
+  const slot = { ...PLAN, caseDef, bin: process.execPath, harness: cursor };
+  const marker = vi.spyOn(runtime, "cursorIdentity").mockReturnValue(undefined);
+  const oldKey = runKey({ ...slot, harness: { ...cursor, argvRevision: 1 } });
+  marker.mockRestore();
+  const sdkKey = runKey(slot);
+  const sdkWithoutArgvChange = runKey({
+    ...slot,
+    harness: { ...cursor, argvRevision: 1 },
+  });
+  expect(caseDef.id).toBe("greet/trigger");
+  expect(oldKey).not.toBe(sdkKey);
+  expect(oldKey).not.toBe(sdkWithoutArgvChange);
+});
+
+test("the Cursor judge revision changes scoring identity without changing actor inputs or API judging", () => {
+  const { load } = planted();
+  const plan = {
+    ...PLAN,
+    caseDef: load(),
+    bin: process.execPath,
+    subject: { ...PLAN.subject, options: "" },
+    judge: { harness: cursor, bin: process.execPath, model: "jm" },
+  };
+  const revised = {
+    ...plan,
+    judge: {
+      ...plan.judge,
+      harness: { ...cursor, argvRevision: cursor.argvRevision + 1 },
+    },
+  };
+  expect(runKey(revised)).not.toBe(runKey(plan));
+  expect(seenFields(revised).inputHash).toBe(seenFields(plan).inputHash);
+  const judgeApi = { kind: "anthropic", model: "a" } as RunPlan["judgeApi"];
+  expect(runKey({ ...revised, judgeApi })).toBe(runKey({ ...plan, judgeApi }));
+});
 
 test("a run key changes with every part that decides the result, and with nothing else", () => {
   const { load } = planted();

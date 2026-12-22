@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Parsed, ToolCall } from "../harnesses/shared.js";
 import { fixture } from "./sandbox.js";
@@ -32,6 +33,17 @@ export const parse = (id: string, name: string): Parsed =>
  */
 export const lines = (...events: unknown[]): string =>
   events.map((event) => JSON.stringify(event)).join("\n");
+
+/** A synthetic end frame with no usage or session evidence. */
+export const cursorEnd = {
+  v: 1,
+  type: "end",
+  sessionId: null,
+  finalText: "",
+  tokens: null,
+  error: null,
+  hitMaxTurns: false,
+} as const satisfies CursorFrame;
 
 /**
  * Drops the agent of each call, for a test of what a stream's calls say besides who made them.

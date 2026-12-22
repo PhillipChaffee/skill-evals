@@ -34,6 +34,7 @@ function seenFiles(caseDef: Case): string {
  * @param caseDef - The resolved case, a variant included.
  * @param run - Who answers the case.
  * @param run.harness - The id of the harness under test.
+ * @param run.runtime - The actor runtime marker, when its evidence differs from a prior runtime's.
  * @param run.model - The model of the run: the case's own `model`, else the command's.
  * @param run.historyMode - How the case's history reached the agent (`recordedMode`); only a case with a history uses it.
  * @returns The sha256 over the prompt, the content of `workspace/`, the shared fixtures, the case's `fixture/` and
@@ -47,6 +48,7 @@ export function inputHash(
   run: {
     harness: string;
     model: string | undefined;
+    runtime?: string | undefined;
     historyMode?: HistoryMode | null | undefined;
   },
 ): string {
@@ -69,6 +71,7 @@ export function inputHash(
       ...(caseDef.mcp && { mcp: mcpHash(caseDef.mcp) }),
       setup: caseDef.setup,
       harness: run.harness,
+      ...(run.runtime !== undefined && { runtime: run.runtime }),
       model: caseDef.model ?? run.model ?? null,
       maxTurns: caseDef.maxTurns ?? null,
       envNames: Object.keys(caseDef.env).sort(),

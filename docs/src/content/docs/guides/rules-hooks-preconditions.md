@@ -31,16 +31,21 @@ An adapter with the `rules` capability installs the files the way its harness re
 
 `installed` is where the adapter put each file, as `home/<path>` or `workspace/<path>`. `reportedLoaded` is what the harness says it loaded, relative to the run's home like `installed`: null when it says nothing. A harness without the `rules` capability installs nothing, and `installed` is empty.
 
-A rule is never installed over a file. If a case's `workspace/`, a shared fixture or its `home/` has a file where an adapter would put a rule, or any file in the directory the rules go into (for Claude Code, `home/.claude/rules/`), the command stops before any run, and `validate` reports it as a problem. The message names both files and says which to change.
+A rule is never installed over a file. If a case's `workspace/`, a shared fixture or its `home/` has a file where an adapter would put a rule, or any file in the directory the selected rules go into, the command stops before any run, and `validate` reports it as a problem. The message names both files and says which to change.
 
 ### What each adapter does
 
 | Harness     | Declares `rules` | Where the files go                                                                                        | Declares `rulesReport` |
 | ----------- | ---------------- | --------------------------------------------------------------------------------------------------------- | ---------------------- |
 | Claude Code | yes              | `<config dir>/rules/<file>` and `<config dir>/CLAUDE.md`, in the run's home; both load under `--isolated` | no                     |
+| Cursor      | yes              | `.cursor/rules/<relative-stem>.mdc` and `AGENTS.md`, in the run's workspace                               | no                     |
 | Others      | no               | Not installed                                                                                             | no                     |
 
 The mechanism of Claude Code was read from the binary's strings, not from a real run.
+
+For Cursor, each `.md` rule keeps its path under the rules directory and gets an `alwaysApply: true` header. Cursor gets the instruction file unchanged as `AGENTS.md`. These files go in after setup and before the seed snapshot and command-check seed copy. The files are part of the starting workspace; only subsequent edits to them count as changes. If setup leaves a conflict, the run is invalid and the actor does not start.
+
+The adapter enables Cursor SDK project settings for actor prompts only when the run installed at least one workspace rule or instruction file. It passes `loadParentRules: false` and refuses a competing `.cursor/mcp.json` in the workspace or home. Cursor judges load no settings or tools.
 
 ## Read the hooks that ran
 
@@ -78,7 +83,7 @@ A field the stream does not carry is null. `context` is what the hook put in fro
 }
 ```
 
-`source` is `hooks`, `rules` or `any` (the default). It needs `hooks` for `hooks`, `rulesReport` for `rules`, and one of them for `any`. `rulesReport` means that the harness reports the rule and instruction texts it loaded; installing them (`rules`) proves nothing about what the model saw. The check never reads the files that the run installed. `source: "rules"` is not supported on any shipped harness yet. No adapter declares `rulesReport` (Claude Code reports no rule text), so a case that needs it is not applicable on any harness and costs nothing, and `any` finds only hook contexts.
+`source` is `hooks`, `rules` or `any` (the default). It needs `hooks` for `hooks`, `rulesReport` for `rules`, and one of them for `any`. `rulesReport` means that the harness reports the rule and instruction texts it loaded; installing them (`rules`) proves nothing about what the model saw. The check never reads the files that the run installed. `source: "rules"` is not supported on any shipped harness yet. No adapter declares `rulesReport` (neither Claude Code nor Cursor reports rule text), so a case that needs it is not applicable on any harness and costs nothing, and `any` finds only hook contexts.
 
 ## Make a run invalid instead of zero
 

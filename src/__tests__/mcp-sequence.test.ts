@@ -31,12 +31,15 @@ const makeCatalog = (sequence: readonly McpResponse[]): McpCatalog => ({
   tools: { [SERVER]: { [TOOL]: { ...CONTRACT, sequence } } },
 });
 const jl = (value: unknown): string => `${JSON.stringify(value)}\n`;
-const callMsg = (tool: string, args: Record<string, unknown>) =>
+const discovery = ["initialize", "tools/list"]
+  .map((method, id) => jl({ jsonrpc: "2.0", id, method }))
+  .join("");
+const callMsg = (name: string, args: Record<string, unknown>) =>
   jl({
     jsonrpc: "2.0",
     id: 1,
     method: "tools/call",
-    params: { name: tool, arguments: args },
+    params: { name, arguments: args },
   });
 const claim = (id: string, input: unknown = { pipeline_id: "9201" }, at = T1) =>
   jl({ claim: id, server: SERVER, tool: TOOL, input, at });
@@ -98,13 +101,22 @@ function runChild(
  * Sends one `tools/call` for `TOOL` to an in-process server backed by `log`.
  * @param spec - Loaded server specification.
  * @param log - `CALLS_LOG` file path.
+ * @param discover - Whether to include discovery in the same chunk before the call.
  * @returns Completion promise and output stream.
  */
-function sendOne(spec: ReturnType<typeof readServer>, log: string) {
+function sendOne(
+  spec: ReturnType<typeof readServer>,
+  log: string,
+  discover = false,
+) {
   const input = new PassThrough();
   const output = new PassThrough();
-  const settled = serve(spec, { input, output }, log);
-  input.end(callMsg(TOOL, {}));
+  const settled = serve(
+    spec,
+    { input, output },
+    discover ? { log, discoveryTurn: 0 } : { log },
+  );
+  input.end((discover ? discovery : "") + callMsg(TOOL, {}));
   return { settled, output };
 }
 
@@ -113,20 +125,13 @@ test("only the head can match", () => {
     { when: { id: "^1$" }, text: "failed", isError: true },
     { when: { id: "^2$" }, text: "{{who}}" },
   ];
-  const steps: [
-    McpResponse[],
-    number,
-    Record<string, unknown>,
-    string,
-    boolean,
-    number,
-  ][] = [
+  const steps = [
     [q, 0, { id: "2" }, NO_MATCH, true, 0],
     [q, 0, { id: "1" }, "failed", true, 1],
     [q, 1, { id: "2" }, 'missing argument "who"', true, 2],
     [q, 2, { id: "1" }, NO_MATCH, true, 2],
     [[], 0, {}, NO_MATCH, true, 0],
-  ];
+  ] as const;
   for (const [seq, idx, args, text, isError, next] of steps) {
     expect(nextReply(seq, idx, args)).toEqual({
       answer: { text, isError },
@@ -227,12 +232,19 @@ test("journal writes fail on short write and reject corrupt prefixes while foldi
   ).rejects.toThrow(/missing claim/);
   readSpy.mockRestore();
 
-  const pending = sendOne(
-    spec,
-    box.write("pending.log", claim("c0", {}, T_LATE)),
-  );
+  const pendingLog = box.write("pending.log", claim("c0", {}, T_LATE));
+  const unsorted = {
+    ...spec,
+    tools: { zeta: { ...CONTRACT, sequence: [] }, ...spec.tools },
+  };
+  const pending = sendOne(unsorted, pendingLog, true);
   await pending.settled;
-  const r = JSON.parse(String(pending.output.read())) as {
+  expect(fs.readFileSync(pendingLog, "utf8").split("\n")[1]).toBe(
+    JSON.stringify({ ready: SERVER, turn: 0, tools: [TOOL, "zeta"] }),
+  );
+  const r = JSON.parse(
+    String(pending.output.read()).trimEnd().split("\n").at(-1) ?? "",
+  ) as {
     result: { content: { text: string }[] };
   };
   expect(r.result.content[0]?.text).toBe("success");
@@ -276,9 +288,9 @@ test("finishJournal accepts empty logs, reversed completions, and file-order rep
 
 test("finishJournal rejects incomplete, duplicate, orphaned, contradictory, bare McpCall, and unframed records", () => {
   const catalog = makeCatalog([{ text: "running" }, { text: "success" }]);
-  const c1 = claim("c1");
-  const d1 = done("c1", "running");
-  const valid = c1 + d1;
+  const c1 = claim("c1"),
+    d1 = done("c1", "running"),
+    valid = c1 + d1;
 
   const incRes = finishJournal(valid + claim("c2"), catalog);
   expect(incRes.problems[0]).toMatch(/incomplete admission.*"c2"/);
@@ -294,14 +306,16 @@ test("finishJournal rejects incomplete, duplicate, orphaned, contradictory, bare
     [c1.slice(0, -1), new RegExp(UNFRAMED)],
   ] as [string, RegExp][]) {
     const res = finishJournal(raw, catalog);
-    expect(res.problems[0], raw).toMatch(pattern);
-    expect(res.calls, raw).toEqual([]);
+    expect([res.problems[0], res.calls], raw).toEqual([
+      expect.stringMatching(pattern),
+      [],
+    ]);
   }
-
   const bareRes = finishJournal(BARE + valid, catalog);
-  expect(bareRes.problems).toEqual(["journal line 1: unexpected record shape"]);
-  expect(bareRes.calls.map((one) => one.response.text)).toEqual(["running"]);
-
+  expect([
+    bareRes.problems,
+    bareRes.calls.map((one) => one.response.text),
+  ]).toEqual([["journal line 1: unexpected record shape"], ["running"]]);
   for (const tail of [
     '{"claim":"c2"',
     claim("c2").slice(0, -1),
@@ -309,12 +323,8 @@ test("finishJournal rejects incomplete, duplicate, orphaned, contradictory, bare
   ]) {
     const res = finishJournal(valid + tail, catalog);
     expect(
-      res.problems.some((p) => p.includes(UNFRAMED)),
+      [res.problems.some((p) => p.includes(UNFRAMED)), res.calls.length],
       tail,
-    ).toBe(true);
-    expect(
-      res.calls.map((one) => one.response.text),
-      tail,
-    ).toEqual(["running"]);
+    ).toEqual([true, 1]);
   }
 });

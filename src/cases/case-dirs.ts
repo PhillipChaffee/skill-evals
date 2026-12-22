@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { isCaseDir, isSkippedName } from "../discover.js";
+import { loginPaths } from "../harnesses/harness.js";
 import { HARNESSES } from "../harnesses/index.js";
 import { requireLinksInside } from "../isolate.js";
 import { isWithin } from "../paths.js";
@@ -314,7 +315,7 @@ export function mcpDirectoryOf(
  * @param name - The `home` of the case file, relative to the case's directory; absent when the key is.
  * @returns The directory, or null when the case has no `home`.
  * @throws {UsageError} When it leaves the case's directory, does not exist, is no directory, holds a link that leaves
- *   it, or holds a file at the path of a harness's login file, which the run puts there itself.
+ *   it, or holds a file at the path of a harness's login file.
  */
 export function homeOf(
   where: { dir: string; file: string; root: string },
@@ -331,7 +332,7 @@ export function homeOf(
   });
   const logins = new Map(
     HARNESSES.flatMap((harness) =>
-      harness.authFiles.map((login) => [login, harness.id] as const),
+      loginPaths(harness).map((login) => [login, harness.id] as const),
     ),
   );
   walkTree(home, {
@@ -339,7 +340,7 @@ export function homeOf(
       const owner = logins.get(relative);
       if (owner !== undefined) {
         throw new UsageError(
-          `${file}: home/${relative} is a login file of ${owner}; the run copies the real one there, so a case may not hold one`,
+          `${file}: home/${relative} is a login file of ${owner}; a case may not hold one`,
         );
       }
       return undefined;

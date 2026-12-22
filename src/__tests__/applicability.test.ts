@@ -5,6 +5,7 @@ import { loadCases } from "../cases/cases.js";
 import { applicability, hostCapabilities } from "../applicability.js";
 import { CAPABILITIES, readNeeds } from "../capabilities.js";
 import { CHECKS } from "../checks/index.js";
+import cursor from "../harnesses/cursor/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { UsageError } from "../scope.js";
@@ -12,6 +13,7 @@ import { sandbox } from "../testing/sandbox.js";
 
 // A capability that no harness of the suite declares, such as `rulesReport`: no adapter reports the rules it loaded.
 const UNDECLARED = "rulesReport";
+const REAL_MODEL = "real-model";
 
 const harness = (capabilities: Harness["capabilities"]): Harness => ({
   ...(HARNESSES[0] as Harness),
@@ -125,6 +127,19 @@ test("every capability has a one-sentence meaning, and the names are the fixed l
   expect(() => readNeeds(["bin:a b"], "f")).toThrow(UsageError);
 });
 
+const CURSOR_CAPABILITIES = [
+  "subagents",
+  "history",
+  "assistantText",
+  "turnGrouping",
+  "mcp",
+  "multiTurn",
+  "resume",
+  "clear",
+  "compact",
+  "rules",
+];
+
 test("the adapters declare what their parsers and fixtures show today", () => {
   const declared = Object.fromEntries(
     HARNESSES.map((h) => [h.id, [h.status, [...h.capabilities]]]),
@@ -135,7 +150,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       ["toolOutputs", "assistantText", "turnGrouping", "history"],
     ],
     "claude-code": [
-      "real-model",
+      REAL_MODEL,
       [
         "subagents",
         "turnGrouping",
@@ -159,7 +174,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "sessionStore",
       ],
     ],
-    cursor: ["unverified", ["subagents", "history"]],
+    cursor: [REAL_MODEL, CURSOR_CAPABILITIES],
     opencode: [
       "scripted",
       [
@@ -176,6 +191,60 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       ["subagents", "toolOutputs", "assistantText", "history"],
     ],
   });
+});
+
+test("Cursor installs rules but cannot verify that their text reached the model", () => {
+  const box = sandbox();
+  box.write("cases/ruled/prompt.md", "go\n");
+  box.write("cases/ruled/case.json", {
+    requires: ["rules"],
+    preconditions: [
+      { type: "context_injected", source: "rules", pattern: "x" },
+    ],
+    checks: [{ type: "output_contains", text: "x" }],
+  });
+  const [ruled] = loadCases(path.join(box.root, "cases"));
+  if (!ruled) throw new Error("no rules case");
+  expect(applicability(cursor, ruled)).toMatchObject({
+    applicable: false,
+    missing: ["rulesReport"],
+  });
+});
+
+test("the tracker mock applies to Cursor but the pipeline cases also need tool output checks", () => {
+  const [demo] = loadCases("examples/skills/demo/evals", "demo/mcp-mocks", {
+    prefix: "demo",
+  });
+  if (!demo) throw new Error("no tracker case");
+  const tracker = applicability(cursor, demo);
+  const pipelineMissing = loadCases(
+    "examples/skills/pipeline-status/evals",
+    "**",
+    {
+      prefix: "pipeline-status",
+    },
+  ).map((item) => {
+    const verdict = applicability(cursor, item);
+    return verdict.applicable ? [] : verdict.missing;
+  });
+  expect(tracker.applicable).toBe(true);
+  expect(pipelineMissing).toEqual([["toolOutputs"], ["toolOutputs"]]);
+});
+
+test("the released claims match the evidence", () => {
+  expect([...cursor.capabilities].sort()).toEqual([
+    "assistantText",
+    "clear",
+    "compact",
+    "history",
+    "mcp",
+    "multiTurn",
+    "resume",
+    "rules",
+    "subagents",
+    "turnGrouping",
+  ]);
+  expect(cursor.status).toBe(REAL_MODEL);
 });
 
 test("the documented example case needs git, and skips its subagent check where subagents are not seen", () => {

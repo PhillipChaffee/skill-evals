@@ -7,7 +7,7 @@ import {
   textHits,
   unblindedOf,
 } from "../blinding/blinding.js";
-import { referencePages } from "../docs/reference.js";
+import { configPage } from "../docs/reference.js";
 import { childEnv } from "../env.js";
 import { CONFIG_FILE } from "../project.js";
 import { TEMP_PREFIXES } from "../scope.js";
@@ -213,9 +213,7 @@ test("the tool's own temp names, and the names it sets, hold no default word", (
 });
 
 test("the default list is in the config reference", () => {
-  const page =
-    referencePages().find(({ file }) => file === "reference/config.md")
-      ?.markdown ?? "";
+  const page = configPage().markdown;
   for (const word of DEFAULT_BLINDING_WORDS) {
     expect(page).toContain(`\`${word}\``);
   }

@@ -55,6 +55,17 @@ function world() {
   return { base, dir, foo, workspace, home, events };
 }
 
+test("only a successful retry loads an existing skill", () => {
+  const { foo, home, workspace } = world();
+  const file = path.join(foo, SKILL_MD);
+  const seen = skillEvents(
+    [read(file), read(file)],
+    { skillDirs: { foo } },
+    { home, workspace, pathOf: () => file, failed: new Set([0]) },
+  );
+  expect(seen).toMatchObject([{ index: 1, via: "file_read", resolved: true }]);
+});
+
 const via = (events: { via: string }[]) => events.map((event) => event.via);
 
 test("shellWords splits at &&, ||, ;, | and newlines outside quotes, and unquotes words", () => {

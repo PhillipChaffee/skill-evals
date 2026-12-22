@@ -1,0 +1,8 @@
+{
+  "description": "Read one issue by its id.",
+  "inputSchema": {
+    "type": "object",
+    "properties": { "id": { "type": "string" } },
+    "required": ["id"]
+  }
+}

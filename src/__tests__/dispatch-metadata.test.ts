@@ -1,5 +1,7 @@
 import path from "node:path";
 import { expect, test } from "vitest";
+import { captureCursor } from "../harnesses/cursor/capture.js";
+import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import type { Dispatch } from "../harnesses/shared.js";
 import { skillsFolder } from "../testing/plant.js";
 import { play, scoreSubject, writeCase } from "../testing/runs.js";
@@ -185,14 +187,6 @@ test.each([
     },
   ],
   [
-    "cursor",
-    {
-      type: "tool_call",
-      subtype: "started",
-      tool_call: { taskToolCall: { args: { prompt: "go" } } },
-    },
-  ],
-  [
     "opencode",
     {
       type: "tool_use",
@@ -203,4 +197,41 @@ test.each([
   const [call] = parseText(id, lines(event)).toolCalls;
   expect(call?.kind).toBe("subagent");
   expect(call?.dispatch).toEqual(SHAPE);
+});
+
+test.each([
+  {
+    args: { prompt: "go" },
+    dispatch: SHAPE,
+  },
+  {
+    args: {
+      prompt: "go",
+      subagentType: { kind: "custom", name: "planner" },
+      model: "fixture-model",
+    },
+    dispatch: { type: "planner", model: "fixture-model", effort: null },
+  },
+])("cursor derives dispatch evidence from $args", ({ args, dispatch }) => {
+  const frames: CursorFrame[] = [];
+  const capture = captureCursor({ turnIndex: 0, maxSteps: null }, (frame) =>
+    frames.push(frame),
+  );
+  const call = { callId: "task-1", modelCallId: "model" };
+  const toolCall = { type: "task", args };
+  capture.update({ type: "step-started", stepId: 0 });
+  capture.update({ ...call, type: "tool-call-started", toolCall });
+  capture.update({
+    ...call,
+    type: "tool-call-completed",
+    toolCall: { ...toolCall, result: { status: "success", value: {} } },
+  });
+  capture.finish({ status: "finished", result: "done" }, "fixture-agent");
+  const parsed = parseText("cursor", lines(...frames));
+  expect(parsed.error).toBeNull();
+  expect(parsed.toolCalls[0]).toMatchObject({
+    kind: "subagent",
+    input: args,
+    dispatch,
+  });
 });

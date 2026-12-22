@@ -1,13 +1,16 @@
+import fs from "node:fs";
 import { expect, test } from "vitest";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Parsed } from "../harnesses/shared.js";
-import { callsOf } from "../transcript.js";
+import { callsOf, resultsByCall } from "../transcript.js";
+import { fixture } from "../testing/sandbox.js";
 import { parse } from "../testing/streams.js";
 
 const CLAUDE_CODE = "claude-code";
 const SESSION = "00000000-0000-4000-8000-000000000000";
 const MAIN = { id: "main", type: "main", parent: null, depth: 0 };
 const SKILL_FILE_HEAD = /^---\ndescription: Restate the last message/;
+const CURSOR_STREAM = "cursor.stream.jsonl";
 
 /**
  * Reduces a transcript to its shape.
@@ -57,18 +60,10 @@ const FIXTURES = [
   },
   {
     id: "cursor",
-    name: "cursor.stream.jsonl",
-    shape: [
-      TEXT,
-      [...CALL, "read"],
-      [...RESULT, "read"],
-      TEXT,
-      [...CALL, "write"],
-      [...RESULT, "write"],
-      TEXT,
-    ],
-    session: null,
-    output: /# Project/,
+    name: CURSOR_STREAM,
+    shape: [[...CALL, "read"], [...RESULT, "read"], TEXT],
+    session: "id-002",
+    output: /^---\nname: greet\n/,
     duration: undefined,
   },
 ];
@@ -94,6 +89,24 @@ test.each(FIXTURES)(
   },
 );
 
+test("the live Cursor reply follows a successful read of the complete greet skill", () => {
+  const parsed = parse("cursor", CURSOR_STREAM);
+  const body = fs.readFileSync(
+    fixture("../real/skills/greet/SKILL.md"),
+    "utf8",
+  );
+  expect(resultsByCall(parsed.transcript).get(0)).toMatchObject({
+    output: body,
+    isError: false,
+    turn: 1,
+  });
+  expect(parsed.transcript.at(-1)).toMatchObject({
+    type: "text",
+    text: "Good morning, and welcome to the day.",
+    turn: 2,
+  });
+});
+
 test.each(HARNESSES)(
   "the $id adapter's toolCalls equal callsOf of its transcript",
   (harness) => {
@@ -110,13 +123,19 @@ test("every adapter reports no session id for a stream that has none", () => {
   }
 });
 
-test("only the adapters whose fixtures show them declare the transcript capabilities", () => {
+test("the adapters declare transcript capabilities without treating partial Cursor results as full tool outputs", () => {
   const has = (capability: "assistantText" | "toolOutputs" | "toolDurations") =>
     HARNESSES.filter((h) => h.capabilities.has(capability))
       .map((h) => h.id)
       .sort();
   const four = [CLAUDE_CODE, "codex", "opencode", "pi"];
-  expect(has("assistantText")).toEqual(four);
+  expect(has("assistantText")).toEqual([
+    CLAUDE_CODE,
+    "codex",
+    "cursor",
+    "opencode",
+    "pi",
+  ]);
   expect(has("toolOutputs")).toEqual(four);
   expect(has("toolDurations")).toEqual(["opencode"]);
 });

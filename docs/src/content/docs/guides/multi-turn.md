@@ -56,12 +56,14 @@ A [variant](organise-a-suite.md#variants) may give its own `turns`, in place of 
 
 ## How a run goes
 
-- Each turn is one harness process, started in the same workspace and the same home. The adapter continues the session by its own means: Claude Code gets `--resume <session id>`, where the id is the one the turn before stated.
+- Each message, skill invocation, and compaction starts a new harness process in the same workspace and home. Claude Code gets `--resume <session id>`; Cursor reopens the session from the attempt's private local store. The runner handles `resume` and `clear` without starting a process.
 - A turn that states no session id ends the run, which is invalid with the message `turn N gave no session id to continue`. The turns after it are not sent.
 - `timeoutSeconds` and `maxTurns` apply to each turn. The whole run may take `timeoutSeconds` times the number of turns, or the case's `totalTimeoutSeconds` when it sets one.
 - A turn that hits `maxTurns` or a time limit ends the run, as it does for one prompt: `stoppedBy` names the limit. The turns after it are not sent and are recorded as skipped (`"skipped": "stopped"` in the record's `userTurns`). A check of a turn that was not sent scores 0 and says that the turn was not run.
 - Tokens, cost and duration are summed over the turns. A cost is stated only when every turn stated one. `firstOutputMs` is the first turn's.
 - The transcript is one file. Each event carries its turn number as `userTurn`, from 1, and calls are numbered through the whole run (`call #3` in a reason is the third call of the session).
+
+Cursor uses the local SDK to resume a saved checkpoint and to compact it. A missing checkpoint or failed compaction invalidates the run. `clear` starts a new conversation for the next prompt. The [live `issue-title/talk` control](../agents/verified.md#cursor-sdk-160-with-a-real-model) recalled the code after `resume` and `compact` and returned `FRESH` after `clear`. This does not qualify a user slash command, `historyNative`, or a user-supplied `sessions/` store.
 
 ## What a turn's checks see
 
@@ -90,7 +92,7 @@ Keep both cases under `skills/release-notes/evals/`.
 
 ## Ask the user and reply
 
-This is not supported on any shipped harness yet. No adapter declares the capability `askUser`, so `asked_user`, `ended_awaiting_user` and a `reply` turn are not applicable on any harness. In a real run of Claude Code 2.1.335, print mode did not offer `AskUserQuestion`: the model asked its question in plain text instead, which no parser can tell from an answer. The adapter still maps the tool, and reads the stop for input from the result's `permission_denials`, for a version that offers it. Pi, OpenCode, Codex and Cursor are undecided until someone runs them; see [Verify on your machine](../agents/verify-on-your-machine.md).
+This is not supported on any shipped harness yet. No adapter declares the capability `askUser`, so `asked_user`, `ended_awaiting_user` and a `reply` turn are not applicable on any harness. In a real run of Claude Code 2.1.335, print mode did not offer `AskUserQuestion`: the model asked its question in plain text instead, which no parser can tell from an answer. The adapter still maps the tool, and reads the stop for input from the result's `permission_denials`, for a version that offers it. Pi, OpenCode and Codex are undecided until someone runs them; see [Verify on your machine](../agents/verify-on-your-machine.md). Cursor ran the local SDK live without confirming a structured question tool, so it does not declare `askUser`.
 
 Some harnesses have a tool that asks the user a question and waits (Claude Code's `AskUserQuestion`). An adapter maps such a tool to the tool kind `question`, and declares the capability `askUser` only when the tool is offered in the mode the runner uses. Only a question tool counts as asking: a final message that ends with a question mark never does, in any harness.
 
@@ -231,4 +233,4 @@ A case that needs more than a harness declares is not applicable there, and neve
 | A `history.json`                       | `history`; `historyNative` under `--history-mode native` |
 | A `sessions/` directory                | `sessionStore`                                           |
 
-Only Claude Code declares `multiTurn`, `clear` and `resume`, because its `--help` confirms the continuation flag (`-r, --resume`). Only Claude Code declares `userInvoke` and `compact`, both confirmed with a real model on 2.1.335: a `/skill args` prompt in a print-mode process expands the skill, and `/compact` in a resumed session compacts it and reports a `compact_boundary` event. No other CLI was installed to read. [Harnesses](../agents/harnesses.md) lists what each adapter declares and [Capabilities](../concepts/capabilities.md) says what each means.
+Claude Code and Cursor declare `multiTurn`, `clear`, `resume`, and `compact`. Only Claude Code declares `userInvoke`: on 2.1.335, `/skill args` expanded the skill in print mode. Its `/compact` in a resumed session reported a `compact_boundary` event. [Harnesses](../agents/harnesses.md) lists what each adapter declares and [Capabilities](../concepts/capabilities.md) says what each means.

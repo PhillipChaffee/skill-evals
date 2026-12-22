@@ -50,9 +50,9 @@ Every event carries the agent that produced it: `agent` is `{ id, type, parent, 
 | Captured                          | `pi` | `claude-code` | `cursor` | `opencode` | `codex` |
 | --------------------------------- | ---- | ------------- | -------- | ---------- | ------- |
 | Tool calls with their input       | yes  | yes           | yes      | yes        | yes     |
-| Assistant text between tool calls | yes  | yes           | no       | yes        | yes     |
+| Assistant text between tool calls | yes  | yes           | yes      | yes        | yes     |
 | Tool outputs                      | yes  | yes           | no       | yes        | yes     |
-| Assistant turn on each event      | yes  | yes           | no       | yes        | no      |
+| Assistant turn on each event      | yes  | yes           | yes      | yes        | no      |
 | Tool duration                     | no   | no            | no       | yes        | no      |
 
 An adapter declares a capability only when a parser test proves it on a fixture stream. `test/fixtures/README.md` says which fixtures were captured from a real CLI and which were written from the CLI's documentation. A check that needs a part that its harness lacks makes its case not applicable there. See [Capabilities](capabilities.md).

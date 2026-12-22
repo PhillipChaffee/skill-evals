@@ -33,16 +33,21 @@ function skillsLoadedBy(id: string, name: string): string[] {
   const home = path.join(base, "home");
   const skill = (dir: string): string => {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, SKILL_MD), "bro\n");
+    fs.writeFileSync(path.join(dir, SKILL_MD), "stub\n");
     return dir;
   };
+  const skillName = id === "cursor" ? "greet" : "bro";
   // The captures read the skill from the paths of the run that made them; the test's own directories replace them.
   const text = fs
     .readFileSync(fixture(name), "utf8")
     .replaceAll("/work/kit-9fq1", kit)
-    .replaceAll("/tmp/home-4c1d", home);
-  const skillDirs = { bro: skill(path.join(kit, "skills/bro")) };
-  let placed: Record<string, string> = {};
+    .replaceAll("/tmp/home-4c1d", home)
+    .replaceAll("/home/u", home);
+  const skillDirs = { [skillName]: skill(path.join(kit, "skills", skillName)) };
+  let placed: Record<string, string> =
+    id === "cursor"
+      ? { greet: skill(path.join(home, ".cursor/skills/greet")) }
+      : {};
   if (id === "codex") {
     skill(
       path.join(home, ".codex/plugins/cache/magic-dev/magic/0.2.0/skills/bro"),
@@ -52,15 +57,9 @@ function skillsLoadedBy(id: string, name: string): string[] {
       path.join(kit, ".agents/plugins/marketplace.json"),
       JSON.stringify({ name: "magic-dev", plugins: [{ name: "magic" }] }),
     );
-    const subject = {
-      kind: "plugin" as const,
-      dir: kit,
-      skills: ["bro"],
-      skillDirs,
-    };
     placed =
       harness.placedAfterSetup?.({
-        subject,
+        subject: { kind: "plugin", dir: kit, skills: ["bro"], skillDirs },
         home,
         workspace: base,
         prompt: "",
@@ -86,10 +85,13 @@ test.each([
   ["pi", "pi.stream.jsonl", ["bro"]],
   ["opencode", "opencode.stream.jsonl", ["bro"]],
   ["codex", "codex.stream.jsonl", ["bro"]],
-  ["cursor", "cursor.stream.jsonl", []],
-])("%s: the captured stream loads the skills %j", (id, name, expected) => {
-  expect(skillsLoadedBy(id, name)).toEqual(expected);
-});
+  ["cursor", "cursor.stream.jsonl", ["greet"]],
+])(
+  "%s: the fixture provides evidence of the skills %j",
+  (id, name, expected) => {
+    expect(skillsLoadedBy(id, name)).toEqual(expected);
+  },
+);
 
 test.each([
   [CLAUDE_CODE, { file_path: "/a/SKILL.md" }, "/a/SKILL.md"],

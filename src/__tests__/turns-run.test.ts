@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { applicability } from "../applicability.js";
 import type { Case } from "../cases/cases.js";
 import { loadCases } from "../cases/cases.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { script } from "../testing/plant.js";
 import { exec } from "../testing/runs.js";

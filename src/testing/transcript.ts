@@ -10,7 +10,7 @@ import {
   resultPart,
 } from "../transcript.js";
 import { bareOutcome } from "./outcome.js";
-import { claudeQuestionText } from "../harnesses/claude-code-question.js";
+import { claudeQuestionText } from "../harnesses/claude-code/question.js";
 
 const KINDS: Record<string, ToolKind> = {
   Bash: "shell",

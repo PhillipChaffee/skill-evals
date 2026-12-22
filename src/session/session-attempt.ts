@@ -2,6 +2,7 @@ import path from "node:path";
 import { childEnv } from "../env.js";
 import type { ExecResult } from "../exec.js";
 import { exec } from "../exec.js";
+import { runtimeOf } from "../harnesses/runtime.js";
 import type {
   Harness,
   Invocation,
@@ -79,6 +80,8 @@ export interface SessionInput {
   mcp?: McpCatalog | undefined;
   /** The run's own temp directory, which the harness gets as `TMPDIR`; set by the session. */
   tmp?: string | undefined;
+  /** Rule paths installed during preparation (`home/<path>` or `workspace/<path>`); set by the session. */
+  rulesInstalled?: readonly string[] | undefined;
   /** Run the harness process in the sandbox. The session adds `tmp`. Setup steps and checks run outside it. */
   sandbox?: Confinement | undefined;
   /** What `no_writes_outside_workspace` watches before and after the harness runs; absent for a case without that check. */
@@ -378,8 +381,18 @@ export async function attempt(
     reapOnExit: true,
     onStdout: watch?.onStdout,
   });
+  const failure =
+    (session.sandbox &&
+      result.failure !== null &&
+      runtimeOf(session.harness.id)?.diagnoseSandboxFailure?.(
+        invocation.args,
+        session.sandbox,
+        result.stderr,
+      )) ||
+    result.failure;
   return {
     ...result,
+    failure,
     exec: result,
     turns: watch?.turns() ?? null,
     fault: watch?.fault() ?? null,
@@ -437,4 +450,7 @@ export const inputOf = (
   maxTurns: run.maxTurns,
   isolated: run.isolated,
   mcpDir: dirs.mcp,
+  ...(run.rulesInstalled !== undefined && {
+    rulesInstalled: run.rulesInstalled,
+  }),
 });

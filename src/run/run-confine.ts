@@ -41,7 +41,11 @@ export function confinementOf(
       sandbox: {
         backend: sandbox.backend,
         network: caseDef.network ?? "open",
-        ...maskingOf({ ...plan, expose: plan.sandboxExpose, subjectDir }),
+        ...maskingOf({
+          ...plan,
+          expose: plan.sandboxExpose,
+          subjectDir,
+        }),
       },
     }),
     ...(watched && {

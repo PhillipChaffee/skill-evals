@@ -1,6 +1,7 @@
 import { partitionApplicable } from "../applicability.js";
 import type { Case } from "../cases/cases.js";
 import type { Results } from "../evaluate.js";
+import { actorIdentityOf } from "../harnesses/runtime.js";
 import type { Harness } from "../harnesses/shared.js";
 import { inputHash } from "../input-hash.js";
 import type { RunRecord } from "../run/run.js";
@@ -63,12 +64,15 @@ const hashNow = (
   record: RunRecord,
   caseDef: Case,
   model: string | null,
-): string =>
-  inputHash(caseDef, {
+): string => {
+  const runtime = actorIdentityOf(record.harness);
+  return inputHash(caseDef, {
     harness: record.harness,
+    ...(runtime !== undefined && { runtime }),
     model: model ?? undefined,
     historyMode: record.historyMode ?? null,
   });
+};
 
 /**
  * Decides what to do with each run of an earlier command.
@@ -76,7 +80,7 @@ const hashNow = (
  * @param given - The cases now, which of them the user selected, and the harnesses.
  * @returns A verdict for each run. A run is kept as it was when its case is not in the cases directory, was not
  *   selected, does not apply to the harness now, or changed beyond its checks: its `inputHash` differs from the case's.
- *   A run with no `inputHash` is re-scored only when its input has no mock servers to verify.
+ *   A run with no `inputHash` is re-scored only when it has no mock servers to verify and did not use Cursor.
  */
 export function planRejudge(source: Results, given: Given): Plan {
   const byId = new Map(given.all.map((one) => [one.id, one]));
@@ -105,7 +109,8 @@ export function planRejudge(source: Results, given: Given): Plan {
     }
     const sameInput =
       record.inputHash === undefined
-        ? caseDef.mcp === undefined
+        ? caseDef.mcp === undefined &&
+          actorIdentityOf(record.harness) === undefined
         : record.inputHash === hashNow(record, caseDef, source.model);
     if (!sameInput) {
       changed.add(record.caseId);

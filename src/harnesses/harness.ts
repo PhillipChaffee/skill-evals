@@ -13,13 +13,15 @@ import type {
   ToolCall,
 } from "./shared.js";
 
-/** The adapter of one coding-agent CLI. */
+/** The adapter of one coding-agent CLI or local SDK runtime. */
 export interface Harness extends HistoryAdapter {
   id: string;
-  /** The name of the executable on PATH. */
+  /** The name of the executable on PATH (or the Node runtime for an SDK-backed worker). */
   bin: string;
   /** Login files to copy into the throwaway home, relative to the user's home. */
   authFiles: string[];
+  /** Additional login paths to protect without copying them into the throwaway home. */
+  protectedAuthPaths?: string[];
   /**
    * What the harness keeps of its own on the operator's machine, which a run must never change; the
    * `no_writes_outside_workspace` check hashes it before and after. Absent: the adapter names none. Name what a person
@@ -94,23 +96,22 @@ export interface Harness extends HistoryAdapter {
   placedAfterSetup?: (input: RunInput) => Record<string, string>;
   /**
    * Tells the harness about the mock MCP servers of a case, for an adapter with the `mcp` capability, which declares it
-   * only once the registration mechanism is confirmed from the CLI. Called once per run, before the harness starts. It
-   * writes what the harness reads into `dir`, and `invocation` then adds the flag that names it when it is given
-   * `mcpDir`.
+   * only once registration is verified. Called once per run before the harness starts. It writes the config into
+   * `dir`, and `invocation` passes that directory to the harness as `mcpDir`.
    * @param servers - The servers, each with the command that starts it and the environment only that server gets.
    * @param input - The run's mock directory, which is outside the workspace and the home, and the run's home and workspace.
    * @throws {Error} When the config cannot be written; the run is then invalid.
    */
   registerMcp?: (servers: McpServerEntry[], input: McpRegistration) => void;
   /**
-   * The `log` value is not supported yet: no shipped adapter sets it, so a mock log has been merged only for a test's
-   * stub adapter. Where the calls to a run's mock MCP servers are seen, for an adapter with the `mcp` capability.
-   * `stream` (the default): the stream shows them, so the mock log is only a cross-check and a run whose log and stream
-   * disagree is invalid. `log`: the stream cannot show them, so the runner merges the mock log into the transcript.
+   * How a harness with the `mcp` capability proves its mock MCP calls.
+   * `stream` (the default): the stream shows them, so the mock log is a cross-check and disagreement invalidates the run.
+   * `complete`: requires per-prompt discovery receipts plus complete, admission-order-consistent stream evidence.
+   * `log` (not supported yet; test stubs only): merges the mock log into the transcript when the stream cannot show calls.
    */
-  mcpCalls?: "stream" | "log";
+  mcpEvidence?: "stream" | "complete" | "log";
   /**
-   * Not used yet: the runner reads it only under `mcpCalls: "log"`, which no shipped adapter sets, so the names Claude
+   * Not used yet: the runner reads it only under `mcpEvidence: "log"`, which no shipped adapter sets, so the names Claude
    * Code gives here are never read. The harness's own name of an MCP tool, which a call that only the mock log shows
    * gets as its `native` name, as the stream would have named it. Absent: such a call has no native name.
    */
@@ -139,7 +140,7 @@ export interface Harness extends HistoryAdapter {
   isolationGap?: string;
   /**
    * Where each of a subject's rule files goes, for an adapter with the `rules` capability, which declares it only once
-   * the mechanism is confirmed from the CLI. A pure function: the loader uses it to refuse a rule that would land on a
+   * the mechanism is confirmed against the CLI or SDK runtime. A pure function: the loader uses it to refuse a rule that would land on a
    * file of a case's workspace or home.
    * @param files - The rule files and the instruction file.
    * @returns One place for each file, in the same order.
@@ -191,6 +192,15 @@ export interface Isolation {
   /** Markdown bullet list of what the switches do and what was read in the CLI, for the docs. */
   notes: string;
 }
+
+/**
+ * Lists every login path to exclude from case homes, archives, and command checks.
+ * @param harness - The adapter's copied and protected paths.
+ * @returns The paths relative to a home.
+ */
+export const loginPaths = (
+  harness: Pick<Harness, "authFiles" | "protectedAuthPaths">,
+): string[] => [...harness.authFiles, ...(harness.protectedAuthPaths ?? [])];
 
 /**
  * Tells whether a harness that should report what it loaded left out plugins or skills.

@@ -87,14 +87,14 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | Capability      | `pi` | `claude-code` | `cursor` | `opencode` | `codex` |
 | --------------- | ---- | ------------- | -------- | ---------- | ------- |
 | `subagents`     | no   | yes           | yes      | yes        | yes     |
-| `multiTurn`     | no   | yes           | no       | no         | no      |
+| `multiTurn`     | no   | yes           | yes      | no         | no      |
 | `userInvoke`    | no   | yes           | no       | no         | no      |
 | `toolOutputs`   | yes  | yes           | no       | yes        | yes     |
-| `assistantText` | yes  | yes           | no       | yes        | yes     |
-| `turnGrouping`  | yes  | yes           | no       | yes        | no      |
+| `assistantText` | yes  | yes           | yes      | yes        | yes     |
+| `turnGrouping`  | yes  | yes           | yes      | yes        | no      |
 | `childCalls`    | no   | yes           | no       | no         | no      |
 | `childText`     | no   | yes           | no       | no         | no      |
-| `rules`         | no   | yes           | no       | no         | no      |
+| `rules`         | no   | yes           | yes      | no         | no      |
 | `rulesReport`   | no   | no            | no       | no         | no      |
 | `hooks`         | no   | yes           | no       | no         | no      |
 | `history`       | yes  | yes           | yes      | yes        | yes     |
@@ -102,10 +102,10 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | `askUser`       | no   | no            | no       | no         | no      |
 | `toolDurations` | no   | no            | no       | yes        | no      |
 | `sessionStore`  | no   | yes           | no       | no         | no      |
-| `compact`       | no   | yes           | no       | no         | no      |
-| `clear`         | no   | yes           | no       | no         | no      |
-| `resume`        | no   | yes           | no       | no         | no      |
-| `mcp`           | no   | yes           | no       | no         | no      |
+| `compact`       | no   | yes           | yes      | no         | no      |
+| `clear`         | no   | yes           | yes      | no         | no      |
+| `resume`        | no   | yes           | yes      | no         | no      |
+| `mcp`           | no   | yes           | yes      | no         | no      |
 | `skillListing`  | no   | yes           | no       | no         | no      |
 | `loadedReport`  | no   | yes           | no       | no         | no      |
 | `isolated`      | no   | yes           | no       | no         | no      |
@@ -115,7 +115,7 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | ------------- | ------------ | ------------------------------------------------------------------------------------------ |
 | `pi`          | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
 | `claude-code` | `real-model` | A real model ran through the adapter, so its stream is a capture.                          |
-| `cursor`      | `unverified` | The adapter was written from the CLI's documentation. No run confirmed it.                 |
+| `cursor`      | `real-model` | A real model ran through the adapter, so its stream is a capture.                          |
 | `opencode`    | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
 | `codex`       | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
 

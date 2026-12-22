@@ -5,6 +5,11 @@ description: What changes for a suite written for 0.0.1, and what stays unproven
 
 A suite written for 0.0.1 still loads in 0.1.0, and most of its scores do not move. Eight changes can make a command fail or a score change. Read them first. Items 2, 3 and 7 change what a 0.0.1 suite scores; the others make a command fail or exit with a different code.
 
+## Cursor SDK changes
+
+- For Cursor, install `@cursor/sdk@1.6.0` alongside `skill-evals` and use Node 22.13 or later. Set `CURSOR_API_KEY` and an explicit model. A Cursor CLI login is not used. Earlier CLI results and judge votes are not reused for SDK runs.
+- Change a Cursor plugin comparison to a skills-directory comparison or use a harness that supports plugin subjects. Cursor does not have a startup load report or report cost, so `--isolated` and `--max-cost` are refused. A Cursor judge needs its own explicit model choice or the command's model as a fallback. See [Judged checks](judged-checks.md).
+
 ## What you must check
 
 1. **An unknown key in a `case.json` is an error.** 0.0.1 ignored it. Now the load fails and names the key and the keys that are allowed. Keys that start with `x-` are kept. To get the old behavior for one release, run with `--lenient` (or set `lenient` in the config file): the unknown key is dropped with a warning. After that release, remove or fix the key.
@@ -29,13 +34,13 @@ These do not need a change in most suites. The [changelog](../project/changelog.
 - `--sandbox` runs each harness process in `bwrap` or `sandbox-exec`.
 - With no `--out`, results go to `runs/<time>-<random>` in the state directory, not to a new directory in the system's temp directory. `skill-evals prune` deletes them.
 
-## Not yet confirmed on real harnesses
+## What was confirmed
 
-An adapter declares a capability only when a test proves it on a stream. A case that needs a capability the harness does not declare is reported "not applicable", never a pass and never a zero. These capabilities stay undeclared on a harness until a real model has shown them there. [Capabilities](../concepts/capabilities.md) has the table.
+An adapter declares a capability only when a test proves it on a stream. A case that needs a capability the harness does not declare is reported "not applicable", never a pass and never a zero. A declaration does not mean the harness was tested with a real model. [Capabilities](../concepts/capabilities.md) has the table.
 
 - `userInvoke` (a slash command that starts a skill): only Claude Code declares it, confirmed with a real model.
-- `compact` (compacting the conversation between turns): only Claude Code declares it, confirmed with a real model.
+- `compact` (compacting the conversation between turns): confirmed with a real model in Claude Code and in the local Cursor SDK.
 - `historyNative` (a conversation written into the harness's own session store and resumed from it): only Claude Code declares it, confirmed with a real model.
 - `sessionStore` (sessions in files that a run can read after it ends): only Claude Code declares it, confirmed with a real model.
-- `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, so a case that needs it does not apply on Claude Code today.
-- Codex, Cursor, OpenCode and Pi: every capability beyond what a fixture shows. Codex, OpenCode and Pi ran through a scripted endpoint and no real model. Cursor stopped at its login check. [What was verified](../agents/verified.md) says how each adapter was proven.
+- `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, even when it can install rules.
+- Codex, OpenCode, and Pi ran through scripted endpoints. [What was verified](../agents/verified.md) describes the live Claude Code and Cursor tests and the limits of each.

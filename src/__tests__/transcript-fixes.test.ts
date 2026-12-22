@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import { callsOf, event, failedCalls, numbered } from "../transcript.js";
-import { lines, parseText } from "../testing/streams.js";
+import { cursorEnd, lines, parseText } from "../testing/streams.js";
 
 const CALL = "tool_call";
 const RESULT = "tool_result";
@@ -176,21 +176,17 @@ test("opencode makes one call of a running event and the completed event with it
   ]);
 });
 
-test("cursor skips a completed event with no tool call or a null one", () => {
-  const parsed = parseText(
-    "cursor",
-    lines(
-      { type: CALL, subtype: "completed" },
-      { type: CALL, subtype: "completed", tool_call: null },
-      {
-        type: CALL,
-        subtype: "other",
-        tool_call: { readToolCall: { args: {} } },
-      },
-      { type: "result", subtype: "success", result: "x" },
-    ),
-  );
-  expect(parsed.transcript).toEqual([]);
+test.each([
+  null,
+  { type: RESULT, role: "tool", isError: false },
+  { type: CALL, role: "assistant", name: "read", kind: "read", input: {} },
+])("cursor rejects malformed protocol evidence: %j", (event) => {
+  expect(
+    parseText("cursor", lines({ v: 1, type: "event", event }, cursorEnd)),
+  ).toMatchObject({
+    error: "invalid or incomplete Cursor SDK evidence",
+    transcript: [],
+  });
 });
 
 test("a text or output that is not a string is coerced and never throws", () => {

@@ -1,15 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Harness, Parsed } from "../harnesses/shared.js";
+import type { Harness } from "../harnesses/shared.js";
 import { messageOf, tempDir } from "../scope.js";
 import { snapshot } from "../snapshot.js";
-import { resultsByCall } from "../transcript.js";
 import { canonical, sha256 } from "../tree-hash.js";
-import { finishJournal } from "./journal.js";
-import { mergeMockLog } from "./merge.js";
+import { CALLS_LOG_ENV } from "./mock-server.js";
 import {
   toolKey,
-  type McpCall,
   type McpCatalog,
   type McpResponse,
   type McpServerEntry,
@@ -37,7 +34,7 @@ export interface StagedMcp {
  * @param dir - The run's mock directory.
  * @returns The hash. A change to any file, an added file included, changes it.
  */
-function seal(dir: string): string {
+export function seal(dir: string): string {
   const files = snapshot(dir, (relative) => relative === LOG_NAME);
   return sha256(canonical(Object.fromEntries(files)));
 }
@@ -97,7 +94,7 @@ export function stageMcp(source: McpCatalog): StagedMcp {
         name,
         command,
         args: [...args, name, dir, repliesFile],
-        env: { CALLS_LOG: log },
+        env: { [CALLS_LOG_ENV]: log },
       });
     }
     fs.writeFileSync(
@@ -155,168 +152,4 @@ export function startMcp(
       failure: `could not register the MCP servers for ${harness.id}: ${messageOf(error)}`,
     };
   }
-}
-
-/**
- * Counts calls by `<server>.<tool>`.
- * @param names - One name for each call.
- * @returns Name to the number of calls.
- */
-function tally(names: string[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return counts;
-}
-
-/**
- * Compares the calls the stream shows with the calls the mock servers logged.
- * @param parsed - What the adapter read from the stream.
- * @param calls - What the mock servers logged.
- * @param servers - The names of the registered servers; the stream's other calls are not compared.
- * @returns The count or content discrepancies, independent of concurrent completion order.
- */
-function disagreement(
-  parsed: Parsed,
-  calls: McpCall[],
-  servers: readonly string[],
-): string[] {
-  const observed = parsed.toolCalls.flatMap((call, index) =>
-    call.kind === "mcp" && servers.some((s) => call.name.startsWith(`${s}.`))
-      ? [{ ...call, index }]
-      : [],
-  );
-  const seen = tally(observed.map((call) => call.name));
-  const logged = tally(calls.map(({ server, tool }) => toolKey(server, tool)));
-  const names = [...new Set([...seen.keys(), ...logged.keys()])].sort();
-  const differing = names
-    .filter((name) => (seen.get(name) ?? 0) !== (logged.get(name) ?? 0))
-    .map(
-      (name) =>
-        `${name}: the stream shows ${String(seen.get(name) ?? 0)}, the log ${String(logged.get(name) ?? 0)}`,
-    );
-  if (differing.length === 0) {
-    differing.push(...answerDifferences(parsed, calls, observed));
-  }
-  return differing.length === 0
-    ? []
-    : [`the mock log and the stream disagree: ${differing.join("; ")}`];
-}
-
-/**
- * Compares input and answer multisets at each level the stream can observe.
- * @param parsed - The parsed harness events.
- * @param calls - The journal's verified calls.
- * @param observed - The stream's calls to registered servers and their transcript call positions.
- * @returns The qualified names whose observed inputs or replies cannot be accounted for.
- */
-function answerDifferences(
-  parsed: Parsed,
-  calls: McpCall[],
-  observed: { name: string; input: unknown; index: number }[],
-): string[] {
-  const available = tally(
-    calls.flatMap(({ server, tool, input, response }) => {
-      const key = [toolKey(server, tool), input];
-      return [
-        key,
-        [...key, response.text],
-        [...key, response.text, response.isError],
-      ].map(canonical);
-    }),
-  );
-  const results = resultsByCall(parsed.transcript);
-  const differing = new Set<string>();
-  for (const { name, input, index } of observed) {
-    const key = [name, input ?? {}];
-    const result = results.get(index);
-    const observedKeys = [key];
-    if (result?.output !== undefined && !result.truncated) {
-      observedKeys.push([...key, result.output]);
-      if (result.isError !== undefined)
-        observedKeys.push([...key, result.output, result.isError]);
-    }
-    for (const row of observedKeys) {
-      const signature = canonical(row);
-      const left = available.get(signature) ?? 0;
-      if (left === 0) differing.add(name);
-      else available.set(signature, left - 1);
-    }
-  }
-  return [...differing]
-    .sort()
-    .map((name) => `${name}: inputs or replies differ`);
-}
-
-/** What reading the mock log after a run came to. */
-export interface MockLogRead {
-  /** What the adapter read, with the logged calls merged in for an adapter whose stream cannot show them. */
-  parsed: Parsed;
-  /** The log's text; null for a case with no servers. */
-  mcpLog: string | null;
-  /** Why the run cannot be trusted, which makes it invalid; empty when the log and the stream agree. */
-  mcpProblems: string[];
-}
-
-/**
- * Reads the mock log after the run. For an adapter whose stream shows MCP calls the log is only a cross-check: the
- * stream is never changed, and a log that does not match it, with extra, missing or forged lines, is a problem. For an
- * adapter whose `mcpCalls` is `log` the logged calls are merged into the transcript.
- * @param harness - The adapter.
- * @param parsed - What the adapter read from the stream.
- * @param started - The run's mock servers; null for a case with none.
- * @returns The log's text, the stream (merged or not), and the problems.
- */
-export function withMockLog(
-  harness: Pick<Harness, "capabilities" | "mcpCalls" | "mcpToolName">,
-  parsed: Parsed,
-  started: McpStarted | null,
-): MockLogRead {
-  if (started === null) return { parsed, mcpLog: null, mcpProblems: [] };
-  const { calls, problems } = checkedJournal(started);
-  const mcpLog = calls.map((call) => `${JSON.stringify(call)}\n`).join("");
-  if (
-    started.failure === null &&
-    seal(started.staged.dir) !== started.staged.sealed
-  ) {
-    problems.push("the mock servers' files were changed during the run");
-  }
-  if (!harness.capabilities.has("mcp")) {
-    return { parsed, mcpLog, mcpProblems: problems };
-  }
-  if (harness.mcpCalls === "log") {
-    const merged = mergeMockLog(parsed, calls, harness.mcpToolName);
-    return { parsed: merged, mcpLog, mcpProblems: problems };
-  }
-  return {
-    parsed,
-    mcpLog,
-    mcpProblems: [
-      ...problems,
-      ...disagreement(parsed, calls, started.source.servers),
-    ],
-  };
-}
-
-/**
- * Reads attempt state from the private journal, which must exist even with no calls.
- * @param started - The journal to read and the original playback snapshot.
- * @returns The publicly exportable call rows and any reason the journal cannot be trusted.
- */
-function checkedJournal(started: McpStarted): ReturnType<typeof finishJournal> {
-  let raw: string;
-  try {
-    if (!fs.lstatSync(started.staged.log).isFile()) {
-      return {
-        calls: [],
-        problems: ["the mock journal is not a regular file"],
-      };
-    }
-    raw = fs.readFileSync(started.staged.log, "utf8");
-  } catch (error) {
-    return {
-      calls: [],
-      problems: [`could not read the mock journal: ${messageOf(error)}`],
-    };
-  }
-  return finishJournal(raw, started.source);
 }

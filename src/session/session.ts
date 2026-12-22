@@ -12,12 +12,14 @@ import type { Seeded } from "../history/history-plant.js";
 import { UNSEEDED, plantHistory } from "../history/history-plant.js";
 import type { RulesInstalled } from "../rules-install.js";
 import { installRulesFor } from "../rules-install.js";
-import type { McpStarted, MockLogRead } from "../mcp/stage.js";
-import { startMcp, withMockLog } from "../mcp/stage.js";
+import type { McpStarted } from "../mcp/stage.js";
+import { startMcp } from "../mcp/stage.js";
+import type { MockLogRead } from "../mcp/verify.js";
+import { withMockLog } from "../mcp/verify.js";
 import type { Snapshot } from "../snapshot.js";
 import { snapshot } from "../snapshot.js";
 import { endingOf, runProcess } from "./session-process.js";
-import { runTurns } from "../turns/turns.js";
+import { runTurns, sentPromptIndices } from "../turns/turns.js";
 import type { PreparedRun } from "../workspace.js";
 import { prepareRun } from "../workspace.js";
 
@@ -42,21 +44,39 @@ function copyAuthFiles(authFiles: string[], home: string): void {
   }
 }
 
+/** What `prepareOf` produced before the harness starts. */
+interface Preparation {
+  prepared: PreparedRun | null;
+  failure: string | null;
+  rules: RulesInstalled | null;
+}
+
 /**
- * Builds the workspace the case describes. Setup runs before the login files are in the home, so no step can read them.
- * @param run - The case's layers, and whether the run is kept.
+ * Builds the workspace and installs subject rules once before taking the workspace seed.
+ * @param run - The case's layers, the selected rules and whether the run is kept.
  * @param dirs - The run's empty workspace and throwaway home.
  * @param dirs.workspace - The directory that the case's files are copied into.
  * @param dirs.home - The throwaway home that the setup steps get as `HOME`.
- * @returns The prepared run; null when the session has no case.
+ * @returns Preparation, which has no case copies when there are no layers, and any installed rules.
  */
-const prepareOf = (
-  run: SessionInput,
-  dirs: { workspace: string; home: string },
-): Promise<PreparedRun | null> =>
-  run.layers
-    ? prepareRun(run.layers, dirs, { keepSeed: run.keepSeed ?? false })
-    : Promise.resolve(null);
+async function prepareOf(run: SessionInput, dirs: Dirs): Promise<Preparation> {
+  const { harness, rules } = run;
+  if (run.layers) {
+    const prepared = await prepareRun(run.layers, dirs, {
+      keepSeed: run.keepSeed ?? false,
+      ...(rules && {
+        beforeSeed: () => installRulesFor(harness, rules, dirs),
+      }),
+    });
+    return { prepared, failure: prepared.failure, rules: prepared.staged };
+  }
+  const installed = rules ? installRulesFor(harness, rules, dirs) : null;
+  return {
+    prepared: null,
+    failure: installed?.failure ?? null,
+    rules: installed,
+  };
+}
 
 /** What a session made of its prompt or its turns, before the workspace is read. */
 type Done = Pick<
@@ -170,57 +190,82 @@ function resultOf(run: SessionInput, made: Made): SessionResult {
  * @param input - The session's input.
  * @param made - What the session made.
  * @param made.tmp - The run's temp directory.
- * @param made.remote - The run's directory of bare remotes.
- * @param made.log - The mock servers' log file.
- * @returns The input with its `tmp`, and with the sandbox filled in when there is one.
+ * @param made.prepared - The prepared workspace, which holds bare remotes when present.
+ * @param made.mcp - The staged mock servers, which hold the call log when present.
+ * @param made.rules - Rules installed during preparation, when any.
+ * @returns The input with its `tmp` and `rulesInstalled`, and with the sandbox filled in when there is one.
  */
 function confined(
   input: SessionInput,
   made: {
     tmp: string;
-    remote: string | undefined;
-    log: string | undefined;
+    prepared: PreparedRun | null;
+    mcp: McpStarted | null;
+    rules: RulesInstalled | null;
   },
 ): SessionInput {
   const { sandbox } = input;
-  if (!sandbox) return { ...input, tmp: made.tmp };
-  return {
+  const rulesInstalled = made.rules?.installed;
+  const base = {
     ...input,
     tmp: made.tmp,
+    ...(rulesInstalled !== undefined && { rulesInstalled }),
+  };
+  if (!sandbox) return base;
+  return {
+    ...base,
     sandbox: {
       ...sandbox,
       tmp: made.tmp,
-      writable: made.remote ? [made.remote] : [],
-      appendable: made.log ? [made.log] : [],
+      writable: made.prepared?.remoteDir ? [made.prepared.remoteDir] : [],
+      appendable: made.mcp?.staged.log ? [made.mcp.staged.log] : [],
     },
   };
 }
 
 /**
- * Primes the run: plants the case's history and sessions, then installs the subject's rules, the last steps before the
- * harness starts. Each runs only when every step before it succeeded.
+ * Cross-checks the mock log against the stream, adding per-prompt discovery turns when the adapter requires receipts.
+ * @param harness - The adapter.
+ * @param done - What the prompt or turns produced.
+ * @param mcp - The staged mock servers; null when the case has none.
+ * @returns The mock log read and any problems.
+ */
+const readMockLog = (
+  harness: SessionInput["harness"],
+  done: Done,
+  mcp: McpStarted | null,
+): MockLogRead =>
+  withMockLog(
+    harness,
+    done.end.parsed,
+    mcp === null
+      ? null
+      : {
+          started: mcp,
+          ...(harness.mcpEvidence === "complete" && {
+            promptTurns: sentPromptIndices(done.userTurns),
+          }),
+        },
+  );
+
+/**
+ * Primes the run: plants the case's history and sessions once preparation and rules installation succeeded.
  * @param run - The session's input, confined to its directories.
  * @param dirs - The run's home and workspace, and the mock servers' directory.
  * @param before - What the earlier steps left.
- * @param before.setupFailure - The failed setup step of the case; null when none failed.
+ * @param before.preparation - Preparation outcome and any rules staged before seeding.
  * @param before.mcp - The mock servers; null when none were started.
  * @returns What was planted, the rules installed, and why the harness never starts: the first failure of the setup
- *   steps, the history, the rules and the mock servers, in that order; null when it starts.
+ *   steps, the rules, the history and the mock servers, in that order; null when it starts.
  */
 function primed(
   run: SessionInput,
   dirs: Dirs,
-  before: { setupFailure: string | null; mcp: McpStarted | null },
+  before: { preparation: Preparation; mcp: McpStarted | null },
 ) {
-  const { setupFailure, mcp } = before;
+  const { failure: setupFailure, rules } = before.preparation;
   const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
-  // The rules go in once, before the first process, so that every turn of the case reads them.
-  const rules =
-    setupFailure === null && seeded.failure === null && run.rules
-      ? installRulesFor(run.harness, run.rules, dirs)
-      : null;
-  const failure =
-    setupFailure ?? seeded.failure ?? rules?.failure ?? mcp?.failure ?? null;
+  const failure = setupFailure ?? seeded.failure ?? before.mcp?.failure ?? null;
   return { seeded, rules, failure };
 }
 
@@ -243,26 +288,24 @@ export async function session<T>(
   let prepared: PreparedRun | null = null;
   let mcp: McpStarted | null = null;
   try {
-    prepared = await prepareOf(input, {
-      workspace: workspace.dir,
-      home: home.dir,
-    });
-    const seed = prepared?.seed ?? snapshot(workspace.dir);
-    copyAuthFiles(harness.authFiles, home.dir);
-    // The order is: setup steps, login files, mock servers, history and sessions, then the harness. A failed step means it never starts.
-    const setupFailure = prepared?.failure ?? null;
     const place = { home: home.dir, workspace: workspace.dir };
+    const preparation = await prepareOf(input, place);
+    prepared = preparation.prepared;
+    const seed = prepared?.seed ?? snapshot(workspace.dir);
+    // Setup runs before the login files are in the home, so no step can read them.
+    copyAuthFiles(harness.authFiles, home.dir);
     mcp =
-      setupFailure === null && input.mcp
+      preparation.failure === null && input.mcp
         ? startMcp(harness, input.mcp, place)
         : null;
     const dirs = { ...place, ...(mcp && { mcp: mcp.staged.dir }) };
     const run = confined(input, {
       tmp: tmp.dir,
-      remote: prepared?.remoteDir,
-      log: mcp?.staged.log,
+      prepared,
+      mcp,
+      rules: preparation.rules,
     });
-    const { seeded, rules, failure } = primed(run, dirs, { setupFailure, mcp });
+    const { seeded, rules, failure } = primed(run, dirs, { preparation, mcp });
     const watched = run.canaries ? watchCanaries(run.canaries) : null;
     const done = run.turns
       ? await runTurns(run, { dirs, seed, failure, seeded })
@@ -271,7 +314,7 @@ export async function session<T>(
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
     // run's own temp directory, never in the shared one that a sibling run's agent can list.
     const graderDir = prepared?.copies?.copyGrader(tmp.dir) ?? null;
-    const read = withMockLog(harness, done.end.parsed, mcp);
+    const read = readMockLog(harness, done, mcp);
     return await use(
       resultOf(run, {
         seeded,

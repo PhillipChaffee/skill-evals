@@ -1,0 +1,16 @@
+{
+  // Prompts, turns, and rule inputs go to the model as written. They do not
+  // need document headings. All other lint rules still apply.
+  "overrides": [
+    {
+      "filter": [
+        "AGENTS.md",
+        "rules/label.md",
+        "issue-title/evals/{idle,judged,limited,rules}/prompt.md",
+        "issue-title/evals/talk/{one,two,three}.md",
+      ],
+      "config": { "MD041": false },
+      "combine": "merge",
+    },
+  ],
+}

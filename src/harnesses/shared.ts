@@ -29,7 +29,7 @@ export interface ToolCall {
   index?: number;
   /** The assistant turn that issued the call, counted from 1. Only an adapter with the `turnGrouping` capability sets it. */
   turn?: number;
-  /** How long the call took, from its tool result, where the stream says. Only an adapter with the `toolDurations` capability sets it. */
+  /** How long the call took, from its tool result, where the stream or native SDK tool completion states it. Absent when not reported. */
   durationMs?: number;
   /** The user turn the call belongs to, counted from 1, in a case with `turns`. Absent for a single prompt. */
   userTurn?: number;
@@ -38,7 +38,7 @@ export interface ToolCall {
   /** What the dispatch asked for, on a `subagent` call; null in each field the harness's stream does not show. */
   dispatch?: Dispatch;
   /**
-   * Not supported yet: only `mcpCalls: "log"` sets it, and no shipped adapter uses that. `mock-log` for a call
+   * Not supported yet: only `mcpEvidence: "log"` sets it, and no shipped adapter uses that. `mock-log` for a call
    * that only the mock MCP servers' log shows; its agent is then of type `unknown`. Absent otherwise.
    */
   source?: "mock-log";
@@ -104,7 +104,7 @@ export interface TranscriptEvent {
   hook?: HookEvent;
   /**
    * When the event happened, as an ISO 8601 time, where the stream states it. No adapter reads one today; only events
-   * merged from a mock log under `mcpCalls: "log"`, which is not supported yet, have one.
+   * merged from a mock log under `mcpEvidence: "log"`, which is not supported yet, have one.
    */
   at?: string;
   /** On an `mcp` `tool_call` or its result: the harness's own tool name, as `ToolCall.native` has it. */
@@ -112,7 +112,7 @@ export interface TranscriptEvent {
   /** Not supported yet, as for `ToolCall.question`. On a `question` `tool_call`: what it asks, as `ToolCall.question` has it. */
   question?: string;
   /**
-   * Not supported yet: only `mcpCalls: "log"` sets it, and no shipped adapter uses that. `mock-log` for an event
+   * Not supported yet: only `mcpEvidence: "log"` sets it, and no shipped adapter uses that. `mock-log` for an event
    * that the runner took from the mock MCP servers' log, not from the harness's stream. Absent otherwise.
    */
   source?: "mock-log";
@@ -155,11 +155,13 @@ export interface Parsed {
   /** True when the harness's own result says it stopped at its turn limit. Such a stop is no error. Absent: false. */
   hitMaxTurns?: boolean;
   /**
-   * True when `error` is only that the stream has no ending (no result, `turn_end` or `step_finish` event), which is
-   * what a stream cut by a stop or a timeout looks like. Any other error, a harness-reported one included, leaves it
-   * false. Absent: false.
+   * True when `error` is only that the stream has no ending (no `result`, `turn_end`, `step_finish`, or protocol `end`
+   * frame), which is what a stream cut by a stop or a timeout looks like. Any other error, a harness-reported one
+   * included, leaves it false. Absent: false.
    */
   unfinished?: boolean;
+  /** Main-thread steps witnessed by the adapter's protocol, including empty steps with no events. Absent when not reported. */
+  steps?: number;
 }
 
 /** How to start a harness for one prompt. */
@@ -209,6 +211,8 @@ export interface RunInput {
   mcpDir?: string | undefined;
   /** Start with no tools at all: the judge only answers. Only an adapter whose `noTools` is true is given true. */
   noTools?: boolean | undefined;
+  /** Rule paths installed by the session (`home/<path>` or `workspace/<path>`); absent when none were installed. */
+  rulesInstalled?: readonly string[] | undefined;
 }
 
 /** The variables that log in to Anthropic's API, to Bedrock and to Vertex. Names are exact, never a prefix. */

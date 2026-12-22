@@ -1,18 +1,45 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { HARNESSES, selectHarnesses } from "../harnesses/index.js";
+import cursor from "../harnesses/cursor/index.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { firstTurn } from "../harnesses/shared.js";
 import type {
   Invocation,
   LoadedSubject,
   RunInput,
 } from "../harnesses/shared.js";
-import { fakeHarness } from "../testing/sandbox.js";
+import { fakeHarness, gitRepo, sandbox } from "../testing/sandbox.js";
+import { SUMMARY } from "../testing/suite.js";
+import { caseSkillDirs } from "../skill-cases.js";
+import { copyOf } from "../run/run-copy.js";
+import { resolveSubject } from "../subject/subject.js";
 
 const CLAUDE_CODE = "claude-code";
 const PLUGIN_DIR = "--plugin-dir";
+
+test("Cursor sends a multiline prompt and a one-step limit to its worker", () => {
+  const prompt = "--help me\nwith a second line";
+  const invocation = invoke("cursor", null, {
+    prompt,
+    model: "m",
+    maxTurns: 1,
+  });
+  expect(JSON.parse(invocation.stdin ?? "")).toMatchObject({
+    v: 1,
+    model: "m",
+    prompt,
+    turnIndex: 0,
+    maxSteps: 1,
+  });
+  expect(invocation.args).not.toContain(prompt);
+  expect(invocation.args).toEqual([
+    expect.stringMatching(/^\/.*\/cursor\/worker\.js$/),
+  ]);
+  expect(cursor.authFiles).toEqual([]);
+});
 
 const only = (...ids: string[]) => ({
   PATH: "",
@@ -27,6 +54,10 @@ const chosen = (spec: string | undefined, env: Record<string, string>) =>
   selectHarnesses(spec, env).chosen.map(({ harness }) => harness.id);
 
 test("the default harness is the first installed one in preference order", () => {
+  const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(null);
+  onTestFinished(() => {
+    peer.mockRestore();
+  });
   expect(chosen(undefined, only("codex", "opencode"))).toEqual(["opencode"]);
   expect(chosen(undefined, only("codex", "cursor", CLAUDE_CODE))).toEqual([
     CLAUDE_CODE,
@@ -43,6 +74,10 @@ test("the default harness is the first installed one in preference order", () =>
 });
 
 test("a harness is found by its name on PATH, and a directory of that name is not one", () => {
+  const peer = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(null);
+  onTestFinished(() => {
+    peer.mockRestore();
+  });
   const dir = tempDir("path-");
   fs.mkdirSync(path.join(dir, "bin"));
   fs.symlinkSync(fakeHarness, path.join(dir, "bin/pi"));
@@ -167,7 +202,6 @@ test("each adapter that loads a plugin directory points its harness at it", () =
     return args[args.indexOf(flag) + 1];
   };
   expect(after(CLAUDE_CODE, PLUGIN_DIR)).toBe(plugin.dir);
-  expect(after("cursor", PLUGIN_DIR)).toBe(plugin.dir);
   expect(after("pi", "-e")).toBe(plugin.dir);
   const { home } = invoke("opencode", plugin);
   const config = path.join(home, ".config/opencode/opencode.json");
@@ -193,7 +227,7 @@ test("codex installs a plugin from its marketplace file before the prompt", () =
 });
 
 test("each adapter passes the model, and claude-code the turn limit, to its harness", () => {
-  const flags = { [CLAUDE_CODE]: "--model", cursor: "--model", pi: "--model" };
+  const flags = { [CLAUDE_CODE]: "--model", pi: "--model" };
   const short = { codex: "-m", opencode: "-m" };
   for (const [id, flag] of Object.entries({ ...flags, ...short })) {
     const { args } = invoke(id, null, { model: "some-model" });
@@ -204,19 +238,50 @@ test("each adapter passes the model, and claude-code the turn limit, to its harn
   expect(limited[limited.indexOf("--max-turns") + 1]).toBe("3");
 });
 
-test("each adapter keeps a prompt that starts with a dash as the prompt", () => {
-  const prompt = "--help me";
-  const placed = HARNESSES.map(({ id }) => {
+test.each(HARNESSES.filter(({ id }) => id !== "cursor"))(
+  "$id keeps a prompt that starts with a dash",
+  ({ id }) => {
+    const prompt = "--help me";
     const { args, stdin } = invoke(id, null, { prompt });
-    return stdin === undefined
-      ? args.slice(-2)
-      : [stdin, args.includes(prompt)];
-  });
-  const asArgument = ["--", prompt];
-  const onStdin = [prompt, false];
-  // Pi, the first harness, takes its prompt on standard input.
-  expect(placed).toEqual([onStdin, ...Array<string[]>(4).fill(asArgument)]);
-});
+    const placed =
+      id === "pi" ? [stdin, args.includes(prompt)] : args.slice(-2);
+    expect(placed).toEqual(id === "pi" ? [prompt, false] : ["--", prompt]);
+  },
+);
+
+test.each([".", "HEAD"])(
+  "only the exported Cursor treatment is placed for subject %s",
+  (source) => {
+    const box = sandbox();
+    const git = gitRepo(box.root);
+    const skill = ".cursor/skills/greet";
+    box.write(`${skill}/SKILL.md`, "say hello");
+    box.write(`${skill}/evals/trigger/prompt.md`, "hey");
+    box.write(`${skill}/evals/trigger/case.json`, { checks: [SUMMARY] });
+    git("add", skill);
+    git("commit", "-qm", "add greet");
+    const evals = path.join(box.root, skill, "evals");
+    const loaded = resolveSubject("subject", source, {
+      root: box.root,
+      cwd: box.root,
+      isGitRepo: true,
+      left: { globs: [], cases: [evals], out: null },
+      caseSkills: caseSkillDirs([evals]),
+    });
+    onTestFinished(loaded.dispose);
+    const copy = copyOf(loaded);
+    if (!copy) throw new Error("expected skills export");
+    onTestFinished(copy.dispose);
+    const subject = copy.loaded;
+    const placedNames = [null, subject].map((treatment) => {
+      const { home, placed } = invoke("cursor", treatment);
+      const installedEvals = fs.existsSync(path.join(home, skill, "evals"));
+      expect(installedEvals).toBe(false);
+      return Object.keys(placed ?? {});
+    });
+    expect(placedNames).toEqual([[], ["greet"]]);
+  },
+);
 
 test("the claude-code invocation carries its isolation switches only when isolated", () => {
   const plain = invoke(CLAUDE_CODE, null);

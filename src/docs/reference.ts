@@ -211,7 +211,11 @@ export const configMeaning = (key: string): string =>
     .map((flag) => FLAGS[flag].description)
     .join(" ");
 
-const configPage = (): ReferencePage => ({
+/**
+ * Writes the config reference page from the code's config tables.
+ * @returns The generated `reference/config.md` page.
+ */
+export const configPage = (): ReferencePage => ({
   file: "reference/config.md",
   markdown: `${header(
     {
@@ -269,7 +273,7 @@ const harnessesPage = (): ReferencePage => ({
     "src/harnesses/index.ts",
   )}
 
-A harness is a coding agent's command-line program. ${code("run")} and ${code("score")} use the first installed harness in this order when you do not name one with ${code("--harness")}.
+A harness runs a coding agent through a command-line program or a local SDK. ${code("run")} and ${code("score")} use the first installed harness in this order when you do not name one with ${code("--harness")}.
 
 ${table(
   ["Order", "Id", "Executable", "Variable that names another executable"],

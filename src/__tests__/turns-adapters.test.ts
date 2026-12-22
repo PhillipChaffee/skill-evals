@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import { firstTurn, placeSkills } from "../harnesses/shared.js";
 import { tempDir } from "../scope.js";
@@ -39,18 +39,20 @@ test("Claude Code continues a session with --resume, and starts a new one withou
   ]);
 });
 
-test("only Claude Code declares multiTurn and compact", () => {
-  expect(
-    HARNESSES.filter(({ capabilities }) => capabilities.has("multiTurn")).map(
-      ({ id }) => id,
-    ),
-  ).toEqual([CLAUDE_CODE]);
-  // Compaction is confirmed with a real model for Claude Code only.
-  expect(
-    HARNESSES.filter(({ capabilities }) => capabilities.has("compact")).map(
-      ({ id }) => id,
-    ),
-  ).toEqual([CLAUDE_CODE]);
+test("Claude Code and Cursor declare the four conversation capabilities together", () => {
+  for (const capability of [
+    "multiTurn",
+    "resume",
+    "clear",
+    "compact",
+  ] as const) {
+    expect(
+      HARNESSES.filter(({ capabilities }) => capabilities.has(capability)).map(
+        ({ id }) => id,
+      ),
+      capability,
+    ).toEqual([CLAUDE_CODE, "cursor"]);
+  }
 });
 
 test("a compact_boundary event of Claude Code's stream is a lifecycle event, and the session id is read", () => {

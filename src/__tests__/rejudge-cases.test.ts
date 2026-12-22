@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
+import { loadCases } from "../cases/cases.js";
 import { EXIT } from "../exit-codes.js";
+import cursor from "../harnesses/cursor/index.js";
+import { inputHash } from "../input-hash.js";
+import { planRejudge } from "../rejudge/rejudge-plan.js";
+import type { RunPlan } from "../run/run-plan.js";
+import { seenFields } from "../run/run-seen.js";
 import { plantLookup } from "../testing/mcp.js";
 import { scoreSubject } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
@@ -17,6 +23,61 @@ import {
 } from "../testing/rejudge.js";
 
 const STORED = "results/results.json";
+
+test("legacy Cursor records with or without a hash stay unchanged", async () => {
+  const scored = await scoredWith([FIXED]);
+  const { box, out } = scored;
+  box.write("greet/evals/trigger/prompt.md", "say hello");
+  box.write("greet/evals/trigger/case.json", { checks: [FIXED] });
+  const load = () =>
+    loadCases(path.join(box.root, "greet/evals"), "**", { prefix: "greet" });
+  const all = load();
+  const [caseDef] = all;
+  const stored = resultsIn(out);
+  const [original] = stored.records;
+  if (!caseDef || !original) throw new Error("missing fixture");
+  const model = "gemini-4-neon";
+  const plan = {
+    caseDef,
+    harness: cursor,
+    model,
+    subject: { options: "" },
+  } as RunPlan;
+  const oldHash = inputHash(caseDef, { harness: cursor.id, model });
+  const { inputHash: sdkHash } = seenFields(plan);
+  expect(oldHash).not.toBe(sdkHash);
+  expect(
+    seenFields({
+      ...plan,
+      judge: { harness: cursor, bin: "node", model: "different" },
+    }).inputHash,
+  ).toBe(sdkHash);
+  const record = { ...original, harness: cursor.id, caseId: caseDef.id };
+  delete record.inputHash;
+  const verdict = (hash: string | undefined, caseId = caseDef.id, live = all) =>
+    planRejudge(
+      {
+        ...stored,
+        model,
+        records: [
+          {
+            ...record,
+            caseId,
+            ...(hash !== undefined && { inputHash: hash }),
+          },
+        ],
+      },
+      { all: live, harnesses: [{ harness: cursor }], selection: {} },
+    ).verdicts[0];
+  expect(verdict(oldHash)?.kind).toBe("keep");
+  expect(verdict(undefined)?.kind).toBe("keep");
+  expect(verdict(sdkHash)?.kind).toBe("rescore");
+  expect(verdict(sdkHash, "trigger")?.kind).toBe("keep");
+  box.write("greet/evals/trigger/case.json", { checks: [NEVER] });
+  expect(verdict(sdkHash, caseDef.id, load())?.kind).toBe("rescore");
+  box.write("greet/evals/trigger/prompt.md", "say goodbye");
+  expect(verdict(sdkHash, caseDef.id, load())?.kind).toBe("keep");
+});
 
 test("rejudge preserves an MCP recording whose playback inputs cannot be verified", async () => {
   const box = sandbox();

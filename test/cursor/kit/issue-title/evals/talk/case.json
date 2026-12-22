@@ -1,0 +1,16 @@
+{
+  "turns": [
+    { "prompt": "one.md" },
+    { "event": "resume" },
+    { "event": "compact" },
+    {
+      "prompt": "two.md",
+      "checks": [{ "type": "output_matches", "pattern": "^IRIS-451$" }]
+    },
+    { "event": "clear" },
+    {
+      "prompt": "three.md",
+      "checks": [{ "type": "output_matches", "pattern": "^FRESH$" }]
+    }
+  ]
+}

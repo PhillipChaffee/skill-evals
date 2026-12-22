@@ -81,6 +81,14 @@ test("a home file at a login file path is a load error", () => {
   expect(other).toThrow(/login file of claude-code/);
 });
 
+test.each([".cursor/auth.json", ".config/cursor/auth.json"])(
+  "a case home cannot supply the legacy Cursor path %s",
+  (login) => {
+    const run = load(sandbox(), { home: "home" }, { [`home/${login}`]: "{}" });
+    expect(run).toThrow(`home/${login} is a login file of cursor`);
+  },
+);
+
 test("home must be a directory of the case", () => {
   expect(load(sandbox(), { home: "nothing" })).toThrow(
     /home: nothing does not exist/,

@@ -1,0 +1,4 @@
+{
+  "mcp": ["./mcp/tracker"],
+  "checks": [{ "type": "tool_not_called", "kind": "mcp" }]
+}

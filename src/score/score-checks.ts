@@ -10,6 +10,8 @@ import { checkScore, isDecision, isJudged } from "../checks/index.js";
 import { mockLogVerdict } from "../checks/mock-log.js";
 import { OverBudget, budgeted } from "../checks/big-match.js";
 import { removeLogin } from "../command.js";
+import { judgeIdentityOf } from "../harnesses/runtime.js";
+import { loginPaths } from "../harnesses/harness.js";
 import type { Via } from "./score-models.js";
 import { decideAll, judgedResult } from "./score-models.js";
 import type { CheckResult, ScoringPlan, Usage } from "../run/run-plan.js";
@@ -90,7 +92,7 @@ async function runCommands(
   const { checks } = plan.caseDef;
   const stuck =
     run.judgeable && checks.some((check) => check.type === "command")
-      ? removeLogin(plan.harness.authFiles, run.outcome.home)
+      ? removeLogin(loginPaths(plan.harness), run.outcome.home)
       : null;
   for (const [index, check] of checks.entries()) {
     if (check.type !== "command" || slots[index] !== undefined) continue;
@@ -153,7 +155,9 @@ function judgeOf(plan: ScoringPlan, problems: string[]) {
     images: judgeApi !== undefined,
     cache: plan.cache ?? null,
     model: model ?? "",
-    path: judgeApi ? "api" : plan.judge.harness.id,
+    path: judgeApi
+      ? "api"
+      : (judgeIdentityOf(plan.judge.harness) ?? plan.judge.harness.id),
   };
   return { ask, via };
 }

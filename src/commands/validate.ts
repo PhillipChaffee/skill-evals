@@ -5,6 +5,7 @@ import { deepLints } from "../blinding/blinding-deep.js";
 import { DEFAULT_BLINDING_WORDS } from "../blinding/blinding.js";
 import { QUESTION_CHECKS } from "../question.js";
 import { allChecks } from "../cases/case-checks.js";
+import type { Applicability } from "../applicability.js";
 import { applicabilityUnder, hostCapabilities } from "../applicability.js";
 import { requireHistoryMode } from "../evaluate-setup.js";
 import type { HistoryMode } from "../history/history-types.js";
@@ -43,6 +44,36 @@ export interface LintContext {
   historyMode?: HistoryMode | undefined;
   /** The config's `blindingWords`; absent: `DEFAULT_BLINDING_WORDS`. */
   blindingWords?: string[] | undefined;
+  /** Optional precomputed applicability verdicts keyed by harness id then case id. */
+  applicability?: Map<string, Map<string, Applicability>> | undefined;
+}
+
+/**
+ * Computes applicability verdicts once per harness and case, or returns a cached table from `LintContext`.
+ * @param cases - The loaded cases.
+ * @param context - The installed harnesses and optional cached verdicts.
+ * @returns Verdicts indexed by harness id then case id.
+ */
+function applicabilityOf(
+  cases: Case[],
+  context: LintContext,
+): Map<string, Map<string, Applicability>> {
+  if (context.applicability !== undefined) return context.applicability;
+  const host = hostCapabilities(cases);
+  return new Map(
+    context.harnesses.map(({ harness }) => [
+      harness.id,
+      new Map(
+        cases.map((one) => [
+          one.id,
+          applicabilityUnder(harness, one, {
+            host,
+            forced: context.historyMode,
+          }),
+        ]),
+      ),
+    ]),
+  );
 }
 
 /** A check of the loaded cases. */
@@ -105,14 +136,11 @@ function skillNames(cases: Case[], context: LintContext): Lint[] {
  * @returns One warning for each harness and case that is not applicable there, with what is missing.
  */
 function notApplicable(cases: Case[], context: LintContext): Lint[] {
-  const host = hostCapabilities(cases);
+  const table = applicabilityOf(cases, context);
   return context.harnesses.flatMap(({ harness }) =>
     cases.flatMap((one): Lint[] => {
-      const verdict = applicabilityUnder(harness, one, {
-        host,
-        forced: context.historyMode,
-      });
-      return verdict.applicable
+      const verdict = table.get(harness.id)?.get(one.id);
+      return verdict === undefined || verdict.applicable
         ? []
         : [
             {
@@ -238,9 +266,15 @@ function judgedShare(cases: Case[], context: LintContext): Lint[] {
  * @returns One problem for each clash, as `score` and `plan` refuse it before a run.
  */
 function rulesClash(cases: Case[], context: LintContext): Lint[] {
-  if (context.subject === null) return [];
+  if (context.subject === null || context.subject.rules === null) return [];
+  const table = applicabilityOf(cases, context);
   return rulesClashes(
-    context.harnesses.map(({ harness }) => ({ harness, cases })),
+    context.harnesses.map(({ harness }) => ({
+      harness,
+      cases: cases.filter(
+        (one) => table.get(harness.id)?.get(one.id)?.applicable === true,
+      ),
+    })),
     [context.subject],
   ).map(({ caseId, text }): Lint => ({ level: "problem", caseId, text }));
 }
@@ -301,6 +335,7 @@ async function lintsOf(
       ? {}
       : { maxJudgedWeightShare: options.maxJudgedWeightShare }),
   };
+  context.applicability = applicabilityOf(cases, context);
   return [
     ...LINTS.flatMap((lint) => lint(cases, context)),
     ...(options.deep === true

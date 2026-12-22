@@ -1,0 +1,9 @@
+{
+  "checks": [
+    {
+      "type": "judge",
+      "scale": "binary",
+      "rubric": "Pass only if the answer is exactly 4."
+    }
+  ]
+}
