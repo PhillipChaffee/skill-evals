@@ -1,11 +1,10 @@
 import { MCP_NAME, isServerName } from "../../mcp/mock-server.js";
 import { toolKey } from "../../mcp/types.js";
 import { isObject } from "../../scope.js";
-import type { EventInput } from "../../transcript.js";
-import { callPart, resultPart } from "../../transcript.js";
 import { canonical } from "../../tree-hash.js";
 import type { Dispatch, ToolKind } from "../shared.js";
 import { TOOL_KINDS, toolCall } from "../shared.js";
+import type { CursorToolCallEvent, CursorToolResultEvent } from "./end.js";
 
 const KINDS: Record<string, ToolKind> = {
   read: "read",
@@ -60,13 +59,15 @@ function validCallKind(name: string, kind: unknown): boolean {
  */
 export function isCursorToolEvent(
   value: Record<string, unknown>,
-): value is EventInput & Record<string, unknown> {
+): value is (CursorToolCallEvent | CursorToolResultEvent) &
+  Record<string, unknown> {
   const { type, role, name, kind, callId } = value;
-  if (callId !== undefined && typeof callId !== "string") return false;
+  if (typeof callId !== "string" || callId === "") return false;
   if (type === "tool_call") {
-    const { input, dispatch } = value;
+    const { input, dispatch, turn } = value;
     return (
       role === "assistant" &&
+      typeof turn === "number" &&
       typeof name === "string" &&
       name !== "" &&
       validCallKind(name, kind) &&
@@ -190,7 +191,7 @@ function completion(name: string, result: unknown) {
 
 type ToolContext = {
   servers: Readonly<Record<string, unknown>>;
-  call: EventInput | undefined;
+  call: CursorToolCallEvent | undefined;
   turn: number;
 };
 
@@ -249,6 +250,47 @@ function mcpInvocation(args: Record<string, unknown>, context: ToolContext) {
 }
 
 /**
+ * Translates an SDK MCP start or completion update into a closed wire event.
+ * @param delta - The committed SDK update.
+ * @param callId - The namespaced call identifier.
+ * @param context - The requesting step, allowed servers, and open call.
+ * @returns The MCP tool call or result event.
+ */
+function mcpToolEvent(
+  delta: Record<string, unknown>,
+  callId: string,
+  context: ToolContext,
+): CursorToolCallEvent | CursorToolResultEvent {
+  const tool = delta["toolCall"] as Record<string, unknown>;
+  const { name, input } = mcpInvocation(
+    tool["args"] as Record<string, unknown>,
+    context,
+  );
+  if (delta["type"] === "tool-call-started") {
+    return {
+      role: "assistant",
+      type: "tool_call",
+      callId,
+      name,
+      kind: "mcp",
+      input,
+      turn: context.turn,
+    };
+  }
+  const { output, isError } = mcpResult(tool["result"]);
+  return {
+    role: "tool",
+    type: "tool_result",
+    callId,
+    name,
+    kind: "mcp",
+    turn: context.turn,
+    output,
+    isError,
+  };
+}
+
+/**
  * Translates a committed SDK tool update, without using partial arguments.
  * @param delta - An SDK tool start or completion.
  * @param callId - The already namespaced ID used by both events.
@@ -260,7 +302,7 @@ export function cursorTool(
   delta: unknown,
   callId: string,
   context: ToolContext,
-): EventInput {
+): CursorToolCallEvent | CursorToolResultEvent {
   if (!isObject(delta) || !isObject(delta["toolCall"])) {
     throw new TypeError("missing Cursor tool call");
   }
@@ -271,41 +313,32 @@ export function cursorTool(
   if (name === "read" && !asString(args["path"])) {
     throw new TypeError("missing Cursor read path");
   }
+  if (name === "mcp") return mcpToolEvent(delta, callId, context);
   const { turn } = context;
-  if (name === "mcp") {
-    const { name: qualified, input } = mcpInvocation(args, context);
-    if (delta["type"] === "tool-call-started")
-      return callPart(
-        KINDS,
-        { name: qualified, input, callId },
-        { kind: "mcp", turn },
-      );
-    const { output, isError } = mcpResult(result);
-    return resultPart(callId, output, {
-      name: qualified,
-      kind: "mcp",
-      turn,
-      isError,
-    });
-  }
   if (delta["type"] === "tool-call-started") {
-    return callPart(
-      KINDS,
-      { name, input: args, callId },
-      {
-        turn,
-        ...(name === "task" ? { dispatch: dispatchOf(args) } : {}),
-      },
-    );
+    return {
+      role: "assistant",
+      type: "tool_call",
+      callId,
+      name,
+      kind: toolCall(KINDS, name, {}).kind,
+      input: args,
+      turn,
+      ...(name === "task" ? { dispatch: dispatchOf(args) } : {}),
+    };
   }
   if (delta["type"] !== "tool-call-completed") {
     throw new TypeError("uncommitted Cursor tool update");
   }
   const { output, isError, durationMs } = completion(name, result);
-  return resultPart(callId, output, {
+  return {
+    role: "tool",
+    type: "tool_result",
+    callId,
     name,
     turn,
     isError,
-    ...(duration(durationMs) ? { durationMs } : {}),
-  });
+    ...(output !== undefined && { output }),
+    ...(duration(durationMs) && { durationMs }),
+  };
 }

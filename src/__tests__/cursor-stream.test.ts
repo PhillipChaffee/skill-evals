@@ -1,9 +1,6 @@
 import { expect, test } from "vitest";
-import {
-  captureCursor,
-  countCursorTurns,
-  parseCursor,
-} from "../harnesses/cursor/stream.js";
+import { captureCursor } from "../harnesses/cursor/capture.js";
+import { countCursorTurns, parseCursor } from "../harnesses/cursor/stream.js";
 import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
 import { endOf } from "../session/session-end.js";

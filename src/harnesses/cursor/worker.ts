@@ -7,11 +7,10 @@ import { jsonLine } from "../shared.js";
 import type { CursorSdk, LocalAgent } from "./local.js";
 import { loadedSdk, openLocalAgent, usingAgent } from "./local.js";
 import { cursorServers, hasCursorMcpSettings } from "./mcp.js";
-import type { CursorRequest } from "./protocol.js";
+import { captureCursor, finishCursorCompaction } from "./capture.js";
+import type { CursorRequest, Emit } from "./protocol.js";
 import { CURSOR_RATE_LIMIT, isRequest } from "./protocol.js";
 import { CURSOR_UNAVAILABLE, cursorRuntime } from "./runtime.js";
-import type { Emit } from "./stream.js";
-import { captureCursor, finishCursorCompaction } from "./stream.js";
 
 export type { CursorRequest } from "./protocol.js";
 

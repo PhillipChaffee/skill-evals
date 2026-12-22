@@ -1,5 +1,5 @@
 import { isObject } from "../../scope.js";
-import type { Tokens } from "../shared.js";
+import type { Dispatch, Tokens, ToolKind } from "../shared.js";
 
 export type End = {
   v: 1;
@@ -10,6 +10,55 @@ export type End = {
   error: string | null;
   hitMaxTurns: boolean;
 };
+
+type CursorLifecycleEvent = {
+  role: "system";
+  type: "lifecycle";
+  name: "compact";
+};
+
+type CursorTextEvent = {
+  role: "assistant";
+  type: "text";
+  text: string;
+  turn: number;
+};
+
+export type CursorToolCallEvent = {
+  role: "assistant";
+  type: "tool_call";
+  callId: string;
+  name: string;
+  kind: ToolKind;
+  input: Record<string, unknown>;
+  turn: number;
+  dispatch?: Dispatch;
+};
+
+export type CursorToolResultEvent = {
+  role: "tool";
+  type: "tool_result";
+  callId: string;
+  isError: boolean;
+  name?: string;
+  kind?: ToolKind;
+  turn?: number;
+  output?: string;
+  durationMs?: number;
+};
+
+export type CursorWireEvent =
+  | CursorLifecycleEvent
+  | CursorTextEvent
+  | CursorToolCallEvent
+  | CursorToolResultEvent;
+
+export type CursorFrame =
+  | { v: 1; type: "step"; step: number }
+  | { v: 1; type: "event"; event: CursorWireEvent }
+  | End;
+
+export type Emit = (frame: CursorFrame) => void;
 
 /**
  * Narrows counts carried by the worker protocol.

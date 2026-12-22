@@ -160,6 +160,8 @@ export interface Parsed {
    * false. Absent: false.
    */
   unfinished?: boolean;
+  /** Main-thread steps witnessed by the adapter's protocol, including empty steps with no events. Absent when not reported. */
+  steps?: number;
 }
 
 /** How to start a harness for one prompt. */

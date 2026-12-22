@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import type { Check, Outcome } from "../checks/index.js";
 import claudeCode from "../harnesses/claude-code/index.js";
+import { parseCursor } from "../harnesses/cursor/stream.js";
+import { lines } from "../testing/streams.js";
 import { session } from "../session/session.js";
 import { lacking } from "../testing/lacking.js";
 import { sandbox } from "../testing/sandbox.js";
@@ -114,4 +116,76 @@ test("the merged parse keeps the last process's limit flags", () => {
     hitMaxTurns: true,
     unfinished: true,
   });
+});
+
+const CURSOR_END = {
+  v: 1 as const,
+  type: "end" as const,
+  sessionId: "s1",
+  finalText: "ok",
+  tokens: null,
+  error: null,
+  hitMaxTurns: false,
+};
+
+const cursorShellCall = (turn: number, callId: string) => [
+  {
+    v: 1,
+    type: "event",
+    event: {
+      role: "assistant",
+      type: "tool_call",
+      callId,
+      name: "shell",
+      kind: "shell",
+      input: { command: "echo hi" },
+      turn,
+    },
+  },
+  {
+    v: 1,
+    type: "event",
+    event: {
+      role: "tool",
+      type: "tool_result",
+      callId,
+      name: "shell",
+      turn,
+      output: "hi",
+      isError: false,
+    },
+  },
+];
+
+test("mergeTurns advances turn offsets across empty witnessed Cursor steps", () => {
+  const emptyTurn1 = parseCursor(
+    lines({ v: 1, type: "step", step: 1 }, CURSOR_END),
+  );
+  const turn2 = parseCursor(
+    lines(
+      { v: 1, type: "step", step: 1 },
+      ...cursorShellCall(1, "1:c1"),
+      CURSOR_END,
+    ),
+  );
+  expect(emptyTurn1.steps).toBe(1);
+  const mergedEmpty = mergeTurns([emptyTurn1, turn2], [true, true]);
+  expect(mergedEmpty.toolCalls[0]).toMatchObject({ userTurn: 2, turn: 2 });
+
+  const trailingEmptyTurn1 = parseCursor(
+    lines(
+      { v: 1, type: "step", step: 1 },
+      ...cursorShellCall(1, "0:c1"),
+      { v: 1, type: "step", step: 2 },
+      CURSOR_END,
+    ),
+  );
+  expect(trailingEmptyTurn1.steps).toBe(2);
+  const mergedTrailing = mergeTurns([trailingEmptyTurn1, turn2], [true, true]);
+  expect(
+    mergedTrailing.toolCalls.map(({ userTurn, turn }) => [userTurn, turn]),
+  ).toEqual([
+    [1, 1],
+    [2, 3],
+  ]);
 });

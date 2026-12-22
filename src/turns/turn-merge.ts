@@ -112,7 +112,10 @@ function eventsOf(parts: Parsed[]): TranscriptEvent[] {
   return parts.flatMap((part, index) => {
     const turns = part.transcript.flatMap((event) => event.turn ?? []);
     const offset = before;
-    before += turns.reduce((most, turn) => Math.max(most, turn), 0);
+    before += Math.max(
+      turns.reduce((most, turn) => Math.max(most, turn), 0),
+      part.steps ?? 0,
+    );
     return part.transcript.map((event): TranscriptEvent => ({
       ...event,
       index: position++,

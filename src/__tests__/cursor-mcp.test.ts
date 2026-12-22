@@ -262,6 +262,9 @@ test("the observed text blocks are joined without a separator", async () => {
   expect(mcpProblems).toEqual([]);
 });
 
+const isMcpFrame = (frame: CursorFrame): boolean =>
+  frame.type === "event" && "kind" in frame.event && frame.event.kind === "mcp";
+
 test.each([
   "mcp",
   "River-desk.lookup",
@@ -270,7 +273,7 @@ test.each([
 ])("the private wire rejects noncanonical MCP name %s", async (name) => {
   const { frames } = await exercise(SINGLE);
   const changed = frames.map((frame) =>
-    frame.type === "event" && frame.event.kind === "mcp"
+    isMcpFrame(frame) && frame.type === "event"
       ? { ...frame, event: { ...frame.event, name } }
       : frame,
   );
@@ -280,7 +283,7 @@ test.each([
 test("a well-shaped foreign provider on the private wire still contradicts discovery", async () => {
   const { frames, started } = await exercise(SINGLE);
   const changed = frames.map((frame) =>
-    frame.type === "event" && frame.event.kind === "mcp"
+    isMcpFrame(frame) && frame.type === "event"
       ? { ...frame, event: { ...frame.event, name: "foreign.lookup" } }
       : frame,
   );

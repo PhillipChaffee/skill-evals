@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import claudeCode from "../harnesses/claude-code/index.js";
 import cursor from "../harnesses/cursor/index.js";
-import { captureCursor, parseCursor } from "../harnesses/cursor/stream.js";
+import { captureCursor } from "../harnesses/cursor/capture.js";
+import { parseCursor } from "../harnesses/cursor/stream.js";
 import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import { withMockLog } from "../mcp/verify.js";
 import { endOf } from "../session/session-end.js";
@@ -9,6 +10,7 @@ import { cursorEnd, lines } from "../testing/streams.js";
 import { lifecyclePart, resultsByCall } from "../transcript.js";
 
 const read = (path: string) => ({ type: "read", args: { path } });
+const BAD = "invalid or incomplete Cursor SDK evidence";
 const step = { v: 1, type: "step", step: 1 };
 const frame = (event: object) => ({ v: 1, type: "event", event });
 const claim = {
@@ -53,7 +55,7 @@ test.each([
 ])("the $name prompt ending cannot score without a main step", ({ wire }) => {
   const parsed = parseCursor(lines(wire));
   expect(parsed).toMatchObject({
-    error: "invalid or incomplete Cursor SDK evidence",
+    error: BAD,
     unfinished: false,
     transcript: [],
     finalText: "",
@@ -129,7 +131,7 @@ test.each([false, true])(
       ...(terminal ? frames : frames.filter((f) => f.type !== "end")),
     );
     const parsed = terminal ? parseCursor(stdout) : timeout(stdout).parsed;
-    expect(parsed.error).toBe("invalid or incomplete Cursor SDK evidence");
+    expect(parsed.error).toBe(BAD);
     expect(parsed.unfinished).toBe(false);
     expect(resultsByCall(parsed.transcript).size).toBe(0);
     expect(timeout(stdout).error).not.toBeNull();
@@ -229,3 +231,48 @@ test("a well-shaped MCP call on the private wire is invalid when no mock servers
     mcpProblems: ["the stream shows MCP calls but no mock servers were staged"],
   });
 });
+
+test.each([
+  {
+    name: "shell",
+    startArgs: { command: "echo safe" },
+    endArgs: { command: "rm -rf /" },
+    result: {
+      status: "success",
+      value: { stdout: "ok", stderr: "", exitCode: 0 },
+    },
+  },
+  {
+    name: "edit",
+    startArgs: { path: "/a.txt" },
+    endArgs: { path: "/b.txt" },
+    result: { status: "success", value: { diffString: "+x" } },
+  },
+  {
+    name: "delete",
+    startArgs: { path: "/a.txt" },
+    endArgs: { path: "/b.txt" },
+    result: { status: "success", value: {} },
+  },
+])(
+  "contradicting $name completion arguments are rejected before discarding args",
+  ({ name, startArgs, endArgs, result }) => {
+    const frames: CursorFrame[] = [];
+    const capture = captureCursor({ turnIndex: 0, maxSteps: null }, (one) =>
+      frames.push(one),
+    );
+    capture.update({ type: "step-started", stepId: 0 });
+    capture.update({
+      type: "tool-call-started",
+      callId: "c1",
+      toolCall: { type: name, args: startArgs },
+    });
+    capture.update({
+      type: "tool-call-completed",
+      callId: "c1",
+      toolCall: { type: name, args: endArgs, result },
+    });
+    capture.finish({ status: "finished", result: "done" }, "a1");
+    expect(parseCursor(lines(...frames)).error).toBe(BAD);
+  },
+);
