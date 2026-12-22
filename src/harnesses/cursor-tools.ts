@@ -213,19 +213,10 @@ function mcpResult(result: unknown): { output: string; isError: boolean } {
     throw new TypeError("incomplete Cursor MCP result");
   const parts: string[] = [];
   for (const item of value["content"] as unknown[]) {
-    if (!isObject(item)) throw new TypeError("invalid Cursor MCP content");
-    const { text, image } = item;
-    if (
-      text === undefined &&
-      isObject(image) &&
-      typeof image["data"] === "string"
-    )
-      continue;
-    if (
-      image !== undefined ||
-      !isObject(text) ||
-      typeof text["text"] !== "string"
-    )
+    if (!isObject(item) || Object.keys(item).some((key) => key !== "text"))
+      throw new TypeError("invalid Cursor MCP content");
+    const { text } = item;
+    if (!isObject(text) || typeof text["text"] !== "string")
       throw new TypeError("invalid Cursor MCP content");
     parts.push(text["text"]);
   }

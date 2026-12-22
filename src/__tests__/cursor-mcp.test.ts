@@ -242,6 +242,7 @@ test.each([
   "bad-text",
   "null-block",
   "ambiguous",
+  "image",
   "completion-input",
   "outer-error",
   "unpaired",

@@ -15,7 +15,11 @@ const cursor: Harness = {
   bin: "node",
   pathOf: (call) => stringArg(call, ["path"]),
   authFiles: [],
-  protectedAuthPaths: [".cursor/auth.json", ".config/cursor/auth.json"],
+  protectedAuthPaths: [
+    ".cursor/auth.json",
+    ".config/cursor/auth.json",
+    ".cursor/sdk/auth.json",
+  ],
   authEnv: ["CURSOR_API_KEY"],
   capabilities: new Set([
     "subagents",

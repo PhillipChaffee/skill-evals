@@ -239,8 +239,18 @@ function judgedShare(cases: Case[], context: LintContext): Lint[] {
  */
 function rulesClash(cases: Case[], context: LintContext): Lint[] {
   if (context.subject === null) return [];
+  const host = hostCapabilities(cases);
   return rulesClashes(
-    context.harnesses.map(({ harness }) => ({ harness, cases })),
+    context.harnesses.map(({ harness }) => ({
+      harness,
+      cases: cases.filter(
+        (one) =>
+          applicabilityUnder(harness, one, {
+            host,
+            forced: context.historyMode,
+          }).applicable,
+      ),
+    })),
     [context.subject],
   ).map(({ caseId, text }): Lint => ({ level: "problem", caseId, text }));
 }

@@ -5,14 +5,21 @@ import path from "node:path";
 import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import { stageRun } from "../archive.js";
 import { EXIT } from "../exit-codes.js";
-import { hasCursorMcpSettings } from "../harnesses/cursor-mcp.js";
+import {
+  cursorServers,
+  hasCursorMcpSettings,
+} from "../harnesses/cursor-mcp.js";
 import { snapshot } from "../snapshot.js";
 import { buildCursorWorker, CASE, cursorRig } from "../testing/cursor-turns.js";
 import { supportsCursor } from "../testing/packed-cursor.js";
 import { readResults } from "../testing/sandbox.js";
 
 const CURSOR_AUTH = ".cursor/auth.json";
-const LEGACY_LOGINS = [CURSOR_AUTH, ".config/cursor/auth.json"];
+const LEGACY_LOGINS = [
+  CURSOR_AUTH,
+  ".config/cursor/auth.json",
+  ".cursor/sdk/auth.json",
+];
 const DUMMY_LOGIN = "dummy-operator-login-for-archive-exclusion";
 const TIMEOUT = 30_000;
 
@@ -43,7 +50,7 @@ test.skipIf(!supportsCursor)(
   async () => {
     const kit = cursorRig(buildDir);
     plantLegacyLogins(kit, [
-      { type: "output_contains", text: "[false,false]" },
+      { type: "output_contains", text: "[false,false,false]" },
       ...LEGACY_LOGINS.map((login) => ({
         type: "file_exists",
         path: login,
@@ -59,7 +66,7 @@ test.skipIf(!supportsCursor)(
     const ran = await kit.score();
     expect(ran.status, ran.stderr).toBe(EXIT.ok);
     const [record] = readResults(kit.out).records;
-    expect(record?.checks.map(({ score }) => score)).toEqual([1, 1, 1, 1]);
+    expect(record?.checks.map(({ score }) => score)).toEqual([1, 1, 1, 1, 1]);
   },
   TIMEOUT,
 );
@@ -69,7 +76,7 @@ test.skipIf(!supportsCursor)(
   async () => {
     const kit = cursorRig(buildDir);
     plantLegacyLogins(kit, [
-      { type: "output_contains", text: "[false,false]" },
+      { type: "output_contains", text: "[false,false,false]" },
     ]);
     for (const login of LEGACY_LOGINS)
       kit.box.write(`${CASE}/workspace/${login}`, "{}");
@@ -169,4 +176,25 @@ test("hasCursorMcpSettings fails closed on non-ENOENT filesystem errors", () => 
     fs.rmSync(root, { recursive: true, force: true });
   });
   expect(() => hasCursorMcpSettings()).toThrow(/ENOTDIR/);
+});
+
+test("cursorServers rejects malformed staged server configs before launching the SDK", () => {
+  const root = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), "bad-mcp-config-")),
+  );
+  onTestFinished(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  for (const payload of [
+    "{}",
+    JSON.stringify({ mcpServers: { bad: { command: 1, args: [], env: {} } } }),
+    JSON.stringify({
+      mcpServers: {
+        bad: { command: "node", args: [1], env: { CALLS_LOG: "x" } },
+      },
+    }),
+  ]) {
+    fs.writeFileSync(path.join(root, "servers.json"), payload);
+    expect(() => cursorServers(root, 0)).toThrow(/invalid staged Cursor MCP/);
+  }
 });

@@ -155,10 +155,13 @@ async function mcpAnswer(options, prompt, emit) {
           const { text } = raw.content[0];
           value.content = [
             { text: { text: text.slice(0, 4) } },
-            { image: { data: "AA==", mimeType: "image/png" } },
             { text: { text: text.slice(4) } },
           ];
         }
+        if (corrupt === "image")
+          value.content.push({
+            image: { data: "AA==", mimeType: "image/png" },
+          });
         if (corrupt === "empty") value.content = [{ text: { text: "" } }];
         if (corrupt === "missing") value.content = [];
         if (corrupt === "truncated")
@@ -492,9 +495,11 @@ function continuation(options, action, agentId, state = {}) {
       } else if (text === "rules:edit") {
         fs.appendFileSync(path.join(cwd, "AGENTS.md"), "Actor edited this.\n");
       } else if (text === "legacy auth paths") {
-        const files = [".cursor/auth.json", ".config/cursor/auth.json"].map(
-          (name) => path.join(process.env.HOME, name),
-        );
+        const files = [
+          ".cursor/auth.json",
+          ".config/cursor/auth.json",
+          ".cursor/sdk/auth.json",
+        ].map((name) => path.join(process.env.HOME, name));
         answer = JSON.stringify(files.map((file) => fs.existsSync(file)));
         for (const file of files) {
           fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -3,10 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test, vi } from "vitest";
+import { loadCases } from "../cases/cases.js";
 import { evaluate } from "../evaluate.js";
+import claudeCode from "../harnesses/claude-code.js";
 import * as runtime from "../harnesses/cursor-runtime.js";
 import cursor from "../harnesses/cursor.js";
 import { findBin, selectHarnesses } from "../harnesses/index.js";
+import { rulesClashes } from "../rules-clash.js";
+import { resolveSubject } from "../subject/subject.js";
 import { supportsCursor } from "../testing/packed-cursor.js";
 import { asProcess, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
@@ -14,6 +18,7 @@ import { SUMMARY } from "../testing/suite.js";
 const peer = { url: "file:///unused/sdk/index.mjs", version: "1.6.0" };
 const MODEL = ["--model", "m"];
 const KEY = "fixture-key";
+const PLUGIN = "kit/.claude-plugin/plugin.json";
 
 test.skipIf(!supportsCursor)(
   "SDK detection verifies the owning manifest without running the entry",
@@ -102,7 +107,7 @@ test.each([
     const box = sandbox();
     box.write("greet/evals/trigger/prompt.md", "say hello");
     box.write("greet/evals/trigger/case.json", { checks: [SUMMARY] });
-    box.write("kit/.claude-plugin/plugin.json", { name: "kit" });
+    box.write(PLUGIN, { name: "kit" });
     const resolved = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(peer);
     onTestFinished(() => {
       resolved.mockRestore();
@@ -134,7 +139,7 @@ test.each([
   "check keeps the Cursor refusal row-local for $subject",
   async ({ subject, flags, error }) => {
     const box = sandbox();
-    box.write("kit/.claude-plugin/plugin.json", { name: "kit" });
+    box.write(PLUGIN, { name: "kit" });
     const resolved = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(peer);
     onTestFinished(() => {
       resolved.mockRestore();
@@ -197,4 +202,71 @@ test("missing Cursor actor model fails before interactive approval", async () =>
     ),
   ).rejects.toThrow(/Cursor SDK needs an explicit model/);
   expect(approve).not.toHaveBeenCalled();
+});
+
+test("installed Cursor does not break validate or plugin scoring on Claude-only cases", async () => {
+  const box = sandbox();
+  box.write("skill-evals.config.json", {
+    rules: "rules",
+    instructionFile: "AGENTS.md",
+  });
+  box.write("greet/evals/claude-only/prompt.md", "say hello");
+  box.write("greet/evals/claude-only/workspace/AGENTS.md", "existing\n");
+  box.write("greet/evals/claude-only/case.json", {
+    checks: [
+      { type: "tool_output_matches", tool: { kind: "read" }, pattern: "ok" },
+    ],
+  });
+  box.write(PLUGIN, { name: "kit" });
+  box.write("kit/rules/r.md", "Use rules.\n");
+  box.write("kit/AGENTS.md", "Follow instructions.\n");
+  const resolved = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(peer);
+  onTestFinished(() => {
+    resolved.mockRestore();
+  });
+  const env = { CURSOR_API_KEY: KEY, SKILL_EVALS_BIN_CURSOR: box.pi };
+  const validated = await box.cli(["validate", "--subject", "kit"], env);
+  expect(validated.status, `${validated.stdout}\n${validated.stderr}`).toBe(0);
+  const planned = await box.cli(
+    [
+      "score",
+      "--subject",
+      "kit",
+      "--harness",
+      "claude-code,cursor",
+      "--model",
+      "m",
+      "--reps",
+      "1",
+      "--dry-run",
+    ],
+    env,
+  );
+  expect(planned.status, planned.stderr).toBe(0);
+});
+
+test("rulesClashes allows internal symlinks in Claude home while blocking symlinked Cursor workspace dirs", () => {
+  const box = sandbox();
+  box.write("greet/evals/c/prompt.md", "say hello");
+  box.write("greet/evals/c/case.json", { home: "home", checks: [SUMMARY] });
+  box.write("greet/evals/c/home/cfg/keep.txt", "ok");
+  box.write("greet/evals/c/workspace/cfg/keep.txt", "ok");
+  fs.symlinkSync("cfg", path.join(box.root, "greet/evals/c/home/.claude"));
+  fs.symlinkSync("cfg", path.join(box.root, "greet/evals/c/workspace/.cursor"));
+  box.write("kit/greet/SKILL.md", "---\nname: greet\ndescription: d\n---\n");
+  box.write("kit/rules/r.md", "# r\n");
+  const cases = loadCases(path.join(box.root, "greet/evals"), "**", {
+    prefix: "greet",
+  });
+  const subject = resolveSubject("subject", "kit", {
+    cwd: box.root,
+    root: box.root,
+    isGitRepo: false,
+    rules: { rules: "rules", instructionFile: undefined },
+  });
+  onTestFinished(() => {
+    subject.dispose();
+  });
+  expect(rulesClashes([{ harness: claudeCode, cases }], [subject])).toEqual([]);
+  expect(rulesClashes([{ harness: cursor, cases }], [subject])).toHaveLength(1);
 });

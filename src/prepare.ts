@@ -320,10 +320,10 @@ export function resolveAll(prepared: Prepared, into: Subject[]): void {
       }),
     );
   }
-  const cursorChosen = context.selection.chosen.some(
-    ({ harness }) => harness.id === "cursor",
-  );
-  if (cursorChosen && into.some(({ kind }) => kind === "plugin"))
+  if (
+    (context.parts.ran["cursor"]?.length ?? 0) > 0 &&
+    into.some(({ kind }) => kind === "plugin")
+  )
     throw new UsageError(CURSOR_PLUGIN_ERROR);
   requireNoRulesClash(
     context.selection.chosen.map(({ harness }) => ({

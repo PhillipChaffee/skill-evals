@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Staged } from "../archive.js";
 import { ARCHIVE_SUFFIX, stageRun, writeArchive } from "../archive.js";
-import { loginPaths } from "../harnesses/harness.js";
 import { messageOf } from "../scope.js";
 import type { SessionResult } from "../session/session.js";
 import type { RunPlan } from "./run-plan.js";
@@ -32,7 +31,7 @@ export function stageKept(plan: RunPlan, ran: SessionResult): Staged | null {
   if (plan.keepWorkspaces !== true) return null;
   try {
     return stageRun(
-      { ...ran, authFiles: loginPaths(plan.harness) },
+      { ...ran, authFiles: plan.harness.authFiles },
       plan.harness.protectedAuthPaths,
     );
   } catch (error) {
