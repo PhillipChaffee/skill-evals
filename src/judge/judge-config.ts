@@ -1,4 +1,5 @@
 import type { Case } from "../cases/cases.js";
+import { CURSOR_MODEL_ERROR } from "../harnesses/cursor-runtime.js";
 import type { Harness } from "../harnesses/shared.js";
 import type { Located } from "../harnesses/index.js";
 import { selectHarnesses } from "../harnesses/index.js";
@@ -121,16 +122,18 @@ export function requireCursorJudgeModel(
 }
 
 /**
- * Requires a model only for applicable checks a Cursor judge would score.
+ * Requires explicit models for applicable Cursor actor runs and Cursor harness judges before approval or launch.
  * @param applied - The applicable cases on each actor harness.
+ * @param actorModel - The fallback actor model from CLI or config.
  * @param judging - The judge setup for the command.
  * @param judging.judgeApi - The API path, or null when using a harness.
  * @param judging.judgeHarness - The named judge, if one was selected.
  * @param judging.judgeModel - The fallback model from judge setup.
- * @throws {UsageError} When an applicable case has no effective Cursor judge model.
+ * @throws {UsageError} When an applicable Cursor actor or judge run has no effective model.
  */
-export function requireCursorJudgeModels(
+export function requireCursorModels(
   applied: Record<string, Case[]>,
+  actorModel: string | undefined,
   {
     judgeApi,
     judgeHarness,
@@ -141,6 +144,10 @@ export function requireCursorJudgeModels(
     judgeModel: string | undefined;
   },
 ): void {
+  for (const caseDef of applied["cursor"] ?? []) {
+    if (!(caseDef.model ?? actorModel)?.trim())
+      throw new UsageError(`${caseDef.id}: ${CURSOR_MODEL_ERROR}`);
+  }
   if (judgeApi !== null) return;
   for (const [actor, cases] of Object.entries(applied)) {
     if ((judgeHarness?.harness.id ?? actor) !== "cursor") continue;

@@ -192,15 +192,16 @@ export function stageRun(
     setWritable(dir, true);
   });
   try {
+    const homeAuth = [...new Set([...source.authFiles, ...protectedPaths])];
     const banned: Banned = {
       omitted: [],
       paths: protectedPaths,
-      hashes: loginHashes(source.authFiles, [os.homedir(), source.home]),
+      hashes: loginHashes(homeAuth, [os.homedir(), source.home]),
     };
     stage(source.workspace, path.join(area.dir, WORKSPACE), banned);
     stage(source.home, path.join(area.dir, HOME), {
       ...banned,
-      paths: source.authFiles,
+      paths: homeAuth,
     });
     const names = [WORKSPACE, HOME, HOME_SEED];
     if (source.seedDir !== null) {
@@ -213,7 +214,7 @@ export function stageRun(
     }
     const kept = [...source.homeSeed].filter(
       ([relative, hash]) =>
-        !isLogin(relative, source.authFiles) &&
+        !isLogin(relative, homeAuth) &&
         ![...banned.hashes.values()].some((sums) => sums.has(hash)),
     );
     fs.writeFileSync(

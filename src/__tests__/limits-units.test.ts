@@ -78,7 +78,9 @@ const byId = (id: string): Harness =>
 
 const FIXTURES = fs
   .readdirSync(path.dirname(fixture("README.md")))
-  .filter((name) => /^(claude-code|pi|opencode).*\.stream\.jsonl$/.test(name))
+  .filter((name) =>
+    /^(claude-code|cursor|pi|opencode).*\.stream\.jsonl$/.test(name),
+  )
   .map((name) => [
     name.split(/[-.]/)[0] === "claude" ? "claude-code" : name.split(/[-.]/)[0],
     name,

@@ -1,12 +1,18 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
+import { stageRun } from "../archive.js";
 import { EXIT } from "../exit-codes.js";
+import { hasCursorMcpSettings } from "../harnesses/cursor-mcp.js";
+import { snapshot } from "../snapshot.js";
 import { buildCursorWorker, CASE, cursorRig } from "../testing/cursor-turns.js";
 import { supportsCursor } from "../testing/packed-cursor.js";
 import { readResults } from "../testing/sandbox.js";
 
-const LEGACY_LOGINS = [".cursor/auth.json", ".config/cursor/auth.json"];
+const CURSOR_AUTH = ".cursor/auth.json";
+const LEGACY_LOGINS = [CURSOR_AUTH, ".config/cursor/auth.json"];
 const DUMMY_LOGIN = "dummy-operator-login-for-archive-exclusion";
 const TIMEOUT = 30_000;
 
@@ -94,3 +100,67 @@ test.skipIf(!supportsCursor)(
   },
   TIMEOUT,
 );
+
+test("direct stageRun excludes protectedPaths from home, homeSeed, and loginHashes even when authFiles is empty", () => {
+  const root = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), "stage-protected-")),
+  );
+  onTestFinished(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const workspace = path.join(root, "workspace");
+  const home = path.join(root, "home");
+  fs.mkdirSync(path.join(workspace, ".cursor"), { recursive: true });
+  fs.mkdirSync(path.join(home, ".cursor"), { recursive: true });
+  fs.writeFileSync(path.join(home, CURSOR_AUTH), DUMMY_LOGIN);
+  fs.writeFileSync(path.join(workspace, CURSOR_AUTH), "{}");
+  fs.writeFileSync(path.join(workspace, "copy.json"), DUMMY_LOGIN);
+  fs.writeFileSync(path.join(workspace, "kept.txt"), "ok");
+  const staged = stageRun(
+    {
+      workspace,
+      home,
+      seedDir: null,
+      remoteDir: null,
+      homeSeed: snapshot(home),
+      authFiles: [],
+    },
+    [CURSOR_AUTH],
+  );
+  onTestFinished(() => {
+    staged.dispose();
+  });
+  expect(staged.omitted).toEqual(["workspace/copy.json"]);
+  expect(fs.existsSync(path.join(staged.dir, "home", CURSOR_AUTH))).toBe(false);
+  expect(fs.existsSync(path.join(staged.dir, "workspace", CURSOR_AUTH))).toBe(
+    false,
+  );
+  expect(fs.existsSync(path.join(staged.dir, "workspace/copy.json"))).toBe(
+    false,
+  );
+  expect(fs.existsSync(path.join(staged.dir, "workspace/kept.txt"))).toBe(true);
+  const seed = JSON.parse(
+    fs.readFileSync(path.join(staged.dir, "home-seed.json"), "utf8"),
+  ) as Record<string, string>;
+  expect(seed).not.toHaveProperty(CURSOR_AUTH);
+});
+
+test("hasCursorMcpSettings fails closed on non-ENOENT filesystem errors", () => {
+  const root = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(os.tmpdir(), "mcp-obstructed-")),
+  );
+  const fakeHome = path.join(root, "home");
+  const cwd = path.join(root, "cwd");
+  fs.mkdirSync(fakeHome, { recursive: true });
+  fs.mkdirSync(cwd, { recursive: true });
+  fs.writeFileSync(path.join(cwd, ".cursor"), "not a directory");
+  vi.stubEnv("HOME", fakeHome);
+  vi.stubEnv("CURSOR_CONFIG_DIR", path.join(fakeHome, ".cursor"));
+  const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(cwd);
+  onTestFinished(() => {
+    cwdSpy.mockRestore();
+    vi.unstubAllEnvs();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  expect(() => hasCursorMcpSettings()).toThrow(/ENOTDIR/);
+});

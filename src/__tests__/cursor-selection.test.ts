@@ -3,15 +3,17 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test, vi } from "vitest";
+import { evaluate } from "../evaluate.js";
 import * as runtime from "../harnesses/cursor-runtime.js";
 import cursor from "../harnesses/cursor.js";
 import { findBin, selectHarnesses } from "../harnesses/index.js";
 import { supportsCursor } from "../testing/packed-cursor.js";
-import { sandbox } from "../testing/sandbox.js";
+import { asProcess, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
 
 const peer = { url: "file:///unused/sdk/index.mjs", version: "1.6.0" };
 const MODEL = ["--model", "m"];
+const KEY = "fixture-key";
 
 test.skipIf(!supportsCursor)(
   "SDK detection verifies the owning manifest without running the entry",
@@ -116,7 +118,7 @@ test.each([
         "1",
         ...flags,
       ],
-      { CURSOR_API_KEY: "fixture-key", SKILL_EVALS_BIN_CURSOR: box.pi },
+      { CURSOR_API_KEY: KEY, SKILL_EVALS_BIN_CURSOR: box.pi },
     );
     expect(status, stderr).toBe(2);
     expect(stderr).toMatch(error);
@@ -147,7 +149,7 @@ test.each([
         "--json",
         ...flags,
       ],
-      { CURSOR_API_KEY: "fixture-key", SKILL_EVALS_BIN_CURSOR: box.pi },
+      { CURSOR_API_KEY: KEY, SKILL_EVALS_BIN_CURSOR: box.pi },
     );
     expect(result.status, result.stderr).toBe(1);
     const [rejected, next] = JSON.parse(result.stdout) as unknown[];
@@ -164,3 +166,35 @@ test.each([
     });
   },
 );
+
+test("missing Cursor actor model fails before interactive approval", async () => {
+  const box = sandbox();
+  box.write("greet/evals/trigger/prompt.md", "say hello");
+  box.write("greet/evals/trigger/case.json", { checks: [SUMMARY] });
+  const resolved = vi.spyOn(runtime, "cursorRuntime").mockReturnValue(peer);
+  onTestFinished(() => {
+    resolved.mockRestore();
+  });
+  const approve = vi.fn().mockResolvedValue(undefined);
+  await expect(
+    asProcess(
+      {
+        cwd: box.root,
+        env: {
+          ...box.env,
+          CURSOR_API_KEY: KEY,
+          SKILL_EVALS_BIN_CURSOR: box.pi,
+        },
+      },
+      () =>
+        evaluate({
+          cwd: box.root,
+          harness: "cursor",
+          subjects: ["none"],
+          outDir: path.join(box.root, "out"),
+          approve,
+        }),
+    ),
+  ).rejects.toThrow(/Cursor SDK needs an explicit model/);
+  expect(approve).not.toHaveBeenCalled();
+});

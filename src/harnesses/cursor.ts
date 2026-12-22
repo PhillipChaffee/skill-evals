@@ -37,7 +37,6 @@ const cursor: Harness = {
   parse: parseCursor,
   countTurns: countCursorTurns,
   registerMcp: writeMcpConfig,
-  mcpCalls: "stream",
   mcpDiscovery: "journal",
   rulesTargets: cursorRulesTargets,
   installRules: installCursorRules,

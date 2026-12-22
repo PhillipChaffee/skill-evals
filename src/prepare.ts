@@ -25,10 +25,7 @@ import type { DeltaSetup } from "./evaluate-setup.js";
 import { exclusionsOf } from "./exclusions.js";
 import { requireLimits } from "./evaluate-limits.js";
 import type { Limits } from "./gate.js";
-import {
-  CURSOR_MODEL_ERROR,
-  CURSOR_PLUGIN_ERROR,
-} from "./harnesses/cursor-runtime.js";
+import { CURSOR_PLUGIN_ERROR } from "./harnesses/cursor-runtime.js";
 import type { Located } from "./harnesses/index.js";
 import type { HistoryMode } from "./history/history-types.js";
 import { requireIsolatedRun, selectHarnesses } from "./harnesses/index.js";
@@ -39,7 +36,7 @@ import { requireExposable } from "./sandbox-masks.js";
 import {
   judgeHarnessOf,
   judgeSetup,
-  requireCursorJudgeModels,
+  requireCursorModels,
   requireSafeJudge,
 } from "./judge/judge-config.js";
 import type { Config, Project } from "./project.js";
@@ -211,7 +208,7 @@ export function prepare(
   });
   const limits = requireLimits(options, spending);
   const parts = partitionApplicable(selection.chosen, cases, settings);
-  requireCursorJudgeModels(parts.ran, judging);
+  requireCursorModels(parts.ran, options.model, judging);
   const context: Context = {
     options,
     decision,
@@ -298,10 +295,6 @@ function requireUsableOut(
 export function resolveAll(prepared: Prepared, into: Subject[]): void {
   const { context, project, pairs } = prepared;
   const { options, cwd } = context;
-  for (const caseDef of context.parts.ran["cursor"] ?? []) {
-    if (!(caseDef.model ?? options.model)?.trim())
-      throw new UsageError(`${caseDef.id}: ${CURSOR_MODEL_ERROR}`);
-  }
   const left = exclusionsOf(
     { ...options, outDir: context.resumed ?? options.outDir },
     cwd,
