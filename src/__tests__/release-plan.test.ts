@@ -18,6 +18,7 @@ const ALREADY_PUBLISHED = [VERSION_LINE, "publish=false"];
 // Stands in for `npm view <spec> version`. A spec with a version answers from ON_REGISTRY, a bare name from LATEST;
 // an empty answer for a bare name is the registry's "no such package".
 const NPM_STUB = `#!/usr/bin/env bash
+if [[ -n \${NPM_WARN:-} ]]; then echo "$NPM_WARN" >&2; fi
 if [[ -n \${REGISTRY_DOWN:-} ]]; then echo "npm error code ECONNRESET" >&2; exit 1; fi
 if [[ $2 == *@* ]]; then echo "\${ON_REGISTRY:-}"; exit 0; fi
 if [[ -z \${LATEST:-} ]]; then echo "npm error code E404" >&2; exit 1; fi
@@ -42,6 +43,8 @@ interface World {
   pushedTag?: string;
   /** The tagged commit is not on main. */
   offMain?: boolean;
+  /** Warning line emitted by npm to stderr on every invocation (e.g. npm 11 always-auth warning). */
+  npmWarn?: string;
 }
 
 /**
@@ -56,6 +59,7 @@ const worldEnv = (world: World): Record<string, string> =>
       LATEST: world.latest,
       REGISTRY_DOWN: world.registryDown === true ? "1" : undefined,
       OFF_MAIN: world.offMain === true ? "1" : undefined,
+      NPM_WARN: world.npmWarn,
       GITHUB_REF_NAME: world.pushedTag,
       GITHUB_SHA: world.pushedTag === undefined ? undefined : "0123abc",
     }).filter((entry): entry is [string, string] => entry[1] !== undefined),
@@ -101,6 +105,14 @@ function plan(world: World) {
 test.each([
   ["a package that was never published", {}],
   ["a version above the latest one on the registry", { latest: "1.1.9" }],
+  [
+    "a version above the latest when npm emits stderr config warnings",
+    {
+      latest: "1.1.9",
+      npmWarn: 'npm warn Unknown user config "always-auth".',
+      pushedTag: TAG,
+    },
+  ],
   ["a matching tag on a commit that is on main", { pushedTag: TAG }],
 ])("%s is to be published", (_name, world: World) => {
   const { status, lines, stderr } = plan(world);
