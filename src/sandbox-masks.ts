@@ -48,17 +48,6 @@ const outermost = (paths: string[]): string[] => {
 };
 
 /**
- * Tells whether binding a real path would restore a protected root.
- * @param dir - The candidate source path.
- * @param roots - Canonical directories that must stay masked.
- * @returns True for a root itself or one of its ancestors.
- */
-const coversRoot = (dir: string, roots: string[]): boolean => {
-  const prefix = dir.endsWith(path.sep) ? dir : dir + path.sep;
-  return roots.some((root) => root === dir || root.startsWith(prefix));
-};
-
-/**
  * Finds what a harness's executable needs to start: where it really is, and the package around it when it is an npm
  * package.
  * @param bin - The executable as the run names it.
@@ -86,7 +75,7 @@ function installOf(
         : parts
             .slice(0, at + (scoped ? SCOPED_PARTS : PLAIN_PARTS))
             .join(path.sep);
-    return [coversRoot(dir, protectedRoots) ? real : dir];
+    return [protectedRoots.some((root) => within(root, dir)) ? real : dir];
   } catch {
     return [];
   }
@@ -265,7 +254,7 @@ export function maskingOf(where: Where): Masking {
     .filter((one): one is string => one !== null)
     .filter(
       (one) =>
-        !coversRoot(one, protectedRoots) &&
+        !protectedRoots.some((root) => within(root, one)) &&
         masked.some((dir) => within(one, dir)),
     );
   return { masked, exposed: outermost(wanted) };

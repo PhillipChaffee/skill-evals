@@ -317,7 +317,8 @@ function isDirectEntry(): boolean {
     const entry = process.argv[1];
     return (
       entry !== undefined &&
-      fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url))
+      fs.realpathSync.native(entry) ===
+        fs.realpathSync.native(fileURLToPath(import.meta.url))
     );
   } catch {
     return false;

@@ -207,7 +207,7 @@ function expectConfinement(kit: Install, cli: Cli): void {
   expect(fs.readFileSync(started, "utf8")).toBe("started\n");
 
   // Expose only the compiled runner: the SDK and the project must still be hidden.
-  const dist = path.dirname(fs.realpathSync(bin));
+  const dist = path.dirname(fs.realpathSync.native(bin));
   writeRaw(
     { root: project },
     "skill-evals.config.json",
@@ -256,7 +256,13 @@ export function expectPackedCursor(
     'Object.defineProperty(process.versions, "node", { value: "22.12.0" });\n',
   );
   const older = probe((...args) =>
-    run(process.execPath, "--import", preload, fs.realpathSync(bin), ...args),
+    run(
+      process.execPath,
+      "--import",
+      preload,
+      fs.realpathSync.native(bin),
+      ...args,
+    ),
   );
   expect(older).toMatchObject({ installed: false, ran: null });
   if (supportsCursor) {
