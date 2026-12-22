@@ -4,7 +4,7 @@ import cursor from "../harnesses/cursor.js";
 import { captureCursor, parseCursor } from "../harnesses/cursor-stream.js";
 import type { CursorFrame } from "../harnesses/cursor-stream.js";
 import { withMockLog } from "../mcp/stage.js";
-import { endOf } from "../session-end.js";
+import { endOf } from "../session/session-end.js";
 import { cursorEnd, lines } from "../testing/streams.js";
 import { lifecyclePart, resultsByCall } from "../transcript.js";
 

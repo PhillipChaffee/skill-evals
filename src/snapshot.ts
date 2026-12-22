@@ -18,8 +18,14 @@ const UNLISTABLE = "unlistable";
 const CHUNK = 1_048_576;
 // One buffer for every file: hashing is synchronous, so two files never use it at once.
 const BUFFER = Buffer.alloc(CHUNK);
-const sha256 = (data: string): string =>
-  createHash("sha256").update(data).digest("hex");
+
+/**
+ * Hashes text.
+ * @param text - What to hash.
+ * @returns The sha256 in hex.
+ */
+export const sha256 = (text: string): string =>
+  createHash("sha256").update(text).digest("hex");
 
 /**
  * Hashes a file in chunks of one mebibyte, so that a file of any size is read without being held whole, and a small

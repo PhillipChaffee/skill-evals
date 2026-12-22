@@ -3,13 +3,13 @@ import fs from "node:fs";
 import type { CommandResult } from "../command.js";
 import { runCommand } from "../command.js";
 import { allChanged, diffSnapshots, snapshot } from "../snapshot.js";
-import type { Outcome, Rule, Spec, Verdict, With } from "./index.js";
-import { regex } from "./rules.js";
+import type { Outcome, Verdict, With } from "./index.js";
+import { regex, ruled } from "./rules.js";
 import { budgeted } from "./big-match.js";
+import { shown } from "./tree.js";
 
 const KEPT_BYTES = 2000;
 const SHOWN_LINE_LENGTH = 80;
-const SHOWN_PATHS = 10;
 const UTF8_CONTINUATION = 0b1000_0000;
 const UTF8_CONTINUATION_MASK = 0b1100_0000;
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -145,39 +145,42 @@ function seedChanges(outcome: Outcome): string[] {
   return allChanged(diffSnapshots(outcome.seed, snapshot(seedDir)));
 }
 
-const commandRule: Rule = async (check, outcome) => {
-  const given = check as With<"run">;
+const commandRule = async (
+  check: With<"run">,
+  outcome: Outcome,
+): Promise<Verdict> => {
   if (!fs.existsSync(outcome.command.workspace)) {
     return { score: 0, reason: "the workspace no longer exists" };
   }
   const changed = seedChanges(outcome);
   if (changed.length > 0) {
-    const more = changed.length - SHOWN_PATHS;
-    const shown = changed.slice(0, SHOWN_PATHS).join(", ");
-    const rest = more > 0 ? ` and ${String(more)} more` : "";
     return {
       score: 0,
-      reason: `the seed copy was changed: ${shown}${rest}`,
+      reason: `the seed copy was changed: ${shown(changed)}`,
     };
   }
   const timeout =
-    given.timeoutSeconds ?? (valueOf(given, "timeoutSeconds") as number);
-  const result = await runCommand(given.run, outcome.command, timeout);
+    check.timeoutSeconds ?? (valueOf(check, "timeoutSeconds") as number);
+  const result = await runCommand(check.run, outcome.command, timeout);
   // The stdout patterns of a large output are tested in a worker thread, as the other checks' are.
-  return budgeted(() => verdictOf(given, result, timeout));
+  return budgeted(() => verdictOf(check, result, timeout));
 };
 
 // The check that runs a command after the agent exits.
 export const COMMAND_CHECKS = {
-  command: {
+  command: ruled({
     fields: ["run"],
     optional: [
-      ...["expectExit", "stdoutMatches", "stdoutLacks", "flags"],
-      ...["timeoutSeconds", "scoreFrom"],
+      "expectExit",
+      "stdoutMatches",
+      "stdoutLacks",
+      "flags",
+      "timeoutSeconds",
+      "scoreFrom",
     ],
     scores:
       "The command exits with the expected code and its standard output passes. With `scoreFrom: stdout`, the score is the number on the last line of standard output.",
     note: "It runs after the agent exits, in the workspace, as you, without a sandbox, and after every other check is scored. See the safety page.",
     rule: commandRule,
-  } satisfies Spec,
+  }),
 };

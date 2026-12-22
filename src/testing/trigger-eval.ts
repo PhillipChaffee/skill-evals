@@ -1,4 +1,4 @@
-import type { Case } from "../cases.js";
+import type { Case } from "../cases/cases.js";
 import type { Evaluation } from "../evaluate.js";
 
 /** The label of the only subject of an evaluation made here. */

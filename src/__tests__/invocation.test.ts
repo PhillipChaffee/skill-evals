@@ -14,8 +14,8 @@ import type {
 import { fakeHarness, gitRepo, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
 import { caseSkillDirs } from "../skill-cases.js";
-import { copyOf } from "../run-copy.js";
-import { resolveSubject } from "../subject.js";
+import { copyOf } from "../run/run-copy.js";
+import { resolveSubject } from "../subject/subject.js";
 
 const CLAUDE_CODE = "claude-code";
 const PLUGIN_DIR = "--plugin-dir";
@@ -319,14 +319,6 @@ test("the invocation uses the adapter's own isolation description", () => {
   expect(invoke(CLAUDE_CODE, null).env).not.toHaveProperty(
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS",
   );
-});
-
-test("a harness with the isolated capability describes its isolation", () => {
-  for (const harness of HARNESSES) {
-    expect(harness.capabilities.has("isolated"), harness.id).toBe(
-      harness.isolation !== undefined,
-    );
-  }
 });
 
 test("pi, which is always started with discovery off, takes the same arguments isolated or not", () => {

@@ -2,8 +2,8 @@ import type { Partition } from "./applicability.js";
 import type { Comparison, SubjectComparison } from "./comparison.js";
 import { compare, externalNone } from "./comparison.js";
 import type { DeltaSetup } from "./evaluate-setup.js";
-import type { RunRecord } from "./run.js";
-import type { SubjectSummary } from "./subject.js";
+import type { RunRecord } from "./run/run.js";
+import type { SubjectSummary } from "./subject/subject.js";
 
 /** What a comparison is made from. */
 interface Compared {

@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { EXIT } from "../exit-codes.js";
 import { parseCursor } from "../harnesses/cursor-stream.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { readResults } from "./sandbox.js";
 
 type Cli = (...args: string[]) => SpawnSyncReturns<string>;

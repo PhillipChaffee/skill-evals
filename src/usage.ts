@@ -1,7 +1,7 @@
 import type { EvaluateOptions } from "./evaluate.js";
 import type { ProbeOptions } from "./probe.js";
-import type { Flag, FlagSpec } from "./flags.js";
-import { FLAGS } from "./flags.js";
+import type { Flag, FlagSpec } from "./flags/flags.js";
+import { FLAGS } from "./flags/flags.js";
 import { CONFIG_FILE, CONFIG_KEYS } from "./project.js";
 
 /** Every option a command line can set, under the name the code uses for it. */

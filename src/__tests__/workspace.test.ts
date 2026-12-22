@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { script, skillsFolder } from "../testing/plant.js";
 import { exec as agentRuns } from "../testing/runs.js";
 import { readResults, sandbox } from "../testing/sandbox.js";
@@ -124,6 +124,22 @@ test("a later layer wins: fixtures in order, then workspace", async () => {
   });
   expect(got.results?.records[0]?.checks.map((check) => check.score)).toEqual([
     1, 1,
+  ]);
+});
+
+test("a fixture directory named through a link is copied as the directory it leads to", async () => {
+  const box = sandbox();
+  box.write("cases/evals/_shared/one/a.txt", "fixture\n");
+  fs.symlinkSync("one", path.join(box.root, "cases/evals/_shared/lnk"));
+  const got = await go(box, {
+    case: {
+      fixtures: ["../_shared/lnk"],
+      checks: [{ type: "file_matches", path: "a.txt", pattern: "^fixture" }],
+    },
+  });
+  expect(got.results?.invalid).toEqual([]);
+  expect(got.results?.records[0]?.checks.map((check) => check.score)).toEqual([
+    1,
   ]);
 });
 

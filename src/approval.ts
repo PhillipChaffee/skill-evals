@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { listOf } from "./case-roots.js";
+import { listOf } from "./cases/case-roots.js";
 import { UsageError } from "./scope.js";
 import { canonical, hashTree, sha256 } from "./tree-hash.js";
 
@@ -63,9 +63,9 @@ export const digestOf = (
   const [only] = dirs;
   const where =
     dirs.length === 1 && only !== undefined
-      ? { path: fs.realpathSync(only), content: hashTree(only) }
+      ? { path: fs.realpathSync.native(only), content: hashTree(only) }
       : {
-          paths: dirs.map((dir) => fs.realpathSync(dir)),
+          paths: dirs.map((dir) => fs.realpathSync.native(dir)),
           contents: dirs.map((dir) => hashTree(dir)),
         };
   return sha256(
@@ -166,7 +166,7 @@ export async function requireApproved(
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,
-      `${JSON.stringify({ ...approvals(file), [digest]: what.casesDirs.map((dir) => fs.realpathSync(dir)).join(", ") }, null, INDENT)}\n`,
+      `${JSON.stringify({ ...approvals(file), [digest]: what.casesDirs.map((dir) => fs.realpathSync.native(dir)).join(", ") }, null, INDENT)}\n`,
     );
   } catch (error) {
     console.error(

@@ -5,7 +5,7 @@ import { compare } from "../comparison.js";
 import { formatDelta, formatInterval, verdictText } from "../delta-format.js";
 import { noiseOf } from "../noise.js";
 import { flakeRate, flakeText } from "../report/delta.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { scriptedCase } from "../testing/budget.js";
 import { sandbox } from "../testing/sandbox.js";
 import { compared, readJson } from "../testing/delta.js";

@@ -2,10 +2,10 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { copyForRun, exportSubject } from "../isolate.js";
 import { NO_EXCLUSIONS } from "../exclusions.js";
-import { resolveSubject } from "../subject.js";
+import { resolveSubject } from "../subject/subject.js";
 import { gitRepo, sandbox, writeRaw } from "../testing/sandbox.js";
 
 /**

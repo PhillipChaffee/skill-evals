@@ -1,39 +1,32 @@
-import { blindingNotes } from "../blinding-notes.js";
+import { blindingNotes } from "../blinding/blinding-notes.js";
 import { caseSkillDirs } from "../skill-cases.js";
-import { scanCases } from "../blinding-case.js";
-import { deepLints } from "../blinding-deep.js";
-import { DEFAULT_BLINDING_WORDS } from "../blinding.js";
+import { scanCases } from "../blinding/blinding-case.js";
+import { deepLints } from "../blinding/blinding-deep.js";
+import { DEFAULT_BLINDING_WORDS } from "../blinding/blinding.js";
 import { QUESTION_CHECKS } from "../question.js";
-import { allChecks } from "../case-checks.js";
+import { allChecks } from "../cases/case-checks.js";
 import { applicabilityUnder, hostCapabilities } from "../applicability.js";
 import { requireHistoryMode } from "../evaluate-setup.js";
-import type { HistoryMode } from "../history-types.js";
+import type { HistoryMode } from "../history/history-types.js";
+import type { Lint } from "../lint.js";
+import { lintLine } from "../lint.js";
 import { EXIT } from "../exit-codes.js";
-import type { Case } from "../cases.js";
+import type { Case } from "../cases/cases.js";
 import { scopeTest } from "../checks/tree.js";
 import { exclusionsOf } from "../exclusions.js";
 import { installedOf } from "../harnesses/index.js";
 import type { Located } from "../harnesses/index.js";
 import type { Project } from "../project.js";
-import { dirsOf, rootsOf } from "../case-roots.js";
+import { dirsOf, rootsOf } from "../cases/case-roots.js";
 import { withConfig } from "../project.js";
 import { loadSelection, selectionOf } from "../select.js";
 import { UsageError } from "../scope.js";
 import { snapshot } from "../snapshot.js";
-import { resolveSubject } from "../subject.js";
+import { resolveSubject } from "../subject/subject.js";
 import { rulesClashes } from "../rules-clash.js";
 import { dispatchKinds } from "./validate-matchers.js";
-import type { Subject } from "../subject.js";
+import type { Subject } from "../subject/subject.js";
 import type { Options } from "../usage.js";
-
-/** One thing `validate` has to say about a suite. */
-export interface Lint {
-  /** A problem makes the command exit 2; a warning does not. */
-  level: "problem" | "warning";
-  /** The case's id, or the cases directory for a fault of the suite as a whole. */
-  caseId: string;
-  text: string;
-}
 
 /** What a lint may look at besides the cases. */
 export interface LintContext {
@@ -279,9 +272,6 @@ export const LINTS: LintRule[] = [
   dispatchKinds,
 ];
 
-const line = ({ level, caseId, text }: Lint): string =>
-  `${level} ${caseId}: ${text}`;
-
 /**
  * Runs every lint on the loaded cases, and the deep scan of the setup paths when `--deep` is set.
  * @param cases - The loaded cases.
@@ -369,7 +359,7 @@ export async function validate(
   const warnings = found.filter(({ level }) => level === "warning");
   console.log(
     [
-      ...[...problems, ...warnings].map(line),
+      ...[...problems, ...warnings].map(lintLine),
       `${String(cases.length)} cases, ${String(problems.length)} problems, ${String(warnings.length)} warnings`,
     ].join("\n"),
   );

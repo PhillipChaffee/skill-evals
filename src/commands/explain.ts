@@ -5,18 +5,19 @@ import {
   hostCapabilities,
 } from "../applicability.js";
 import { requireHistoryMode } from "../evaluate-setup.js";
-import type { HistoryMode } from "../history-types.js";
+import type { HistoryMode } from "../history/history-types.js";
 import type { Applicability } from "../applicability.js";
-import type { Case } from "../cases.js";
-import { loadWhere } from "../cases.js";
+import type { Case } from "../cases/cases.js";
+import { loadWhere } from "../cases/cases.js";
 import { CHECKS } from "../checks/index.js";
 import { withDefaults } from "../checks/defaults.js";
 import { discover } from "../discover.js";
 import { EXIT } from "../exit-codes.js";
 import { installedOf } from "../harnesses/index.js";
+import { leaves } from "../paths.js";
 import type { Project } from "../project.js";
-import type { CaseRoot } from "../case-roots.js";
-import { dirsOf, repeatedIds, rootsOf } from "../case-roots.js";
+import type { CaseRoot } from "../cases/case-roots.js";
+import { dirsOf, repeatedIds, rootsOf } from "../cases/case-roots.js";
 import { withConfig } from "../project.js";
 import { UsageError } from "../scope.js";
 import { NO_CASES } from "../select.js";
@@ -82,9 +83,7 @@ const REWRITTEN = new Set([
  */
 function resolved(one: Case, casesDirs: string[]): object {
   const casesDir =
-    casesDirs.find(
-      (dir) => !path.relative(dir, one.dir ?? "").startsWith(".."),
-    ) ?? "";
+    casesDirs.find((dir) => !leaves(path.relative(dir, one.dir ?? ""))) ?? "";
   const shown = (dir: string): string =>
     path.relative(casesDir, dir).split(path.sep).join("/");
   const orNull = (dir: string | null): string | null =>

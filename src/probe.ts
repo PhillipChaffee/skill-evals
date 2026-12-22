@@ -2,24 +2,24 @@ import fs from "node:fs";
 import { binNeeds, hostCapabilities } from "./applicability.js";
 import { EXIT } from "./exit-codes.js";
 import { exclusionsOf } from "./exclusions.js";
-import type { Case } from "./cases.js";
-import { loadCases } from "./cases.js";
+import type { Case } from "./cases/cases.js";
+import { loadCases } from "./cases/cases.js";
 import {
   CURSOR_MODEL_ERROR,
   CURSOR_PLUGIN_ERROR,
 } from "./harnesses/cursor-runtime.js";
 import { findBin, installationOf, namedHarnesses } from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
-import { dirsOf, rootsOf } from "./case-roots.js";
+import { dirsOf, rootsOf } from "./cases/case-roots.js";
 import type { CaseLocations } from "./skill-cases.js";
 import { caseSkillDirs } from "./skill-cases.js";
 import type { Project } from "./project.js";
 import { withConfig } from "./project.js";
-import type { RunRecord } from "./run.js";
-import { invalidReason, runOnce } from "./run.js";
+import type { RunRecord } from "./run/run.js";
+import { invalidReason, runOnce } from "./run/run.js";
 import { UsageError } from "./scope.js";
 import { outputDir } from "./output-dir.js";
-import type { Subject } from "./subject.js";
+import type { Subject } from "./subject/subject.js";
 import type { Probed } from "./probe-json.js";
 import { EXTRA_COLUMNS, extraCells, probedOf } from "./probe-json.js";
 import {
@@ -27,7 +27,7 @@ import {
   describeSubject,
   resolveSubject,
   sourceChangedMessage,
-} from "./subject.js";
+} from "./subject/subject.js";
 
 /** The options of the `check` command. */
 export interface ProbeOptions {

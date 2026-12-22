@@ -1,12 +1,12 @@
 import type { Capability, Need } from "./capabilities.js";
 import { findOnPath } from "./capabilities.js";
-import type { Case } from "./cases.js";
-import { allChecks, dropChecks, turnNeeds } from "./case-checks.js";
+import type { Case } from "./cases/cases.js";
+import { allChecks, dropChecks, turnNeeds } from "./cases/case-checks.js";
 import type { Check } from "./checks/index.js";
 import { CHECKS, describeCheck } from "./checks/index.js";
 import type { Harness } from "./harnesses/shared.js";
-import { historyNeeds } from "./history-needs.js";
-import type { HistoryMode } from "./history-types.js";
+import { historyNeeds } from "./history/history-needs.js";
+import type { HistoryMode } from "./history/history-types.js";
 import type { SandboxCapability } from "./os-sandbox.js";
 import { UsageError } from "./scope.js";
 
@@ -120,17 +120,17 @@ const lacking = (harness: Harness, host: Host, needs: Need[]): Need[] =>
  * @param where.harness - The adapter.
  * @param where.host - The host capabilities that are present.
  * @param check - Any check of a case.
- * @param groups - Receives `one of a, b` for a check that needs one of a group of which the harness has none.
+ * @param groups - Receives the members of a group, for a check that needs one of a group of which the harness has none.
  * @returns The needs that are missing; a group's members all count when none is present.
  */
 function absentOf(
   where: { harness: Harness; host: Host },
   check: Check,
-  groups: Set<string>,
+  groups: Need[][],
 ): Need[] {
   const { harness, host } = where;
   const either = lackingAll(harness, eitherNeeds(check));
-  if (either.length > 0) groups.add(`one of ${either.join(", ")}`);
+  if (either.length > 0) groups.push(either);
   return [...lacking(harness, host, checkNeeds(check)), ...either];
 }
 
@@ -230,7 +230,7 @@ export function applicabilityUnder(
   for (const need of seeded.blocked) missing.add(need);
   const skipped: number[] = [];
   const skippedMissing = new Set<Need>();
-  const groups = new Set<string>();
+  const groups: Need[][] = [];
   const checks = allChecks(caseDef);
   checks.forEach((check, index) => {
     const absent = absentOf({ harness, host }, check, groups);
@@ -252,14 +252,13 @@ export function applicabilityUnder(
   }
   if (missing.size > 0) {
     const list = [...missing];
-    const members = new Set(
-      [...groups].flatMap((group) => group.slice("one of ".length).split(", ")),
-    );
+    const members = new Set(groups.flat());
     const plain = list.filter((need) => !members.has(need));
+    const oneOf = new Set(groups.map((group) => `one of ${group.join(", ")}`));
     return {
       applicable: false,
       missing: list,
-      reason: `needs ${[...plain, ...groups].join(", ")}`,
+      reason: `needs ${[...plain, ...oneOf].join(", ")}`,
     };
   }
   return { applicable: true, skipped };
@@ -329,7 +328,7 @@ function partition(
           missing: [
             ...new Set(
               dropped.flatMap((check) =>
-                absentOf({ harness, host }, check, new Set()),
+                absentOf({ harness, host }, check, []),
               ),
             ),
           ],

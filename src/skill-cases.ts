@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { byCodeUnit, hasSkillFile, skillsIn } from "./subject-skills.js";
+import { byCodeUnit } from "./code-unit-order.js";
+import { hasSkillFile, skillsIn } from "./subject/subject-skills.js";
 import { UsageError } from "./scope.js";
 
 /** A skill with a directory in which it can keep its cases. */
@@ -100,7 +101,7 @@ export const discoverCases = (root: string): string[] =>
 export function caseSkillDirs(cases: readonly string[]): string[] {
   const skills = cases.flatMap((dir) => {
     try {
-      return [fs.realpathSync(path.dirname(dir))];
+      return [fs.realpathSync.native(path.dirname(dir))];
     } catch {
       return [];
     }

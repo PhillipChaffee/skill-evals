@@ -20,24 +20,38 @@ export const regex = (pattern: string, flags = ""): RegExp =>
   new CheckPattern(pattern, flags);
 
 /**
+ * Makes a check type whose rule reads the fields the check requires as set.
+ * @param spec - The spec, whose rule takes a check with every field of `fields`. Loading a case reads each of them
+ *   with its type's parser, which refuses a missing one, and scoring reads only the checks of a loaded case.
+ * @returns The spec.
+ */
+export const ruled = <F extends Field>(
+  spec: Omit<Spec, "fields" | "rule"> & {
+    fields: F[];
+    rule: (
+      check: With<NoInfer<F>>,
+      outcome: Outcome,
+    ) => Verdict | Promise<Verdict>;
+  },
+): Spec & { rule: Rule } => ({ ...spec, rule: spec.rule as Rule });
+
+/**
  * Makes a check type whose rule scores 1 when a test holds, 0 when it does not.
- * @param fields - The fields the check requires. Loading a case reads each with its type's parser, which is what lets
- *   the test use them as set.
+ * @param fields - The fields the check requires, which the test uses as set.
  * @param test - Looks at the check and the outcome.
  * @param more - What the spec says besides its fields and rule.
  * @returns The spec.
  */
 export const holds = <F extends Field>(
   fields: F[],
-  test: Test<F>,
+  test: Test<NoInfer<F>>,
   more: Omit<Spec, "fields" | "rule">,
-): Spec & { rule: Rule } => ({
-  fields,
-  ...more,
-  rule: (check, outcome) => ({
-    score: Number(test(check as With<F>, outcome)),
-  }),
-});
+): Spec & { rule: Rule } =>
+  ruled({
+    fields,
+    ...more,
+    rule: (check, outcome) => ({ score: Number(test(check, outcome)) }),
+  });
 
 /**
  * Makes a check type whose rule scores 1 when a test does not hold, 0 when it does.
@@ -48,7 +62,7 @@ export const holds = <F extends Field>(
  */
 export const fails = <F extends Field>(
   fields: F[],
-  test: Test<F>,
+  test: Test<NoInfer<F>>,
   more: Omit<Spec, "fields" | "rule">,
 ): Spec & { rule: Rule } =>
   holds(fields, (check, outcome) => !test(check, outcome), more);
@@ -107,9 +121,9 @@ export interface Outcome {
   homeChanged: ChangedFiles;
   /** The directories of the home that could not be listed, before the run or after it. */
   homeUnlisted: string[];
-  /** The per-run copy of the subject the harness loaded, and the paths of it that the run changed. `observed` is false
-   * when the copy the agent saw could not be watched, which no check may read as "unchanged". */
-  subject: { dir: string | null; mutated: string[]; observed?: boolean };
+  /** The paths of the per-run copy of the subject the harness loaded that the run changed. `observed` is false when
+   * the copy the agent saw could not be watched, which no check may read as "unchanged". */
+  subject: { mutated: string[]; observed?: boolean };
   /** Where a `command` check runs and what it may read. */
   command: CommandContext;
   /** One slice for each turn of a case with `turns`, in order; a check with a `turn` reads that slice. */

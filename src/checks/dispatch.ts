@@ -2,8 +2,8 @@ import { GENERIC_AGENT, normalizeAgent } from "../agents.js";
 import { minOf, valueOf } from "./defaults.js";
 import type { ToolCall } from "../harnesses/shared.js";
 import { checkBounds } from "./bounds.js";
-import type { RuledCheck, Spec, Verdict } from "./index.js";
-import { PASS, regex } from "./rules.js";
+import type { Spec, Verdict, With } from "./index.js";
+import { PASS, regex, ruled } from "./rules.js";
 import type { Rule } from "../dispatch-rule.js";
 import { briefOf, ruleOf, typeOf } from "../dispatch-rule.js";
 
@@ -39,12 +39,12 @@ function judge(call: ToolCall, wants: Wants): Rule | "no model" | null {
  * @param calls - Every tool call of the run.
  * @returns 1 when the number of matching dispatches is from `min` to `max`, with the rule that matched; else the reason.
  */
-function dispatched(check: RuledCheck, calls: ToolCall[]): Verdict {
+function dispatched(check: With<"agent">, calls: ToolCall[]): Verdict {
   const flags = check.flags ?? "";
   const pattern = (source: string | undefined) =>
     source ? regex(source, flags) : null;
   const wants = {
-    agent: normalizeAgent(check.agent as string),
+    agent: normalizeAgent(check.agent),
     window: check.briefWindow ?? (valueOf(check, "briefWindow") as number),
     brief: pattern(check.briefMatches),
     model: pattern(check.modelMatches),
@@ -78,7 +78,7 @@ function dispatched(check: RuledCheck, calls: ToolCall[]): Verdict {
 
 // The check of the agents that the run started.
 export const DISPATCH_CHECKS = {
-  agent_dispatched: {
+  agent_dispatched: ruled({
     fields: ["agent"],
     optional: [
       "min",
@@ -94,5 +94,5 @@ export const DISPATCH_CHECKS = {
     needs: () => ["subagents"],
     validate: checkBounds,
     rule: (check, outcome) => dispatched(check, outcome.toolCalls),
-  },
+  }),
 } satisfies Record<string, Spec>;

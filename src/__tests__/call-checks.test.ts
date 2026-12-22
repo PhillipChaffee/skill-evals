@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import type { RuledCheck } from "../checks/index.js";
 import { describeCheck } from "../checks/index.js";
 import type { ToolCall } from "../harnesses/shared.js";
@@ -23,7 +23,7 @@ const score = (check: Omit<RuledCheck, "weight">, calls: ToolCall[]) =>
       loaded: NOT_REPORTED,
       workspace: "",
       ...NO_FILES,
-      subject: { dir: null, mutated: [] },
+      subject: { mutated: [] },
     },
   );
 const RESEARCHER = { kind: "subagent", inputMatches: "researcher" } as const;

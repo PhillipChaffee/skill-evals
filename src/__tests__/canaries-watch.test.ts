@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { watchCanaries } from "../canaries.js";
 import { HARNESSES } from "../harnesses/index.js";
-import { confinementOf } from "../run-confine.js";
+import { confinementOf } from "../run/run-confine.js";
 import { gitRepo } from "../testing/sandbox.js";
 
 const CHECK = { type: "no_writes_outside_workspace" };
@@ -75,6 +75,32 @@ test("a canary may be a file or a directory, the project is optional, and an out
   });
   fs.writeFileSync(path.join(project, "src/b.ts"), "1");
   expect(unnamed().changed).toEqual(["project:src/b.ts (created)"]);
+});
+
+test("a canary whose name starts with two dots is named under the home", () => {
+  const home = tree({ "..tool": "1" });
+  const watch = watchCanaries({
+    home,
+    canaries: [{ path: "..tool" }],
+    root: null,
+    out: null,
+  });
+  fs.writeFileSync(path.join(home, "..tool"), "2");
+  expect(watch().changed).toEqual(["~/..tool (modified)"]);
+});
+
+test("an output directory in the project whose name starts with two dots is skipped", () => {
+  const project = tree({ "src/a.ts": "1" });
+  const out = path.join(project, "..out");
+  fs.mkdirSync(out);
+  const watch = watchCanaries({
+    home: tree({}),
+    canaries: [],
+    root: project,
+    out,
+  });
+  fs.writeFileSync(path.join(out, "results.json"), "{}");
+  expect(watch().changed).toEqual([]);
 });
 
 test("a json canary hashes only the keys it names, and wildcards reach every project", () => {

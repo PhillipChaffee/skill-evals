@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { Harness } from "../harnesses/shared.js";
-import { session } from "../session.js";
-import type { Turn } from "../turn-spec.js";
+import { session } from "../session/session.js";
+import type { Turn } from "../turns/turn-spec.js";
 import type { Sandbox } from "./sandbox.js";
 import { readResults } from "./sandbox.js";
 

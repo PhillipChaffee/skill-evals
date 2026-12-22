@@ -1,4 +1,4 @@
-import type { RunRecord } from "./run-plan.js";
+import type { RunRecord } from "./run/run-plan.js";
 
 /**
  * Adds up what runs cost. `summary.json`, `diff` and `plan` all count cost with this one function.
@@ -6,7 +6,7 @@ import type { RunRecord } from "./run-plan.js";
  * @returns The sum of every reported cost: each run's agent, judge and decision calls, and its failed attempts; null
  *   when none was reported.
  */
-export function costOf(records: RunRecord[]): number | null {
+export function costOf(records: readonly RunRecord[]): number | null {
   const costs = records.flatMap((record) => [
     record.costUsd,
     record.judge?.costUsd ?? null,

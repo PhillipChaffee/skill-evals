@@ -3,7 +3,7 @@ import { HARNESSES } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { noteSections } from "../report/notes.js";
 import { retryKind } from "../retry.js";
-import { session } from "../session.js";
+import { session } from "../session/session.js";
 import { judgeAsker } from "../startup.js";
 import { scored, slowRun } from "../testing/limits.js";
 import { fixture, sandbox } from "../testing/sandbox.js";

@@ -1,13 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { EXIT } from "../exit-codes.js";
 import cursor from "../harnesses/cursor.js";
 import { inputHash } from "../input-hash.js";
-import { planRejudge } from "../rejudge-plan.js";
-import type { RunPlan } from "../run-plan.js";
-import { seenFields } from "../run-seen.js";
+import { planRejudge } from "../rejudge/rejudge-plan.js";
+import type { RunPlan } from "../run/run-plan.js";
+import { seenFields } from "../run/run-seen.js";
 import { plantLookup } from "../testing/mcp.js";
 import { scoreSubject } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
@@ -216,4 +216,19 @@ test("a run of the none subject is re-scored without a subject to compare", asyn
   const ran = await scored.box.cli(["rejudge", none, "--cases", scored.cases]);
   expect(ran.status, ran.stderr).toBe(EXIT.ok);
   expect(resultsIn(none, REJUDGED).records[0]?.score).toBe(0);
+});
+
+test("rejudge of a none run keeps the live score of subject_unchanged", async () => {
+  const scored = await scoredWith([{ type: "subject_unchanged" }]);
+  const none = path.join(scored.box.root, "none");
+  await scored.box.cli([
+    ...["score", "--subject", "none", "--cases", scored.cases],
+    ...["--reps", "1", "--out", none],
+  ]);
+  const live = resultsIn(none).records[0];
+  expect([live?.checks[0]?.score, live?.score]).toEqual([1, 1]);
+  const ran = await scored.box.cli(["rejudge", none, "--cases", scored.cases]);
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  const again = resultsIn(none, REJUDGED).records[0];
+  expect([again?.checks[0]?.score, again?.score]).toEqual([1, 1]);
 });

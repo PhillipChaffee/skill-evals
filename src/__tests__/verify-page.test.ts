@@ -3,9 +3,9 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { CAPABILITIES } from "../capabilities.js";
 import { COMMANDS } from "../cli.js";
-import { FLAGS } from "../flags.js";
+import { FLAGS } from "../flags/flags.js";
 import { HARNESSES } from "../harnesses/index.js";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const page = fs.readFileSync(

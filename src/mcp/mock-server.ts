@@ -954,7 +954,8 @@ function isDirectEntry(entry: string | undefined, url: string): boolean {
   try {
     return (
       entry !== undefined &&
-      fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(url))
+      fs.realpathSync.native(entry) ===
+        fs.realpathSync.native(fileURLToPath(url))
     );
   } catch {
     return false;

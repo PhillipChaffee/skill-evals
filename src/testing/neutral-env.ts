@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DEFAULT_BLINDING_WORDS, textHits } from "../blinding.js";
+import { DEFAULT_BLINDING_WORDS, textHits } from "../blinding/blinding.js";
 
 // The start of the name of the directories that `sandbox()` makes, which it removes when each test ends.
 const SANDBOX_PREFIX = "runs-";
@@ -31,7 +31,9 @@ export default function setup(): () => void {
     textHits(os.tmpdir(), DEFAULT_BLINDING_WORDS).length === 0
       ? os.tmpdir()
       : "/tmp";
-  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(base, SANDBOX_PREFIX)));
+  const tmp = fs.realpathSync.native(
+    fs.mkdtempSync(path.join(base, SANDBOX_PREFIX)),
+  );
   process.env["TMPDIR"] = tmp;
   return () => {
     const left = leftovers(tmp);

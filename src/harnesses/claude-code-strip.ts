@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isWithin } from "../paths.js";
 import { UsageError } from "../scope.js";
-import { matches } from "../subject-options.js";
-import type { Stripped, SubjectOptions } from "../subject-options.js";
+import { matches } from "../subject/subject-options.js";
+import type { Stripped, SubjectOptions } from "../subject/subject-options.js";
 import { walkTree } from "../walk.js";
 
 type Json = Record<string, unknown>;
@@ -56,7 +57,7 @@ const pathsOf = (value: unknown): string[] =>
 function insideRoot(root: string, named: string): string | null {
   const base = path.resolve(root);
   const file = path.resolve(base, named);
-  return file.startsWith(`${base}${path.sep}`) ? file : null;
+  return isWithin(base, file) ? file : null;
 }
 
 /**

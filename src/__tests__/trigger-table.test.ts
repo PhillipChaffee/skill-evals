@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { requireApproved } from "../approval.js";
-import { rootsOf } from "../case-roots.js";
+import { rootsOf } from "../cases/case-roots.js";
 import { exclusionsOf } from "../exclusions.js";
 import { triggerTable } from "../report/trigger.js";
 import { sandbox } from "../testing/sandbox.js";

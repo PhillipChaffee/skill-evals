@@ -2,23 +2,24 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Unpacked } from "./archive.js";
 import { unpackArchive } from "./archive.js";
-import { allChecks } from "./case-checks.js";
-import { existingHistory } from "./history-file.js";
-import type { Case } from "./cases.js";
+import { allChecks } from "./cases/case-checks.js";
+import { existingHistory } from "./history/history-file.js";
+import type { Case } from "./cases/cases.js";
 import type { Outcome } from "./checks/index.js";
 import { commandContext } from "./command.js";
-import { NO_ARCHIVE, splitChecks } from "./rescore-checks.js";
-import type { RunRecord } from "./run.js";
-import { assemble, invalidReason } from "./run.js";
-import type { CheckResult, ScoringPlan } from "./run-plan.js";
-import { fileState } from "./run-files.js";
-import { scoreChecks } from "./score-checks.js";
+import { NO_ARCHIVE, NO_MATCH, splitChecks } from "./rescore-checks.js";
+import type { RunRecord } from "./run/run.js";
+import { assemble, invalidReason } from "./run/run.js";
+import type { CheckResult, ScoringPlan } from "./run/run-plan.js";
+import { leaves } from "./paths.js";
+import { fileState, outcomeOf } from "./run/run-files.js";
+import { scoreChecks } from "./score/score-checks.js";
 import { UsageError, messageOf, tempDir } from "./scope.js";
 import { allChanged, snapshot } from "./snapshot.js";
 import type { TranscriptEvent } from "./harnesses/shared.js";
-import { storedSlices } from "./turn-outcome.js";
+import { storedSlices } from "./turns/turn-outcome.js";
 
-export { NO_ARCHIVE };
+export { NO_ARCHIVE, NO_MATCH };
 
 /** What `rescore` needs besides the record and the case. */
 export interface RescoreContext {
@@ -42,8 +43,7 @@ const GRADER_PREFIX = "copy-";
 export function within(outDir: string, relative: string): string {
   const root = path.resolve(outDir);
   const found = path.resolve(root, relative);
-  const inside = path.relative(root, found);
-  if (inside.startsWith("..") || path.isAbsolute(inside)) {
+  if (leaves(path.relative(root, found))) {
     throw new UsageError(`${relative} is not inside ${outDir}`);
   }
   return found;
@@ -107,38 +107,20 @@ function unpacked(archive: string): Unpacked {
 /**
  * Rebuilds what the `subject_unchanged` check observes.
  * @param record - The stored run.
- * @returns No directory, the paths the record says changed, and whether the copy could be watched.
+ * @returns The paths the record says changed. A record keeps no flag for an unwatched copy, and its null
+ *   `subjectChanges` is the "none" subject, which the run scored as unchanged.
  */
 const subjectOf = (record: RunRecord): Outcome["subject"] => ({
-  dir: null,
   mutated: record.subjectChanges ? allChanged(record.subjectChanges) : [],
-  observed: record.subjectChanges !== null,
 });
 
 /**
- * Rebuilds what the checks of a run observe.
- * @param record - The stored run.
- * @param parts - The transcript, the unpacked archive (null without one) and the grader copy.
- * @param parts.transcript - The run's events and the path of their file.
- * @param parts.transcript.events - The events, whole.
- * @param parts.transcript.file - The path of the transcript file.
- * @param parts.files - The unpacked archive.
- * @param parts.grader - The copy of the grader directory.
- * @param context - The command's context, for the case's `env` and `lenient`.
- * @param context.env - The case's `env`.
- * @param context.lenient - Keep the 0.0.1 rule for skill loads, as `--lenient` does.
- * @returns The outcome. Without an archive the file fields are empty, and no check that reads them is scored.
+ * Rebuilds the file fields of a stored run's outcome.
+ * @param record - The stored run, which keeps the canaries' changes, and the workspace's for a run without an archive.
+ * @param files - The unpacked archive; null without one.
+ * @returns The fields as the archive shows them; without one, empty but for the workspace changes the record lists.
  */
-function outcomeOf(
-  record: RunRecord,
-  parts: {
-    transcript: { events: TranscriptEvent[]; file: string };
-    files: Unpacked | null;
-    grader: string | null;
-  },
-  context: { env: Record<string, string>; lenient: boolean },
-): Outcome {
-  const { files } = parts;
+function storedFiles(record: RunRecord, files: Unpacked | null) {
   const none = new Map<string, string>();
   const state = files
     ? fileState({
@@ -157,34 +139,65 @@ function outcomeOf(
         homeChanged: { created: [], modified: [], deleted: [] },
         homeUnlisted: [],
       };
-  return {
-    ...storedSlices(record, parts.transcript.events),
-    askedUser: record.askedUser ?? null,
-    ...(record.askedUser === undefined ? { preQuestion: true as const } : {}),
-    finalText: record.finalText,
-    toolCalls: record.toolCalls,
-    transcript: parts.transcript.events,
-    skillEvents: record.skillEvents,
-    loaded: record.loaded,
-    legacySkillLoads: context.lenient,
-    ...state,
-    canaryChanges: record.canaryChanges ?? null,
-    subject: subjectOf(record),
-    command: commandContext(
-      {
-        workspace: state.workspace,
-        home: state.home,
-        graderDir: parts.grader,
-        seedDir: files?.seedDir ?? null,
-        remoteDir: files?.remoteDir ?? null,
-      },
-      context.env,
-      {
-        transcript: parts.transcript.file,
-        history: existingHistory(parts.transcript.file),
-      },
-    ),
-  };
+  return { ...state, canaryChanges: record.canaryChanges ?? null };
+}
+
+/**
+ * Rebuilds what the checks of a run observe.
+ * @param record - The stored run.
+ * @param parts - The transcript, the unpacked archive (null without one) and the grader copy.
+ * @param parts.transcript - The run's events and the path of their file.
+ * @param parts.transcript.events - The events, whole.
+ * @param parts.transcript.file - The path of the transcript file.
+ * @param parts.files - The unpacked archive.
+ * @param parts.grader - The copy of the grader directory.
+ * @param context - The command's context, for the case's `env` and `lenient`.
+ * @param context.env - The case's `env`.
+ * @param context.lenient - Keep the 0.0.1 rule for skill loads, as `--lenient` does.
+ * @returns The outcome. Without an archive the file fields are empty, and no check that reads them is scored.
+ */
+function storedOutcome(
+  record: RunRecord,
+  parts: {
+    transcript: { events: TranscriptEvent[]; file: string };
+    files: Unpacked | null;
+    grader: string | null;
+  },
+  context: { env: Record<string, string>; lenient: boolean },
+): Outcome {
+  const { files } = parts;
+  const state = storedFiles(record, files);
+  return outcomeOf(
+    {
+      askedUser: record.askedUser ?? null,
+      finalText: record.finalText,
+      toolCalls: record.toolCalls,
+      transcript: parts.transcript.events,
+      loaded: record.loaded,
+    },
+    {
+      ...state,
+      turns: storedSlices(record, parts.transcript.events).turns,
+      preQuestion: record.askedUser === undefined,
+      skillEvents: record.skillEvents,
+      legacySkillLoads: context.lenient,
+      subject: subjectOf(record),
+      command: commandContext(
+        {
+          workspace: state.workspace,
+          home: state.home,
+          graderDir: parts.grader,
+          seedDir: files?.seedDir ?? null,
+          remoteDir: files?.remoteDir ?? null,
+        },
+        context.env,
+        {
+          transcript: parts.transcript.file,
+          history: existingHistory(parts.transcript.file),
+        },
+      ),
+    },
+  );
 }
 
 /**
@@ -210,7 +223,7 @@ const inOrder = (
  * harness error, an isolation breach and a subject that did not load, stay as the record has them: only the checks
  * change. A run that was stored with its judged checks skipped is finished. A run without an archive keeps the old
  * score of every check that needs the workspace or the home, with the reason `not re-scored: no workspace archive`; such
- * a check that is new to the case has no score.
+ * a check that is new to the case, or edited in any field, has no score and says so in its reason.
  * @param record - The stored run.
  * @param caseDef - The case as it is now.
  * @param context - Where the run's files are, and how to score.
@@ -231,7 +244,7 @@ export async function rescore(
   const split = splitChecks(record.checks, allChecks(caseDef), files !== null);
   const grader = files ? graderCopy(caseDef) : null;
   try {
-    const outcome = outcomeOf(
+    const outcome = storedOutcome(
       record,
       { transcript, files, grader: grader?.dir ?? null },
       { env: caseDef.env, lenient: context.lenient },

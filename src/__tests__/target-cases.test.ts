@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import type { Evaluation } from "../evaluate.js";
 import { installInPlaceOfClaude, reportingRules } from "../testing/rules.js";
 import { sandbox } from "../testing/sandbox.js";

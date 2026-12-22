@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { applicability } from "../applicability.js";
-import type { Case } from "../cases.js";
+import type { Case } from "../cases/cases.js";
 import type { RuledCheck } from "../checks/index.js";
 import { describeCheck } from "../checks/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { plantCase } from "../testing/plant.js";
 import { sandbox } from "../testing/sandbox.js";
 import { NO_FILES, scoredNow } from "../testing/outcome.js";
@@ -45,7 +45,7 @@ const score = (check: Omit<RuledCheck, "weight">) => {
       loaded: NOT_REPORTED,
       workspace: "",
       ...NO_FILES,
-      subject: { dir: null, mutated: [] },
+      subject: { mutated: [] },
     },
   );
 };

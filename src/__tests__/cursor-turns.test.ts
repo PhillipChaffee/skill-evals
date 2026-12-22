@@ -4,7 +4,7 @@ import path from "node:path";
 import { beforeAll, expect, test } from "vitest";
 import { EXIT } from "../exit-codes.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import {
   buildCursorWorker,
   CASE,

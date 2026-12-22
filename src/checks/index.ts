@@ -3,7 +3,7 @@ import type { ToolKind } from "../harnesses/shared.js";
 import type { By } from "../agents.js";
 import type { SkillVia } from "../skill-events.js";
 import type { EndMatcher, ToolMatcher } from "../matchers.js";
-import { isUnitScore } from "../score.js";
+import { isUnitScore } from "../score/score.js";
 import { UsageError } from "../scope.js";
 import { ASKED_CHECKS } from "./asked.js";
 import { COMMAND_CHECKS } from "./command.js";
@@ -13,7 +13,8 @@ import { HOOK_CHECKS } from "./hooks.js";
 import type { Source } from "./hook-fields.js";
 import type { Mode } from "./fields.js";
 import type { Outcome } from "./rules.js";
-import { FIELDS, REGEX_FIELDS, readField } from "./fields.js";
+import { FIELDS, REGEX_FIELDS } from "./fields.js";
+import { readField } from "./field-parsers.js";
 import {
   describeCalls,
   describeFiles,
@@ -310,7 +311,10 @@ export function readCheck(raw: unknown, where: string, mode: Mode): Check {
   const at = { where, owner: type, siblings: record };
   const extensions = extensionsOf(
     [
-      ...["type", "weight", "requires", "ifUnsupported"],
+      "type",
+      "weight",
+      "requires",
+      "ifUnsupported",
       ...spec.fields,
       ...(spec.optional ?? []),
     ],

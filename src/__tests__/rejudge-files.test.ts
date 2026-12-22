@@ -4,10 +4,10 @@ import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { archiveRun, unpackArchive } from "../archive.js";
 import { EXIT } from "../exit-codes.js";
-import { NO_ARCHIVE } from "../rescore.js";
-import { keptArchive, stageKept } from "../run-archive.js";
-import type { RunPlan } from "../run-plan.js";
-import type { SessionResult } from "../session.js";
+import { NO_ARCHIVE, NO_MATCH } from "../rescore.js";
+import { keptArchive, stageKept } from "../run/run-archive.js";
+import type { RunPlan } from "../run/run-plan.js";
+import type { SessionResult } from "../session/session.js";
 import {
   FIXED,
   KEEP,
@@ -16,6 +16,7 @@ import {
   REJUDGED,
   onlyRecord,
   plantGrader,
+  resultsIn,
   scoreInto,
   scoredWith,
 } from "../testing/rejudge.js";
@@ -31,12 +32,13 @@ test("rejudge without an archive lists the checks it did not re-score", async ()
   scored.rewrite([exists, added, NEVER]);
   const ran = await scored.rejudge();
   expect(ran.stderr).toContain(`file_exists ${NOTES}: ${NO_ARCHIVE}`);
-  expect(ran.stderr).toContain(`file_exists other.txt: ${NO_ARCHIVE}`);
+  expect(ran.stderr).toContain(`file_exists other.txt: ${NO_MATCH}`);
   const [kept, unscored, again] = onlyRecord(scored.out, REJUDGED).checks;
   // The old check keeps its old score; the new one has none, so the run is invalid; the pattern is scored again.
   expect(kept?.score).toBe(1);
   expect(kept?.reason).toBe(NO_ARCHIVE);
   expect(unscored?.score).toBeNull();
+  expect(unscored?.reason).toBe(NO_MATCH);
   expect(again?.score).toBe(0);
   expect(onlyRecord(scored.out, REJUDGED).score).toBeNull();
   expect(ran.status).toBe(EXIT.invalid);
@@ -148,6 +150,26 @@ test("a run without a transcript file is kept and listed", async () => {
   expect(onlyRecord(scored.out, REJUDGED).score).toBe(1);
 });
 
+test("a transcript file in a folder whose name starts with two dots is inside the output directory", async () => {
+  const scored = await scoredWith([FIXED]);
+  const stored = resultsIn(scored.out);
+  const [record] = stored.records;
+  const moved = path.join("..moved", "run.transcript.json");
+  fs.mkdirSync(path.join(scored.out, "..moved"));
+  fs.renameSync(
+    path.join(scored.out, record?.transcriptFile ?? ""),
+    path.join(scored.out, moved),
+  );
+  scored.box.write("results/results.json", {
+    ...stored,
+    records: [{ ...record, transcriptFile: moved }],
+  });
+  scored.rewrite([NEVER]);
+  const ran = await scored.rejudge();
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  expect(onlyRecord(scored.out, REJUDGED).checks[0]?.score).toBe(0);
+});
+
 test("inputHash ignores the checks, rubrics and grader, and follows what the agent sees", async () => {
   const scored = await scoredWith([FIXED]);
   const hashOf = async (name: string, flags: string[] = []) =>
@@ -223,4 +245,44 @@ test("an archive without a seed or a remote directory still serves the file chec
   expect(
     onlyRecord(scored.out, REJUDGED).checks.map((one) => one.score),
   ).toEqual([1, 0]);
+});
+
+test("rejudge without an archive gives an edited check no score, so the run is invalid", async () => {
+  // The edit is past the 60 characters that a check's one-line description shows.
+  const shared = `test -f ${NOTES} && echo the-first-sixty-characters-are-the-same`;
+  const scored = await scoredWith([
+    { type: "command", run: `${shared} && true` },
+    { type: "command", run: "true" },
+  ]);
+  expect(onlyRecord(scored.out).checks.map((one) => one.score)).toEqual([1, 1]);
+  scored.rewrite([
+    { type: "command", run: `${shared} && test -f absent.txt` },
+    { type: "command", run: "true", expectExit: 1 },
+  ]);
+  const ran = await scored.rejudge();
+  const rejudged = onlyRecord(scored.out, REJUDGED);
+  expect(rejudged.checks.map((one) => [one.score, one.reason])).toEqual([
+    [null, NO_MATCH],
+    [null, NO_MATCH],
+  ]);
+  expect(rejudged.score).toBeNull();
+  expect(ran.status).toBe(EXIT.invalid);
+});
+
+test("rejudge without an archive keeps the score of a check whose only edit writes out a default", async () => {
+  const scored = await scoredWith([
+    { type: "command", run: `test -f ${NOTES}` },
+    { type: "file_exists", path: NOTES },
+  ]);
+  scored.rewrite([
+    { type: "command", run: `test -f ${NOTES}`, expectExit: 0 },
+    { type: "file_exists", path: NOTES, created: false },
+  ]);
+  const ran = await scored.rejudge();
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  const rejudged = onlyRecord(scored.out, REJUDGED);
+  expect(rejudged.checks.map((one) => [one.score, one.reason])).toEqual([
+    [1, NO_ARCHIVE],
+    [1, NO_ARCHIVE],
+  ]);
 });

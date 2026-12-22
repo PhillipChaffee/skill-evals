@@ -6,7 +6,8 @@ import type {
   HistoryMessage,
   PriorSession,
   Seeding,
-} from "../history-types.js";
+} from "../history/history-types.js";
+import { MS_PER_SECOND } from "../seconds.js";
 
 /**
  * What the format below was read from: the strings of `/opt/claude-code/bin/claude` 2.1.330, with `grep -a`. A real
@@ -20,7 +21,6 @@ const HASH_BASE = 36;
 const HASH_MULTIPLIER = 31;
 // How many characters of a hash make a message id or a call id.
 const ID_LENGTH = 24;
-const MS_PER_SECOND = 1000;
 const MS_PER_HOUR = 3_600_000;
 const OWNER_ONLY = 0o600;
 // A history has no times, so its messages are a second apart from a fixed start.
@@ -271,7 +271,7 @@ export function installClaudeHistory(
   where: Seeding,
 ): { session: string } {
   // The binary names the directory after the real path of its working directory.
-  const cwd = fs.realpathSync(where.workspace);
+  const cwd = fs.realpathSync.native(where.workspace);
   const session = uuidOf(JSON.stringify(history));
   writeSession(
     path.join(where.home, ".claude"),
@@ -290,7 +290,7 @@ export function installClaudeSessions(
   sessions: PriorSession[],
   where: Seeding,
 ): void {
-  const workspace = fs.realpathSync(where.workspace);
+  const workspace = fs.realpathSync.native(where.workspace);
   for (const session of sessions) {
     writeSession(
       path.join(where.home, ".claude"),

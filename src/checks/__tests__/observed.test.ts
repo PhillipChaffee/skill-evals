@@ -13,7 +13,6 @@ const score = (mutated: string[], observed?: boolean) =>
       workspace: "",
       ...NO_FILES,
       subject: {
-        dir: "/copy",
         mutated,
         ...(observed === undefined ? {} : { observed }),
       },

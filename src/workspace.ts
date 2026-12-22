@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { allChecks } from "./case-checks.js";
-import type { Case } from "./cases.js";
+import { allChecks } from "./cases/case-checks.js";
+import type { Case } from "./cases/cases.js";
 import type { CommandCopies } from "./command.js";
 import { commandEnv, copiesForCommands } from "./command.js";
 import { exec } from "./exec.js";
@@ -56,12 +56,16 @@ const NEUTRAL_IDENTITY = {
 };
 
 /**
- * Copies a directory's content into another, keeping links as they are; a file that exists is overwritten.
- * @param from - The source directory.
+ * Copies a directory's content into another, keeping links inside it as they are; a file that exists is overwritten.
+ * @param from - The source directory, which may be a link to it.
  * @param to - The target directory, which exists.
  */
 function copyTree(from: string, to: string): void {
-  fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+  // Given a link as its source, cpSync copies the link itself, onto `to`.
+  fs.cpSync(fs.realpathSync.native(from), to, {
+    recursive: true,
+    verbatimSymlinks: true,
+  });
 }
 
 /**

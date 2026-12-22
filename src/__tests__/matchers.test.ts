@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { readField } from "../checks/fields.js";
+import { parseMatcher, readField } from "../checks/field-parsers.js";
 import type { ToolCall } from "../harnesses/shared.js";
-import { matches, parseMatcher, quoteCalls } from "../matchers.js";
+import { matches, quoteCalls } from "../matchers.js";
 import { UsageError } from "../scope.js";
 
 const WHERE = "case.json: checks[0].before";
@@ -71,7 +71,7 @@ test("a matcher takes the extra keys a field names, and reads them with their ty
   );
 });
 
-test("the matcher field types are read by parseMatcher once matchers.ts is loaded", () => {
+test("the matcher field types are read by parseMatcher", () => {
   const at = { where: "f", owner: "a check", siblings: { a: { name: "x" } } };
   const one = { a: { type: "matcher" as const, meaning: "m" } };
   expect(readField(one, "a", at)).toEqual({ name: "x" });

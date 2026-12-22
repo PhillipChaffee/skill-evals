@@ -1,4 +1,4 @@
-import type { Usage } from "./run-plan.js";
+import type { Usage } from "./run/run-plan.js";
 
 /** Why a command stopped starting runs: its cost limit or its time limit. */
 export type StopReason = "budget" | "duration";

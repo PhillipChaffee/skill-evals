@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { rootsOf } from "../case-roots.js";
+import { rootsOf } from "../cases/case-roots.js";
 import { triggerHeading, triggerTable } from "../report/trigger.js";
 import { requireExposable } from "../sandbox-masks.js";
 import { sandbox } from "../testing/sandbox.js";
@@ -38,6 +38,17 @@ test("an evals folder listed twice, or inside another, is a usage error that say
   }
   const apart = plantRoot(box, "apart", { c: { checks: loads("bro") } });
   expect(rootsOf({ cases: [dev, apart] })).toHaveLength(2);
+});
+
+test("an evals folder under a folder of another whose name starts with two dots is inside it", () => {
+  const box = sandbox();
+  const dev = plantRoot(box, "outer", { a: { checks: loads("bro") } });
+  const inner = plantRoot(box, "outer/evals/..x/beta", {
+    b: { checks: loads("bro") },
+  });
+  expect(() => rootsOf({ cases: [dev, inner] })).toThrow(
+    `the evals folder ${inner} is inside the evals folder ${dev}`,
+  );
 });
 
 test("a check with anyOf counts for each named skill that the case targets, and never for an unnamed target", () => {

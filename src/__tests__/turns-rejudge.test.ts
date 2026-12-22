@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { script } from "../testing/plant.js";
 import { exec } from "../testing/runs.js";
 import { onlyRecord, REJUDGED, resultsIn } from "../testing/rejudge.js";
-import type { RunRecord } from "../run.js";
+import type { RunRecord } from "../run/run.js";
 import { sandbox } from "../testing/sandbox.js";
 import { installAsking } from "../testing/lacking.js";
 

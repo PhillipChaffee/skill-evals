@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import type { Case } from "../cases.js";
-import { loadCases } from "../cases.js";
+import type { Case } from "../cases/cases.js";
+import { loadCases } from "../cases/cases.js";
 import { applicability, hostCapabilities } from "../applicability.js";
 import { CAPABILITIES, readNeeds } from "../capabilities.js";
 import { CHECKS } from "../checks/index.js";

@@ -8,10 +8,10 @@ import type { Project } from "../project.js";
 import { withConfig } from "../project.js";
 import { emitReports } from "../report/emit.js";
 import { reportFormats } from "../report/formats.js";
-import type { RunRecord } from "../run.js";
-import { invalidReason } from "../run.js";
-import { formatScore } from "../score.js";
-import { sourceChangedMessage } from "../subject.js";
+import type { RunRecord } from "../run/run.js";
+import { invalidReason } from "../run/run.js";
+import { formatScore } from "../score/score.js";
+import { sourceChangedMessage } from "../subject/subject.js";
 import { printPlan } from "./plan.js";
 
 // What the progress line of a scored run says when the runner ended it.

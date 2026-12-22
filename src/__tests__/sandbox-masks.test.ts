@@ -313,3 +313,20 @@ test("sandboxExpose paths are bound back, and none may be the home or the cases 
   expect(check([box.home])).toThrow(/your home or the cases directory/);
   expect(check([cases])).toThrow(/your home or the cases directory/);
 });
+
+test("a folder whose name starts with two dots is inside its parent, for sandboxExpose and for binding back", () => {
+  const box = machine();
+  const cases = box.at("project/..x/skill/evals");
+  const dotted = path.join(cases, "..y");
+  fs.mkdirSync(dotted, { recursive: true });
+  const check = (paths: string[]) => () => {
+    requireExposable(paths, [cases]);
+  };
+  expect(check([box.at("project")])).toThrow(/holds a cases directory/);
+  expect(check([dotted])).toThrow(/is inside one/);
+  const tool = path.join(box.home, "..tool");
+  fs.mkdirSync(tool);
+  expect(
+    maskingOf({ outDir: GONE, bin: "tool", expose: [tool] }).exposed,
+  ).toContain(tool);
+});

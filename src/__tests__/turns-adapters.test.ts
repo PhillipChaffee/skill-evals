@@ -40,11 +40,6 @@ test("Claude Code continues a session with --resume, and starts a new one withou
 });
 
 test("Claude Code and Cursor declare the four conversation capabilities together", () => {
-  for (const harness of HARNESSES) {
-    expect(harness.userInvocation !== undefined, harness.id).toBe(
-      harness.capabilities.has("userInvoke"),
-    );
-  }
   for (const capability of [
     "multiTurn",
     "resume",

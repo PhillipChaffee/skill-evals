@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import { inputHash } from "../input-hash.js";
-import { caseHash } from "../run-key.js";
+import { caseHash } from "../run/run-key.js";
 import { sandbox } from "../testing/sandbox.js";
 import { CHECK, SECOND, failure, plant } from "../testing/turns-case.js";
 import { validate } from "../testing/schema-validator.js";

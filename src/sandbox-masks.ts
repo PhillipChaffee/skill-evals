@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { findOnPath } from "./capabilities.js";
 import { CA_VARIABLES } from "./env.js";
+import { leaves } from "./paths.js";
 import { UsageError } from "./scope.js";
 
 // How many path parts of an npm package a scoped (`@scope/name`) and a plain name take after `node_modules`.
@@ -18,7 +19,7 @@ const RESOLV_CONF = "/etc/resolv.conf";
 function realDir(target: string | undefined): string | null {
   if (!target) return null;
   try {
-    const real = fs.realpathSync(target);
+    const real = fs.realpathSync.native(target);
     return fs.statSync(real).isDirectory() ? real : null;
   } catch {
     return null;
@@ -31,10 +32,8 @@ function realDir(target: string | undefined): string | null {
  * @param parent - A directory.
  * @returns True for the directory itself and for anything below it.
  */
-const within = (child: string, parent: string): boolean => {
-  const relative = path.relative(parent, child);
-  return !relative.startsWith("..") && !path.isAbsolute(relative);
-};
+const within = (child: string, parent: string): boolean =>
+  !leaves(path.relative(parent, child));
 
 /**
  * Drops the paths that lie inside another of the list, and repeats.
@@ -77,7 +76,7 @@ function installOf(
     : findOnPath(bin, { PATH: pathVariable });
   if (found === null) return [];
   try {
-    const real = fs.realpathSync(found);
+    const real = fs.realpathSync.native(found);
     const parts = real.split(path.sep);
     const at = parts.lastIndexOf("node_modules");
     const scoped = parts[at + 1]?.startsWith("@") === true;
@@ -125,7 +124,7 @@ const warned = new Set<string>();
  */
 function realOrNull(file: string | undefined): string | null {
   try {
-    return file ? fs.realpathSync(file) : null;
+    return file ? fs.realpathSync.native(file) : null;
   } catch {
     return null;
   }

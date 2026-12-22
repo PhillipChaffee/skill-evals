@@ -1,9 +1,10 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { applicability } from "../applicability.js";
-import { loadCases } from "../cases.js";
+import { loadCases } from "../cases/cases.js";
 import claudeCode from "../harnesses/claude-code.js";
 import type { Harness } from "../harnesses/shared.js";
+import { relativeToHome } from "../rules-install.js";
 import { script } from "../testing/plant.js";
 import {
   installInPlaceOfClaude,
@@ -125,6 +126,14 @@ test("rules are installed and recorded", async () => {
     ".claude/CLAUDE.md",
   ]);
   expect(record?.checks.map((check) => check.score)).toEqual([1, 1]);
+});
+
+test("a reported rule in a folder of the home whose name starts with two dots is named relative to the home", () => {
+  const home = path.join(path.sep, "run", "home");
+  const elsewhere = path.join(path.sep, "etc", "rules.md");
+  expect(
+    relativeToHome(home, [path.join(home, "..rules", "a.md"), elsewhere]),
+  ).toEqual(["..rules/a.md", elsewhere]);
 });
 
 test("a rules case on a harness without rules is not applicable", () => {

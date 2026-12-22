@@ -2,11 +2,15 @@ import { matchChecks } from "./check-match.js";
 import type { Check } from "./checks/index.js";
 import { COMMAND_CHECKS } from "./checks/command.js";
 import { FILE_CHECKS } from "./checks/files.js";
-import { WRITES_CHECK } from "./run-confine.js";
-import type { CheckResult } from "./run-plan.js";
+import { WRITES_CHECK } from "./run/run-confine.js";
+import type { CheckResult } from "./run/run-plan.js";
 
-/** Why a check of a stored run keeps its old score, or has none. */
+/** Why a check of a stored run keeps its old score. */
 export const NO_ARCHIVE = "not re-scored: no workspace archive";
+
+/** Why a check of a stored run has no score: it needs the workspace, and the run was scored without it as written. */
+export const NO_MATCH =
+  "not re-scored: no workspace archive, and the check is new or changed since the run";
 
 /**
  * Tells whether a check reads the workspace or the home.
@@ -33,7 +37,7 @@ export interface Split {
  * @param current - The checks of the case as it is now.
  * @param archived - Whether the run has an archive of its workspace and home.
  * @returns With an archive, every check is scored again. Without one, a check that needs the workspace or the home
- *   keeps the score of its match among the old results, or has no score when it is new, and says why.
+ *   keeps the score of its match among the old results, or has no score when it is new or changed, and says why.
  */
 export function splitChecks(
   old: CheckResult[],
@@ -48,11 +52,10 @@ export function splitChecks(
       return { at: run.length - 1 };
     }
     const before = matches[index];
-    const score =
-      before === null || before === undefined
-        ? null
-        : (old[before]?.score ?? null);
-    const kept: CheckResult = { ...check, score, reason: NO_ARCHIVE };
+    const match = before === null || before === undefined ? null : old[before];
+    const kept: CheckResult = match
+      ? { ...check, score: match.score, reason: NO_ARCHIVE }
+      : { ...check, score: null, reason: NO_MATCH };
     return { kept };
   });
   return { run, parts };

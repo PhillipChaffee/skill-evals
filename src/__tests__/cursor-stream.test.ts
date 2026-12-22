@@ -6,7 +6,7 @@ import {
 } from "../harnesses/cursor-stream.js";
 import type { CursorFrame } from "../harnesses/cursor-stream.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
-import { endOf } from "../session-end.js";
+import { endOf } from "../session/session-end.js";
 import { lines } from "../testing/streams.js";
 import {
   callPart,

@@ -61,7 +61,7 @@ const score = (id: string, name: string, check: Omit<RuledCheck, "weight">) =>
       loaded: NOT_REPORTED,
       workspace: "",
       ...NO_FILES,
-      subject: { dir: null, mutated: [] },
+      subject: { mutated: [] },
     },
   ).score;
 // The captures call different tools; kinds absent in a run must not score.

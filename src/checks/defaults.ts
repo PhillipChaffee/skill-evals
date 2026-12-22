@@ -1,7 +1,8 @@
 import type { Spec } from "./index.js";
 import type { FieldDefault } from "./field-default.js";
 import type { FieldAt, FieldDef } from "./fields.js";
-import { FIELDS, WEIGHT, readField } from "./fields.js";
+import { FIELDS, WEIGHT } from "./fields.js";
+import { readField } from "./field-parsers.js";
 
 export { minOf } from "./min-of.js";
 

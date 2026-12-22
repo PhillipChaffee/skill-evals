@@ -35,7 +35,7 @@ function skillDirs(
   seen = new Set<string>(),
 ): string[] {
   if (placed.has(path.resolve(root)) || !fs.existsSync(root)) return [];
-  const real = fs.realpathSync(root);
+  const real = fs.realpathSync.native(root);
   if (placed.has(real) || seen.has(real)) return [];
   seen.add(real);
   const entries = fs.readdirSync(root, { withFileTypes: true });
@@ -61,7 +61,7 @@ function skillDirs(
  */
 const realOr = (dir: string): string => {
   try {
-    return fs.realpathSync(dir);
+    return fs.realpathSync.native(dir);
   } catch {
     return dir;
   }

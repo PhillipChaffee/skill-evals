@@ -1,8 +1,8 @@
-import type { Case } from "./cases.js";
-import type { HistoryMode } from "./history-types.js";
+import type { Case } from "./cases/cases.js";
+import type { HistoryMode } from "./history/history-types.js";
 import { mcpHash } from "./mcp/hash.js";
 import { canonical, hashTree, sha256 } from "./tree-hash.js";
-import { stepOf } from "./turn-spec.js";
+import { stepOf } from "./turns/turn-spec.js";
 
 const hashes = new WeakMap<Case, string>();
 

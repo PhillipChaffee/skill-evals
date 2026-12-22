@@ -2,15 +2,22 @@ import type { Capability } from "../capabilities.js";
 import { valueOf } from "./defaults.js";
 import { callNo, tester } from "../matchers.js";
 import { resultsByCall } from "../transcript.js";
-import type { Check, Outcome, RuledCheck, Spec, Verdict } from "./index.js";
+import type {
+  Check,
+  Field,
+  Outcome,
+  RuledCheck,
+  Spec,
+  Verdict,
+  With,
+} from "./index.js";
 import { UsageError } from "../scope.js";
-import { PASS } from "./rules.js";
+import { PASS, ruled } from "./rules.js";
 import { callNeeds, unseenAgent } from "./by-needs.js";
 import { describeBy } from "../agents.js";
 import type { Piece } from "./transcript-slice.js";
 import { pieces, quotePieces } from "./transcript-slice.js";
 import { outputLacks, outputMatches, outputSize } from "./transcript-output.js";
-import "./transcript-scope.js";
 
 const FIELDS_OF_TEXT = { optional: ["flags", "where", "scope", "by"] };
 const CAP_NOTE =
@@ -59,8 +66,8 @@ function checkMessageWhere(
   }
 }
 
-const written = (check: RuledCheck): string =>
-  `/${check.pattern ?? ""}/${check.flags ?? ""}`;
+const written = (check: With<"pattern">): string =>
+  `/${check.pattern}/${check.flags ?? ""}`;
 
 /**
  * Tests the texts of a check against its pattern.
@@ -69,7 +76,7 @@ const written = (check: RuledCheck): string =>
  * @returns The texts the scope and `where` give and which of them match, or why the scope gave none to test.
  */
 function tested(
-  check: RuledCheck,
+  check: With<"pattern">,
   outcome: Outcome,
 ): { all: Piece[]; hits: Piece[] } | { problem: string } {
   const cut = pieces(outcome.transcript, {
@@ -89,7 +96,7 @@ function tested(
  * @param outcome - What the run left behind.
  * @returns 1 when some tested text matches.
  */
-function textMatches(check: RuledCheck, outcome: Outcome): Verdict {
+function textMatches(check: With<"pattern">, outcome: Outcome): Verdict {
   const found = tested(check, outcome);
   if ("problem" in found) return { score: 0, reason: found.problem };
   if (found.hits.length > 0) return PASS;
@@ -130,7 +137,7 @@ function silentCall(check: RuledCheck, outcome: Outcome): number {
  * @returns 1 when no tested text matches. A run with no events of the chosen `where` at all scores 0, which usually
  *   means the capture is broken; an empty window after a found cut passes.
  */
-function textLacks(check: RuledCheck, outcome: Outcome): Verdict {
+function textLacks(check: With<"pattern">, outcome: Outcome): Verdict {
   const unseen = unseenAgent(check, outcome);
   if (unseen) return unseen;
   const found = tested(check, outcome);
@@ -170,14 +177,14 @@ function textLacks(check: RuledCheck, outcome: Outcome): Verdict {
 }
 
 const OUTPUT_FIELDS = {
-  fields: ["tool", "pattern"],
+  fields: ["tool", "pattern"] satisfies Field[],
   optional: ["flags", "which"],
   needs: (check: Check): Capability[] => ["toolOutputs", ...callNeeds(check)],
 } satisfies Partial<Spec>;
 
 // The checks of what the agent said and what its tools returned.
 export const TRANSCRIPT_CHECKS = {
-  transcript_matches: {
+  transcript_matches: ruled({
     fields: ["pattern"],
     ...FIELDS_OF_TEXT,
     validate: checkMessageWhere,
@@ -186,8 +193,8 @@ export const TRANSCRIPT_CHECKS = {
       "At least one of the tested texts matches the regular expression: the assistant's text by default, or the tool inputs, tool outputs or all of them with `where`, in the events that `scope` names.",
     note: CAP_NOTE,
     rule: textMatches,
-  },
-  transcript_lacks: {
+  }),
+  transcript_lacks: ruled({
     fields: ["pattern"],
     ...FIELDS_OF_TEXT,
     validate: checkMessageWhere,
@@ -196,27 +203,27 @@ export const TRANSCRIPT_CHECKS = {
       "None of the tested texts matches the regular expression. A run with no events of the chosen `where` at all (no assistant text, no tool results or no calls, as `where` says) scores 0, since that usually means the capture is broken. With `tool_output` or `all`, a call in the window with no result also scores 0, as for `tool_output_lacks`. An empty window after a found `before` or `after` cut passes, and a cut whose matcher matches no call scores 0.",
     note: CAP_NOTE,
     rule: textLacks,
-  },
-  tool_output_matches: {
+  }),
+  tool_output_matches: ruled({
     ...OUTPUT_FIELDS,
     scores:
       "The output of a call that fits `tool` matches the regular expression: any such call, or with `which` the first or the last. A call with no result does not match, and no such call scores 0.",
     note: "The output is the tool's own result, as the stream carried it, never the agent's account of it. A pattern sees at most the first 1,000,000 characters of an output. `flags` belong to `pattern`; the matcher has its own.",
     rule: outputMatches,
-  },
-  tool_output_lacks: {
+  }),
+  tool_output_lacks: ruled({
     ...OUTPUT_FIELDS,
     scores:
       "No chosen call's output matches the regular expression. A chosen call with no result cannot be shown to lack the pattern, and no call that fits `tool` scores 0.",
     note: "Same fields as `tool_output_matches`.",
     rule: outputLacks,
-  },
-  tool_output_size: {
+  }),
+  tool_output_size: ruled({
     fields: ["maxBytes"],
     optional: ["tool"],
     needs: (check: Check): Capability[] => ["toolOutputs", ...callNeeds(check)],
     scores:
       "No tool output, or none of the calls that fit `tool`, is over `maxBytes` bytes. A call with no result is ignored.",
     rule: outputSize,
-  },
+  }),
 } satisfies Record<string, Spec>;

@@ -1,7 +1,7 @@
-import type { Case, LoadOptions } from "./cases.js";
-import { loadWhere } from "./cases.js";
-import type { CaseRoot } from "./case-roots.js";
-import { dirsOf, repeatedIds } from "./case-roots.js";
+import type { Case, LoadOptions } from "./cases/cases.js";
+import { loadWhere } from "./cases/cases.js";
+import type { CaseRoot } from "./cases/case-roots.js";
+import { dirsOf, repeatedIds } from "./cases/case-roots.js";
 import { baseGlobOf, globToRegExp, mayReachVariantOf } from "./glob.js";
 import { declaresVariants } from "./discover.js";
 import { UsageError } from "./scope.js";

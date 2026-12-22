@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { requireBlindingWords } from "./blinding.js";
+import { requireBlindingWords } from "./blinding/blinding.js";
 import { requireEnvNames } from "./env.js";
 import { reportFormats } from "./report/formats.js";
 import { globToRegExp } from "./glob.js";
 import { SCHEMA_KEY, checkSchemaKey } from "./schema-key.js";
 import type { CaseLocations } from "./skill-cases.js";
 import { discoverCases, skillCases } from "./skill-cases.js";
-import { listOf } from "./case-roots.js";
+import { listOf } from "./cases/case-roots.js";
 import { UsageError, messageOf } from "./scope.js";
 
 /** The project a command works on. Relative paths on a command line resolve against cwd. */
@@ -32,7 +32,7 @@ export function findProject(cwd: string): Project {
     );
     return { root: root.trim(), isGitRepo: true, cwd };
   } catch {
-    return { root: fs.realpathSync(cwd), isGitRepo: false, cwd };
+    return { root: fs.realpathSync.native(cwd), isGitRepo: false, cwd };
   }
 }
 

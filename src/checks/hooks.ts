@@ -1,10 +1,10 @@
 import type { Capability } from "../capabilities.js";
 import { tester } from "../matchers.js";
-import type { Check, Outcome, Spec, Verdict } from "./index.js";
+import type { Check, Outcome, Spec, Verdict, With } from "./index.js";
 import { checkBounds, checkOpenMin } from "./bounds.js";
 import { minOf, valueOf } from "./defaults.js";
 import type { Source } from "./hook-fields.js";
-import { PASS } from "./rules.js";
+import { PASS, ruled } from "./rules.js";
 
 const TEXT_CAP = 1_000_000;
 const SHOWN_EVENTS = 8;
@@ -25,8 +25,8 @@ const hooksOf = (outcome: Outcome) =>
  * @param outcome - What the run left behind.
  * @returns 1 when the number of hooks of that event is from `min` to `max`.
  */
-function hookFired(check: Check, outcome: Outcome): Verdict {
-  const event = String(check.event);
+function hookFired(check: With<"event">, outcome: Outcome): Verdict {
+  const { event } = check;
   const hooks = hooksOf(outcome);
   const count = hooks.filter((hook) => hook.event === event).length;
   const min = check.min ?? minOf(check);
@@ -61,7 +61,7 @@ function injectedTexts(source: Source, outcome: Outcome): string[] {
  * @param outcome - What the run left behind.
  * @returns 1 when a hook's context, or a rule text that the harness reported, matches the pattern.
  */
-function contextInjected(check: Check, outcome: Outcome): Verdict {
+function contextInjected(check: With<"pattern">, outcome: Outcome): Verdict {
   const source = valueOf(check, "source") as Source;
   const texts = injectedTexts(source, outcome);
   const fits = tester(check.pattern, check.flags);
@@ -72,7 +72,7 @@ function contextInjected(check: Check, outcome: Outcome): Verdict {
       : "";
   return {
     score: 0,
-    reason: `no ${source === "any" ? "hook context or reported rule text" : source === "hooks" ? "hook context" : "reported rule text"} matches /${check.pattern ?? ""}/${check.flags ?? ""} in ${String(texts.length)} tested ${texts.length === 1 ? "text" : "texts"}${reports}`,
+    reason: `no ${source === "any" ? "hook context or reported rule text" : source === "hooks" ? "hook context" : "reported rule text"} matches /${check.pattern}/${check.flags ?? ""} in ${String(texts.length)} tested ${texts.length === 1 ? "text" : "texts"}${reports}`,
   };
 }
 
@@ -100,7 +100,7 @@ const injectedEither = (check: Check): Capability[] =>
 
 // The checks of hooks and of the context that reached the model.
 export const HOOK_CHECKS = {
-  hook_fired: {
+  hook_fired: ruled({
     fields: ["event"],
     optional: ["min", "max"],
     precondition: true,
@@ -113,16 +113,16 @@ export const HOOK_CHECKS = {
       checkOpenMin(given, where);
     },
     rule: hookFired,
-  },
-  context_injected: {
+  }),
+  context_injected: ruled({
     fields: ["pattern"],
     optional: ["flags", "source"],
     precondition: true,
     scores:
       "A hook's context, or a rule or instruction text that the harness reported it loaded, matches the regular expression.",
-    note: 'It never reads the rule files that the run installed itself, which would make the check true of every run. With `source` "hooks" it needs `hooks`, with "rules" it needs `rulesReport` (the harness reports the rule texts it loaded; installing them is the `rules` capability and proves nothing), and with "any", the default, it needs `hooks` or `rulesReport`.',
+    note: 'It never reads the rule files that the run installed itself, which would make the check true of every run. With `source` "hooks" it needs `hooks`, with "rules" it needs `rulesReport` (the harness reports the rule texts it loaded; installing them is the `rules` capability and proves nothing), and with "any", the default, it needs `hooks` or `rulesReport`. `source` "rules" is not supported yet: no shipped harness declares `rulesReport`, so it is not applicable on any of them, and "any" finds only hook contexts.',
     needs: injectedNeeds,
     needsAny: injectedEither,
     rule: contextInjected,
-  },
+  }),
 } satisfies Record<string, Spec>;

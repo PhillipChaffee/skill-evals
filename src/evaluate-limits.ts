@@ -1,8 +1,8 @@
-import type { Case } from "./cases.js";
+import type { Case } from "./cases/cases.js";
 import { isDecision, isJudged } from "./checks/index.js";
 import type { Limits } from "./gate.js";
 import type { Located } from "./harnesses/index.js";
-import type { JudgeApi } from "./judge-api.js";
+import type { JudgeApi } from "./judge/judge-api.js";
 import type { Config } from "./project.js";
 import { UsageError } from "./scope.js";
 
