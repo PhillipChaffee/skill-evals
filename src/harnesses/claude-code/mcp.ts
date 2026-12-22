@@ -1,5 +1,5 @@
 import path from "node:path";
-import { MCP_CONFIG } from "../mcp/stdio.js";
+import { MCP_CONFIG } from "../../mcp/stdio.js";
 
 /**
  * Reads the state each MCP server reports in the init event.

@@ -4,10 +4,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { onTestFinished, vi } from "vitest";
 import { evaluate, type EvaluateOptions } from "../evaluate.js";
-import * as runtime from "../harnesses/cursor-runtime.js";
-import { parseCursor, type CursorFrame } from "../harnesses/cursor-stream.js";
-import { runCursor, type CursorRequest } from "../harnesses/cursor-worker.js";
-import cursor from "../harnesses/cursor.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
+import { parseCursor, type CursorFrame } from "../harnesses/cursor/stream.js";
+import { runCursor, type CursorRequest } from "../harnesses/cursor/worker.js";
+import cursor from "../harnesses/cursor/index.js";
 import { tempDir } from "../scope.js";
 import { asProcess, fixture, sandbox, type Sandbox } from "./sandbox.js";
 import { lines } from "./streams.js";
@@ -75,7 +75,7 @@ function redirectWorker(dir: string): () => Action[] {
     .spyOn(cursor, "invocation")
     .mockImplementation((input) => ({
       ...invocation(input),
-      args: [path.join(dir, "harnesses/cursor-worker.js")],
+      args: [path.join(dir, "harnesses/cursor/worker.js")],
     }));
   onTestFinished(() => {
     probe.mockRestore();

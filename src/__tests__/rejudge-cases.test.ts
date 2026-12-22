@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { loadCases } from "../cases/cases.js";
 import { EXIT } from "../exit-codes.js";
-import cursor from "../harnesses/cursor.js";
+import cursor from "../harnesses/cursor/index.js";
 import { inputHash } from "../input-hash.js";
 import { planRejudge } from "../rejudge/rejudge-plan.js";
 import type { RunPlan } from "../run/run-plan.js";

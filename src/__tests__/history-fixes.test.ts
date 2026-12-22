@@ -3,14 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { childEnv } from "../env.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import {
   installClaudeHistory,
   installClaudeSessions,
   projectName,
   sessionIdOf,
-} from "../harnesses/claude-code-history.js";
+} from "../harnesses/claude-code/history.js";
 import { plantHistory } from "../history/history-plant.js";
 import type { PriorSession } from "../history/history-types.js";
 import {

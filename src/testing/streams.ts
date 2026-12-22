@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { CursorFrame } from "../harnesses/cursor-stream.js";
+import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Parsed, ToolCall } from "../harnesses/shared.js";
 import { fixture } from "./sandbox.js";

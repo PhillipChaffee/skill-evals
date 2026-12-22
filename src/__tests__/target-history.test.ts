@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { loadCases } from "../cases/cases.js";
 import { applicability, applicabilityUnder } from "../applicability.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { BLINDING, CASES, play, scores } from "../testing/target.js";
 
 test("catch-up from history: twelve messages, two open decisions, and a prompt that tells the agent nothing about being graded", () => {

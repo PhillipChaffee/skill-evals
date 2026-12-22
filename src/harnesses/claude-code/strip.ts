@@ -1,10 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isWithin } from "../paths.js";
-import { UsageError } from "../scope.js";
-import { matches } from "../subject/subject-options.js";
-import type { Stripped, SubjectOptions } from "../subject/subject-options.js";
-import { walkTree } from "../walk.js";
+import { isWithin } from "../../paths.js";
+import { UsageError } from "../../scope.js";
+import { matches } from "../../subject/subject-options.js";
+import type {
+  Stripped,
+  SubjectOptions,
+} from "../../subject/subject-options.js";
+import { walkTree } from "../../walk.js";
 
 type Json = Record<string, unknown>;
 

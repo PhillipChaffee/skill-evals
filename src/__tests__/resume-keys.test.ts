@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
-import * as runtime from "../harnesses/cursor-runtime.js";
-import cursor from "../harnesses/cursor.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
+import cursor from "../harnesses/cursor/index.js";
 import { apiCase } from "../testing/judged.js";
 import { judgeServer, reply } from "../testing/judge-server.js";
 import { plugin } from "../testing/plant.js";

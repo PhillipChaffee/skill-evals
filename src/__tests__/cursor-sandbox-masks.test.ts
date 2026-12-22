@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
-import * as runtime from "../harnesses/cursor-runtime.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { maskingOf } from "../sandbox-masks.js";
 import { sandbox } from "../testing/sandbox.js";
 import { SUMMARY, startsOf } from "../testing/suite.js";

@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Harness } from "./shared.js";
+import type { Harness } from "../shared.js";
 
 // What a person edits to change Claude Code, under its configuration directory.
 const EDITED = [

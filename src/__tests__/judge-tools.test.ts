@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import * as runtime from "../harnesses/cursor-runtime.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { yesNo } from "../testing/decision-server.js";
 import { decisionServer } from "../testing/decision-server.js";
 import { reply, judgeServer } from "../testing/judge-server.js";

@@ -1,5 +1,5 @@
-import type { Loaded, LoadedSubject } from "./shared.js";
-import { foreignPaths, samePath } from "./shared.js";
+import type { Loaded, LoadedSubject } from "../shared.js";
+import { foreignPaths, samePath } from "../shared.js";
 
 /**
  * Names what Claude Code loaded that is not the subject's.

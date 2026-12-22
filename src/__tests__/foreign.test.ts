@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import type { Loaded, LoadedSubject } from "../harnesses/shared.js";
 import { NOT_REPORTED, foreignOf } from "../harnesses/shared.js";
 

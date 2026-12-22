@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Check, Outcome } from "../checks/index.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { session } from "../session/session.js";
 import { lacking } from "../testing/lacking.js";
 import { sandbox } from "../testing/sandbox.js";

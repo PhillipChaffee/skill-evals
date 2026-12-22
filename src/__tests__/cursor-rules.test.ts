@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, expect, test } from "vitest";
 import { EXIT } from "../exit-codes.js";
-import { installCursorRules } from "../harnesses/cursor-rules.js";
+import { installCursorRules } from "../harnesses/cursor/rules.js";
 import {
   buildCursorWorker,
   cursorRig,

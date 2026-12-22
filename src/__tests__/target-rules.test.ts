@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { applicability } from "../applicability.js";
 import { loadCases } from "../cases/cases.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import {
   BLINDING,
   CASES,

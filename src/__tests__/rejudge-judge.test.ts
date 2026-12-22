@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { EXIT } from "../exit-codes.js";
-import * as runtime from "../harnesses/cursor-runtime.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { CONFIG_FILE } from "../project.js";
 import { choice, decisionServer, yesNo } from "../testing/decision-server.js";
 import { PASS } from "../testing/judged.js";

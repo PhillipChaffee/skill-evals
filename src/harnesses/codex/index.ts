@@ -1,14 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { EventInput } from "../transcript.js";
+import type { EventInput } from "../../transcript.js";
 import {
   callPart,
   callsOf,
   numbered,
   resultPart,
   textPart,
-} from "../transcript.js";
-import type { Harness, RunInput, ToolKind } from "./shared.js";
+} from "../../transcript.js";
+import type { Harness, RunInput, ToolKind } from "../shared.js";
 import {
   NOT_REPORTED,
   OPENAI_ENV,
@@ -17,8 +17,8 @@ import {
   placeSkills,
   pluginDir,
   sumTokens,
-} from "./shared.js";
-import { looksRateLimited } from "./rate-limit.js";
+} from "../shared.js";
+import { looksRateLimited } from "../rate-limit.js";
 
 /** A thread item of `codex exec --json`; which fields are set depends on its type. */
 interface Item {

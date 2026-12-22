@@ -5,14 +5,14 @@ import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { loadCases } from "../cases/cases.js";
 import { evaluate } from "../evaluate.js";
-import claudeCode from "../harnesses/claude-code.js";
-import * as runtime from "../harnesses/cursor-runtime.js";
+import claudeCode from "../harnesses/claude-code/index.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import {
   actorIdentityOf,
   judgeIdentityOf,
   runtimeOf,
 } from "../harnesses/runtime.js";
-import cursor from "../harnesses/cursor.js";
+import cursor from "../harnesses/cursor/index.js";
 import { findBin, selectHarnesses } from "../harnesses/index.js";
 import { rulesClashes } from "../rules-clash.js";
 import { resolveSubject } from "../subject/subject.js";

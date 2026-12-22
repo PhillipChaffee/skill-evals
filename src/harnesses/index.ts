@@ -1,12 +1,12 @@
 import path from "node:path";
 import { findOnPath, isExecutable } from "../capabilities.js";
 import { UsageError } from "../scope.js";
-import claudeCode from "./claude-code.js";
-import codex from "./codex.js";
-import cursor from "./cursor.js";
-import opencode from "./opencode.js";
+import claudeCode from "./claude-code/index.js";
+import codex from "./codex/index.js";
+import cursor from "./cursor/index.js";
+import opencode from "./opencode/index.js";
 import { overrideVar } from "./override.js";
-import pi from "./pi.js";
+import pi from "./pi/index.js";
 import { runtimeOf } from "./runtime.js";
 import type { Harness } from "./shared.js";
 

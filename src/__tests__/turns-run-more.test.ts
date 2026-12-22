@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { script } from "../testing/plant.js";
 import { exec } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { planted, played, say, scored } from "../testing/turns-run.js";
 
 test("a session id that differs from the one the turn was given invalidates the run", async () => {

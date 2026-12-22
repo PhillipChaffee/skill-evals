@@ -2,14 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { isObject } from "../scope.js";
-import type { CursorSdk, LocalAgent } from "./cursor-local.js";
-import { loadedSdk, openLocalAgent, usingAgent } from "./cursor-local.js";
-import { cursorServers, hasCursorMcpSettings } from "./cursor-mcp.js";
-import { CURSOR_UNAVAILABLE, cursorRuntime } from "./cursor-runtime.js";
-import type { Emit } from "./cursor-stream.js";
-import { captureCursor, finishCursorCompaction } from "./cursor-stream.js";
-import { jsonLine } from "./shared.js";
+import { isObject } from "../../scope.js";
+import type { CursorSdk, LocalAgent } from "./local.js";
+import { loadedSdk, openLocalAgent, usingAgent } from "./local.js";
+import { cursorServers, hasCursorMcpSettings } from "./mcp.js";
+import { CURSOR_UNAVAILABLE, cursorRuntime } from "./runtime.js";
+import type { Emit } from "./stream.js";
+import { captureCursor, finishCursorCompaction } from "./stream.js";
+import { jsonLine } from "../shared.js";
 
 export type CursorRequest = {
   v: 1;

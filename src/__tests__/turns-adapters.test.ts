@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import { firstTurn, placeSkills } from "../harnesses/shared.js";
 import { tempDir } from "../scope.js";

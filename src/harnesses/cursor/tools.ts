@@ -1,11 +1,11 @@
-import { MCP_NAME, isServerName } from "../mcp/mock-server.js";
-import { toolKey } from "../mcp/types.js";
-import { isObject } from "../scope.js";
-import type { EventInput } from "../transcript.js";
-import { callPart, resultPart } from "../transcript.js";
-import { canonical } from "../tree-hash.js";
-import type { Dispatch, ToolKind } from "./shared.js";
-import { TOOL_KINDS, toolCall } from "./shared.js";
+import { MCP_NAME, isServerName } from "../../mcp/mock-server.js";
+import { toolKey } from "../../mcp/types.js";
+import { isObject } from "../../scope.js";
+import type { EventInput } from "../../transcript.js";
+import { callPart, resultPart } from "../../transcript.js";
+import { canonical } from "../../tree-hash.js";
+import type { Dispatch, ToolKind } from "../shared.js";
+import { TOOL_KINDS, toolCall } from "../shared.js";
 
 const KINDS: Record<string, ToolKind> = {
   read: "read",

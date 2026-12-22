@@ -1,5 +1,5 @@
-import { isObject } from "../scope.js";
-import type { Tokens } from "./shared.js";
+import { isObject } from "../../scope.js";
+import type { Tokens } from "../shared.js";
 
 export type End = {
   v: 1;

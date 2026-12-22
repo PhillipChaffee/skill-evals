@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isObject } from "../scope.js";
+import { isObject } from "../../scope.js";
 
 const PEER = "@cursor/sdk";
 const VERSION = "1.6.0";

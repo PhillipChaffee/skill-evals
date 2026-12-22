@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, onTestFinished, test } from "vitest";
-import { parseCursor } from "../harnesses/cursor-stream.js";
+import { parseCursor } from "../harnesses/cursor/stream.js";
 import {
   expectPackedCursor,
   supportsCursor,
@@ -48,7 +48,7 @@ function installed() {
   const flags = ["--no-audit", "--no-fund", "--offline"];
   npm(project, "install", ...flags, path.join(root, tarball.filename));
   const files = tarball.files.map((file) => file.path);
-  expect(files).toContain("dist/harnesses/cursor-worker.js");
+  expect(files).toContain("dist/harnesses/cursor/worker.js");
   expect(files.some((file) => file.includes("node_modules/@cursor"))).toBe(
     false,
   );
@@ -116,7 +116,7 @@ function workerEnv(project: string) {
 function expectCursorWorker(project: string, cwd: string): void {
   const worker = path.join(
     project,
-    "node_modules/skill-evals/dist/harnesses/cursor-worker.js",
+    "node_modules/skill-evals/dist/harnesses/cursor/worker.js",
   );
   const request = {
     v: 1,

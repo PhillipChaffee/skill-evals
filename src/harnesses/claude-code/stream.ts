@@ -1,22 +1,22 @@
-import { GENERIC_AGENT, MAIN_AGENT, normalizeAgent } from "../agents.js";
-import { mcpToolOf } from "./claude-code-mcp.js";
-import type { EventInput } from "../transcript.js";
+import { GENERIC_AGENT, MAIN_AGENT, normalizeAgent } from "../../agents.js";
+import { mcpToolOf } from "./mcp.js";
+import type { EventInput } from "../../transcript.js";
 import {
   callPart,
   hookPart,
   lifecyclePart,
   resultPart,
   textPart,
-} from "../transcript.js";
+} from "../../transcript.js";
 import type {
   AgentRef,
   Dispatch,
   Tokens,
   ToolKind,
   TurnState,
-} from "./shared.js";
-import { joinText } from "./shared.js";
-import { hookOfClaude } from "./claude-code-hooks.js";
+} from "../shared.js";
+import { joinText } from "../shared.js";
+import { hookOfClaude } from "./hooks.js";
 
 /** A content block of an `assistant` or `user` event; which fields are set depends on its type. */
 interface Block {

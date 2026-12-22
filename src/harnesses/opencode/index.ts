@@ -1,14 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { EventInput } from "../transcript.js";
+import type { EventInput } from "../../transcript.js";
 import {
   callPart,
   callsOf,
   numbered,
   resultPart,
   textPart,
-} from "../transcript.js";
-import type { Harness, ToolKind, TurnState } from "./shared.js";
+} from "../../transcript.js";
+import type { Harness, ToolKind, TurnState } from "../shared.js";
 import {
   NOT_REPORTED,
   ANTHROPIC_ENV,
@@ -19,8 +19,8 @@ import {
   pluginDir,
   sumTokens,
   stringArg,
-} from "./shared.js";
-import { looksRateLimited } from "./rate-limit.js";
+} from "../shared.js";
+import { looksRateLimited } from "../rate-limit.js";
 
 const KINDS: Record<string, ToolKind> = {
   bash: "shell",

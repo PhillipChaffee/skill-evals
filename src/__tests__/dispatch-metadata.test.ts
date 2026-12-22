@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import { captureCursor } from "../harnesses/cursor-stream.js";
-import type { CursorFrame } from "../harnesses/cursor-stream.js";
+import { captureCursor } from "../harnesses/cursor/stream.js";
+import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import type { Dispatch } from "../harnesses/shared.js";
 import { skillsFolder } from "../testing/plant.js";
 import { play, scoreSubject, writeCase } from "../testing/runs.js";

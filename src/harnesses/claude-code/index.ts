@@ -1,14 +1,10 @@
 import path from "node:path";
-import { writeMcpConfig } from "../mcp/stdio.js";
-import { awaitedCalls } from "../question.js";
-import { callsOf, numbered } from "../transcript.js";
-import type { MessageEvent } from "./claude-code-stream.js";
-import {
-  agentTokens,
-  countTurns,
-  transcriptParts,
-} from "./claude-code-stream.js";
-import type { Harness, ToolKind, TranscriptEvent } from "./shared.js";
+import { writeMcpConfig } from "../../mcp/stdio.js";
+import { awaitedCalls } from "../../question.js";
+import { callsOf, numbered } from "../../transcript.js";
+import type { MessageEvent } from "./stream.js";
+import { agentTokens, countTurns, transcriptParts } from "./stream.js";
+import type { Harness, ToolKind, TranscriptEvent } from "../shared.js";
 import {
   ANTHROPIC_ENV,
   jsonLines,
@@ -16,25 +12,17 @@ import {
   placeSkills,
   pluginDir,
   stringArg,
-} from "./shared.js";
-import {
-  mcpArgs,
-  mcpToolName,
-  mcpEnv,
-  statusOfServers,
-} from "./claude-code-mcp.js";
-import {
-  installClaudeHistory,
-  installClaudeSessions,
-} from "./claude-code-history.js";
-import { foreignOfClaude, lastSegment } from "./claude-code-foreign.js";
-import { claudeCanaries } from "./claude-code-canaries.js";
-import { claudeQuestionText } from "./claude-code-question.js";
-import { strayskills } from "./claude-code-strays.js";
-import { stripClaudeCode } from "./claude-code-strip.js";
-import { looksRateLimited } from "./rate-limit.js";
-import { placeRules } from "./rules.js";
-import type { RulesFile, RulesTarget } from "./rules.js";
+} from "../shared.js";
+import { mcpArgs, mcpToolName, mcpEnv, statusOfServers } from "./mcp.js";
+import { installClaudeHistory, installClaudeSessions } from "./history.js";
+import { foreignOfClaude, lastSegment } from "./foreign.js";
+import { claudeCanaries } from "./canaries.js";
+import { claudeQuestionText } from "./question.js";
+import { strayskills } from "./strays.js";
+import { stripClaudeCode } from "./strip.js";
+import { looksRateLimited } from "../rate-limit.js";
+import { placeRules } from "../rules.js";
+import type { RulesFile, RulesTarget } from "../rules.js";
 
 const KINDS: Record<string, ToolKind> = {
   Bash: "shell",

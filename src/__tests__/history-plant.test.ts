@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { caseHash } from "../run/run-key.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { recordedMode } from "../history/history.js";
 import { plantHistory } from "../history/history-plant.js";

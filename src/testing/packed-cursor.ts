@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
 import { EXIT } from "../exit-codes.js";
-import { supportsCursorNode } from "../harnesses/cursor-runtime.js";
+import { supportsCursorNode } from "../harnesses/cursor/runtime.js";
 import { requireSandbox } from "../os-sandbox.js";
 import { gitRepo, readResults, writeRaw } from "./sandbox.js";
 

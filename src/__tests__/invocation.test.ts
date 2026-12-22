@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { HARNESSES, selectHarnesses } from "../harnesses/index.js";
-import cursor from "../harnesses/cursor.js";
-import * as runtime from "../harnesses/cursor-runtime.js";
+import cursor from "../harnesses/cursor/index.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { firstTurn } from "../harnesses/shared.js";
 import type {
   Invocation,
@@ -36,7 +36,7 @@ test("Cursor sends a multiline prompt and a one-step limit to its worker", () =>
   });
   expect(invocation.args).not.toContain(prompt);
   expect(invocation.args).toEqual([
-    expect.stringMatching(/^\/.*\/cursor-worker\.js$/),
+    expect.stringMatching(/^\/.*\/cursor\/worker\.js$/),
   ]);
   expect(cursor.authFiles).toEqual([]);
 });

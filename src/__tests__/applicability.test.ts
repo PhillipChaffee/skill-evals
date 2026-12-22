@@ -5,7 +5,7 @@ import { loadCases } from "../cases/cases.js";
 import { applicability, hostCapabilities } from "../applicability.js";
 import { CAPABILITIES, readNeeds } from "../capabilities.js";
 import { CHECKS } from "../checks/index.js";
-import cursor from "../harnesses/cursor.js";
+import cursor from "../harnesses/cursor/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { UsageError } from "../scope.js";

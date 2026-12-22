@@ -1,5 +1,5 @@
-import { hookEvent } from "./hook.js";
-import type { HookEvent } from "./hook.js";
+import { hookEvent } from "../hook.js";
+import type { HookEvent } from "../hook.js";
 
 /** The fields of a `hook_response` system event that the adapter reads. */
 interface HookResponse {

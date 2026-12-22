@@ -1,6 +1,6 @@
 import { onTestFinished } from "vitest";
 import type { Capability } from "../capabilities.js";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 

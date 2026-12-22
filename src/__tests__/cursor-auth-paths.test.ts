@@ -8,7 +8,7 @@ import { EXIT } from "../exit-codes.js";
 import {
   cursorServers,
   hasCursorMcpSettings,
-} from "../harnesses/cursor-mcp.js";
+} from "../harnesses/cursor/mcp.js";
 import { snapshot } from "../snapshot.js";
 import { buildCursorWorker, CASE, cursorRig } from "../testing/cursor-turns.js";
 import { supportsCursor } from "../testing/packed-cursor.js";

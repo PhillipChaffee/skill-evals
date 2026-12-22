@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { RulesFile, RulesTarget } from "./rules.js";
-import type { RunInput } from "./shared.js";
+import type { RulesFile, RulesTarget } from "../rules.js";
+import type { RunInput } from "../shared.js";
 
 const AREA = ".cursor/rules";
 const HEADER = Buffer.from("---\nalwaysApply: true\n---\n");

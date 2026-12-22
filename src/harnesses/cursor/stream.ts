@@ -1,7 +1,12 @@
-import { isObject } from "../scope.js";
-import type { EventInput } from "../transcript.js";
-import { callsOf, lifecyclePart, numbered, textPart } from "../transcript.js";
-import type { End } from "./cursor-end.js";
+import { isObject } from "../../scope.js";
+import type { EventInput } from "../../transcript.js";
+import {
+  callsOf,
+  lifecyclePart,
+  numbered,
+  textPart,
+} from "../../transcript.js";
+import type { End } from "./end.js";
 import {
   coherentEnding,
   count,
@@ -10,10 +15,10 @@ import {
   judgeEnd,
   nonempty,
   stepNumber,
-} from "./cursor-end.js";
-import { cursorTool, isCursorToolEvent } from "./cursor-tools.js";
-import type { Parsed, TurnState } from "./shared.js";
-import { jsonLine, NOT_REPORTED } from "./shared.js";
+} from "./end.js";
+import { cursorTool, isCursorToolEvent } from "./tools.js";
+import type { Parsed, TurnState } from "../shared.js";
+import { jsonLine, NOT_REPORTED } from "../shared.js";
 
 export type CursorFrame =
   | { v: 1; type: "step"; step: number }

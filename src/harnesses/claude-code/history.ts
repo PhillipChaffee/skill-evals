@@ -6,8 +6,8 @@ import type {
   HistoryMessage,
   PriorSession,
   Seeding,
-} from "../history/history-types.js";
-import { MS_PER_SECOND } from "../seconds.js";
+} from "../../history/history-types.js";
+import { MS_PER_SECOND } from "../../seconds.js";
 
 /**
  * What the format below was read from: the strings of `/opt/claude-code/bin/claude` 2.1.330, with `grep -a`. A real

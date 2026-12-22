@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import { session } from "../session/session.js";
 import { script, skillsFolder } from "../testing/plant.js";

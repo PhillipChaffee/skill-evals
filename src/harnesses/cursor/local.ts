@@ -1,6 +1,6 @@
 import path from "node:path";
-import { isObject } from "../scope.js";
-import type { cursorServers } from "./cursor-mcp.js";
+import { isObject } from "../../scope.js";
+import type { cursorServers } from "./mcp.js";
 
 type JsonlStore = {
   agents: {

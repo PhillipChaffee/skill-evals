@@ -1,5 +1,5 @@
 import { onTestFinished } from "vitest";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { HARNESSES } from "../harnesses/index.js";
 import type { Harness, RulesTarget } from "../harnesses/shared.js";
 import { placeRules } from "../harnesses/rules.js";

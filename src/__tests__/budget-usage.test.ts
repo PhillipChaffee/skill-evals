@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
-import * as runtime from "../harnesses/cursor-runtime.js";
+import * as runtime from "../harnesses/cursor/runtime.js";
 import { priced, scoreArgs } from "../testing/budget.js";
 import { fakeBwrap } from "../testing/os-sandbox.js";
 import { writeCase } from "../testing/runs.js";

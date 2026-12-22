@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
 import { EXIT } from "../exit-codes.js";
-import { parseCursor } from "../harnesses/cursor-stream.js";
+import { parseCursor } from "../harnesses/cursor/stream.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import type { RunRecord } from "../run/run.js";
 import { readResults } from "./sandbox.js";

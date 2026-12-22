@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import claudeCode from "../harnesses/claude-code.js";
+import claudeCode from "../harnesses/claude-code/index.js";
 import { HOOK_CONTEXT_CAP, HOOK_DISPLAY_CAP } from "../harnesses/hook.js";
 import type { HookEvent } from "../harnesses/hook.js";
 import { forRecord, hookPart } from "../transcript.js";

@@ -9,10 +9,10 @@ import {
   test,
   vi,
 } from "vitest";
-import type { CursorFrame } from "../harnesses/cursor-stream.js";
-import { parseCursor } from "../harnesses/cursor-stream.js";
-import type { CursorRequest } from "../harnesses/cursor-worker.js";
-import { runCursor } from "../harnesses/cursor-worker.js";
+import type { CursorFrame } from "../harnesses/cursor/stream.js";
+import { parseCursor } from "../harnesses/cursor/stream.js";
+import type { CursorRequest } from "../harnesses/cursor/worker.js";
+import { runCursor } from "../harnesses/cursor/worker.js";
 import { looksRateLimited } from "../harnesses/rate-limit.js";
 import { tempDir } from "../scope.js";
 import { fixture } from "../testing/sandbox.js";

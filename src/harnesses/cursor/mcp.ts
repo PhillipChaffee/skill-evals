@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { MCP_CONFIG } from "../mcp/stdio.js";
-import type { McpServerEntry } from "../mcp/types.js";
-import { isObject } from "../scope.js";
+import { MCP_CONFIG } from "../../mcp/stdio.js";
+import type { McpServerEntry } from "../../mcp/types.js";
+import { isObject } from "../../scope.js";
 
 type Stdio = Omit<McpServerEntry, "name"> & { type: "stdio" };
 type Servers = Record<string, Stdio>;

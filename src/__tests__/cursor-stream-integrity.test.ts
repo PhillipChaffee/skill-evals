@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import claudeCode from "../harnesses/claude-code.js";
-import cursor from "../harnesses/cursor.js";
-import { captureCursor, parseCursor } from "../harnesses/cursor-stream.js";
-import type { CursorFrame } from "../harnesses/cursor-stream.js";
+import claudeCode from "../harnesses/claude-code/index.js";
+import cursor from "../harnesses/cursor/index.js";
+import { captureCursor, parseCursor } from "../harnesses/cursor/stream.js";
+import type { CursorFrame } from "../harnesses/cursor/stream.js";
 import { withMockLog } from "../mcp/stage.js";
 import { endOf } from "../session/session-end.js";
 import { cursorEnd, lines } from "../testing/streams.js";
