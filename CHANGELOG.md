@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - Cursor now uses the local SDK instead of the Cursor CLI. Install the optional `@cursor/sdk@1.6.0` peer alongside `skill-evals` and use Node 22.13 or later, `CURSOR_API_KEY`, and an explicit model. The adapter is marked `real-model` after 13 valid runs with `gemini-4-neon` at one repetition per case and arm. They cover skills-directory comparisons, mock MCP, limits, a judge vote, workspace rules, and multi-turn sessions.
 
 - Cursor supports `none` and skills subjects, not plugin subjects. It does not report startup loading or costs and refuses `--isolated` and `--max-cost`. A scored tracker lookup does not prove a skill loaded. The two pipeline-status cases still need `toolOutputs` and are not applicable. Old Cursor CLI runs and cached judge votes are not reused for SDK runs.
 
-- A failed `read` tool call no longer counts as a `file_read` skill load on any harness; a successful retry still earns credit at its own call index. `rejudge` of an `--isolated` source now also enforces the isolation capability on the judge harness, matching `score --isolated`.
+- A failed `read` or `shell` read call no longer counts as a `file_read` or `shell_read` skill load on any harness; a successful retry still earns credit at its own call index. `rejudge` of an `--isolated` source now also enforces the isolation capability on the judge harness, matching `score --isolated`.
 
 - `rejudge` and `diff` count a field set to its default value as no change to a check. Before, writing out a default, such as `"expectExit": 0` or `"created": false`, made the check a new one, so `rejudge` without archives gave it no score and exited 3. Any other edit still makes a new check.
 
@@ -20,7 +20,7 @@
 
 - A folder whose name starts with two dots, such as `..cache`, now counts as inside its parent wherever the CLI asks whether one path is inside another. Before, it read as outside. Now refused: a `sandboxExpose` path that holds a cases directory, or is inside one, through such a folder; an evals folder in such a folder of another evals folder; and `rejudge --out` in such a folder of the directory being re-judged. `rejudge --out` also resolves symbolic links now, the way the system does, also a link whose target goes through another link and `..`, so an `--out` that is a link into the directory being re-judged, or a path not yet made under such a link, is a usage error. The other way round, an `--out` under a link inside the directory being re-judged that leads outside it is now accepted, since nothing is written into that directory; it was a usage error. Now working: `--sandbox` binds back a needed or `sandboxExpose` path in such a folder of a hidden directory; the project canaries skip an output directory in such a folder of the project; a file read in such a folder of a skill counts as a read of that skill; a link to a skill folder in such a folder of the subject is followed; `rejudge` reads a transcript or workspace archive that a record names in such a folder of the output directory; and paths in such a folder of the home are shown relative to it.
 
-- The docs now say which features no shipped harness supports yet: asking the user (`asked_user`, `ended_awaiting_user`, `reply` turns and the tool kind `question`, which need `askUser`), `context_injected` with `source: "rules"` (which needs `rulesReport`), and `mcpCalls: "log"`. The checks reference, the capabilities page, the multi-turn and rules guides, Add a harness, and the API reference entries of the members that only these features use say so. Nothing else changes.
+- The docs now say which features no shipped harness supports yet: asking the user (`asked_user`, `ended_awaiting_user`, `reply` turns and the tool kind `question`, which need `askUser`), `context_injected` with `source: "rules"` (which needs `rulesReport`), and `mcpEvidence: "log"`. The checks reference, the capabilities page, the multi-turn and rules guides, Add a harness, and the API reference entries of the members that only these features use say so. Nothing else changes.
 
 - `rejudge` and `diff` treat a check as the same check only when every field is the same, with defaults written out. Before, they compared the check's one-line description, which cuts text after 60 characters and leaves out fields such as `expectExit`, `scoreFrom`, `timeoutSeconds` and `rubric.fail`. So `rejudge` without `--keep-workspaces` gave an edited check that needs files its old score and exited 0. Now that check has no score, the run is invalid, and `rejudge` exits 3, as for a new check. Such a check's reason, in the output and in `results.rejudged.json`, now says that it is new or changed since the run; before, it said only that the run has no workspace archive. `diff` no longer reports an edited check as one that started or stopped passing, and two judge checks with the same first 60 characters no longer swap scores when the case reorders them.
 
@@ -45,8 +45,6 @@
 - The package no longer ships the design notes in `docs/design`.
 
 - The MCP guide's answer checks accept `Failed.` and `Success.`, and the pipeline-status example now matches the guide and checks that the skill loaded.
-
-## 0.1.0
 
 - `--isolated` runs on Claude Code 2.1.335 were all invalid: the CLI lists five plugins of its own (`path: "builtin"`) in its init event, and the isolation check counted them as foreign. Built-in plugins are now part of the harness.
 - The `claude-code` adapter no longer declares `askUser`. Claude Code 2.1.335 offers no `AskUserQuestion` tool in print mode, so `asked_user`, `ended_awaiting_user` and `reply` turns are not applicable there.
