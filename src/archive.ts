@@ -34,6 +34,8 @@ export interface Archivable {
   homeSeed: Snapshot;
   /** The harness's login files, relative to the home. They never go into an archive. */
   authFiles: string[];
+  /** Additional login paths protected across both home and workspace roots without copying. */
+  protectedAuthPaths?: string[] | undefined;
 }
 
 /** A run's files, unpacked at the layout of the run. */
@@ -188,14 +190,18 @@ export function stageRun(source: Archivable): Staged {
     setWritable(dir, true);
   });
   try {
-    const auth = [...new Set(source.authFiles)];
+    const protectedPaths = source.protectedAuthPaths ?? [];
+    const homeAuth = [...new Set([...source.authFiles, ...protectedPaths])];
     const banned: Banned = {
       omitted: [],
-      paths: auth,
-      hashes: loginHashes(auth, [os.homedir(), source.home]),
+      paths: protectedPaths,
+      hashes: loginHashes(homeAuth, [os.homedir(), source.home]),
     };
     stage(source.workspace, path.join(area.dir, WORKSPACE), banned);
-    stage(source.home, path.join(area.dir, HOME), banned);
+    stage(source.home, path.join(area.dir, HOME), {
+      ...banned,
+      paths: homeAuth,
+    });
     const names = [WORKSPACE, HOME, HOME_SEED];
     if (source.seedDir !== null) {
       stage(source.seedDir, path.join(area.dir, SEED), banned);
@@ -207,7 +213,7 @@ export function stageRun(source: Archivable): Staged {
     }
     const kept = [...source.homeSeed].filter(
       ([relative, hash]) =>
-        !isLogin(relative, auth) &&
+        !isLogin(relative, homeAuth) &&
         ![...banned.hashes.values()].some((sums) => sums.has(hash)),
     );
     fs.writeFileSync(

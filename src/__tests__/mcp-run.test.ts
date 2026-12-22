@@ -152,7 +152,7 @@ test("a harness without mcp reads the log and changes nothing, one that shows MC
   );
   const parsed = parseText(CLAUDE, "");
   const none = { capabilities: new Set<never>() };
-  const without = withMockLog(none, parsed, started);
+  const without = withMockLog(none, parsed, { started });
   expect(without.parsed).toBe(parsed);
   expect(without.mcpProblems).toEqual([]);
   expect(JSON.parse(without.mcpLog ?? "null")).toEqual({
@@ -160,14 +160,14 @@ test("a harness without mcp reads the log and changes nothing, one that shows MC
     response,
   });
   // The stream shows MCP calls: the log is a cross-check, and its extra line is a problem.
-  const checked = withMockLog(STREAM_MCP, parsed, started);
+  const checked = withMockLog(STREAM_MCP, parsed, { started });
   expect(checked.parsed).toBe(parsed);
   expect(checked.mcpProblems).toEqual([
     "the mock log and the stream disagree: tracker.get: the stream shows 0, the log 1",
   ]);
   // The stream cannot show them: the log is merged, and nothing disagrees.
   const hidden = { ...STREAM_MCP, mcpEvidence: "log" as const };
-  const merged = withMockLog(hidden, parsed, started);
+  const merged = withMockLog(hidden, parsed, { started });
   expect(merged.parsed.toolCalls.map((call) => call.source)).toEqual([
     "mock-log",
   ]);
@@ -244,7 +244,7 @@ test.each([
           { type: "user", message: { content: [reply] } },
         ),
       );
-      const result = withMockLog(STREAM_MCP, parsed, started);
+      const result = withMockLog(STREAM_MCP, parsed, { started });
       expect(result.parsed).toBe(parsed);
       expect(result.mcpProblems).toEqual(problems);
     } finally {
@@ -259,15 +259,17 @@ test("a missing journal and an edited reply script each invalidate a run with no
   try {
     const parsed = parseText(CLAUDE, "");
     fs.appendFileSync(path.join(started.staged.dir, REPLIES_FILE), "\n");
-    expect(withMockLog(STREAM_MCP, parsed, started).mcpProblems).toEqual([
+    expect(withMockLog(STREAM_MCP, parsed, { started }).mcpProblems).toEqual([
       "the mock servers' files were changed during the run",
     ]);
     fs.unlinkSync(started.staged.log);
-    expect(withMockLog(STREAM_MCP, parsed, started).mcpProblems).toContainEqual(
+    expect(
+      withMockLog(STREAM_MCP, parsed, { started }).mcpProblems,
+    ).toContainEqual(
       expect.stringContaining("could not read the mock journal"),
     );
     fs.mkdirSync(started.staged.log);
-    expect(withMockLog(STREAM_MCP, parsed, started).mcpProblems).toContain(
+    expect(withMockLog(STREAM_MCP, parsed, { started }).mcpProblems).toContain(
       "the mock journal is not a regular file",
     );
   } finally {

@@ -1,4 +1,5 @@
 import { isObject } from "../../scope.js";
+import { canonical } from "../../tree-hash.js";
 import { count, endFrame, judgeEnd, nonempty, stepNumber } from "./end.js";
 import type {
   CursorToolCallEvent,
@@ -37,9 +38,10 @@ const REQUIRED_MATCH_KEYS: Record<string, readonly string[]> = {
   shell: ["command"],
 };
 const OPTIONAL_MATCH_KEYS: Record<string, readonly string[]> = {
+  glob: ["globPattern", "targetDirectory", "pattern", "path"],
   grep: ["pattern", "path"],
-  glob: ["pattern", "path"],
   ls: ["path"],
+  task: ["description", "prompt", "model", "subagentType"],
 };
 
 /**
@@ -114,16 +116,19 @@ function matchesCompletionArgs(
   if (!isObject(args)) return false;
   const required = REQUIRED_MATCH_KEYS[call.name];
   if (required !== undefined) {
-    return required.every((key) => args[key] === call.input[key]);
+    return required.every(
+      (key) => nonempty(call.input[key]) && args[key] === call.input[key],
+    );
   }
   const optional = OPTIONAL_MATCH_KEYS[call.name];
   if (optional !== undefined) {
-    return optional.every(
-      (key) =>
-        call.input[key] === undefined ||
-        args[key] === undefined ||
-        args[key] === call.input[key],
-    );
+    return optional.every((key) => {
+      const startVal = call.input[key];
+      const endVal = args[key];
+      if (startVal === undefined && endVal === undefined) return true;
+      if (startVal === undefined || endVal === undefined) return false;
+      return canonical(endVal) === canonical(startVal);
+    });
   }
   return true;
 }

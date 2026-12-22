@@ -122,9 +122,11 @@ test("direct stageRun excludes protectedPaths from home, homeSeed, and loginHash
   const workspace = path.join(root, "workspace");
   const home = path.join(root, "home");
   fs.mkdirSync(path.join(workspace, ".cursor"), { recursive: true });
+  fs.mkdirSync(path.join(workspace, ".pi/agent"), { recursive: true });
   fs.mkdirSync(path.join(home, ".cursor"), { recursive: true });
   fs.writeFileSync(path.join(home, CURSOR_AUTH), DUMMY_LOGIN);
   fs.writeFileSync(path.join(workspace, CURSOR_AUTH), "{}");
+  fs.writeFileSync(path.join(workspace, ".pi/agent/models.json"), "{}");
   fs.writeFileSync(path.join(workspace, "copy.json"), DUMMY_LOGIN);
   fs.writeFileSync(path.join(workspace, "kept.txt"), "ok");
   const homeSeed = snapshot(home);
@@ -135,7 +137,8 @@ test("direct stageRun excludes protectedPaths from home, homeSeed, and loginHash
     seedDir: null,
     remoteDir: null,
     homeSeed,
-    authFiles: [CURSOR_AUTH],
+    authFiles: [".pi/agent/models.json"],
+    protectedAuthPaths: [CURSOR_AUTH],
   });
   onTestFinished(() => {
     staged.dispose();
@@ -149,6 +152,9 @@ test("direct stageRun excludes protectedPaths from home, homeSeed, and loginHash
     false,
   );
   expect(fs.existsSync(path.join(staged.dir, "workspace/kept.txt"))).toBe(true);
+  expect(
+    fs.existsSync(path.join(staged.dir, "workspace/.pi/agent/models.json")),
+  ).toBe(true);
   const seed = JSON.parse(
     fs.readFileSync(path.join(staged.dir, "home-seed.json"), "utf8"),
   ) as Record<string, string>;

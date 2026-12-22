@@ -7,17 +7,13 @@ import { describeCheck, isJudged } from "../checks/index.js";
 import type { DecisionService } from "../decision.js";
 import { decisionFor } from "../evaluate-setup.js";
 import { judgeText } from "../finish.js";
-import { HARNESSES, findBin, requireIsolation } from "../harnesses/index.js";
+import { HARNESSES } from "../harnesses/index.js";
 import type { Located } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import type { JudgeApi } from "../judge/judge-api.js";
-import {
-  judgeHarnessOf,
-  judgeSetup,
-  requireJudgeModel,
-  requireJudgeWithoutTools,
-} from "../judge/judge-config.js";
+import { judgeHarnessOf, judgeSetup } from "../judge/judge-config.js";
 import { QUESTION_CHECKS } from "../question.js";
+import { requireJudge } from "./rejudge-judge.js";
 import type { Plan } from "./rejudge-plan.js";
 import type { Source } from "./rejudge-source.js";
 import type { Results } from "../evaluate.js";
@@ -111,6 +107,11 @@ function recordedJudge(results: Results): Recorded {
 const decisionModelOf = (source: Source, options: Merged): string | undefined =>
   source.results.decisionModel ?? options.decisionModel;
 
+const resolveNamedJudge = (
+  hasJudged: boolean,
+  judging: Config,
+): Located | undefined => (hasJudged ? judgeHarnessOf(judging) : undefined);
+
 /**
  * Settles who judges, once the cases that are re-scored are known, before any harness starts. The default is the way
  * the earlier command judged; a flag replaces it, with one warning, because the judge cache answers only the same judge.
@@ -148,8 +149,9 @@ function judgingOf(source: Source, cases: Case[], options: Merged): Judging {
   const named =
     options.judgeModel ?? (sameWay ? (recorded.model ?? undefined) : undefined);
   if (named !== undefined) judging.judgeModel = named;
+  const hasJudged = cases.some((one) => one.checks.some(isJudged));
   if (
-    cases.some((one) => one.checks.some(isJudged)) &&
+    hasJudged &&
     (!sameWay ||
       (options.judgeModel !== undefined &&
         options.judgeModel !== recorded.model))
@@ -165,70 +167,9 @@ function judgingOf(source: Source, cases: Case[], options: Merged): Judging {
   return {
     judgeApi,
     judgeModel,
-    judgeHarness: judgeHarnessOf(judging),
+    judgeHarness: resolveNamedJudge(hasJudged, judging),
     decision: decisionFor(cases, deciding),
   };
-}
-
-/**
- * Checks that every resolved harness judge can judge the source under its safety requirements.
- * @param source - The earlier command's results, which name each run's harness.
- * @param plan - What to do with each run.
- * @param judging - Who judges.
- * @returns The resolved judge harnesses by id, reused during rescoring.
- * @throws {UsageError} When a required judge is not installed, cannot run under the source's safety requirements,
- *   or needs an explicit model that is not set.
- */
-function requireJudge(
-  source: Source,
-  plan: Plan,
-  judging: Judging,
-): Map<string, Located> {
-  const judges = new Map<string, Located>();
-  if (judging.judgeApi !== null) return judges;
-  const checkedModels = new Set<string>();
-  for (const [index, record] of source.results.records.entries()) {
-    const verdict = plan.verdicts[index];
-    if (verdict?.kind !== "rescore" || !verdict.caseDef.checks.some(isJudged))
-      continue;
-    const judgeId = judging.judgeHarness?.harness.id ?? record.harness;
-    let judge = judges.get(judgeId);
-    if (judge === undefined) {
-      judge = judging.judgeHarness ?? resolveJudgeHarness(record.harness);
-      judges.set(judgeId, judge);
-    }
-    const pair = `${judgeId}:${verdict.caseDef.id}`;
-    if (!checkedModels.has(pair)) {
-      checkedModels.add(pair);
-      requireJudgeModel(judgeId, verdict.caseDef, judging.judgeModel);
-    }
-  }
-  const unique = [...judges.values()];
-  if (unique.length > 0) {
-    if (source.results.meta.isolated)
-      requireIsolation(unique, "the judge harness");
-    requireJudgeWithoutTools(
-      unique.map(({ harness }) => harness),
-      null,
-    );
-  }
-  return judges;
-}
-
-/**
- * Resolves a stored run's own harness as its judge when no `--judge-harness` override is set.
- * @param id - The harness id from the earlier results.
- * @returns The located harness.
- * @throws {UsageError} When the harness is unknown or not installed.
- */
-function resolveJudgeHarness(id: string): Located {
-  const harness = harnessOf(id);
-  const bin = findBin(harness);
-  if (bin === null)
-    throw new UsageError(
-      `a judged check needs the harness ${harness.id}, which is not installed; pass --judge-harness or --judge-api`,
-    );
-  return { harness, bin };
 }
 
 /**
@@ -266,7 +207,7 @@ function rescoreOne(
   const { judging } = how;
   const harness = harnessOf(run.record.harness);
   const located = judging.judgeHarness ??
-    how.judges.get(harness.id) ?? { harness, bin: findBin(harness) ?? "" };
+    how.judges.get(harness.id) ?? { harness, bin: "" };
   const judge: Judge = { ...located, model: judging.judgeModel };
   return rescore(run.record, run.caseDef, {
     outDir: how.source.dir,
@@ -361,7 +302,7 @@ export async function rescoreAll(
 ): Promise<Rescored> {
   const cases = [...plan.live.values()];
   const judging = judgingOf(source, cases, options);
-  const judges = requireJudge(source, plan, judging);
+  const judges = requireJudge(source, plan, { ...judging, harnessOf });
   const cache = openCache(source.dir, true);
   const records: RunRecord[] = [];
   const notes: string[] = [];

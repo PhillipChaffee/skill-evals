@@ -41,7 +41,7 @@ test("withMockLog fails closed when complete MCP evidence omits promptTurns", ()
     loaded: NOT_REPORTED,
     error: null,
   };
-  expect(withMockLog(cursor, empty, started).mcpProblems).toEqual([
+  expect(withMockLog(cursor, empty, { started }).mcpProblems).toEqual([
     expect.stringMatching(/promptTurns/i),
   ]);
   expect(

@@ -52,6 +52,21 @@ function validCallKind(name: string, kind: unknown): boolean {
   return name !== "mcp" && kind === toolCall(KINDS, name, {}).kind;
 }
 
+const REQUIRED_ARG: Record<string, string> = {
+  read: "path",
+  edit: "path",
+  delete: "path",
+  shell: "command",
+};
+
+const hasRequiredArg = (
+  name: string,
+  input: Record<string, unknown>,
+): boolean => {
+  const key = REQUIRED_ARG[name];
+  return key === undefined || Boolean(asString(input[key]));
+};
+
 /**
  * Validates the tool-specific portion of a private event before pairing.
  * @param value - The decoded event whose step the stream parser checks separately.
@@ -72,8 +87,11 @@ export function isCursorToolEvent(
       name !== "" &&
       validCallKind(name, kind) &&
       isObject(input) &&
-      (kind !== "read" || !!asString(input["path"])) &&
+      hasRequiredArg(name, input) &&
       validDispatch(dispatch) &&
+      (name !== "task" ||
+        dispatch === undefined ||
+        canonical(dispatch) === canonical(dispatchOf(input))) &&
       only(value, "type role turn callId name kind input dispatch")
     );
   }
@@ -273,7 +291,7 @@ function mcpToolEvent(
       callId,
       name,
       kind: "mcp",
-      input,
+      input: structuredClone(input),
       turn: context.turn,
     };
   }
@@ -310,21 +328,22 @@ export function cursorTool(
   if (typeof name !== "string" || !name || !isObject(args)) {
     throw new TypeError("invalid Cursor tool call");
   }
-  if (name === "read" && !asString(args["path"])) {
-    throw new TypeError("missing Cursor read path");
+  if (!hasRequiredArg(name, args)) {
+    throw new TypeError(`missing Cursor ${name} identifying argument`);
   }
   if (name === "mcp") return mcpToolEvent(delta, callId, context);
   const { turn } = context;
   if (delta["type"] === "tool-call-started") {
+    const snapshot = structuredClone(args);
     return {
       role: "assistant",
       type: "tool_call",
       callId,
       name,
       kind: toolCall(KINDS, name, {}).kind,
-      input: args,
+      input: snapshot,
       turn,
-      ...(name === "task" ? { dispatch: dispatchOf(args) } : {}),
+      ...(name === "task" ? { dispatch: dispatchOf(snapshot) } : {}),
     };
   }
   if (delta["type"] !== "tool-call-completed") {

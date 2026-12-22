@@ -24,10 +24,10 @@ export interface MockLogRead {
 }
 
 /** Staged MCP verification context, optionally carrying prompt turn indices for discovery receipts. */
-export type McpExpectation =
-  | McpStarted
-  | { started: McpStarted; promptTurns?: readonly number[] | undefined }
-  | null;
+export type McpExpectation = {
+  started: McpStarted;
+  promptTurns?: readonly number[] | undefined;
+} | null;
 
 /**
  * Counts calls by `<server>.<tool>`.
@@ -244,18 +244,6 @@ function checkedJournal(
   return finishJournal(raw, started.source, promptTurns);
 }
 
-const unpackExpectation = (
-  expectation: McpExpectation,
-): {
-  started: McpStarted | null;
-  promptTurns?: readonly number[] | undefined;
-} =>
-  expectation === null
-    ? { started: null }
-    : "started" in expectation
-      ? expectation
-      : { started: expectation };
-
 /**
  * Reads the mock log after the run and verifies stream agreement according to the adapter's `mcpEvidence` policy.
  * @param harness - The adapter.
@@ -268,7 +256,8 @@ export function withMockLog(
   parsed: Parsed,
   expectation: McpExpectation,
 ): MockLogRead {
-  const { started, promptTurns } = unpackExpectation(expectation);
+  const started = expectation?.started ?? null;
+  const promptTurns = expectation?.promptTurns;
   const evidence = harness.mcpEvidence ?? "stream";
   if (started === null) {
     const unexpected =
