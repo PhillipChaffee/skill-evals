@@ -28,4 +28,4 @@ Two guards live in the repository's settings and not in this repository:
 - **Who may push a tag.** A tag ruleset for `v*` limits who can create, move, or delete a version tag.
 - **A person's approval.** The workflow runs in the `npm` environment. Required reviewers on that environment make every release wait for an approval.
 
-The workflow reads the npm token from the `NPM_TOKEN` secret.
+The workflow publishes with npm Trusted Publishing over OIDC (`id-token: write`), so no `NPM_TOKEN` secret is needed. On npmjs.com, configure a GitHub Actions trusted publisher for `PhillipChaffee` / `skill-evals`, workflow filename `publish.yml`, environment `npm`, with direct `npm publish` allowed.

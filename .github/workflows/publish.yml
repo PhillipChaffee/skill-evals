@@ -24,14 +24,15 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write  # makes the GitHub release for the tag
-      id-token: write  # npm provenance: lets npm prove which workflow run built the tarball
+      id-token: write  # npm trusted publishing (OIDC) and provenance
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      # Node 24 bundles npm >= 11.5.1 for OIDC trusted publishing without a
+      # token. Omit cache and registry-url: release builds avoid shared caches,
+      # and registry-url writes an empty _authToken line that blocks OIDC.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: 24
-          cache: npm
-          registry-url: https://registry.npmjs.org
       # The guard asks whether the tagged commit is on main.
       - run: git fetch --no-tags origin main:refs/remotes/origin/main
       - name: Check that this tag may be released
@@ -50,8 +51,6 @@ jobs:
       - name: Publish to npm
         if: steps.plan.outputs.publish == 'true'
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Make the GitHub release
         run: |
           awk -v heading="## $VERSION" '$0 == heading { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
