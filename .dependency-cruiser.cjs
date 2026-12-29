@@ -1,4 +1,4 @@
-// full-lint's dependency rules plus the two that keep harness folders apart.
+// The dependency rules are full-lint's, plus the two that keep harness folders apart.
 module.exports = {
   extends: "./node_modules/.full-lint/.dependency-cruiser.cjs",
   forbidden: [
