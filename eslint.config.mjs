@@ -1,7 +1,7 @@
 // The rules are full-lint's; ./gates links them into node_modules/.full-lint.
-// Turning a full-lint rule off or loosening it fails the lint-floor gate
-// unless its line ends with "// exception: <reason>", and then CI warns
-// about it. What is below is what only this repository knows.
+// Turning a full-lint rule off or loosening it fails the lint-floor gate,
+// except in an entry with name: "exception: <reason>", which CI shows as a
+// warning. What is below is what only this repository knows.
 import fullLint from "./node_modules/.full-lint/eslint.config.mjs";
 
 export default [

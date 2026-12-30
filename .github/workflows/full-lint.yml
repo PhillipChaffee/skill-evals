@@ -15,4 +15,4 @@ concurrency:
 
 jobs:
   full-lint:
-    uses: PhillipChaffee/full-lint/.github/workflows/typescript.yml@db12f91096a2d237bb96d83a0ad5cdabacde1b12
+    uses: PhillipChaffee/full-lint/.github/workflows/typescript.yml@bb44a6bc7252cde2938cda36744303db6dab1312
