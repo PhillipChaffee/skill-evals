@@ -1,18 +1,16 @@
 // The rules are full-lint's; ./gates links them into node_modules/.full-lint.
-// Turning a full-lint rule off or loosening it fails the lint-floor gate,
-// except in an entry with name: "exception: <reason>", which CI shows as a
-// warning. What is below is what only this repository knows.
+// Ignoring files, or turning a full-lint rule off or loosening it, fails the
+// lint-floor gate, except in an entry with name: "exception: <reason>", which
+// CI shows as a warning. What is below is what only this repository knows.
 import fullLint from "./node_modules/.full-lint/eslint.config.mjs";
 
 export default [
   ...fullLint,
+  // What the docs build writes: the built site and Astro's generated types.
+  { ignores: ["docs/dist/", "docs/.astro/"] },
   {
-    // What the docs build writes is in docs/dist/ and docs/.astro/ (the built
-    // site and Astro's generated types). The workspace directories are case
-    // fixtures: files an agent under test edits, not this package's code.
+    name: "exception: case fixtures that an agent under test edits, not this package's code",
     ignores: [
-      "docs/dist/",
-      "docs/.astro/",
       "examples/skills/*/evals/**/workspace/",
       "test/target/cases/**/workspace/",
     ],
