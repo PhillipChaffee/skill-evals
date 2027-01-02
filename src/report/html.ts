@@ -9,6 +9,7 @@ import {
 } from "./delta.js";
 import { caseTable, checkTable, suiteTable } from "./html-scores.js";
 import { escaped, htmlTable } from "./html-table.js";
+import { openedLines, openedNote } from "./opened.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
 
 const STYLE = `body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:70rem;padding:0 1rem;color:#1b1b1b;background:#fff;overflow-wrap:break-word}
@@ -112,11 +113,18 @@ export function renderHtml(evaluation: Evaluation): string {
     evaluation.partial === null
       ? ""
       : `<p class="not-run">The command stopped early: ${escaped(evaluation.partial.reason)}. Scores cover finished runs only.</p>`;
+  const opened = openedLines(evaluation)
+    .map((line) => `<li>${escaped(line)}</li>`)
+    .join("");
+  const weaker =
+    opened === ""
+      ? ""
+      : `<h2>Runs without the skill that read it</h2><p>${escaped(openedNote(evaluation))}</p><ul>${opened}</ul>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skill scores</title><style>${STYLE}</style></head>
 <body><main><h1>Skill scores</h1>
 <ul>${subjects}</ul>
-<p>Exit code ${String(evaluation.exit)}. Output: ${escaped(evaluation.outDir)}</p>${stopped}${missed}
+<p>Exit code ${String(evaluation.exit)}. Output: ${escaped(evaluation.outDir)}</p>${stopped}${missed}${weaker}
 ${tablesHtml(evaluation)}
 ${triggerHtml(evaluation)}${comparisonHtml(evaluation)}
 </main></body></html>

@@ -12,6 +12,7 @@ import type { RetryKind } from "../retry.js";
 import { retryKind } from "../retry.js";
 import type { RunPlan, Usage } from "./run-plan.js";
 import { counts, withheld } from "./run-plan.js";
+import { openedField } from "../fair/opened.js";
 import { failedRecord } from "./run-failed.js";
 import { limitFields } from "./run-limits.js";
 import { messageOf } from "../scope.js";
@@ -73,10 +74,8 @@ function checkKind(check: Check): string {
  */
 function nothingScored(checks: CheckResult[]): string | null {
   if (checks.length === 0 || checks.some(counts)) return null;
-  const left = checks.find((check) => check.notCounted !== undefined);
-  if (left !== undefined) {
-    return `nothing was scored: no check that counts was reached (${String(left.notCounted)})`;
-  }
+  const [why] = checks.flatMap(({ notCounted }) => notCounted ?? []);
+  if (why !== undefined) return `no check that counts was reached (${why})`;
   const turns = checks.flatMap((check) => check.turn ?? []);
   if (turns.length < checks.length) {
     return `nothing was scored: ${String(checks[0]?.reason)}`;
@@ -287,6 +286,7 @@ async function record(
     finalText: parsed.finalText,
     toolCalls: parsed.toolCalls,
     skillsLoaded: skillsLoaded(events),
+    ...openedField(parsed.transcript, plan.lacks),
     skillEvents: events,
     transcriptFile: transcript.relative,
     ...seenFields(plan),

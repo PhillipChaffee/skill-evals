@@ -6,6 +6,7 @@ import { plannedRuns } from "../not-run.js";
 import { codeSpan } from "./text.js";
 import { MS_PER_SECOND } from "../seconds.js";
 import { judgedBySection } from "./judged-by.js";
+import { openedSection } from "./opened.js";
 
 // How the report words each reason that a command stopped for; the other reasons have no section.
 const STOPPED_AT: Record<string, string | undefined> = {
@@ -249,13 +250,14 @@ function unblindedSection(evaluation: Evaluation): string[] {
 }
 
 /**
- * The report's notes on what did not run as written: the checks that were skipped, the limits that were not enforced,
+ * The report's notes on what did not run as written: the runs that read a skill they were not given, the checks that were skipped, the limits that were not enforced,
  * the cases that were not applicable, and the cases that are unblinded.
  * @param evaluation - What `evaluate` returned.
  * @returns The sections that apply, in that order; nothing when none does.
  */
 export const noteSections = (evaluation: Evaluation): string[] => [
   ...partialSection(evaluation),
+  ...openedSection(evaluation),
   ...retriedSection(evaluation),
   ...judgedBySection(evaluation),
   ...skippedSection(evaluation),

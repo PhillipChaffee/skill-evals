@@ -140,7 +140,7 @@ function planText(given: PlanOptions, inspect: boolean): string {
     );
     const harnesses = context.selection.chosen.map(({ harness }) => harness.id);
     const { notApplicable } = context.parts;
-    const spend = plannedSpend(prepared);
+    const spend = plannedSpend(prepared, subjects);
     return [
       `Harnesses (${String(harnesses.length)}): ${harnesses.join(", ")} (${context.selection.reason})`,
       `Subjects (${String(pairs.length)}): ${pairs.map(({ label, spec }, index) => `${label} = ${subjects[index]?.kind === "none" ? "none" : spec}`).join(", ")}`,

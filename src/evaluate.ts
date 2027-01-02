@@ -408,7 +408,7 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
       count: prepared.context.cases.length,
       configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
       code: codeOf(subjects),
-      spend: plannedSpend(prepared),
+      spend: plannedSpend(prepared, subjects),
     });
     await requireJudgeReady(
       prepared.context.judgeApi,

@@ -5,6 +5,7 @@ import type { Gate, Limits, StopReason } from "../gate.js";
 import { createGate } from "../gate.js";
 import type { Located } from "../harnesses/index.js";
 import { fairCase } from "../fair/fair-checks.js";
+import { skillsLacking } from "../fair/opened.js";
 import { recounted } from "./recount.js";
 import { runKey } from "./run-key.js";
 import type { Progress } from "../progress.js";
@@ -99,6 +100,7 @@ export const runsOf = (plan: PlanBase): Planned[] =>
       subject,
       caseDef,
       rep,
+      lacks: skillsLacking(subject, plan.subjects),
       judge: plan.judgeOf(located),
     };
     const key = runKey(run);

@@ -1,5 +1,7 @@
 import type { Case } from "./cases/cases.js";
 import { uncounted } from "./evaluate-limits.js";
+import type { Side } from "./fair/fair-checks.js";
+import { skillsLacking } from "./fair/opened.js";
 import type { Prepared } from "./prepare.js";
 import { caseHash } from "./run/run-key.js";
 
@@ -23,14 +25,23 @@ export interface PlannedSpend {
   maxCost: number | undefined;
   /** The directory of the earlier command that is continued, which may hold some of the runs; null for a fresh one. */
   resumed: string | null;
+  /**
+   * The skills that one compared subject lacks and another has, when nothing keeps the agent of the first from finding
+   * them on this computer; empty with `--sandbox` on Linux, and for one subject.
+   */
+  findable: string[];
 }
 
 /**
  * Sums up what a command is about to run.
  * @param prepared - What `prepare` settled.
+ * @param subjects - The resolved subjects.
  * @returns The runs of each case, and what is known of their cost.
  */
-export function plannedSpend(prepared: Prepared): PlannedSpend {
+export function plannedSpend(
+  prepared: Prepared,
+  subjects: readonly Side[],
+): PlannedSpend {
   const { context, pairs } = prepared;
   const { selection, parts, model, judgeHarness, judgeApi, cases } = context;
   const { chosen } = selection;
@@ -49,5 +60,9 @@ export function plannedSpend(prepared: Prepared): PlannedSpend {
       uncounted({ chosen, judgeHarness, judgeApi, cases })?.part ?? null,
     maxCost: context.limits.maxCost,
     resumed: context.resumed ?? null,
+    findable:
+      context.sandbox?.backend === "bwrap"
+        ? []
+        : [...new Set(subjects.flatMap((one) => skillsLacking(one, subjects)))],
   };
 }
