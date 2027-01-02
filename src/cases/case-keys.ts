@@ -1,10 +1,10 @@
-import type { FieldDef } from "../checks/fields.js";
+import type { FieldDef, Reader } from "../checks/fields.js";
 import { WEIGHT } from "../checks/fields.js";
 import { LAYER_KEYS } from "./case-layers.js";
 import { LIMIT_KEYS } from "./case-limits.js";
 
 // The top-level keys of a case file. Any other key is a load error, unless it starts with `x-`.
-export const CASE_KEYS: Record<string, FieldDef> = {
+export const CASE_KEYS = {
   checks: {
     type: "object",
     meaning:
@@ -97,4 +97,7 @@ export const CASE_KEYS: Record<string, FieldDef> = {
     meaning:
       "A non-empty list of variants: the same case put differently, such as a paraphrase or a pressure. Each runs as `<case id>@<variant id>`, and the case never runs bare. See the variant keys below.",
   },
-};
+} satisfies Record<string, FieldDef>;
+
+/** Reads one key of a case file with its type's parser; undefined when the file leaves the key out. */
+export type ReadKey = Reader<typeof CASE_KEYS>;

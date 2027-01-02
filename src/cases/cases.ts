@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Need } from "../capabilities.js";
 import type { FieldAt, Mode } from "../checks/fields.js";
 import { extensionsOf } from "../checks/extensions.js";
-import { readField } from "../checks/field-parsers.js";
+import { readerOf } from "../checks/field-parsers.js";
 import type { Check } from "../checks/index.js";
 import { readCheck } from "../checks/index.js";
 import type { Found } from "../discover.js";
@@ -14,6 +14,7 @@ import type { History, PriorSession } from "../history/history-types.js";
 import type { McpCatalog } from "../mcp/types.js";
 import { readUnblinded } from "../blinding/blinding.js";
 import { allChecks } from "./case-checks.js";
+import type { ReadKey } from "./case-keys.js";
 import { CASE_KEYS } from "./case-keys.js";
 import { readPreconditions } from "./case-preconditions.js";
 import { layersOf } from "./case-layers.js";
@@ -121,26 +122,23 @@ export { CASE_KEYS } from "./case-keys.js";
 
 const DEFAULT_TIMEOUT_SECONDS = 600;
 
-/** Reads one key of a case file with its type's parser; undefined when the file leaves the key out. */
-type Read = (key: string) => unknown;
-
 /**
  * Reads the keys that label a case and override the command's settings for it.
  * @param read - Reads a key of the case file.
  * @returns The labels and overrides, with their defaults for the keys the file leaves out.
  */
-const settingsOf = (read: Read) => ({
-  tags: (read("tags") as string[] | undefined) ?? [],
-  description: read("description") as string | undefined,
-  targets: (read("targets") as string[] | undefined) ?? [],
-  kind: read("kind") as string | undefined,
-  expected: read("expected") as string | undefined,
-  guard: (read("guard") as boolean | undefined) ?? false,
-  reps: read("reps") as number | undefined,
-  model: read("model") as string | undefined,
-  judgeModel: read("judgeModel") as string | undefined,
-  env: (read("env") as Record<string, string> | undefined) ?? {},
-  minDelta: read("minDelta") as number | undefined,
+const settingsOf = (read: ReadKey) => ({
+  tags: read("tags") ?? [],
+  description: read("description"),
+  targets: read("targets") ?? [],
+  kind: read("kind"),
+  expected: read("expected"),
+  guard: read("guard") ?? false,
+  reps: read("reps"),
+  model: read("model"),
+  judgeModel: read("judgeModel"),
+  env: read("env") ?? {},
+  minDelta: read("minDelta"),
 });
 
 /**
@@ -187,6 +185,15 @@ type Shared = Omit<
   Case,
   "id" | "base" | "variant" | "prompt" | "turns" | "extensions"
 >;
+
+/** The keys of a case file that a case holds under another name: as directories, as `mcp`, or as cases of their own. */
+type Renamed = "fixtures" | "home" | "mcpResponses" | "variants";
+/** The keys of a case that are absent, and not undefined, when its directory has nothing for them. */
+type Absent = "preconditions" | "mcp" | "history" | "sessions";
+/** What `loadCase` reads. A key that is added to `CASE_KEYS` or to `Case` does not compile until `loadCase` states it. */
+type Read = Shared & {
+  [Key in Exclude<keyof Shared, Absent>]-?: Shared[Key];
+} & Record<Exclude<keyof typeof CASE_KEYS, keyof Case | Renamed>, never>;
 
 /**
  * Makes the cases of one case file.
@@ -313,37 +320,28 @@ function loadCase(found: Found, mode: Mode, root: string): Case[] {
   const at = { where: file, owner: "a case", siblings: raw ?? {} };
   checkSchemaKey(file, at.siblings);
   const extensions = caseExtensions(at, mode);
-  // A null weight counts as none, as it did before keys were typed.
-  const read: Read = (key) =>
-    raw?.[key] === undefined || (key === "weight" && raw[key] === null)
-      ? undefined
-      : readField(CASE_KEYS, key, at);
-  const shared = {
+  const read = readerOf(CASE_KEYS, at);
+  const shared: Read = {
     checks: checks.map((check: unknown, index) =>
       readCheck(check, `${file} checks[${String(index)}]`, mode),
     ),
     ...preconditionsOf(raw ?? {}, file, mode),
-    weight: (read("weight") as number | undefined) ?? 1,
-    minScore: read("minScore") as number | undefined,
-    maxTurns: read("maxTurns") as number | undefined,
-    requires: (read("requires") as Need[] | undefined) ?? [],
+    // A null weight counts as none, as it did before keys were typed.
+    weight: raw?.["weight"] === null ? 1 : (read("weight") ?? 1),
+    minScore: read("minScore"),
+    maxTurns: read("maxTurns"),
+    requires: read("requires") ?? [],
     ...limitsOf(read, file),
-    timeoutSeconds:
-      (read("timeoutSeconds") as number | undefined) ?? DEFAULT_TIMEOUT_SECONDS,
+    timeoutSeconds: read("timeoutSeconds") ?? DEFAULT_TIMEOUT_SECONDS,
     ...settingsOf(read),
     dir,
     workspaceDir: workspaceOf(path.join(dir, "workspace"), file),
     graderDir: graderOf(dir, file),
     ...layersOf(found, read, root),
   };
-  const variants = read("variants") as Record<string, unknown>[] | undefined;
-  const turns = hasTurns
-    ? readTurns(read("turns") as Record<string, unknown>[], {
-        file,
-        dir,
-        mode,
-      })
-    : null;
+  const variants = read("variants");
+  const listed = read("turns");
+  const turns = listed ? readTurns(listed, { file, dir, mode }) : null;
   const made = expand(
     { id, extensions, shared, turns },
     variants && readVariants(variants, prompt, { file, dir, mode, hasTurns }),

@@ -6,41 +6,80 @@ import { HOOK_FIELDS } from "./hook-fields.js";
 import { JUDGE_FIELDS } from "./judge-fields.js";
 import { TRANSCRIPT_FIELDS } from "./transcript-fields.js";
 import type { FieldDefault } from "./field-default.js";
+import type { By } from "../agents.js";
+import type { Need } from "../capabilities.js";
+import type { ToolKind } from "../harnesses/shared.js";
+import type { ToolMatcher } from "../matchers.js";
+import type { SetupStep } from "../setup-steps.js";
+import type { SkillVia } from "../skill-events.js";
+import type { Rubric } from "./judge-fields.js";
+import type { Scope } from "./transcript-slice.js";
 
 export { WEIGHT } from "./field-default.js";
 
+/** What each field type holds once its parser has read it. A type that is added here needs a parser in `PARSERS`. */
+export interface FieldValues {
+  text: string;
+  regex: string;
+  flags: string;
+  path: string;
+  glob: string;
+  kind: ToolKind;
+  int: number;
+  count: number;
+  unit: number;
+  signed: number;
+  number: number;
+  bool: boolean;
+  enum: string;
+  texts: string[];
+  tags: string[];
+  slug: string;
+  variants: Record<string, unknown>[];
+  turns: Record<string, unknown>[];
+  answers: Record<string, unknown>;
+  rubric: Rubric;
+  harnesses: string[];
+  envvars: Record<string, string>;
+  needs: Need[];
+  steps: SetupStep[];
+  matcher: ToolMatcher;
+  matchers: ToolMatcher[];
+  vias: SkillVia | SkillVia[];
+  by: By;
+  scope: Scope;
+  object: Record<string, unknown>;
+}
+
 /** What a field holds, which decides how loading a case parses it. */
-export type FieldType =
-  | "text"
-  | "regex"
-  | "flags"
-  | "path"
-  | "glob"
-  | "kind"
-  | "int"
-  | "count"
-  | "unit"
-  | "signed"
-  | "number"
-  | "bool"
-  | "enum"
-  | "texts"
-  | "tags"
-  | "slug"
-  | "variants"
-  | "turns"
-  | "answers"
-  | "rubric"
-  | "harnesses"
-  | "envvars"
-  | "needs"
-  | "steps"
-  | "matcher"
-  | "matchers"
-  | "vias"
-  | "by"
-  | "scope"
-  | "object";
+export type FieldType = keyof FieldValues;
+
+/** What one field holds: the value of its type, narrowed to the field's `values` and widened by its `extras`. */
+export type ValueOf<Def extends FieldDef> = Def extends {
+  type: "enum";
+  values: readonly (infer Word)[];
+}
+  ? Word
+  : Def extends { type: "texts"; values: readonly (infer Word)[] }
+    ? Word[]
+    : Def extends {
+          type: "matcher";
+          extras: infer Extras extends Record<string, FieldDef>;
+        }
+      ? ToolMatcher & FieldsOf<Extras>
+      : FieldValues[Def["type"]];
+
+/** The object that a table of keys describes: each key may be left out, and holds its field's value when it is not. */
+type FieldsOf<Defs extends Record<string, FieldDef>> = {
+  [Key in keyof Defs]?: ValueOf<Defs[Key]>;
+};
+
+/** Reads one key of an object with its type's parser; undefined when the object leaves the key out. */
+export type Reader<Defs extends Record<string, FieldDef>> = <
+  Key extends keyof Defs,
+>(
+  key: Key,
+) => ValueOf<Defs[Key]> | undefined;
 
 /** One field of a check, or one top-level key of a case file. */
 export interface FieldDef {
@@ -49,7 +88,7 @@ export interface FieldDef {
   meaning: string;
   /** What the rules apply when the field is absent. Absent here: the field has no default, which `meaning` may explain. */
   default?: FieldDefault;
-  /** The allowed words of an `enum`. */
+  /** The allowed words of an `enum`, written `as const` so that the value is typed as one of them. */
   values?: readonly string[];
   /** What an error message says the value must be, where the type's own wording is too general. */
   expected?: string;
@@ -67,11 +106,11 @@ export interface FieldAt {
   siblings: Record<string, unknown>;
 }
 
-/** Reads one value of a field type. */
-export type FieldParser = (
+/** Reads one value of a field type, whose TypeScript type is `Value`. */
+export type FieldParser<Value = unknown> = (
   value: unknown,
   at: FieldAt & { name: string; def: FieldDef },
-) => unknown;
+) => Value;
 
 /** How strict loading is about the keys it does not know. */
 export interface Mode {

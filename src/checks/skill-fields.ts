@@ -1,3 +1,4 @@
+import type { SkillVia } from "../skill-events.js";
 import { REAL_VIAS } from "../skill-events.js";
 import { UsageError } from "../scope.js";
 import type { FieldDef, FieldParser } from "./fields.js";
@@ -13,7 +14,7 @@ const RESERVED_VIA = "injected";
  * @throws {UsageError} When it names `"injected"`, which is reserved, or is not one of the field's allowed words, or a
  *   non-empty list of them.
  */
-export const parseVias: FieldParser = (value, at) => {
+export const parseVias: FieldParser<SkillVia | SkillVia[]> = (value, at) => {
   const given: unknown[] = Array.isArray(value) ? value : [value];
   const allowed = at.def.values ?? [];
   if (given.includes(RESERVED_VIA)) {
@@ -29,7 +30,7 @@ export const parseVias: FieldParser = (value, at) => {
       `${at.where}: "${at.name}" must be one of ${allowed.join(", ")}, or a list of them`,
     );
   }
-  return value;
+  return value as SkillVia | SkillVia[];
 };
 
 // The fields of the checks of how a skill reached the agent, in the order the docs list them.

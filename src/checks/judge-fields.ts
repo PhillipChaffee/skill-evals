@@ -1,5 +1,5 @@
 import { UsageError, isObject } from "../scope.js";
-import type { FieldDef, FieldParser, FieldType } from "./fields.js";
+import type { FieldDef, FieldParser } from "./fields.js";
 
 /** The most characters of the transcript rendering that a judge or decision model is shown, when `maxChars` is not set. */
 const TRANSCRIPT_CHARS = 60_000;
@@ -74,7 +74,7 @@ const failure = (where: string, problem: string): UsageError =>
   new UsageError(`${where}: ${problem}`);
 
 /** The parsers of the field types this module owns. */
-export const JUDGE_PARSERS: Pick<Record<FieldType, FieldParser>, "rubric"> = {
+export const JUDGE_PARSERS: { rubric: FieldParser<Rubric> } = {
   rubric: (value, at) => {
     if (!isObject(value) && (typeof value !== "string" || value === "")) {
       throw failure(at.where, `${at.owner} needs a string "${at.name}"`);
@@ -93,7 +93,7 @@ export const JUDGE_PARSERS: Pick<Record<FieldType, FieldParser>, "rubric"> = {
         `${at.name} must be text or an object with "pass" and "fail" text`,
       );
     }
-    return value;
+    return value as Rubric;
   },
 };
 

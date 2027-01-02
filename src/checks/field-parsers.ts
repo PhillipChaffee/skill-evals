@@ -11,7 +11,14 @@ import { isObject, messageOf, UsageError } from "../scope.js";
 import type { ToolMatcher } from "../matchers.js";
 import { MATCHER_KEYS } from "../matchers.js";
 import { failure, nonEmptyObjects, ranged, text, whole } from "./field-read.js";
-import type { FieldAt, FieldDef, FieldParser, FieldType } from "./fields.js";
+import type {
+  FieldAt,
+  FieldDef,
+  FieldParser,
+  FieldValues,
+  Reader,
+  ValueOf,
+} from "./fields.js";
 import { SLUG_PATTERN } from "./fields.js";
 import type { Scope } from "./transcript-slice.js";
 
@@ -61,7 +68,7 @@ export function parseMatcher(
 }
 
 // Reads a list of matchers, each with the extras of the field.
-const parseMatchers: FieldParser = (value, at) => {
+const parseMatchers: FieldParser<ToolMatcher[]> = (value, at) => {
   const where = `${at.where}.${at.name}`;
   if (!Array.isArray(value) || value.length === 0) {
     throw new UsageError(`${where}: must be a non-empty list of matchers`);
@@ -76,7 +83,7 @@ const SCOPE_FORMS =
   'one of "first_message", "final_message", "any", an object with exactly one of "before" and "after", or "first_message": true with "before"';
 
 // Reads a `scope`: a word, or an object of one of the three forms with exactly these keys.
-const parseScope: FieldParser = (value, at): Scope => {
+const parseScope: FieldParser<Scope> = (value, at) => {
   const where = `${at.where}.${at.name}`;
   const wrong = new UsageError(`${where}: the scope must be ${SCOPE_FORMS}`);
   if (typeof value === "string") {
@@ -101,7 +108,9 @@ const parseScope: FieldParser = (value, at): Scope => {
 };
 
 // The parser of each field type.
-const PARSERS: Record<FieldType, FieldParser> = {
+const PARSERS: {
+  [Type in keyof FieldValues]: FieldParser<FieldValues[Type]>;
+} = {
   text: (value, at) => text(value, at),
   regex: (value, at) => {
     const pattern = text(value, at);
@@ -130,11 +139,12 @@ const PARSERS: Record<FieldType, FieldParser> = {
   },
   glob: (value, at) => text(value, at),
   kind: (value, at) => {
-    const kind = text(value, at);
-    if (!(TOOL_KINDS as readonly string[]).includes(kind)) {
+    const word = text(value, at);
+    const kind = TOOL_KINDS.find((each) => each === word);
+    if (kind === undefined) {
       throw failure(
         at,
-        `unknown tool kind "${kind}"; known: ${TOOL_KINDS.join(", ")}`,
+        `unknown tool kind "${word}"; known: ${TOOL_KINDS.join(", ")}`,
       );
     }
     return kind;
@@ -207,7 +217,7 @@ const PARSERS: Record<FieldType, FieldParser> = {
       .map(([name, setting]) => caseEnvProblem(name, setting))
       .find(Boolean);
     if (problem) throw failure(at, `${at.name} ${problem}`);
-    return value;
+    return value as Record<string, string>;
   },
   needs: (value, at) => readNeeds(value, at.where),
   steps: (value, at) => readSteps(value, at.where),
@@ -236,12 +246,32 @@ const PARSERS: Record<FieldType, FieldParser> = {
  * @returns The value, as its type's parser reads it.
  * @throws {UsageError} When the key is not in the table, or the parser rejects the value.
  */
-export function readField(
-  defs: Record<string, FieldDef>,
-  name: string,
-  at: FieldAt,
-): unknown {
+export function readField<
+  Defs extends Record<string, FieldDef>,
+  Key extends keyof Defs & string,
+>(defs: Defs, name: Key, at: FieldAt): ValueOf<Defs[Key]> {
   const def = Object.hasOwn(defs, name) ? defs[name] : undefined;
   if (!def) throw failure(at, `unknown key "${name}"`);
-  return PARSERS[def.type](at.siblings[name], { ...at, name, def });
+  // The one cast between the tables and their types: `PARSERS` has a parser of the right type for each field type.
+  return PARSERS[def.type](at.siblings[name], {
+    ...at,
+    name,
+    def,
+  }) as ValueOf<Defs[Key]>;
 }
+
+/**
+ * Makes the function that reads the keys of one object.
+ * @param defs - The table that defines its keys.
+ * @param at - Where the object is; its `siblings` are the object.
+ * @returns A function that reads a key as `readField` does, and gives undefined for a key that the object leaves out.
+ */
+export const readerOf =
+  <Defs extends Record<string, FieldDef>>(
+    defs: Defs,
+    at: FieldAt,
+  ): Reader<Defs> =>
+  (key) =>
+    at.siblings[key as string] === undefined
+      ? undefined
+      : readField(defs, key as typeof key & string, at);

@@ -1,15 +1,11 @@
 import type { FieldDef } from "../checks/fields.js";
+import type { ReadKey } from "./case-keys.js";
 import { HARNESSES } from "../harnesses/index.js";
 import { NETWORKS } from "../os-sandbox.js";
-import type { Network } from "../os-sandbox.js";
-import type { OnTimeout } from "../session/session-end.js";
 import { UsageError } from "../scope.js";
 
-/** Reads one key of a case file with its type's parser; undefined when the file leaves the key out. */
-type Read = (key: string) => unknown;
-
 // The keys that bound a run: how many turns, how long, and what a timeout means.
-export const LIMIT_KEYS: Record<string, FieldDef> = {
+export const LIMIT_KEYS = {
   maxTurns: {
     type: "int",
     meaning:
@@ -26,7 +22,7 @@ export const LIMIT_KEYS: Record<string, FieldDef> = {
   },
   onTimeout: {
     type: "enum",
-    values: ["invalid", "score"],
+    values: ["invalid", "score"] as const,
     meaning:
       'What a run that hits `timeoutSeconds` is. "invalid" makes it an invalid run, as it always was. "score" scores it on what it left, with `stoppedBy: "timeout"`, for a case where stalling is the behaviour under test. Default: "invalid".',
   },
@@ -36,7 +32,7 @@ export const LIMIT_KEYS: Record<string, FieldDef> = {
     meaning:
       'What the agent may reach over the network. "open" is no restriction. "off" and "provider-only" need `--sandbox`: without it the case is not applicable, and it never runs open. "off" gives the agent no network, the model provider included, so it is for a harness that talks to a local model. "provider-only" would allow the model provider and nothing else, which no sandbox backend can enforce today, so under `--sandbox` the case is not applicable with the reason "the sandbox cannot enforce provider-only". Default: "open".',
   },
-};
+} satisfies Record<string, FieldDef>;
 
 /**
  * Reads the harnesses that a case is limited to, and what its timeout means.
@@ -46,9 +42,9 @@ export const LIMIT_KEYS: Record<string, FieldDef> = {
  *   `totalTimeoutSeconds` when it sets one, and its `network` when it sets one.
  * @throws {UsageError} When a harness id is unknown, or `harnesses` has no `note`.
  */
-export function limitsOf(read: Read, file: string) {
-  const harnesses = read("harnesses") as string[] | undefined;
-  const note = read("note") as string | undefined;
+export function limitsOf(read: ReadKey, file: string) {
+  const harnesses = read("harnesses");
+  const note = read("note");
   if (harnesses) {
     const known = HARNESSES.map((harness) => harness.id);
     const unknown = harnesses.find((id) => !known.includes(id));
@@ -63,8 +59,11 @@ export function limitsOf(read: Read, file: string) {
       );
     }
   }
-  const onTimeout = (read("onTimeout") as OnTimeout | undefined) ?? "invalid";
-  const totalTimeoutSeconds = read("totalTimeoutSeconds") as number | undefined;
-  const network = read("network") as Network | undefined;
-  return { harnesses, note, onTimeout, totalTimeoutSeconds, network };
+  return {
+    harnesses,
+    note,
+    onTimeout: read("onTimeout") ?? "invalid",
+    totalTimeoutSeconds: read("totalTimeoutSeconds"),
+    network: read("network"),
+  };
 }
