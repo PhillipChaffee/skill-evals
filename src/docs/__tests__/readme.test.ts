@@ -57,9 +57,13 @@ test("the README quick start works when typed top to bottom in an empty Git repo
   }
 });
 
-test("every link from the README to the docs site names a page and a heading in the checkout", () => {
+test("every link to the docs site from the files at the top names a page and a heading in the checkout", () => {
+  const files = fs.readdirSync(ROOT).filter((file) => file.endsWith(".md"));
+  const text = files
+    .map((file) => fs.readFileSync(path.join(ROOT, file), "utf8"))
+    .join("\n");
   const links = [
-    ...readme.matchAll(
+    ...text.matchAll(
       /https:\/\/phillipchaffee\.github\.io\/skill-evals\/docs\/([^)\s#]*)(?:#([^)\s]+))?/g,
     ),
   ];

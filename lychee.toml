@@ -20,4 +20,7 @@ exclude = [
   # add, so they answer 404 until it merges. src/docs/__tests__/repo-links.test.ts checks
   # each one against the checkout instead.
   '^https://github\.com/PhillipChaffee/skill-evals/(blob|tree)/main/',
+  # Pages of this repository's docs site are live only after the merge that adds
+  # them. src/docs/__tests__/readme.test.ts checks each link against the checkout.
+  '^https://phillipchaffee\.github\.io/skill-evals/docs/',
 ]
