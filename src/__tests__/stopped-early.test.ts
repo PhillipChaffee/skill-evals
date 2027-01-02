@@ -1,5 +1,6 @@
+import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { priced, scoreArgs, scriptedCase } from "../testing/budget.js";
 import { readResults, sandbox } from "../testing/sandbox.js";
 import { startsOf } from "../testing/suite.js";
@@ -37,6 +38,31 @@ test("a command that stopped at its budget says so in the report and lists the r
   const whole = await box.cli(scoreArgs(box, "whole"));
   expect(whole.stdout).not.toContain("Stopped early");
   expect(readResults(path.join(box.root, "whole")).notRun).toEqual([]);
+});
+
+test("what an agent cost counts against the budget when its run could not be scored", async () => {
+  const box = sandbox();
+  priced(box, ["alpha", "bravo", "charlie", "delta"], 0.4);
+  const write = fs.writeFileSync;
+  const spy = vi
+    .spyOn(fs, "writeFileSync")
+    .mockImplementation((file, data, options) => {
+      if (String(file).endsWith(".stream.jsonl")) throw new Error("disk full");
+      write(file, data, options);
+    });
+  try {
+    const ran = await box.cli(scoreArgs(box, RESULTS, MAX_COST, "0.5"));
+    expect(ran.stdout).toContain("The command stopped at --max-cost (budget).");
+  } finally {
+    spy.mockRestore();
+  }
+  const { records } = readResults(path.join(box.root, RESULTS));
+  expect(records.map(({ error, costUsd }) => ({ error, costUsd }))).toEqual(
+    Array.from({ length: 2 }, () => ({
+      error: "the run could not be scored: disk full",
+      costUsd: 0.4,
+    })),
+  );
 });
 
 test("a comparison whose sides finished different numbers of runs says so", async () => {

@@ -9,9 +9,14 @@ import { seenFields } from "./run-seen.js";
  * Makes the record of a run that broke while it was being scored, so that one bad run never ends the suite.
  * @param plan - The run.
  * @param message - What went wrong.
+ * @param costUsd - What its agent cost; null when that is not known.
  * @returns An invalid record: it has an error and no score, and its checks are not scored.
  */
-export function failedRecord(plan: RunPlan, message: string): RunRecord {
+export function failedRecord(
+  plan: RunPlan,
+  message: string,
+  costUsd: number | null,
+): RunRecord {
   const { harness, subject, caseDef, rep } = plan;
   const none = { created: [], modified: [], deleted: [] };
   return {
@@ -49,6 +54,6 @@ export function failedRecord(plan: RunPlan, message: string): RunRecord {
     tokens: null,
     agentTokens: null,
     model: null,
-    costUsd: null,
+    costUsd,
   };
 }

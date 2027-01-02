@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { copyTree } from "./copy-tree.js";
 import { allChecks } from "./cases/case-checks.js";
 import type { Case } from "./cases/cases.js";
 import type { CommandCopies } from "./command.js";
@@ -54,19 +55,6 @@ const NEUTRAL_IDENTITY = {
   GIT_AUTHOR_EMAIL: "developer@example.com",
   GIT_COMMITTER_EMAIL: "developer@example.com",
 };
-
-/**
- * Copies a directory's content into another, keeping links inside it as they are; a file that exists is overwritten.
- * @param from - The source directory, which may be a link to it.
- * @param to - The target directory, which exists.
- */
-function copyTree(from: string, to: string): void {
-  // Given a link as its source, cpSync copies the link itself, onto `to`.
-  fs.cpSync(fs.realpathSync.native(from), to, {
-    recursive: true,
-    verbatimSymlinks: true,
-  });
-}
 
 /**
  * Runs the setup steps in the workspace, in order, until one fails.

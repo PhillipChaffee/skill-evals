@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { copyTree } from "./copy-tree.js";
 import type { Unpacked } from "./archive.js";
 import { unpackArchive } from "./archive.js";
 import { allChecks } from "./cases/case-checks.js";
@@ -83,10 +84,7 @@ function graderCopy(
 ): { dir: string; dispose: () => void } | null {
   if (caseDef.graderDir === null) return null;
   const copy = tempDir(GRADER_PREFIX);
-  fs.cpSync(caseDef.graderDir, copy.dir, {
-    recursive: true,
-    verbatimSymlinks: true,
-  });
+  copyTree(caseDef.graderDir, copy.dir);
   return copy;
 }
 

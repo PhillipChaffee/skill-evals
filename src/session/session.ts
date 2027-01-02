@@ -296,17 +296,17 @@ export async function session<T>(
     const done = run.turns
       ? await runTurns(run, { dirs, seed, failure, seeded })
       : await single(run, { dirs, failure, seeded });
+    run.onPaid?.(done.end.parsed.costUsd);
     const canaryChanges = watched?.() ?? null;
     noteLogin(harness.authFiles, home.dir);
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
     // run's own temp directory, never in the shared one that a sibling run's agent can list.
     const graderDir = prepared?.copies?.copyGrader(tmp.dir) ?? null;
-    const read = readMockLog(harness, done, mcp);
     return await use(
       resultOf(run, {
         seeded,
         done,
-        read,
+        read: readMockLog(harness, done, mcp),
         dirs,
         seed,
         prepared,

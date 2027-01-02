@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { copyTree } from "./copy-tree.js";
 import { exec } from "./exec.js";
 import { messageOf, tempDir } from "./scope.js";
 
@@ -211,7 +212,7 @@ export function copiesForCommands(
 ): CommandCopies {
   const seed = tempDir(COPY_PREFIX);
   try {
-    fs.cpSync(workspace, seed.dir, { recursive: true, verbatimSymlinks: true });
+    copyTree(workspace, seed.dir);
   } catch (error) {
     seed.dispose();
     throw error;
@@ -223,10 +224,7 @@ export function copiesForCommands(
     copyGrader: (parent) => {
       if (graderDir === null) return null;
       grader = tempDir(COPY_PREFIX, undefined, parent);
-      fs.cpSync(graderDir, grader.dir, {
-        recursive: true,
-        verbatimSymlinks: true,
-      });
+      copyTree(graderDir, grader.dir);
       return grader.dir;
     },
     dispose: () => {

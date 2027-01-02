@@ -340,6 +340,7 @@ export async function runAttempt(plan: RunPlan): Promise<Attempted> {
   const { harness, bin, subject, caseDef } = plan;
   const { prompt, turns, maxTurns, timeoutSeconds } = caseDef;
   const copy = copyOf(subject);
+  let agentCost: number | null = null;
   try {
     return await session(
       {
@@ -363,6 +364,9 @@ export async function runAttempt(plan: RunPlan): Promise<Attempted> {
         withhold: withheld(plan),
         pass: plan.pass,
         keepSeed: plan.keepWorkspaces,
+        onPaid: (costUsd) => {
+          agentCost = costUsd;
+        },
         ...confinementOf(plan, copy?.loaded.dir),
       },
       async (ran) => {
@@ -375,10 +379,10 @@ export async function runAttempt(plan: RunPlan): Promise<Attempted> {
       },
     );
   } catch (error) {
-    // Anything unexpected while the run was made or scored is this run's problem, never the suite's.
-    // A run that broke while it was scored may have been paid for; nothing says how much.
-    const spend = { costUsd: 0, reported: false, unreported: 1 };
-    return { record: failedRecord(plan, messageOf(error)), retry: null, spend };
+    // Anything unexpected while the run was made or scored is this run's problem, never the suite's. What its agent
+    // cost still counts. The cost of a judge that it asked before it broke is not known.
+    const failed = failedRecord(plan, messageOf(error), agentCost);
+    return { record: failed, retry: null, spend: spendOf(agentCost, []) };
   } finally {
     copy?.dispose();
   }
