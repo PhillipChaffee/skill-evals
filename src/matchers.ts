@@ -5,6 +5,7 @@ import { fitsBy, normalizeAgent } from "./agents.js";
 import { ruleOf } from "./dispatch-rule.js";
 import type { ToolCall } from "./harnesses/shared.js";
 import { countLines, longestString } from "./lines.js";
+import { redact } from "./secrets.js";
 
 /** The names of the fields that a matcher takes too. */
 type MatcherKey = {
@@ -184,7 +185,7 @@ const quoteLine = (call: ToolCall, position: number): string =>
     agentWords(call),
     call.kind,
     call.name,
-    JSON.stringify(call.input ?? null).slice(0, INPUT_WIDTH),
+    redact(JSON.stringify(call.input ?? null)).slice(0, INPUT_WIDTH),
   ].join(" ");
 
 /**

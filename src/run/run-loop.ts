@@ -189,9 +189,7 @@ const jobsOf = (
                       rep: run.rep,
                     });
                     console.error(
-                      redact(
-                        `skill-evals: ${name}: ${retryText(failed)}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
-                      ),
+                      `skill-evals: ${name}: ${redact(retryText(failed))}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
                     );
                   },
                 },
@@ -227,7 +225,7 @@ function ended(plan: Plan, tally: Tally): PlanRun {
   if (tally.rejected !== null) {
     const { outDir } = plan.settings;
     console.error(
-      `skill-evals: stopped after ${String(records.length)} of ${String(tally.planned.length)} runs, because no further run could be scored: ${tally.rejected}. Fix the key, the credit or the model. Then \`skill-evals rejudge ${outDir}\` scores the finished runs without starting the agent again, and --resume ${outDir} makes the runs that are left, and the unscored ones again`,
+      `skill-evals: stopped after ${String(records.length)} of ${String(tally.planned.length)} runs, because no further run could be scored: ${tally.rejected}. Fix the key, the credit or the model. Then \`skill-evals rejudge ${outDir}\` scores the finished runs without starting the agent again, and --resume ${outDir} makes the runs that are left, and the unscored ones again. To go on with another judge, give it to rejudge; --resume needs the judge of this command`,
     );
     return { records, stopped: "rejected" };
   }

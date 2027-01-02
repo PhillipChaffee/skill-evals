@@ -6,7 +6,9 @@
 
 - **A no-skill side that got credit for a skill.** `skill_loaded` counted a call for a skill that was not there and was refused. It also counted a skill of the same name that the agent ships itself. So a comparison with `--a none` could show too small a gain, or none.
 - **Work in subagents, on Codex and OpenCode.** The calls of a subagent were missing. `tool_not_called` could pass for a tool that a subagent called, and the tokens and the cost left that work out.
+- **A skill that was read with a shell command,** above all on Codex. `cat SKILL.md && npm test` was no load when the tests failed, and `find ... | xargs cat` never was. `cat SKILL.md > copy.md` was one, although the agent saw nothing. The output now decides: a load is a command that showed the agent the text.
 - **The cost of multi-turn cases on Claude Code.** It was too high, because each turn's running total was added up. At six turns it was 4.8 times the real cost.
+- **The cost of a multi-turn run that broke off.** The turns before the break counted nothing toward `--max-cost`, so the limit was never reached. They count now, and `costAtLeastUsd` in `results.json` has their sum.
 
 `npx skill-evals rejudge <results>` scores saved runs again under the new rules and runs no agent. That corrects `skill_loaded` and `skill_not_loaded`. It cannot bring back what 0.1.0 did not record, so run multi-turn cases, and subagent cases on Codex and OpenCode, again.
 
@@ -16,8 +18,10 @@
 - **`rejudge` and `validate --deep` ask before they run the scripts of a case.** In CI, add `--yes`.
 - **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases.
 - **The skill under test is what Git would ship.** In a Git repository that is the tracked files, and new files that are not ignored. Ignored files are left out with a warning. To bring one back, list it under `subjectInclude` in the config file. Outside Git, dependency folders and `.env` files are left out. The stored hashes changed, so `--resume` runs older results again.
+- **A git ref gives every file that the commit tracks.** That includes the files of its submodules and those that `.gitattributes` marks `export-ignore`, and `export-subst` changes nothing. In 0.1.0 such a skill was missing on side A only, so an unchanged skill read as a gain. A submodule with skills that was never fetched stops the command. `tar` is no longer needed for it.
 - **`run` exits 2 when both sides hold the same skills.** It used to pay for a comparison of a skill with itself. In CI, run it only when a skill changed, or pass `--allow-identical`.
 - **The default agent changed when several are installed.** The order is now Claude Code, Cursor, Pi, OpenCode, Codex. If you have Pi and Claude Code and want Pi, pass `--harness pi`.
+- **`--resume` with another judge exits 2** and leads to `rejudge`, which scores the recorded runs and starts no agent. It used to pay for every agent run again, without a word.
 - **`--retries` is 2 by default.** It was 0. Only a rate limit, a crash of the agent or a start that stalled is tried again, never a low score. Each retry is paid for. Pass `--retries 0` for the old behavior.
 - **Codex reads `CODEX_API_KEY`.** `OPENAI_API_KEY` never signed it in, and is no longer passed to it.
 - **AWS keys reach only Claude Code,** and only with `CLAUDE_CODE_USE_BEDROCK` set. For Pi or OpenCode on Bedrock, list the `AWS_*` names under `env` in the config file.
@@ -37,8 +41,10 @@
 - As root, an agent could leave `--sandbox` with `umount`. Every capability is now dropped.
 - With Node installed in `~/.local` or `~/bin`, `--sandbox` left logins and keyrings in the home readable. It no longer does.
 - The approval question shows every command and prompt as it will run, with control characters written out, and names each URL that gets one of your keys.
+- The approval question names scripts without an extension too, and any file that starts with `#!`. An edit to one is asked about.
 - A run gets a copy of your login without the refresh token and without the logins of MCP servers. A run can no longer sign you out of your own agent.
-- Logins that the tool gave the agent are replaced by `[redacted]` in result files, reports and output.
+- Logins that the tool gave the agent are replaced by `[redacted]` in result files, reports and output. That holds for the free text of a run, also where JSON, HTML or a URL writes a login with other characters. The ids, labels and paths of cases and skills stay, so `--resume`, `rejudge` and `show` find the runs of a skill that is called what a password is.
+- Variables named `PAT`, `PASS`, `PASSWD`, `PASSPHRASE`, `AUTH` or `WEBHOOK`, alone or as a word of a longer name such as `GITHUB_PAT`, count as logins too, and so do names that end in `_PWD`.
 - The judge's key can be set apart as `SKILL_EVALS_JUDGE_API_KEY`. The agent never gets it.
 - An answer cannot close its own section of the judge's prompt and add a rubric.
 - Ctrl-C, a timeout and the end of a run stop every process that the agent started, and delete the copy of the login. On macOS, a process that cut its ties to the run can stay. `kill -9` of skill-evals leaves everything behind.
@@ -63,6 +69,8 @@
 - **macOS with Claude Code.** A run cannot use the login in the Keychain. The command now stops before the first run and says what to do.
 - Claude Code as root stops before the first run and says what to set.
 - `run` with no flags finds your default branch whatever its name, and compares a skill that is not there yet with no skill.
+- A clone of one feature branch is no longer compared with itself. The command says that it found no default branch.
+- When a skill, a case or a setting changed, `--resume` says how many recorded runs it cannot use, and what changed, before it pays for them again.
 - A project folder that has a `SKILL.md` at its top is a skill.
 - A `.venv` or another ignored folder no longer stops a run, and neither does a file that changes meanwhile.
 - The two versions in a comparison cannot see each other's copies.

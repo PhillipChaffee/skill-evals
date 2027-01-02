@@ -7,7 +7,7 @@ import { renderHtml } from "./html.js";
 import { renderJson } from "./json.js";
 import { renderJunit } from "./junit.js";
 import { renderReport } from "./markdown.js";
-import { redact } from "../secrets.js";
+import { redactCase } from "../redact-record.js";
 
 const RENDERERS: Record<Format, (evaluation: Evaluation) => string> = {
   md: renderReport,
@@ -15,6 +15,24 @@ const RENDERERS: Record<Format, (evaluation: Evaluation) => string> = {
   junit: renderJunit,
   html: renderHtml,
 };
+
+/**
+ * Renders a report without the login values that the agent was given.
+ * @param evaluation - What `evaluate` returned. Its records are redacted already, as `summarize` makes them.
+ * @param format - Which report to make.
+ * @returns The text.
+ */
+export const rendered = (evaluation: Evaluation, format: Format): string =>
+  RENDERERS[format]({
+    ...evaluation,
+    cases: evaluation.cases.map(redactCase),
+    applied: Object.fromEntries(
+      Object.entries(evaluation.applied).map(([id, ran]) => [
+        id,
+        ran.map(redactCase),
+      ]),
+    ),
+  });
 
 /**
  * Writes the reports a command was asked for.
@@ -29,7 +47,7 @@ export function emitReports(
 ): string[] {
   const written: string[] = [];
   for (const format of formats) {
-    const text = redact(RENDERERS[format](evaluation));
+    const text = rendered(evaluation, format);
     const file = FORMATS[format];
     if (file === null) {
       console.log(text);

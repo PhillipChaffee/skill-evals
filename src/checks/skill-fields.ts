@@ -40,7 +40,7 @@ export const SKILL_FIELDS = {
     values: REAL_VIAS,
     expected: "a mechanism, or a list of them",
     meaning:
-      'How the skill reached the agent: `"skill_tool"` (a call of the harness\'s skill tool), `"file_read"` (a read-kind call of a file in the skill\'s directory), `"shell_read"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s, `awk`s or `sed -n`s such a file), or a list of them. `"injected"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.',
+      'How the skill reached the agent: `"skill_tool"` (a call of the harness\'s skill tool), `"file_read"` (a read-kind call of a file in the skill\'s directory), `"shell_read"` (a shell command whose output gave the agent the text of such a file, as `cat` or `find ... -exec cat` does; a few lines that a search hit do not count), or a list of them. `"injected"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.',
     default: { value: { "*": REAL_VIAS }, note: "the three real mechanisms" },
   },
   resolved: {

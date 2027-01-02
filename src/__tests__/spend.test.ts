@@ -99,3 +99,30 @@ test("a case that names its own model, a continued command and a part that repor
     "cost unknown: the judge API reports none, so --max-cost cannot limit it; --max-duration <minutes> limits the time",
   );
 });
+
+test.each([
+  ["cut off", "{"],
+  ["null", "null"],
+  ["a list", "[]"],
+  ["with no meta", { schemaVersion: 1, records: [null], meta: null }],
+  ["with a meta that says nothing", { meta: {} }],
+  ["with a hash that is no table", { meta: { caseHashes: { x: 1 } } }],
+])("earlier results that are %s do not stop a score", async (_what, body) => {
+  const { box, score } = priced();
+  expect((await score([REPS, "1", ...SMALL])).status).toBe(0);
+  const runs = path.join(box.env["SKILL_EVALS_STATE_DIR"] ?? "", "runs");
+  const [made = ""] = fs.readdirSync(runs);
+  const whole = JSON.parse(
+    fs.readFileSync(path.join(runs, made, "results.json"), "utf8"),
+  ) as object;
+  const broken = path.join(runs, made.replace(/[0-9a-f]{8}$/, "ffffffff"));
+  fs.mkdirSync(broken);
+  fs.writeFileSync(
+    path.join(broken, "results.json"),
+    typeof body === "string" ? body : JSON.stringify({ ...whole, ...body }),
+  );
+  const again = await score([REPS, "1", ...SMALL]);
+  expect(again.status, again.stderr).toBe(0);
+  // The whole one beside it still gives the estimate.
+  expect(again.stderr).toContain("estimated cost $0.50, by the median");
+});

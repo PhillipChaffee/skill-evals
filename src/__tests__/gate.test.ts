@@ -7,17 +7,19 @@ const paid = (costUsd: number) => ({ costUsd, reported: true, unreported: 0 });
 
 test("spendOf adds the costs reply by reply, and one reply with no cost does not hide the others", () => {
   const reply = (costUsd: number | null) => ({ costUsd });
-  expect(spendOf(0.25, [reply(0.125), reply(null), reply(0.0625)])).toEqual({
+  expect(
+    spendOf({ costUsd: 0.25 }, [reply(0.125), reply(null), reply(0.0625)]),
+  ).toEqual({
     costUsd: 0.4375,
     reported: true,
     unreported: 1,
   });
-  expect(spendOf(null, [])).toEqual({
+  expect(spendOf({ costUsd: null }, [])).toEqual({
     costUsd: 0,
     reported: false,
     unreported: 1,
   });
-  expect(spendOf(null, [reply(0.5)])).toEqual({
+  expect(spendOf({ costUsd: null }, [reply(0.5)])).toEqual({
     costUsd: 0.5,
     reported: true,
     unreported: 1,
@@ -77,4 +79,13 @@ test("a gate with no limit always says go", () => {
   const gate = createGate({ maxCost: undefined, maxDurationMs: undefined });
   gate.add(paid(1e9));
   expect(gate.check()).toBe("go");
+});
+
+test("the part of an agent's cost that was stated counts, and so does the gap beside it", () => {
+  expect(
+    spendOf({ costUsd: null, costAtLeastUsd: 2 }, [
+      { costUsd: 0.5 },
+      { costUsd: null },
+    ]),
+  ).toEqual({ costUsd: 2.5, reported: true, unreported: 2 });
 });

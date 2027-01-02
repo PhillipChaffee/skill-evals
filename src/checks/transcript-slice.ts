@@ -5,6 +5,7 @@ import { describeMatcher, hitsOf } from "../matchers.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import { callsOf } from "../transcript.js";
 import type { Where } from "./transcript-fields.js";
+import { redact } from "../secrets.js";
 
 /**
  * Which events of the transcript a check tests. The words and the matcher forms are the ones the `scope` field loads.
@@ -40,7 +41,7 @@ const QUOTE_WIDTH = 120;
 export function quoteEvent(event: TranscriptEvent, text?: string): string {
   const shown =
     text ?? event.text ?? event.output ?? JSON.stringify(event.input ?? null);
-  const flat = shown.slice(0, QUOTE_WIDTH).replace(/\s+/g, " ");
+  const flat = redact(shown).slice(0, QUOTE_WIDTH).replace(/\s+/g, " ");
   return `#${String(event.index)} ${event.type} ${flat}`;
 }
 

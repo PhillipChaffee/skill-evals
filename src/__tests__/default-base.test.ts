@@ -8,6 +8,8 @@ import { startsOf } from "../testing/suite.js";
 
 const SKILL = "skills/greet/SKILL.md";
 const SUMMARY = { type: "file_exists", path: "out/summary.txt" };
+const KIND = "say hello, kindly\n";
+const DRY = "--dry-run";
 const COMMIT = ["commit", "-q", "-m", "state"];
 
 /**
@@ -55,7 +57,7 @@ test.each(["main", "master", "trunk"])(
   "run with no flags compares with the only branch, %s",
   async (branch) => {
     const { box } = repo(branch);
-    box.write(SKILL, "say hello, kindly\n");
+    box.write(SKILL, KIND);
     const { status, stderr, specs } = await ran(box);
     expect(status, stderr).toBe(EXIT.ok);
     expect(specs[0]).toBe(branch);
@@ -70,9 +72,8 @@ test("the branch that the remote calls its default wins, as a local branch when 
     "refs/remotes/origin/HEAD",
     "refs/remotes/origin/develop",
   );
-  box.write(SKILL, "say hello, kindly\n");
-  const plan = async () =>
-    (await box.cli(["run", "--dry-run", "--reps", "1"])).stdout;
+  box.write(SKILL, KIND);
+  const plan = async () => (await box.cli(["run", DRY, "--reps", "1"])).stdout;
   expect(await plan()).toContain("a = origin/develop,");
   git("branch", "develop");
   expect(await plan()).toContain("a = develop,");
@@ -97,11 +98,11 @@ test("a skill that the default branch does not have is compared with no skill, a
 test("outside a git repository, and before the first commit, the baseline is no skill", async () => {
   const box = sandbox();
   plantGreet(box);
-  const outside = await box.cli(["run", "--dry-run"]);
+  const outside = await box.cli(["run", DRY]);
   expect(outside.stdout).toContain("a = none,");
   expect(outside.stderr).toContain("is not in a git repository, so A is no");
   gitRepo(box.root)("update-ref", "-d", "HEAD");
-  const empty = await box.cli(["run", "--dry-run"]);
+  const empty = await box.cli(["run", DRY]);
   expect(empty.stdout).toContain("a = none,");
   expect(empty.stderr).toContain("the repository has no commit yet, so A is");
 });
@@ -109,7 +110,7 @@ test("outside a git repository, and before the first commit, the baseline is no 
 test("a repository with no branch to start from says what to pass", async () => {
   const { box, git } = repo("one");
   git("branch", "two");
-  const { status, stderr } = await box.cli(["run", "--dry-run"]);
+  const { status, stderr } = await box.cli(["run", DRY]);
   expect(status).toBe(EXIT.usage);
   expect(stderr).toContain("pass --a <branch, commit or directory>");
   expect(stderr).toContain("fetch-depth: 0");
@@ -119,7 +120,7 @@ test("a comparison of the same skills stops before any run, unless --allow-ident
   const { box } = repo("main");
   // What changed is beside the skills, so both sides would load the same.
   box.write("README.md", "new\n");
-  for (const flags of [[], ["--dry-run"]]) {
+  for (const flags of [[], [DRY]]) {
     const { status, stderr } = await ran(box, ...flags);
     expect(status).toBe(EXIT.usage);
     expect(stderr).toMatch(/a \(main\) and b \(.*\) hold the same skills/);
@@ -129,4 +130,25 @@ test("a comparison of the same skills stops before any run, unless --allow-ident
   const forced = await ran(box, "--allow-identical");
   expect(forced.status, forced.stderr).toBe(EXIT.ok);
   expect(forced.specs).toHaveLength(2);
+});
+
+test("a clone of one feature branch is not compared with itself", async () => {
+  const { box, git } = repo("main");
+  git("checkout", "-q", "-b", "feat");
+  box.write(SKILL, KIND);
+  git("commit", "-q", "-am", "feat");
+  git("checkout", "-q", "main");
+  const clone = path.join(box.root, "clone");
+  git(
+    "clone",
+    "-q",
+    "--single-branch",
+    "-b",
+    "feat",
+    `file://${box.root}`,
+    clone,
+  );
+  const { status, stderr } = await box.cli(["run", DRY], {}, clone);
+  expect(status).toBe(EXIT.usage);
+  expect(stderr).toContain("no default branch was found to compare with");
 });

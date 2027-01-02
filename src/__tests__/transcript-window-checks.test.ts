@@ -76,3 +76,26 @@ test("transcript_lacks over tool inputs does not need outputs", () => {
   );
   expect(lacks.score).toBe(1);
 });
+
+test("a message scope without a message, and a call without input or output, give a score and a reason", () => {
+  const bare = played(call("Read", undefined, "a"), result("a", undefined));
+  const matches = (scope: Scope, where: "tool_input" | "all") =>
+    scored({ type: "transcript_matches", pattern: "null", scope, where }, bare);
+  for (const scope of [
+    "first_message",
+    "final_message",
+    { first_message: true, before: EDIT },
+  ] as const) {
+    const none = scored(
+      { type: "transcript_matches", pattern: "a", scope },
+      bare,
+    );
+    expect(none.score).toBe(0);
+    expect(none.reason).toContain("no assistant text");
+  }
+  expect(matches("any", "tool_input").score).toBe(1);
+  expect(matches({ after: { kind: "read" } }, "all").score).toBe(0);
+  expect(matches({ after: EDIT }, "all").reason).toContain(
+    "so nothing is after it",
+  );
+});

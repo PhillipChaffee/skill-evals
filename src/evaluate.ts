@@ -28,7 +28,7 @@ import { requireReady } from "./login.js";
 import type { Progress } from "./progress.js";
 import type { RunRecord } from "./run/run.js";
 import { runAll } from "./run/run-loop.js";
-import { warnOptionsChanged } from "./resume-options.js";
+import { checkResume } from "./resume-changes.js";
 import { warnUnselected } from "./resume.js";
 import { openStore, requireFresh } from "./store.js";
 import type { CommonSet, SuiteScore } from "./score/score.js";
@@ -296,7 +296,6 @@ async function runLocked(
   const reused =
     resumed === undefined ? new Map<string, RunRecord>() : store.load();
   if (resumed !== undefined) {
-    warnOptionsChanged(outDir, subjects);
     warnUnselected(
       reused.values(),
       context.cases.map(({ id }) => id),
@@ -401,6 +400,8 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
   const subjects: Subject[] = [];
   try {
     resolveAll(prepared, subjects);
+    // Before the question and the first run: a resume that cannot use what was paid for says so.
+    await checkResume(prepared.context, subjects);
     await approve?.({
       casesDirs: dirsOf(rootsOf(prepared.context.options)),
       count: prepared.context.cases.length,

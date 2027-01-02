@@ -260,7 +260,7 @@ export async function rescore(
       judgeable,
     );
     const checks = inOrder(split, scored.checks);
-    return assembleRecord(base, { ...scored, checks }, record.costUsd).record;
+    return assembleRecord(base, { ...scored, checks }, record).record;
   } finally {
     files?.dispose();
     grader?.dispose();

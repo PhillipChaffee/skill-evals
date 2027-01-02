@@ -126,7 +126,7 @@ test("a grep across skills is not a load, and a cat of the skill is, through she
   );
   expect(scoresOf(grep)).toEqual([0]);
   const cat = await played(
-    [bash(`cat ${PLACED_FOO}/SKILL.md`), bash(`cat ${FIXTURE}`)],
+    [bash(`cat ${PLACED_FOO}/SKILL.md ${FIXTURE}`, "# foo\na fixture\n")],
     [FOO, { ...FOO, via: "shell_read" }, { ...FOO, via: "skill_tool" }],
   );
   expect(scoresOf(cat)).toEqual([1, 1, 0]);
@@ -267,7 +267,7 @@ test("skill_file_read sees references/bug-fix.md, through a read or a shell read
   ]);
   expect(viaRead.skillsLoaded).toEqual([]);
   const viaShell = await played(
-    [bash(`head -20 '${PLACED_FOO}/references/bug-fix.md'`)],
+    [bash(`head -20 '${PLACED_FOO}/references/bug-fix.md'`, "playbook\n")],
     checks,
   );
   expect(scoresOf(viaShell)).toEqual([1, 0, 1, 0]);

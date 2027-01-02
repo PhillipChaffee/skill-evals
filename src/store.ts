@@ -2,12 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Results } from "./evaluate.js";
 import type { RunRecord } from "./run/run.js";
+import { redactRecord } from "./redact-record.js";
 import { invalidReason } from "./run/run.js";
 import { runId } from "./run-id.js";
 import { UsageError } from "./scope.js";
 import { isStoredRun } from "./store-shape.js";
 import type { Summary } from "./summary.js";
-import { appendPrivate, writePrivate } from "./private-files.js";
+import { appendRedacted, writeRedacted } from "./private-files.js";
 
 /** The file with one line for each finished run. */
 export const RUNS_FILE = "results.jsonl";
@@ -41,7 +42,7 @@ export const slotName = (key: string, label: string): string =>
 
 /** The incremental results of one output directory. */
 export interface Store {
-  /** Adds one line to `results.jsonl`, with one `appendFileSync` call from the main process. */
+  /** Adds one line to `results.jsonl`, redacted, with one `appendFileSync` call from the main process. */
   append: (line: StoredRun) => void;
   /** Rewrites `results.json` through `results.json.tmp` and a rename, so it is whole or the earlier one. */
   flush: (results: Results) => void;
@@ -154,10 +155,10 @@ export function requireFresh(outDir: string): void {
 /**
  * Writes a JSON file whole or not at all.
  * @param target - The file.
- * @param value - What it holds.
+ * @param value - What it holds. What an agent may have written in it is redacted already, as `summarize` does.
  */
 export function writeAtomic(target: string, value: unknown): void {
-  writePrivate(`${target}.tmp`, JSON.stringify(value, null, "\t"));
+  writeRedacted(`${target}.tmp`, JSON.stringify(value, null, "\t"));
   fs.renameSync(`${target}.tmp`, target);
 }
 
@@ -169,10 +170,12 @@ export function writeAtomic(target: string, value: unknown): void {
  */
 export function openStore(outDir: string, resume: boolean): Store {
   const runs = path.join(outDir, RUNS_FILE);
-  if (!resume) writePrivate(runs, "");
+  if (!resume) writeRedacted(runs, "");
   return {
     append: (line) => {
-      appendPrivate(runs, `${JSON.stringify(line)}\n`);
+      const { key, attempt } = line;
+      const kept = { ...redactRecord(line), key, attempt };
+      appendRedacted(runs, `${JSON.stringify(kept)}\n`);
     },
     flush: (results) => {
       writeAtomic(path.join(outDir, RESULTS_FILE), results);
@@ -192,7 +195,7 @@ export function openStore(outDir: string, resume: boolean): Store {
         );
       }
       if (fs.readFileSync(runs, "utf8") !== read.text) {
-        writePrivate(`${runs}.tmp`, read.text);
+        writeRedacted(`${runs}.tmp`, read.text);
         fs.renameSync(`${runs}.tmp`, runs);
       }
       return reusable(read.lines);

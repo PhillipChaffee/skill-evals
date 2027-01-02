@@ -6,9 +6,7 @@ import type { Sandbox } from "../testing/sandbox.js";
 import { keepStarts, linesIn, plantSuite, startsOf } from "../testing/suite.js";
 
 const ids = ["alpha", "bravo", "charlie", "delta"];
-const JUDGE_ONE = "judge-one";
 const RUNS = "results.jsonl";
-const JUDGE_FLAG = "--judge-model";
 
 /**
  * Plants a suite.
@@ -165,16 +163,6 @@ test("an invalid record is re-run on resume", async () => {
   const { records } = readResults(out);
   expect(records.every((record) => record.score === 1)).toBe(true);
   expect(linesIn(out)).toHaveLength(ids.length + 1);
-});
-
-test("changing the judge model re-runs", async () => {
-  const box = sandbox();
-  const { fresh, resume } = suite(box, ["alpha", "bravo"]);
-  await fresh(JUDGE_FLAG, JUDGE_ONE);
-  await resume(JUDGE_FLAG, JUDGE_ONE);
-  expect(startsOf(box)).toBe(2);
-  await resume(JUDGE_FLAG, "judge-two");
-  expect(startsOf(box)).toBe(4);
 });
 
 test("changing the model or the lenient mode re-runs", async () => {

@@ -187,9 +187,11 @@ test("a resume whose options changed warns once", async () => {
     ...["--reps", "1", "--resume", first.out],
   ]);
   expect(resumed.ran.status, resumed.ran.stderr).toBe(0);
-  expect(resumed.ran.stderr.match(/--resume: the options of/g)).toHaveLength(1);
+  expect(
+    resumed.ran.stderr.match(/2 recorded runs cannot be used/g),
+  ).toHaveLength(1);
   expect(resumed.ran.stderr).toContain(
-    "x (was no options, now hooks=off), y (",
+    "Changed: the options of x (was no options, now hooks=off); the options of y (",
   );
 });
 

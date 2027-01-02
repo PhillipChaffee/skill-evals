@@ -16,13 +16,18 @@ const OUTSIDE = /not a git repository \(or any|must be run in a work tree/;
  * Asks git about a directory.
  * @param dir - The directory, which git is started in.
  * @param args - The git command and its arguments.
+ * @param env - Variables to add to the environment. Default: none.
  * @returns The answer. A refusal is told apart from a directory that is in no repository, so that no caller takes one
  *   for the other.
  */
-export function askGit(dir: string, args: string[]): GitAnswer {
+export function askGit(
+  dir: string,
+  args: string[],
+  env: Record<string, string> = {},
+): GitAnswer {
   const ran = spawnSync("git", ["-C", dir, ...args], {
     encoding: "utf8",
-    env: { ...process.env, LC_ALL: "C" },
+    env: { ...process.env, LC_ALL: "C", ...env },
     maxBuffer: Infinity,
   });
   if (ran.error) {

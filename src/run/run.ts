@@ -1,8 +1,8 @@
 import { commandContext } from "../command.js";
 import type { Check } from "../checks/index.js";
 import { describeCheck, isDecision, isJudged } from "../checks/index.js";
-import type { Harness } from "../harnesses/shared.js";
-import { sumTokens } from "../harnesses/shared.js";
+import type { AgentCost, Harness } from "../harnesses/shared.js";
+import { costOnly, knownCost, sumTokens } from "../harnesses/shared.js";
 import { skillEvents, skillsLoaded } from "../skill-events.js";
 import type { SkillEvent } from "../skill-events.js";
 import type { Spend } from "../gate.js";
@@ -29,7 +29,7 @@ import { keptArchive, stageKept } from "./run-archive.js";
 import { seenFields } from "./run-seen.js";
 import { flattened } from "../cases/case-checks.js";
 import { slicesOf } from "../turns/turn-outcome.js";
-import { failedCalls } from "../transcript.js";
+import { failedCalls, outputsOf } from "../transcript.js";
 import { writeStreams } from "./run-streams.js";
 import { confinementOf, extrasOf } from "./run-confine.js";
 
@@ -184,6 +184,7 @@ const skillEventsOf = (
     },
     {
       failed: failedCalls(ran.parsed.transcript),
+      outputs: outputsOf(ran.parsed.transcript),
       listed: ran.parsed.loaded.rawSkills,
       home: ran.home,
       workspace: ran.workspace,
@@ -196,13 +197,13 @@ const skillEventsOf = (
  * Makes the plan that this run's own judges see: the gate does not have the run's agent cost yet, but the judges must
  * not push the budget over it.
  * @param plan - The run.
- * @param agentCost - What the agent cost; null when the harness stated none.
+ * @param agentCost - What is known of the agent's cost.
  * @returns The plan, with `breached` counting the agent's cost as spent.
  */
-function guardedBy(plan: RunPlan, agentCost: number | null): RunPlan {
+function guardedBy(plan: RunPlan, agentCost: AgentCost): RunPlan {
   const { breached } = plan;
   return breached
-    ? { ...plan, breached: () => breached(agentCost ?? 0) }
+    ? { ...plan, breached: () => breached(knownCost(agentCost) ?? 0) }
     : plan;
 }
 
@@ -210,7 +211,7 @@ function guardedBy(plan: RunPlan, agentCost: number | null): RunPlan {
  * Puts the scored checks into the run's record, and adds up what the attempt cost.
  * @param base - What the record says before its checks.
  * @param scored - What `scoreChecks` returned.
- * @param agentCost - What the agent cost; null when the harness stated none.
+ * @param agentCost - What is known of the agent's cost.
  * @returns The record, with a score unless the run is invalid, and the spend.
  */
 export function assembleRecord(
@@ -219,7 +220,7 @@ export function assembleRecord(
     "judgeProblem" | "checks" | "preconditions" | "score" | "judge" | "decision"
   >,
   scored: Awaited<ReturnType<typeof scoreChecks>>,
-  agentCost: number | null,
+  agentCost: AgentCost,
 ): { record: RunRecord; spend: Spend } {
   const { checks, replies, requests, hits, skippedGraders } = scored;
   const { preconditions } = scored;
@@ -300,11 +301,11 @@ async function record(
     tokens: parsed.tokens,
     agentTokens: parsed.agentTokens ?? null,
     model: parsed.model ?? null,
-    costUsd: parsed.costUsd,
+    ...costOnly(parsed),
   };
   const staged = stageKept(plan, ran);
   const scored = await scoreChecks(
-    { ...guardedBy(plan, parsed.costUsd), caseDef: flattened(caseDef) },
+    { ...guardedBy(plan, parsed), caseDef: flattened(caseDef) },
     outcomeOf(parsed, {
       turns: turned ? slicesOf({ parsed, events, ...turned }) : undefined,
       skillEvents: events,
@@ -317,7 +318,7 @@ async function record(
   );
   const kept = keptArchive(plan, staged, transcript.stem);
   const archived = kept === null ? {} : { workspaceArchive: kept };
-  return assembleRecord({ ...base, ...archived }, scored, parsed.costUsd);
+  return assembleRecord({ ...base, ...archived }, scored, parsed);
 }
 
 /** One attempt at a run: its record, and whether the failure that it shows is worth another attempt. */
@@ -340,7 +341,7 @@ export async function runAttempt(plan: RunPlan): Promise<Attempted> {
   const { harness, bin, subject, caseDef } = plan;
   const { prompt, turns, maxTurns, timeoutSeconds } = caseDef;
   const copy = copyOf(subject);
-  let agentCost: number | null = null;
+  let agentCost: AgentCost = { costUsd: null };
   try {
     return await session(
       {
@@ -364,8 +365,8 @@ export async function runAttempt(plan: RunPlan): Promise<Attempted> {
         withhold: withheld(plan),
         pass: plan.pass,
         keepSeed: plan.keepWorkspaces,
-        onPaid: (costUsd) => {
-          agentCost = costUsd;
+        onPaid: (cost) => {
+          agentCost = costOnly(cost);
         },
         ...confinementOf(plan, copy?.loaded.dir),
       },

@@ -14,6 +14,9 @@ const call = (id: string, tool: string, type?: string) =>
 const command = (id: string) =>
   item({ id, type: "command_execution", command: "ls", aggregated_output: "" });
 const STARTED = "item.started";
+const MAIN = { type: "thread.started", thread_id: "main" };
+const COMMAND = "CommandExecution";
+const CHANGE = "FileChange";
 const ENDED = {
   type: "turn.completed",
   usage: { input_tokens: 7, output_tokens: 1 },
@@ -63,7 +66,7 @@ test("a subagent that the stream does not show is still dispatched, with its rol
   const { parsed } = await ranBy(
     "codex",
     codex(
-      lines({ type: "thread.started", thread_id: "main" }, ENDED),
+      lines(MAIN, ENDED),
       lines(
         meta("kid", "main", "reviewer"),
         raw({
@@ -87,7 +90,7 @@ test("a subagent that the stream does not show is still dispatched, with its rol
           type: "item_completed",
           thread_id: "grandkid",
           item: {
-            type: "FileChange",
+            type: CHANGE,
             id: "c3",
             changes: { "b.txt": { type: "add" } },
           },
@@ -110,6 +113,51 @@ test("a subagent that the stream does not show is still dispatched, with its rol
   expect(parsed.toolCalls[0]?.dispatch?.type).toBe("reviewer");
 });
 
+test("the command of a subagent reads as the main agent's does, with its quotes, and an item that says little is kept", async () => {
+  const done = (fields: object) => ({
+    type: "event_msg",
+    payload: { type: "item_completed", thread_id: "kid", item: fields },
+  });
+  const { parsed } = await ranBy(
+    "codex",
+    codex(
+      lines(MAIN, ENDED),
+      lines(
+        meta("kid", "main"),
+        done({
+          type: COMMAND,
+          id: "k1",
+          command: ["/bin/bash", "-lc", "sed -n '1,9p' notes.md"],
+          aggregated_output: "one",
+        }),
+        done({ type: COMMAND, id: "k2", command: "ls" }),
+        done({ type: COMMAND, id: "k3" }),
+        done({ type: CHANGE, id: "k4" }),
+        done({ type: "AgentMessage", id: "k5", content: [{ text: "hi" }, {}] }),
+        done({ type: "AgentMessage", id: "k6" }),
+        done({ type: "SubAgentActivity", id: "k7", kind: "ended" }),
+        done({ type: "Reasoning", id: "k8" }),
+      ),
+    ),
+  );
+  expect(
+    parsed.toolCalls
+      .filter(({ agent }) => agent?.depth === 1)
+      .map(({ input }) => input),
+  ).toEqual([
+    {
+      command: String.raw`/bin/bash -lc 'sed -n '\''1,9p'\'' notes.md'`,
+    },
+    { command: "ls" },
+    { command: "" },
+    { changes: [] },
+  ]);
+  const said = parsed.transcript.filter(
+    ({ type, agent }) => type === "text" && agent.depth === 1,
+  );
+  expect(said.map(({ text }) => text)).toContain("hi");
+});
+
 test("a subagent that Codex kept no record of makes the run invalid", async () => {
   const spawn = item({
     id: "item_0",
@@ -117,10 +165,7 @@ test("a subagent that Codex kept no record of makes the run invalid", async () =
     tool: "spawn_agent",
     receiver_thread_ids: ["kid"],
   });
-  const { error } = await ranBy(
-    "codex",
-    codex(lines({ type: "thread.started", thread_id: "main" }, spawn, ENDED)),
-  );
+  const { error } = await ranBy("codex", codex(lines(MAIN, spawn, ENDED)));
   expect(error).toBe(
     "Codex kept no record of the subagent kid, so what it did is not known",
   );

@@ -16,7 +16,7 @@ export interface SubjectArgs {
  * Finds what a comparison starts from when no flag says: the repository's default branch.
  * @param project - Where to look for branches.
  * @returns The branch that the remote calls its default, as a local branch when there is one; else `main` or `master`,
- *   local before remote; else the only local branch. "none", with a line that says why, outside a repository and in one
+ *   local before remote; else, without a remote, the only local branch. "none", with a line that says why, outside a repository and in one
  *   with no commit.
  * @throws {UsageError} When the repository has commits and no branch stands out.
  */
@@ -43,10 +43,14 @@ function defaultBase(project: Pick<Project, "root" | "isGitRepo">): string {
     "refs/remotes/origin/HEAD",
   );
   const names = [remote?.replace(/^origin\//, ""), "main", "master"];
+  // With a remote, one branch says nothing: a clone of a feature branch alone has no other, and would be compared with
+  // itself. Without one, the only branch is where the work starts, whatever it is called.
   const locals =
-    ask("for-each-ref", "--format=%(refname:short)", "refs/heads")?.split(
-      "\n",
-    ) ?? [];
+    ask("remote") === ""
+      ? (
+          ask("for-each-ref", "--format=%(refname:short)", "refs/heads") ?? ""
+        ).split("\n")
+      : [];
   const found = names
     .filter((name) => name !== undefined)
     .flatMap((name) => [name, `origin/${name}`])
@@ -54,7 +58,7 @@ function defaultBase(project: Pick<Project, "root" | "isGitRepo">): string {
     .find((ref) => ref !== "" && isCommit(ref));
   if (found === undefined) {
     throw new UsageError(
-      "no default branch was found to compare with: pass --a <branch, commit or directory>, or --a none to compare with no skill; in CI, fetch the branch first, as actions/checkout does with fetch-depth: 0",
+      "no default branch was found to compare with: pass --a <branch, commit or directory>, or --a none to compare with no skill; in a clone of one branch, fetch the default branch first, as actions/checkout does with fetch-depth: 0",
     );
   }
   return found;

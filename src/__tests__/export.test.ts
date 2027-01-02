@@ -11,28 +11,28 @@ const SKILL = "kit/skills/x/SKILL.md";
 const TREE = "tree.txt";
 const EVALS = "cases/evals";
 
-test("a git-ref subject leaves out export-ignore paths", async () => {
+test("a git-ref subject gives every file that the commit tracks, whatever a release archive leaves out", async () => {
   const box = sandbox();
   const repo = path.join(box.root, "repo");
   fs.mkdirSync(repo);
   plugin(box, "repo", {});
   box.write("repo/skills/x/SKILL.md", "x\n");
-  box.write("repo/secret/answers.txt", "42\n");
-  box.write("repo/.gitattributes", "secret/ export-ignore\n");
+  box.write("repo/docs/answers.txt", "42\n");
+  box.write("repo/.gitattributes", "docs/ export-ignore\n");
   box.write("repo/skill-evals.config.json", { reps: 1 });
   const git = gitRepo(repo);
   git("add", "-A");
   git("commit", "-q", "-m", "plugin");
   writeCase(box, EVALS, {
     id: "look",
-    checks: [{ type: "file_matches", path: TREE, pattern: "^x\\n0\\n0\\s*$" }],
+    checks: [{ type: "file_matches", path: TREE, pattern: "^x\\n1\\n0\\s*$" }],
   });
   play(box, {
     name: "look",
     id: "look",
     steps: [
       exec(
-        `ls "$PLUGIN_DIR/skills" > ${TREE}; ls "$PLUGIN_DIR" | grep -c secret >> ${TREE}; ls "$PLUGIN_DIR" | grep -c skill-evals >> ${TREE}; true`,
+        `ls "$PLUGIN_DIR/skills" > ${TREE}; ls "$PLUGIN_DIR" | grep -c docs >> ${TREE}; ls "$PLUGIN_DIR" | grep -c skill-evals >> ${TREE}; true`,
       ),
     ],
   });

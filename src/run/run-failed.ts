@@ -1,5 +1,6 @@
 import type { RunRecord } from "./run.js";
 import type { RunPlan } from "./run-plan.js";
+import type { AgentCost } from "../harnesses/shared.js";
 import { NOT_REPORTED } from "../harnesses/shared.js";
 import { limitFields } from "./run-limits.js";
 import { allChecks } from "../cases/case-checks.js";
@@ -9,13 +10,13 @@ import { seenFields } from "./run-seen.js";
  * Makes the record of a run that broke while it was being scored, so that one bad run never ends the suite.
  * @param plan - The run.
  * @param message - What went wrong.
- * @param costUsd - What its agent cost; null when that is not known.
+ * @param cost - What is known of its agent's cost.
  * @returns An invalid record: it has an error and no score, and its checks are not scored.
  */
 export function failedRecord(
   plan: RunPlan,
   message: string,
-  costUsd: number | null,
+  cost: AgentCost,
 ): RunRecord {
   const { harness, subject, caseDef, rep } = plan;
   const none = { created: [], modified: [], deleted: [] };
@@ -54,6 +55,6 @@ export function failedRecord(
     tokens: null,
     agentTokens: null,
     model: null,
-    costUsd,
+    ...cost,
   };
 }
