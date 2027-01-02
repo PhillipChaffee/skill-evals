@@ -217,19 +217,24 @@ export interface RunInput {
   rulesInstalled?: readonly string[] | undefined;
 }
 
-/** The variables that log in to Anthropic's API, to Bedrock and to Vertex. Names are exact, never a prefix. */
+/** The variables that log in to Anthropic's API. Names are exact, never a prefix. */
 export const ANTHROPIC_ENV = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_AUTH_TOKEN",
   "ANTHROPIC_BASE_URL",
-  "CLAUDE_CODE_USE_BEDROCK",
-  "CLAUDE_CODE_USE_VERTEX",
-  "AWS_REGION",
-  "AWS_PROFILE",
-  "AWS_ACCESS_KEY_ID",
-  "AWS_SECRET_ACCESS_KEY",
-  "AWS_SESSION_TOKEN",
 ];
+
+/** Claude Code's switches for Bedrock and Vertex, each with the variables that it then logs in with. */
+export const CLOUD_ENV = {
+  CLAUDE_CODE_USE_BEDROCK: [
+    "AWS_REGION",
+    "AWS_PROFILE",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+  ],
+  CLAUDE_CODE_USE_VERTEX: [],
+};
 
 /** The variables that log in to OpenAI's API. */
 export const OPENAI_ENV = ["OPENAI_API_KEY", "OPENAI_BASE_URL"];

@@ -26,6 +26,10 @@ const opencode: Harness = {
   skillOf: (call) => stringArg(call, ["name"]),
   authFiles: [".local/share/opencode/auth.json"],
   authEnv: [...ANTHROPIC_ENV, ...OPENAI_ENV],
+  ownConfig: [
+    ".config/opencode/opencode.json",
+    ".config/opencode/opencode.jsonc",
+  ],
   capabilities: new Set([
     "subagents",
     "toolOutputs",

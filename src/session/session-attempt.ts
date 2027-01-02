@@ -1,5 +1,5 @@
 import path from "node:path";
-import { childEnv } from "../env.js";
+import { childEnv, loginNames } from "../env.js";
 import type { ExecResult } from "../exec.js";
 import { exec } from "../exec.js";
 import type {
@@ -206,7 +206,7 @@ const environmentOf =
       home,
       base: process.env,
       harnessEnv,
-      authEnv: session.harness.authEnv,
+      authEnv: loginNames(session.harness, process.env),
       scrubEnv: session.harness.scrubEnv,
       pass: session.pass ?? [],
       withhold: session.withhold ?? [],

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Harness, RunInput } from "../shared.js";
-import { OPENAI_ENV, opt, placeSkills, pluginDir } from "../shared.js";
+import { opt, placeSkills, pluginDir } from "../shared.js";
 import { looksRateLimited } from "../rate-limit.js";
 import { completeStream } from "./rollout.js";
 import { parse } from "./stream.js";
@@ -75,7 +75,9 @@ const codex: Harness = {
   pathOf: () => null,
   placedAfterSetup: installedSkills,
   authFiles: [".codex/auth.json"],
-  authEnv: OPENAI_ENV,
+  // Codex 0.171.0 and 0.180.0 read no login from OPENAI_API_KEY, and take no address from OPENAI_BASE_URL.
+  authEnv: ["CODEX_API_KEY"],
+  ownConfig: [".codex/config.toml"],
   capabilities: new Set([
     "subagents",
     "toolOutputs",

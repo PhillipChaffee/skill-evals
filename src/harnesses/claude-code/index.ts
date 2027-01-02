@@ -7,6 +7,7 @@ import { agentTokens, countTurns, transcriptParts } from "./stream.js";
 import type { Harness, ToolKind, TranscriptEvent } from "../shared.js";
 import {
   ANTHROPIC_ENV,
+  CLOUD_ENV,
   jsonLines,
   opt,
   placeSkills,
@@ -154,6 +155,7 @@ const claudeCode: Harness = {
   // the environment, for a machine whose login is not a file the run copies, such as CI. Only Claude Code reads it, so
   // it is not in `ANTHROPIC_ENV`, which Pi and OpenCode also take.
   authEnv: [...ANTHROPIC_ENV, "CLAUDE_CODE_OAUTH_TOKEN"],
+  authEnvWith: CLOUD_ENV,
   capabilities: new Set([
     "subagents",
     "turnGrouping",
