@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Results } from "./evaluate.js";
 import type { RunRecord } from "./run/run.js";
 import { invalidReason } from "./run/run.js";
+import { runId } from "./run-id.js";
 import { UsageError } from "./scope.js";
 import { isStoredRun } from "./store-shape.js";
 import type { Summary } from "./summary.js";
@@ -113,23 +114,14 @@ export function readRuns(outDir: string): Read {
 }
 
 /**
- * Names the files a run writes: its harness, case, subject label and rep.
- * @param run - A run record or a stored run.
- * @returns The stem; two runs with one stem write the same files.
- */
-export const stemOf = (
-  run: Pick<RunRecord, "harness" | "caseId" | "subject" | "rep">,
-): string => [run.harness, run.caseId, run.subject, run.rep].join("\n");
-
-/**
  * Finds the records that a resume may reuse. A record is reused only when it is valid and is the last line of its
- * stem: a later run of the same stem may have overwritten the files that the record points at.
+ * run (`runId`): a later line of the same run may have overwritten the files that the record points at.
  * @param lines - The lines of `results.jsonl`, in file order.
  * @returns The records by `slotName`.
  */
 export function reusable(lines: StoredRun[]): Map<string, RunRecord> {
   const last = new Map<string, StoredRun>();
-  for (const line of lines) last.set(stemOf(line), line);
+  for (const line of lines) last.set(runId(line), line);
   const kept = new Map<string, RunRecord>();
   for (const line of last.values()) {
     const record = recordOf(line);

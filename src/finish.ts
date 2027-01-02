@@ -19,6 +19,7 @@ import { NOISE_FILE } from "./noise.js";
 import { notRunOf, plannedRuns } from "./not-run.js";
 import type { Context } from "./prepare.js";
 import { isJudged } from "./checks/index.js";
+import { runName } from "./run-id.js";
 import type { RunRecord } from "./run/run.js";
 import { invalidReason, modesOf } from "./run/run.js";
 import type { StopReason } from "./gate.js";
@@ -82,8 +83,7 @@ const summaryOfSubject = (subject: SubjectSummary): SubjectSummary => ({
 const invalidList = (records: RunRecord[]): string[] =>
   records.flatMap((record) => {
     const reason = invalidReason(record);
-    const run = `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}`;
-    return reason === null ? [] : [`${run}: ${reason}`];
+    return reason === null ? [] : [`${runName(record)}: ${reason}`];
   });
 
 /**

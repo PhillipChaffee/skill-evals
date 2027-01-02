@@ -4,10 +4,7 @@ import { removeLogin } from "../command.js";
 import { killHomed } from "../processes.js";
 import { copyLogin } from "../login.js";
 import { tempDir } from "../scope.js";
-import type { RunEnd } from "./session-end.js";
-import { inputOf } from "./session-attempt.js";
 import type { Dirs, SessionInput, SessionResult } from "./session-attempt.js";
-import { withPreamble } from "../history/history.js";
 import type { Seeded } from "../history/history-plant.js";
 import { UNSEEDED, plantHistory } from "../history/history-plant.js";
 import type { RulesInstalled } from "../rules-install.js";
@@ -18,17 +15,17 @@ import type { MockLogRead } from "../mcp/verify.js";
 import { withMockLog } from "../mcp/verify.js";
 import type { Snapshot } from "../snapshot.js";
 import { snapshot } from "../snapshot.js";
-import { endingOf, runProcess } from "./session-process.js";
+import type { TurnsRun } from "../turns/turn-result.js";
 import { runTurns, sentPromptIndices } from "../turns/turns.js";
-import type { PreparedRun } from "../workspace.js";
-import { prepareRun } from "../workspace.js";
+import type { PreparedWorkspace } from "../workspace.js";
+import { prepareWorkspace } from "../workspace.js";
 import { noteLogin } from "../secrets.js";
 
 export type { SessionInput, SessionResult } from "./session-attempt.js";
 
-/** What `prepareOf` produced before the harness starts. */
-interface Preparation {
-  prepared: PreparedRun | null;
+/** What `prepareDirs` produced before the harness starts. */
+interface PreparedDirs {
+  prepared: PreparedWorkspace | null;
   failure: string | null;
   rules: RulesInstalled | null;
 }
@@ -39,12 +36,15 @@ interface Preparation {
  * @param dirs - The run's empty workspace and throwaway home.
  * @param dirs.workspace - The directory that the case's files are copied into.
  * @param dirs.home - The throwaway home that the setup steps get as `HOME`.
- * @returns Preparation, which has no case copies when there are no layers, and any installed rules.
+ * @returns What was prepared, which has no case copies when there are no layers, and any installed rules.
  */
-async function prepareOf(run: SessionInput, dirs: Dirs): Promise<Preparation> {
+async function prepareDirs(
+  run: SessionInput,
+  dirs: Dirs,
+): Promise<PreparedDirs> {
   const { harness, rules } = run;
   if (run.layers) {
-    const prepared = await prepareRun(run.layers, dirs, {
+    const prepared = await prepareWorkspace(run.layers, dirs, {
       keepSeed: run.keepSeed ?? false,
       ...(rules && {
         beforeSeed: () => installRulesFor(harness, rules, dirs),
@@ -60,69 +60,15 @@ async function prepareOf(run: SessionInput, dirs: Dirs): Promise<Preparation> {
   };
 }
 
-/** What a session made of its prompt or its turns, before the workspace is read. */
-type Done = Pick<
-  SessionResult,
-  | "stdout"
-  | "durationMs"
-  | "placedChanges"
-  | "placed"
-  | "homeSeed"
-  | "turns"
-  | "firstOutputMs"
-  | "ending"
-  | "userTurns"
-  | "turnChanges"
-> & { end: RunEnd };
-
-/**
- * Runs the harness once for the case's single prompt.
- * @param run - The harness, the prompt, and what to load.
- * @param where - The run's directories, a failed setup step if one stopped the case, and what was planted.
- * @param where.dirs - Where the run is.
- * @param where.failure - Why the harness never starts; null when it does.
- * @param where.seeded - What planting the case's history left.
- * @returns What the process left, and how it ended.
- */
-async function single(
-  run: SessionInput,
-  where: { dirs: Dirs; failure: string | null; seeded: Seeded },
-): Promise<Done> {
-  const message = withPreamble(where.seeded.preamble, run.prompt);
-  const input = {
-    ...inputOf(run, where.dirs, {
-      prompt: message,
-      turn: { index: 0, message, invoke: null, event: null },
-      session: where.seeded.session,
-    }),
-    // Only the judge asks for no tools, and it sends a single prompt.
-    ...(run.noTools === true &&
-      run.harness.noTools === true && { noTools: true }),
-  };
-  const made = await runProcess(run, input, {
-    failure: where.failure,
-    prior: null,
-  });
-  const { attempt: ran, end } = made;
-  return {
-    ...ran,
-    placed: ran.placed,
-    end,
-    ending: endingOf(end, made),
-    userTurns: null,
-    turnChanges: null,
-  };
-}
-
 /** What `resultOf` makes a session result from. */
 interface Made {
   seeded: Seeded;
-  done: Done;
+  done: TurnsRun;
   /** What the mock log said of the run's stream. */
   read: MockLogRead;
   dirs: Dirs;
   seed: Snapshot;
-  prepared: PreparedRun | null;
+  prepared: PreparedWorkspace | null;
   graderDir: string | null;
   rules: RulesInstalled | null;
   canaryChanges: CanaryReport | null;
@@ -181,7 +127,7 @@ function confined(
   input: SessionInput,
   made: {
     tmp: string;
-    prepared: PreparedRun | null;
+    prepared: PreparedWorkspace | null;
     mcp: McpStarted | null;
     rules: RulesInstalled | null;
   },
@@ -214,7 +160,7 @@ function confined(
  */
 const readMockLog = (
   harness: SessionInput["harness"],
-  done: Done,
+  done: TurnsRun,
   mcp: McpStarted | null,
 ): MockLogRead =>
   withMockLog(
@@ -243,7 +189,7 @@ const readMockLog = (
 function primed(
   run: SessionInput,
   dirs: Dirs,
-  before: { preparation: Preparation; mcp: McpStarted | null },
+  before: { preparation: PreparedDirs; mcp: McpStarted | null },
 ) {
   const { failure: setupFailure, rules } = before.preparation;
   const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
@@ -271,11 +217,11 @@ export async function session<T>(
   // Every run gets a temp directory of its own as TMPDIR, sandboxed or not, so that the agent finds no other run's files
   // and none of this tool's there. Under the sandbox it is the only one it may write to besides the two above.
   const tmp = tempDir("tmp-");
-  let prepared: PreparedRun | null = null;
+  let prepared: PreparedWorkspace | null = null;
   let mcp: McpStarted | null = null;
   try {
     const place = { home: home.dir, workspace: workspace.dir };
-    const preparation = await prepareOf(input, place);
+    const preparation = await prepareDirs(input, place);
     prepared = preparation.prepared;
     const seed = prepared?.seed ?? snapshot(workspace.dir);
     // Setup runs before the login files are in the home, so no step can read them.
@@ -293,9 +239,7 @@ export async function session<T>(
     });
     const { seeded, rules, failure } = primed(run, dirs, { preparation, mcp });
     const watched = run.canaries ? watchCanaries(run.canaries) : null;
-    const done = run.turns
-      ? await runTurns(run, { dirs, seed, failure, seeded })
-      : await single(run, { dirs, failure, seeded });
+    const done = await runTurns(run, { dirs, seed, failure, seeded });
     run.onPaid?.(done.end.parsed.costUsd);
     const canaryChanges = watched?.() ?? null;
     noteLogin(harness.authFiles, home.dir);

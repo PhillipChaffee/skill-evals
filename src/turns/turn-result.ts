@@ -2,7 +2,7 @@ import type { Parsed } from "../harnesses/shared.js";
 import type { Ending } from "../retry.js";
 import type { RunEnd } from "../session/session-end.js";
 import type { Attempt, Prior } from "../session/session-attempt.js";
-import type { Ran } from "../session/session-process.js";
+import type { ProcessRun } from "../session/session-process.js";
 import { endingOf } from "../session/session-process.js";
 import type { ChangedFiles, Snapshot } from "../snapshot.js";
 import { mergeTurns } from "./turn-merge.js";
@@ -20,11 +20,11 @@ export interface Step {
   /** The turn's own parse; empty for a turn that sent nothing. */
   parsed: Parsed;
   /** The harness process of the turn; null when no process ran. */
-  ran: Ran | null;
+  ran: ProcessRun | null;
   changes: ChangedFiles;
 }
 
-/** What `runTurns` gives back, in the shape of one attempt, plus what is per turn. */
+/** What `runTurns` gives back, in the shape of one attempt, plus what is per turn for a case with `turns`. */
 export interface TurnsRun {
   /** The streams of every turn, one after the other. */
   stdout: string;
@@ -39,8 +39,10 @@ export interface TurnsRun {
   end: RunEnd;
   /** How the run ended, as the process that ended it shows; that process decides whether a retry makes sense. */
   ending: Ending;
-  userTurns: TurnRecord[];
-  turnChanges: ChangedFiles[];
+  /** Each turn's record; null for a single prompt. */
+  userTurns: TurnRecord[] | null;
+  /** What each turn changed in the workspace; null for a single prompt. */
+  turnChanges: ChangedFiles[] | null;
 }
 
 /** The last turn that was sent to the agent: its number, from 1, and what its process wrote. */
@@ -104,12 +106,27 @@ const prefixed = (error: string, turn: number): string =>
     : `turn ${String(turn)}: ${error}`;
 
 /**
+ * Makes the result of a single prompt, which is what its one process left. It is not merged as turns are, because its
+ * record names no turn: not in its events and calls, and not in front of its error.
+ * @param ran - The process.
+ * @returns The run's stream, usage and end, with no per-turn records.
+ */
+export const unnumbered = (ran: ProcessRun): TurnsRun => ({
+  ...ran.attempt,
+  placed: ran.attempt.placed,
+  end: ran.end,
+  ending: endingOf(ran.end, ran),
+  userTurns: null,
+  turnChanges: null,
+});
+
+/**
  * Puts the steps of the turns into the result of one run.
  * @param steps - What each turn left.
  * @param state - Where the run stands; its stop is the error of a run that was not sent on.
  * @returns The run's streams, usage, end and per-turn records.
  */
-export function assemble(steps: Step[], state: State): TurnsRun {
+export function mergeSteps(steps: Step[], state: State): TurnsRun {
   const processes = steps.flatMap((step) => (step.ran ? [step.ran] : []));
   const attempts = processes.map((one) => one.attempt);
   const failing = steps.find(

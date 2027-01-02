@@ -9,8 +9,9 @@ import type { Case } from "./cases/cases.js";
 import type { Outcome } from "./checks/index.js";
 import { commandContext } from "./command.js";
 import { NO_ARCHIVE, NO_MATCH, splitChecks } from "./rescore-checks.js";
+import { runName } from "./run-id.js";
 import type { RunRecord } from "./run/run.js";
-import { assemble, invalidReason } from "./run/run.js";
+import { assembleRecord, invalidReason } from "./run/run.js";
 import type { CheckResult, ScoringPlan } from "./run/run-plan.js";
 import { leaves } from "./paths.js";
 import { fileState, outcomeOf } from "./run/run-files.js";
@@ -65,7 +66,7 @@ function transcriptOf(
   const file = named ? within(outDir, named) : null;
   if (file === null || !fs.existsSync(file)) {
     throw new UsageError(
-      `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)} has no transcript file in ${outDir}`,
+      `${runName(record)} has no transcript file in ${outDir}`,
     );
   }
   return {
@@ -259,7 +260,7 @@ export async function rescore(
       judgeable,
     );
     const checks = inOrder(split, scored.checks);
-    return assemble(base, { ...scored, checks }, record.costUsd).record;
+    return assembleRecord(base, { ...scored, checks }, record.costUsd).record;
   } finally {
     files?.dispose();
     grader?.dispose();

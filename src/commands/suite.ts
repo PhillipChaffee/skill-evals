@@ -9,6 +9,7 @@ import { withConfig } from "../project.js";
 import { oneLine } from "../report/text.js";
 import { emitReports } from "../report/emit.js";
 import { reportFormats } from "../report/formats.js";
+import { runName } from "../run-id.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 import { formatScore } from "../score/score.js";
@@ -60,10 +61,9 @@ export async function execute(
       reason !== null
         ? oneLine(reason)
         : `score ${formatScore(record.score)}${STOPS[record.stoppedBy ?? "agent"]}`;
-    const name = `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}`;
     console.error(
       redact(
-        `${name}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
+        `${runName(record)}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
       ),
     );
   };

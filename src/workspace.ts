@@ -29,7 +29,7 @@ export type Layers = Pick<
 >;
 
 /** A workspace that is ready for the agent, or the reason it is not. */
-export interface PreparedRun {
+export interface PreparedWorkspace {
   /** The workspace as the agent starts from it, setup included. */
   seed: Snapshot;
   /** The copies that command checks read; null when the case has no `command` check. */
@@ -139,13 +139,13 @@ const setupEnv = (
  * @returns The seed, the copies for command checks, the remote directory, the staged result, and why preparation failed.
  * @throws {Error} When a file cannot be copied; the remote directory is removed first.
  */
-export async function prepareRun<
+export async function prepareWorkspace<
   S extends { failure: string | null } = { failure: string | null },
 >(
   caseDef: Layers,
   dirs: { workspace: string; home: string },
   options: { keepSeed?: boolean; beforeSeed?: () => S } = {},
-): Promise<PreparedRun & { staged: S | null }> {
+): Promise<PreparedWorkspace & { staged: S | null }> {
   const remote = tempDir(REMOTE_PREFIX);
   const fixture = caseDef.fixtureDir
     ? { source: caseDef.fixtureDir, ...tempDir(FIXTURE_PREFIX) }

@@ -7,10 +7,10 @@ import { privateDir, writePrivate } from "../private-files.js";
 
 /**
  * Names the files of a run.
- * @param plan - The run.
+ * @param plan - What was run, and the output directory.
  * @returns Its path without an extension, under the output directory.
  */
-const stemOf = (plan: RunPlan): string =>
+const runFileStem = (plan: RunPlan): string =>
   path.join(
     plan.outDir,
     plan.harness.id,
@@ -35,7 +35,7 @@ export function writeStreams(
   files: { transcript: string; history: string | null };
   stem: string;
 } {
-  const stem = stemOf(plan);
+  const stem = runFileStem(plan);
   privateDir(path.dirname(stem));
   writePrivate(`${stem}.stream.jsonl`, ran.stdout);
   writePrivate(`${stem}.final.md`, ran.parsed.finalText);

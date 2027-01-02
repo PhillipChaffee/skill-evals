@@ -2,14 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Results } from "../evaluate.js";
 import { readResultsFile } from "../results-file.js";
+import { runId } from "../run-id.js";
 import { UsageError } from "../scope.js";
-import { RUNS_FILE, readRuns, stemOf } from "../store.js";
+import { RUNS_FILE, readRuns } from "../store.js";
 
 /** An earlier command's output directory, read for `rejudge`. */
 export interface Source {
   dir: string;
   results: Results;
-  /** The run key of each run's last line in `results.jsonl`, by the run's files; the judge cache is scoped by it. */
+  /** The run key of each run's last line in `results.jsonl`, by `runId`; the judge cache is scoped by it. */
   keys: Map<string, string>;
 }
 
@@ -36,7 +37,7 @@ export function readSource(dir: string): Source {
   requireSource(dir);
   const { results } = readResultsFile(dir);
   const keys = new Map(
-    readRuns(dir).lines.map((line) => [stemOf(line), line.key]),
+    readRuns(dir).lines.map((line) => [runId(line), line.key]),
   );
   return { dir, results, keys };
 }

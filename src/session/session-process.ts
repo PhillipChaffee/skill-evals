@@ -7,7 +7,7 @@ import type { Attempt, Prior, SessionInput } from "./session-attempt.js";
 import { attempt, notStarted, parseStream } from "./session-attempt.js";
 
 /** A harness process that ran, and how it ended. */
-export interface Ran {
+export interface ProcessRun {
   attempt: Attempt;
   end: RunEnd;
 }
@@ -25,7 +25,7 @@ export async function runProcess(
   run: SessionInput,
   input: RunInput,
   start: { failure: string | null; prior: Prior | null },
-): Promise<Ran> {
+): Promise<ProcessRun> {
   const made =
     start.failure === null
       ? await attempt(run, input, start.prior)
@@ -50,7 +50,7 @@ export async function runProcess(
  */
 export const endingOf = (
   end: Pick<RunEnd, "error" | "stoppedBy">,
-  ran: Ran | null,
+  ran: ProcessRun | null,
 ): Ending => ({
   error: end.error,
   stoppedBy: end.stoppedBy,
