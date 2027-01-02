@@ -26,6 +26,7 @@ import { snapshot } from "../snapshot.js";
 import { resolveSubject } from "../subject/subject.js";
 import { rulesClashes } from "../rules-clash.js";
 import { dispatchKinds } from "./validate-matchers.js";
+import { shippedNames, skillNames } from "./validate-skills.js";
 import type { Subject } from "../subject/subject.js";
 import type { Options } from "../usage.js";
 
@@ -78,56 +79,6 @@ function applicabilityOf(
 
 /** A check of the loaded cases. */
 export type LintRule = (cases: Case[], context: LintContext) => Lint[];
-
-// The check types that may name a skill the subject does not have: they pass when it is absent.
-const MAY_NAME_ABSENT = new Set(["skill_not_loaded", "skill_not_available"]);
-
-/**
- * Warns about names of skills that the subject does not have, and, for the baseline subject, that none was checked.
- * @param cases - The loaded cases.
- * @param context - The subject.
- * @returns One warning for each `targets` entry and each check `skill` that is not a skill of the subject, except on
- *   the checks that expect a skill to be absent; for the subject "none", one line saying names were not checked.
- */
-function skillNames(cases: Case[], context: LintContext): Lint[] {
-  const { subject, casesDir } = context;
-  if (subject === null || subject.kind === "none") {
-    const why = subject ? "the subject is none" : "the subject did not resolve";
-    return [
-      {
-        level: "warning",
-        caseId: casesDir,
-        text: `${why}, so skill names were not checked`,
-      },
-    ];
-  }
-  const known = `skills of the subject: ${subject.skills.join(", ") || "none"}`;
-  const unknown = (name: string): boolean => !subject.skills.includes(name);
-  const why = (name: string): string =>
-    name.includes(":")
-      ? `"${name}" is plugin-prefixed; checks name skills without the plugin prefix`
-      : `names the skill "${name}", which is not a skill of the subject (${known})`;
-  return cases.flatMap((one) => [
-    ...one.targets.filter(unknown).map((name): Lint => ({
-      level: "warning",
-      caseId: one.id,
-      text: `targets names "${name}", which is not a skill of the subject (${known})`,
-    })),
-    ...allChecks(one).flatMap((check) =>
-      check.skill !== undefined &&
-      !MAY_NAME_ABSENT.has(check.type) &&
-      unknown(check.skill)
-        ? [
-            {
-              level: "warning",
-              caseId: one.id,
-              text: `a ${check.type} check ${why(check.skill)}`,
-            } satisfies Lint,
-          ]
-        : [],
-    ),
-  ]);
-}
 
 /**
  * Warns about the cases that an installed harness would not run.
@@ -296,6 +247,7 @@ const blinding = (cases: Case[], context: LintContext): Lint[] => {
  */
 export const LINTS: LintRule[] = [
   skillNames,
+  shippedNames,
   notApplicable,
   vacuousUnchanged,
   unwatchedReplies,
