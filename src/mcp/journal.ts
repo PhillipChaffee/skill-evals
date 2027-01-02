@@ -5,7 +5,7 @@ import {
   type AdmissionRecord,
   type CompletionRecord,
   type ReadyRecord,
-} from "./mock-server.js";
+} from "./playback.js";
 import type { McpAnswer, McpCall, McpCatalog, QueuedTool } from "./types.js";
 
 interface TrackedAdmission {

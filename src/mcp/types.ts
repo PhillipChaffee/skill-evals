@@ -30,6 +30,12 @@ export interface QueuedTool extends McpContract {
   readonly sequence: readonly McpResponse[];
 }
 
+/** What a server exposes: its name and its queued tools by name. */
+export interface ServerSpec {
+  name: string;
+  tools: Readonly<Record<string, QueuedTool>>;
+}
+
 /** The resolved mock MCP servers of one case: contracts joined with its reply queues. */
 export interface McpCatalog {
   /** The server names, sorted. */

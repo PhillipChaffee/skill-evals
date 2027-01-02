@@ -1,4 +1,4 @@
-import { MCP_NAME, isServerName } from "../../mcp/mock-server.js";
+import { MCP_NAME, isServerName } from "../../mcp/contracts.js";
 import { toolKey } from "../../mcp/types.js";
 import { isObject } from "../../scope.js";
 import { canonical } from "../../tree-hash.js";

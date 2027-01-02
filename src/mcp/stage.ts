@@ -4,7 +4,7 @@ import type { Harness } from "../harnesses/shared.js";
 import { messageOf, tempDir } from "../scope.js";
 import { snapshot } from "../snapshot.js";
 import { canonical, sha256 } from "../tree-hash.js";
-import { CALLS_LOG_ENV } from "./mock-server.js";
+import { CALLS_LOG_ENV } from "./server.js";
 import {
   toolKey,
   type McpCatalog,
@@ -53,19 +53,26 @@ const neutral = (source: string): string =>
     .replace(/\n\s*\n/g, "\n");
 
 /**
- * Writes the mock server's script into the run's directory under a neutral name, so that the command the agent can read
- * names neither this package nor its sources. The script imports nothing of the package at run time.
+ * Writes the mock server's program into the run's directory, so that the command the agent can read names neither this
+ * package nor its sources. The program imports nothing of the package at run time.
  * @param dir - The run's mock directory.
  * @returns The executable and its leading arguments; the server's name, directory and replies file follow.
  */
 function stageCommand(dir: string): { command: string; args: string[] } {
-  // `.mts` and `.mjs` are always ES modules, wherever the copy lies.
-  const ext = path.extname(import.meta.filename) === ".ts" ? ".mts" : ".mjs";
-  const script = path.join(dir, `server${ext}`);
   const original = path.extname(import.meta.filename);
-  const source = path.join(import.meta.dirname, `mock-server${original}`);
-  fs.writeFileSync(script, neutral(fs.readFileSync(source, "utf8")));
-  return { command: process.execPath, args: [script] };
+  // `.mts` and `.mjs` are always ES modules, wherever the copy lies.
+  const ext = original === ".ts" ? ".mts" : ".mjs";
+  for (const name of ["playback", "server"]) {
+    const source = path.join(import.meta.dirname, `${name}${original}`);
+    fs.writeFileSync(
+      path.join(dir, `${name}${ext}`),
+      neutral(fs.readFileSync(source, "utf8")).replaceAll(
+        '"./playback.js"',
+        `"./playback${ext}"`,
+      ),
+    );
+  }
+  return { command: process.execPath, args: [path.join(dir, `server${ext}`)] };
 }
 
 /**

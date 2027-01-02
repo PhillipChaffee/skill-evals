@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { CALLS_LOG_ENV, DISCOVERY_TURN_ENV } from "../../mcp/mock-server.js";
+import { CALLS_LOG_ENV, DISCOVERY_TURN_ENV } from "../../mcp/server.js";
 import type { StdioMcpServers } from "../../mcp/stdio.js";
 import { readMcpConfig } from "../../mcp/stdio.js";
 

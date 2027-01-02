@@ -4,9 +4,11 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { expect, test, vi } from "vitest";
 import { finishJournal } from "../mcp/journal.js";
-import { nextReply, readServer, serve } from "../mcp/mock-server.js";
+import { readServer } from "../mcp/contracts.js";
+import { nextReply } from "../mcp/playback.js";
+import { serve } from "../mcp/server.js";
 import type { McpCatalog, McpResponse } from "../mcp/types.js";
-import { sandbox } from "../testing/sandbox.js";
+import { fixture, sandbox } from "../testing/sandbox.js";
 
 const SERVER = "gitlab-user";
 const TOOL = "get_pipeline";
@@ -68,10 +70,11 @@ function runChild(
   log: string,
 ): Promise<{ text: string; isError: boolean }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [MOCK_SERVER, ...args], {
-      env: { ...process.env, CALLS_LOG: log },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    const child = spawn(
+      process.execPath,
+      ["--import", fixture("ts-register.mjs"), MOCK_SERVER, ...args],
+      { env: { ...process.env, CALLS_LOG: log }, stdio: "pipe" },
+    );
     let out = "";
     let err = "";
     child.stdout.setEncoding("utf8").on("data", (c: string) => {

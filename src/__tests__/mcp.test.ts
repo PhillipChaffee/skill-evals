@@ -3,18 +3,19 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { expect, test, vi } from "vitest";
 import { finishJournal } from "../mcp/journal.js";
+import { readServer } from "../mcp/contracts.js";
+import { nextReply } from "../mcp/playback.js";
 import {
   PROTOCOL_VERSIONS,
   handleLine,
-  main,
-  nextReply,
-  readServer,
+  program,
   serve,
-} from "../mcp/mock-server.js";
+} from "../mcp/server.js";
 import type { McpCatalog, McpResponse } from "../mcp/types.js";
 import { sandbox } from "../testing/sandbox.js";
 
 const SERVER = "tracker";
+const main = program(readServer);
 const GET = "get_issue";
 const ID7 = "SHOP-7";
 const RPC = "2.0";
