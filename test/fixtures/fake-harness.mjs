@@ -848,6 +848,7 @@ for (const skill of used) {
 
 fs.mkdirSync("out", { recursive: true });
 fs.writeFileSync("out/summary.txt", `summary by ${behavior.name}\n`);
+if (behavior.skill) fs.writeFileSync(`out/${behavior.skill}.txt`, "done\n");
 
 const credentialsFile = path.join(
   process.env.CLAUDE_CONFIG_DIR,

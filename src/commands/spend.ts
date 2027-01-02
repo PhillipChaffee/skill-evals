@@ -58,11 +58,34 @@ export function runsLine(spend: PlannedSpend): string {
 }
 
 /**
+ * Warns that the agent of the side without the skill is not kept from it.
+ * @param spend - What the command is about to run.
+ * @returns One line; none when no side lacks a skill, and with a sandbox that hides it.
+ */
+function findableLine(spend: PlannedSpend): string[] {
+  const { findable } = spend;
+  const [first] = findable;
+  if (first === undefined) return [];
+  const [what, them] =
+    findable.length === 1
+      ? [`the skill ${first}`, "it"]
+      : [`the ${String(findable.length)} skills`, "them"];
+  const cure =
+    process.platform === "darwin"
+      ? "--sandbox does not hide files on macOS"
+      : "--sandbox hides the project, your home and the temp directories";
+  return [
+    `nothing hides ${what} from the agent that runs without ${them}; ${cure}`,
+  ];
+}
+
+/**
  * Says what a command is about to spend, before it spends it.
  * @param spend - What the command is about to run.
- * @returns The line of its runs, and the line of what is known of the cost.
+ * @returns The line of its runs, the line of what is known of the cost, and the line of `findableLine`, if any.
  */
 export const spendLines = (spend: PlannedSpend): string[] => [
   runsLine(spend),
   costLine(spend),
+  ...findableLine(spend),
 ];

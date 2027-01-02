@@ -11,6 +11,7 @@ import { commandContext } from "./command.js";
 import { NO_ARCHIVE, NO_MATCH, splitChecks } from "./rescore-checks.js";
 import { runName } from "./run-id.js";
 import type { RunRecord } from "./run/run.js";
+import { openedField } from "./fair/opened.js";
 import { assembleRecord, invalidReason } from "./run/run.js";
 import type { CheckResult, ScoringPlan } from "./run/run-plan.js";
 import { leaves } from "./paths.js";
@@ -31,9 +32,13 @@ export interface RescoreContext {
   scoring: Omit<ScoringPlan, "caseDef" | "breached">;
   /** Keep the 0.0.1 rule for skill loads (`--lenient`). */
   lenient: boolean;
+  /** The skills that other compared subjects have and the run's own lacks. */
+  lacks: string[];
 }
 
 const GRADER_PREFIX = "copy-";
+// What a rescore works out again, and a record may be without.
+const DERIVED = new Set(["skippedGraders", "preconditions", "openedSkills"]);
 
 /**
  * Resolves a path that a record names.
@@ -248,11 +253,13 @@ export async function rescore(
       { env: caseDef.env, lenient: context.lenient },
     );
     const kept = Object.fromEntries(
-      Object.entries(record).filter(
-        ([name]) => name !== "skippedGraders" && name !== "preconditions",
-      ),
+      Object.entries(record).filter(([name]) => !DERIVED.has(name)),
     ) as unknown as RunRecord;
-    const base = { ...kept, checks: [] as CheckResult[] };
+    const base = {
+      ...kept,
+      ...openedField(transcript.events, context.lacks),
+      checks: [] as CheckResult[],
+    };
     const judgeable = invalidReason({ ...base, judgeProblem: null }) === null;
     const scored = await scoreChecks(
       { ...context.scoring, caseDef: { ...caseDef, checks: split.run } },

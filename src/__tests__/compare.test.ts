@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
+import { LOADS_BRO } from "../testing/delta.js";
 import { plantCase, plugin } from "../testing/plant.js";
 import { readResults, sandbox, seenBy, tableRow } from "../testing/sandbox.js";
 import { EXIT } from "../exit-codes.js";
@@ -9,16 +10,17 @@ const RESTATE = "cases/restate";
 
 const ALPHA = "plugin-alpha";
 const BETA = "plugin-beta";
+const SUMMARY = "out/summary.txt";
 const CHECKS = [
   { type: "skill_loaded", skill: "bro" },
   { type: "skill_not_loaded", skill: "bro" },
   { type: "output_matches", pattern: '"seed":"planted"' },
   { type: "output_lacks", pattern: '"leaks":0' },
-  { type: "file_exists", path: "out/summary.txt" },
+  { type: "file_exists", path: SUMMARY },
   { type: "file_exists", path: "out/missing.txt" },
   {
     type: "file_matches",
-    path: "out/summary.txt",
+    path: SUMMARY,
     pattern: "^summary by plugin-beta$",
     flags: "m",
   },
@@ -96,7 +98,7 @@ test("run reports the difference between the two subjects and keeps each run's s
   ).toEqual(
     ["a1", "b1", "a2", "b2"].map(
       (run, index) =>
-        `claude-code cases/restate ${run}: score ${index % 2 ? "0.57" : "0.43"}`,
+        `claude-code cases/restate ${run}: score ${index % 2 ? "0.60" : "0.40"}`,
     ),
   );
 
@@ -137,9 +139,14 @@ test("run does not count a run whose harness loaded some other plugin, and exits
 });
 
 const WEIGHTED = [
-  { type: "skill_loaded", skill: "bro", weight: 3 },
+  { ...LOADS_BRO, weight: 3 },
   { type: "output_contains", text: '"seed":"planted"' },
-  { type: "tool_called", kind: "skill", inputMatches: `${BETA}:bro` },
+  {
+    type: "file_matches",
+    path: SUMMARY,
+    pattern: `^summary by ${BETA}$`,
+    flags: "m",
+  },
   { type: "tool_not_called", name: "^Bash$" },
 ];
 const MIN_SCORE = "--min-score";
@@ -208,7 +215,7 @@ test("scores are weighted means of the checks and of the cases", async () => {
     },
   ]);
   expect(better.stdout).toMatch(
-    /^\| cases\/restate \| 0\.33 \/ 1\.00 \(\+0\.67\) \(A 1 of 1 runs, B 1 of 1 runs\) \| too few runs \(A n=1, B n=1\) \| `skill_loaded bro \(weight 3\)` A 0\/1, B 1\/1<br>/m,
+    /^\| cases\/restate \| 0\.33 \/ 1\.00 \(\+0\.67\) \(A 1 of 1 runs, B 1 of 1 runs\) \| too few runs \(A n=1, B n=1\) \| `file_exists out\/bro\.txt \(weight 3\)` A 0\/1, B 1\/1<br>/m,
   );
   expect(better.stdout).toMatch(
     /^Suite score: 0\.78 \/ 1\.00 \(\+0\.22\) \(2 of 2 cases, A 2 of 2 runs, B 2 of 2 runs\)$/m,
@@ -258,7 +265,7 @@ test("score runs the suite on one subject and applies the pass bar to it", async
   ]);
   expect(good.stdout).toMatch(/^# Skill scores$/m);
   expect(good.stdout).toMatch(
-    /^\| cases\/restate \| 1\.00 \(2 of 2 runs\) \| `skill_loaded bro \(weight 3\)` 2\/2<br>.*\| \$0\.0300 \|$/m,
+    /^\| cases\/restate \| 1\.00 \(2 of 2 runs\) \| `file_exists out\/bro\.txt \(weight 3\)` 2\/2<br>.*\| \$0\.0300 \|$/m,
   );
   expect(good.stdout).toMatch(
     /^Suite score: 1\.00 \(1 of 1 cases, 2 of 2 runs\)$/m,

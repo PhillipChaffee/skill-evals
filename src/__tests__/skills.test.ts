@@ -32,7 +32,7 @@ async function greetRun(args: (mine: string) => string[], hideSkills = false) {
   box.write(".claude/.credentials.json", "a login");
   box.write("cases/evals/hello/prompt.md", "use greet to say hello\n");
   box.write("cases/evals/hello/case.json", {
-    checks: [{ type: "skill_loaded", skill: "greet" }],
+    checks: [{ type: "output_contains", text: "the copy under test" }],
   });
   const outDir = path.join(box.root, "results");
   const flags = [
@@ -86,7 +86,7 @@ test("run --a none --b <skills dir> reports the no-skills baseline as A", async 
     ["b", ["greet"], { greet: COPY_UNDER_TEST }, 1],
   ]);
   expect(result.stdout).toMatch(/^- A: no skills$/m);
-  expect(result.stdout).toMatch(/`skill_loaded greet` A 0\/1, B 1\/1/);
+  expect(result.stdout).toContain('copy under test"` A 0/1, B 1/1 |');
   expect(result.stdout).toMatch(
     /^Suite score: 0\.00 \/ 1\.00 \(\+1\.00\) \(1 of 1 cases, A 1 of 1 runs, B 1 of 1 runs\)$/m,
   );

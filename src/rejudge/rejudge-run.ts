@@ -2,6 +2,7 @@ import { openCache, scopedCache } from "../cache.js";
 import type { Cache } from "../cache.js";
 import type { CaseLocations } from "../skill-cases.js";
 import type { Case } from "../cases/cases.js";
+import { skillsLacking } from "../fair/opened.js";
 import { describeCheck, isJudged } from "../checks/index.js";
 import type { DecisionService } from "../decision.js";
 import { decisionFor } from "../evaluate-setup.js";
@@ -214,6 +215,7 @@ function rescoreOne(
   return rescore(run.record, run.caseDef, {
     outDir: how.source.dir,
     lenient: lenientOf(how.source, how.options),
+    lacks: skillsLacking(run.record.subject, how.source.results.subjects),
     scoring: {
       harness,
       judge,
@@ -347,7 +349,8 @@ export async function rescoreAll(
     const verdict = plan.verdicts[index];
     if (verdict?.kind !== "rescore") {
       records.push(record);
-      if (verdict?.note) notes.push(`${runName(record)}: ${verdict.note}`);
+      if (verdict?.kind === "keep" && verdict.note)
+        notes.push(`${runName(record)}: ${verdict.note}`);
       continue;
     }
     const key = source.keys.get(runId(record)) ?? "";

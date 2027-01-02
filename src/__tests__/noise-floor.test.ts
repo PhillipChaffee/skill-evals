@@ -43,7 +43,7 @@ test("A/A calibrate writes a noise file with zero spread for a deterministic fak
     seed: 1,
     caseIds: [RESTATE],
     perCase: { [RESTATE]: { sd: 0, maxAbsDelta: 0, p95AbsDelta: 0 } },
-    perCheckType: { file_exists: { sd: 0 }, skill_loaded: { sd: 0 } },
+    perCheckType: { file_exists: { sd: 0 } },
     suite: { sd: 0, p95AbsDelta: 0 },
     subject: { label: same, options: null },
   });

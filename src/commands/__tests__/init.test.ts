@@ -22,7 +22,7 @@ function withSkill(): Sandbox {
   return box;
 }
 
-test("every init template validates", async () => {
+test("every init template loads, and validate reports only its placeholders", async () => {
   const box = sandbox();
   box.write("cases/SKILL.md", "Restate a message.");
   const cases = path.join(box.root, "cases", "evals");
@@ -45,8 +45,14 @@ test("every init template validates", async () => {
     "--subject",
     "none",
   ]);
-  expect(checked.status, checked.stdout).toBe(0);
-  expect(checked.stdout).toContain(`${String(KINDS.length)} cases, 0 problems`);
+  // The prompt of each, and a name in the checks of three of them.
+  expect(checked.status, checked.stdout).toBe(USAGE_ERROR);
+  expect(checked.stdout).toContain(
+    `${String(KINDS.length)} cases, ${String(KINDS.length + 3)} problems`,
+  );
+  for (const line of checked.stdout.match(/^problem .*$/gm) ?? []) {
+    expect(line).toContain(" that init wrote");
+  }
   expect(
     loadCases(cases)
       .map(({ kind }) => kind)

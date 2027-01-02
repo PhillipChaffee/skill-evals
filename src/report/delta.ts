@@ -50,6 +50,23 @@ export function flakeText(
 }
 
 /**
+ * Renders how much one check flips for one subject.
+ * @param index - The check's place among the case's checks.
+ * @param side - The subject's runs of the case.
+ * @param side.valid - The valid ones.
+ * @param side.planned - How many the plan holds.
+ * @returns What `flakeText` says of the check's `flakeRate`.
+ */
+export const flakeCell = (
+  index: number,
+  side: { valid: RunRecord[]; planned: number },
+): string =>
+  flakeText(flakeRate(side.valid, index), {
+    valid: side.valid.length,
+    planned: side.planned,
+  });
+
+/**
  * Renders the verdict of a case for a table cell.
  * @param delta - The case's comparison entry; undefined for a case that was not compared.
  * @returns "helped (+0.12, 95% −0.03..+0.27)"; "too few runs (A n=3, B n=3)" below `MIN_RUNS_FOR_VERDICT`; "n/a" when

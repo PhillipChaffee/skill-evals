@@ -143,7 +143,7 @@ function transcriptLines(record: RunRecord, dir: string): string[] {
  */
 const scoreLines = (list: RunRecord["checks"]): string[] =>
   list.flatMap((check, index) => [
-    `${String(index + 1)}. ${clean(describeCheck(check))}: ${check.score === null ? (check.notScored ? "not scored" : "no score") : check.score.toFixed(SCORE_DIGITS)}`,
+    `${String(index + 1)}. ${clean(describeCheck(check))}: ${check.score === null ? (check.notScored ? "not scored" : "no score") : check.score.toFixed(SCORE_DIGITS)}${check.notCounted === undefined ? "" : ` (not counted: ${clean(check.notCounted)})`}`,
     ...(check.reason === undefined
       ? []
       : check.reason.split("\n").map((row) => `   ${shown(row)}`)),

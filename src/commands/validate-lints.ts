@@ -3,6 +3,7 @@ import { scanCases } from "../blinding/blinding-case.js";
 import { DEFAULT_BLINDING_WORDS } from "../blinding/blinding.js";
 import { QUESTION_CHECKS } from "../question.js";
 import { allChecks } from "../cases/case-checks.js";
+import { leftovers } from "../init-templates.js";
 import type { Applicability } from "../applicability.js";
 import { applicabilityUnder, hostCapabilities } from "../applicability.js";
 import type { HistoryMode } from "../history/history-types.js";
@@ -233,6 +234,7 @@ const blinding = (cases: Case[], context: LintContext): Lint[] => {
  * Every lint, in the order its lines are written. A later task adds a lint by appending a function here.
  */
 export const LINTS: LintRule[] = [
+  leftovers,
   skillNames,
   shippedNames,
   notApplicable,

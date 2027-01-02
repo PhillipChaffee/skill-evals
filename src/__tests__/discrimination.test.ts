@@ -24,7 +24,7 @@ const CASES: Record<
   easy: { checks: [WRITES_SUMMARY], label: "non-discriminating" },
   // The none arm scores 1.00 and the subject 0.00: it fits the first and the second label, and the first wins.
   regress: {
-    checks: [{ type: "skill_not_loaded", skill: "bro" }],
+    checks: [{ ...LOADS_BRO, type: "file_absent" }],
     label: "non-discriminating",
   },
   // None 0.00 and subject 0.00.

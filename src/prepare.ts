@@ -29,6 +29,7 @@ import {
   selectHarnesses,
 } from "./harnesses/index.js";
 import type { JudgeApi } from "./judge/judge-api.js";
+import { requireFilledIn } from "./init-templates.js";
 import type { SandboxCapability } from "./os-sandbox.js";
 import { requireSandbox } from "./os-sandbox.js";
 import { requireExposable } from "./sandbox-masks.js";
@@ -156,11 +157,15 @@ function settingsOf(options: Context["options"]) {
  * @param options - The options after the config file was applied.
  * @param same - True for a calibration, which measures noise and holds nothing to a bar, so no bar of a case reaches it.
  * @returns The selected cases.
+ * @throws {UsageError} For a case that still holds what `init` wrote for its author to replace.
  */
-const loaded = (options: Context["options"], same: boolean): Case[] =>
-  casesOf(options).map((one) =>
-    same ? { ...one, minScore: undefined, minDelta: undefined } : one,
-  );
+function loaded(options: Context["options"], same: boolean): Case[] {
+  const cases = casesOf(options);
+  requireFilledIn(cases);
+  return same
+    ? cases.map((one) => ({ ...one, minScore: undefined, minDelta: undefined }))
+    : cases;
+}
 
 /**
  * Settles everything that can be wrong with a command line before any harness starts or any file is written.

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { EvaluateOptions } from "../evaluate.js";
 import type { Context, Prepared } from "../prepare.js";
 import { basePlan, prepare } from "../prepare.js";
+import { comparable } from "../fair/fair-cases.js";
 import { resolveAll } from "../resolve-subjects.js";
 import { checkPlannedResume } from "../resume-changes.js";
 import type { Project } from "../project.js";
@@ -123,11 +124,13 @@ function estimateLines(what: {
  * @throws {UsageError} For a wrong option, subject or case file, as the command itself would.
  */
 function planText(given: PlanOptions, inspect: boolean): string {
-  const prepared = prepare(given, { inspect, blind: false });
-  const { context, pairs } = prepared;
+  const settled = prepare(given, { inspect, blind: false });
+  const { pairs } = settled;
   const subjects: Subject[] = [];
   try {
-    resolveAll(prepared, subjects);
+    resolveAll(settled, subjects);
+    const prepared = comparable(settled, subjects);
+    const { context } = prepared;
     checkPlannedResume(context, subjects);
     const prior = context.resumed ?? context.options.outDir;
     const dir = prior === undefined ? null : path.resolve(context.cwd, prior);
@@ -139,7 +142,7 @@ function planText(given: PlanOptions, inspect: boolean): string {
     );
     const harnesses = context.selection.chosen.map(({ harness }) => harness.id);
     const { notApplicable } = context.parts;
-    const spend = plannedSpend(prepared);
+    const spend = plannedSpend(prepared, subjects);
     return [
       `Harnesses (${String(harnesses.length)}): ${harnesses.join(", ")} (${context.selection.reason})`,
       `Subjects (${String(pairs.length)}): ${pairs.map(({ label, spec }, index) => `${label} = ${subjects[index]?.kind === "none" ? "none" : spec}`).join(", ")}`,

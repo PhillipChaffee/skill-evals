@@ -5,6 +5,7 @@ import { isWithin } from "../../paths.js";
 import { UsageError } from "../../scope.js";
 import { matches } from "../../subject/subject-options.js";
 import type {
+  Provided,
   Stripped,
   SubjectOptions,
 } from "../../subject/subject-options.js";
@@ -68,9 +69,10 @@ function insideRoot(root: string, named: string): string | null {
  * Removes the hooks that skills, commands and agents declare in their front matter, which Claude Code runs like any
  * other (https://code.claude.com/docs/en/hooks#hooks-in-skills-and-agents).
  * @param root - The export.
- * @returns The text that was removed, one for each file that declared any.
+ * @param keep - True to change no file.
+ * @returns The text of the hooks, one for each file that declares any.
  */
-function removeDeclaredHooks(root: string): string[] {
+function removeDeclaredHooks(root: string, keep: boolean): string[] {
   const removed: string[] = [];
   walkTree(root, {
     visit: ({ file, dirent }) => {
@@ -81,7 +83,7 @@ function removeDeclaredHooks(root: string): string[] {
       );
       if (parted === null) return undefined;
       removed.push(parted.cut);
-      fs.writeFileSync(file, parted.left);
+      if (!keep) fs.writeFileSync(file, parted.left);
       return undefined;
     },
   });
@@ -92,9 +94,37 @@ function removeDeclaredHooks(root: string): string[] {
  * Removes the hook configuration: `hooks/hooks.json`, the files that the manifest's `hooks` names, and the `hooks`
  * key of the manifest, of the settings files, and of the front matter of Markdown files.
  * @param root - The export.
+ * @param keep - True to change no file, for a caller that only asks which hooks there are.
  * @returns The events that it named, such as `PreToolUse`, sorted.
  */
-function removeHooks(root: string): string[] {
+function removeHooks(root: string, keep = false): string[] {
+  const { removed, files } = removeHookKeys(root, keep);
+  for (const file of files) {
+    if (!fs.existsSync(file)) continue;
+    removed.push(fs.readFileSync(file, "utf8"));
+    if (!keep) fs.rmSync(file);
+  }
+  removed.push(...removeDeclaredHooks(root, keep));
+  // Every event is a key in capitals, which no other key of a hook is.
+  const events = removed.flatMap((text) =>
+    [...text.matchAll(/\b([A-Z][A-Za-z]+)["']?\s*:/g)].map(([, name]) =>
+      String(name),
+    ),
+  );
+  return [...new Set(events)].sort();
+}
+
+/**
+ * Removes the `hooks` key of the manifest and of the settings files.
+ * @param root - The export.
+ * @param keep - True to change no file.
+ * @returns The text of each key, and the hook files that remain to be read: `hooks/hooks.json` and those that the
+ *   manifest names.
+ */
+function removeHookKeys(
+  root: string,
+  keep: boolean,
+): { removed: string[]; files: Set<string> } {
   const removed: string[] = [];
   const files = new Set([path.resolve(root, "hooks/hooks.json")]);
   for (const name of [MANIFEST, ...SETTINGS]) {
@@ -108,22 +138,11 @@ function removeHooks(root: string): string[] {
         if (other !== null) files.add(other);
       }
     }
+    if (keep) continue;
     delete object["hooks"];
     fs.writeFileSync(file, `${JSON.stringify(object, null, INDENT)}\n`);
   }
-  for (const file of files) {
-    if (!fs.existsSync(file)) continue;
-    removed.push(fs.readFileSync(file, "utf8"));
-    fs.rmSync(file);
-  }
-  removed.push(...removeDeclaredHooks(root));
-  // Every event is a key in capitals, which no other key of a hook is.
-  const events = removed.flatMap((text) =>
-    [...text.matchAll(/\b([A-Z][A-Za-z]+)["']?\s*:/g)].map(([, name]) =>
-      String(name),
-    ),
-  );
-  return [...new Set(events)].sort();
+  return { removed, files };
 }
 
 /**
@@ -245,8 +264,32 @@ function goingOf(
 }
 
 /**
- * Removes agent definitions: the Markdown files and links of `agents/`, `.claude/agents/` and every directory that the
- * manifest names, and the manifest's entries for them.
+ * Lists the agent definitions of an export: the Markdown files and links of `agents/`, `.claude/agents/` and every
+ * directory that the manifest names, and the files that it names.
+ * @param root - The export.
+ * @param manifest - The parsed manifest; null for none.
+ * @returns Every agent.
+ */
+function agentsIn(root: string, manifest: Json | null): Entry[] {
+  const plugin = manifest?.["name"];
+  const byFile = new Map<string, Entry>();
+  for (const { file, under } of entriesOf(
+    root,
+    [...AGENT_DIRS, ...namedDirs(root, manifest, "agents")],
+    "file",
+  )) {
+    byFile.set(file, agentAt(plugin, file, under));
+  }
+  for (const named of pathsOf(manifest?.["agents"])) {
+    if (isDirectory(root, named)) continue;
+    const file = path.resolve(root, named);
+    byFile.set(file, agentAt(plugin, file, []));
+  }
+  return [...byFile.values()];
+}
+
+/**
+ * Removes the agent definitions that `agentsIn` lists, and the manifest's entries for them.
  * @param root - The export.
  * @param agents - The `agents` option.
  * @returns The names of the agents that were removed, as Claude Code lists them.
@@ -258,22 +301,8 @@ function removeAgents(
 ): string[] {
   const manifestFile = path.join(root, MANIFEST);
   const manifest = readObject(manifestFile);
-  const plugin = manifest?.["name"];
   const entries = pathsOf(manifest?.["agents"]);
-  const files = entries.filter((named) => !isDirectory(root, named));
-  const byFile = new Map<string, Entry>();
-  for (const { file, under } of entriesOf(
-    root,
-    [...AGENT_DIRS, ...namedDirs(root, manifest, "agents")],
-    "file",
-  )) {
-    byFile.set(file, agentAt(plugin, file, under));
-  }
-  for (const named of files) {
-    const file = path.resolve(root, named);
-    byFile.set(file, agentAt(plugin, file, []));
-  }
-  const going = goingOf(agents, [...byFile.values()]);
+  const going = goingOf(agents, agentsIn(root, manifest));
   const gone = new Set(going.map(({ file }) => file));
   for (const file of gone) {
     if (isWithin(path.resolve(root), file)) fs.rmSync(file, { force: true });
@@ -335,3 +364,16 @@ export function stripClaudeCode(
         : removeSkillLinks(root, options.skills),
   };
 }
+
+/**
+ * Lists the agents and the hooks that an export gives Claude Code. It changes nothing.
+ * @param root - The export, after the options of the subject spec were applied.
+ * @returns The names of the agents, as Claude Code lists them, and the events that the hooks are for.
+ * @throws {UsageError} When a manifest or settings file that holds them is not a JSON object.
+ */
+export const providedByClaudeCode = (root: string): Provided => ({
+  agents: agentsIn(root, readObject(path.join(root, MANIFEST)))
+    .map(({ listed }) => listed)
+    .sort(),
+  hooks: removeHooks(root, true),
+});

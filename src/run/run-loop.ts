@@ -4,6 +4,9 @@ import { killRunning } from "../exec.js";
 import type { Gate, Limits, StopReason } from "../gate.js";
 import { createGate } from "../gate.js";
 import type { Located } from "../harnesses/index.js";
+import { fairCase } from "../fair/fair-checks.js";
+import { skillsLacking } from "../fair/opened.js";
+import { recounted } from "./recount.js";
 import { runKey } from "./run-key.js";
 import type { Progress } from "../progress.js";
 import { etaOf } from "../progress.js";
@@ -84,9 +87,10 @@ export interface Planned {
 export const FLUSH_INTERVAL_MS = 10_000;
 
 /**
- * Makes the run of every slot of a plan, and names it.
+ * Makes the run of every slot of a plan, and names it. The key is that of the case as written: which checks count in
+ * the comparison does not change what a run is, so a run can be reused against another subject.
  * @param plan - What the runs are made from.
- * @returns Every run in plan order, with its key. No run has a judge cache yet.
+ * @returns Every run in plan order, with its key and its case marked by `fairCase`. No run has a judge cache yet.
  */
 export const runsOf = (plan: PlanBase): Planned[] =>
   slotsOf(plan).map(({ located, caseDef, rep, subject }) => {
@@ -96,9 +100,12 @@ export const runsOf = (plan: PlanBase): Planned[] =>
       subject,
       caseDef,
       rep,
+      lacks: skillsLacking(subject.label, plan.subjects),
       judge: plan.judgeOf(located),
     };
-    return { subject, run, key: runKey(run) };
+    const key = runKey(run);
+    const fair = fairCase(caseDef, plan.subjects, subject.label);
+    return { subject, run: { ...run, caseDef: fair }, key };
   });
 
 /** What a command knows while it runs. */
@@ -256,9 +263,10 @@ export async function runAll(
   const planned = runsOf(plan);
   const tally: Tally = {
     planned,
-    finished: planned.map(({ key, subject }) =>
-      plan.reused.get(slotName(key, subject.label)),
-    ),
+    finished: planned.map(({ key, subject, run }) => {
+      const stored = plan.reused.get(slotName(key, subject.label));
+      return stored && recounted(stored, run.caseDef, plan.subjects);
+    }),
     gate: createGate(plan.limits, clock, plan.began),
     durations: [],
     rejected: null,

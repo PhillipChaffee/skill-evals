@@ -5,16 +5,10 @@ import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 import { runsByCell } from "../run-cells.js";
 import { formatScore } from "../score/score.js";
-import {
-  PASS_AT,
-  flakeRate,
-  flakeText,
-  suiteVerdictCell,
-  verdictCell,
-} from "./delta.js";
+import { PASS_AT, flakeCell, suiteVerdictCell, verdictCell } from "./delta.js";
 import type { HtmlRow } from "./html-table.js";
 import { htmlTable } from "./html-table.js";
-import { checkRate } from "./metrics.js";
+import { checkRate, notCountedNote } from "./metrics.js";
 import type { CaseRow } from "./rows.js";
 import { caseRows } from "./rows.js";
 import { reasonsByRep } from "./text.js";
@@ -212,7 +206,7 @@ const reasonsOf = (runs: RunRecord[], index: number): string[] =>
  * Writes the check table.
  * @param evaluation - What `evaluate` returned.
  * @returns One row for each check of each case and harness: how many runs of each subject passed it, how often it flipped,
- *   and why it failed. A row is marked when the subject that the bars apply to failed the check in any run.
+ *   and why it failed. A row is marked when the check counts and the subject that the bars apply to failed it in any run.
  */
 export function checkTable(evaluation: Evaluation): string {
   const { labels, subjects, named } = columnsOf(evaluation, "Passed");
@@ -228,27 +222,25 @@ export function checkTable(evaluation: Evaluation): string {
         ),
       }));
       return allChecks(caseDef).map((check, index): HtmlRow => {
-        const failed = sides.some(
-          ({ label, valid }) =>
-            label === evaluation.barSubject &&
-            valid.some((run) => (run.checks[index]?.score ?? 1) < PASS_AT),
+        const note = notCountedNote(
+          sides.flatMap(({ valid }) => valid),
+          index,
         );
+        const failed =
+          note === "" &&
+          sides.some(
+            ({ label, valid }) =>
+              label === evaluation.barSubject &&
+              valid.some((run) => (run.checks[index]?.score ?? 1) < PASS_AT),
+          );
         return {
           ...(failed ? { status: BELOW } : {}),
           cells: [
             caseDef.id,
             harness,
-            describeCheck(check),
+            describeCheck(check) + note,
             ...sides.map((side) => checkRate(check, index, side)),
-            sides.map(({ label, valid, planned }) =>
-              named(
-                label,
-                flakeText(flakeRate(valid, index), {
-                  valid: valid.length,
-                  planned,
-                }),
-              ),
-            ),
+            sides.map((side) => named(side.label, flakeCell(index, side))),
             sides.flatMap(({ label, valid }) =>
               reasonsOf(valid, index).map((reason) => named(label, reason)),
             ),

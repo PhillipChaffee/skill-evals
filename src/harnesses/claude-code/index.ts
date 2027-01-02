@@ -23,7 +23,7 @@ import { claudeCanaries } from "./canaries.js";
 import { claudeLogin, claudePreflight } from "./login.js";
 import { claudeQuestionText } from "./question.js";
 import { strayskills } from "./strays.js";
-import { stripClaudeCode } from "./strip.js";
+import { providedByClaudeCode, stripClaudeCode } from "./strip.js";
 import { looksRateLimited } from "../rate-limit.js";
 import { placeRules } from "../rules.js";
 import type { RulesFile, RulesTarget } from "../rules.js";
@@ -313,6 +313,7 @@ const claudeCode: Harness = {
   rulesTargets,
   installRules: (files, input) => placeRules(files, rulesTargets(files), input),
   strip: stripClaudeCode,
+  provided: providedByClaudeCode,
 
   countTurns,
 

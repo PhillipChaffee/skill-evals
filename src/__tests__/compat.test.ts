@@ -30,7 +30,21 @@ const PLAIN: Record<string, Expected> = {
   "cases/written-files": [0.5, [1, 0, 1, 0, 1]],
 };
 const LOADED_SUITE = 0.5952380952380952;
-const PLAIN_SUITE = 0.5063492063492064;
+// A comparison leaves out the checks that no side without the skill can be held to, which 0.0.1 counted: `bro` and the
+// calls of the Skill tool in `skills-used` and `tool-use`. The check scores stay, and both sides have the same rest.
+const FAIR: Record<string, number> = {
+  "cases/skills-used": 1 / 3,
+  "cases/tool-use": 2 / 3,
+};
+const fairly = (each: Record<string, Expected>): Record<string, Expected> =>
+  Object.fromEntries(
+    Object.entries(each).map(([id, [score, checks]]) => [
+      id,
+      [FAIR[id] ?? score, checks],
+    ]),
+  );
+const FAIR_LOADED_SUITE = 0.5507936507936508;
+const FAIR_PLAIN_SUITE = 0.5063492063492064;
 
 /**
  * Copies the frozen cases into a sandbox, with a plugin whose agent loads the skill `bro`.
@@ -101,7 +115,7 @@ test("score gives every frozen case, and the suite, the score 0.0.1 gave", async
   ]);
 });
 
-test("run gives both subjects of every frozen case, and the suites, the scores 0.0.1 gave", async () => {
+test("run gives both subjects of every frozen case, and the suites, the scores 0.0.1 gave, but for the checks that only one side can pass", async () => {
   const { box, cases, kit } = planted();
   const outDir = path.join(box.root, "results");
   const result = await box.cli([
@@ -118,8 +132,16 @@ test("run gives both subjects of every frozen case, and the suites, the scores 0
     outDir,
   ]);
   expect(result.status, result.stderr).toBe(1);
-  expectScores(outDir, { label: "a", cases: PLAIN, suite: PLAIN_SUITE });
-  expectScores(outDir, { label: "b", cases: LOADED, suite: LOADED_SUITE });
+  expectScores(outDir, {
+    label: "a",
+    cases: fairly(PLAIN),
+    suite: FAIR_PLAIN_SUITE,
+  });
+  expectScores(outDir, {
+    label: "b",
+    cases: fairly(LOADED),
+    suite: FAIR_LOADED_SUITE,
+  });
 });
 
 // Two cases in the 0.0.1 style whose agent asks a question or calls an MCP tool. In 0.0.1 both tools had kind `other`,

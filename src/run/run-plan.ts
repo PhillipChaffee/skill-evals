@@ -49,7 +49,22 @@ export type CheckResult = Check & {
    * validity leave it out. Absent otherwise.
    */
   notScored?: true;
+  /**
+   * Why the check is left out of the run's score in a comparison: one of the subjects lacks what the check asks for,
+   * such as the skill that a `skill_loaded` names, so it could not be held to it. The check is scored all the same, and
+   * it is left out of the score of every subject. Absent for a check that counts.
+   */
+  notCounted?: string;
 };
+
+/**
+ * Tells whether a check has a part in its run's score and in whether the run is valid.
+ * @param result - A check result.
+ * @returns False for a check of a turn that was not asked, and for one that does not count in the comparison.
+ */
+export const counts = (
+  result: Pick<CheckResult, "notScored" | "notCounted">,
+): boolean => result.notScored === undefined && result.notCounted === undefined;
 
 /** The harness and model that score judged checks. */
 export interface Judge {
@@ -100,6 +115,8 @@ export interface RunPlan extends RunSettings {
   subject: Subject;
   caseDef: Case;
   rep: number;
+  /** The skills that other compared subjects have and this one lacks, which the agent should not get to read. Absent: none. */
+  lacks?: string[] | undefined;
   judge: Judge;
   /** What the judge answered before, in this output directory; none for no cache. */
   cache?: Cache | undefined;
@@ -172,6 +189,13 @@ export interface RunRecord extends Usage, AgentCost, LimitFields {
   /** The model that answered, as the harness's stream names it, such as `claude-haiku-5-5` for `--model haiku`; null where the adapter reads none. Absent from earlier records. */
   model?: string | null;
   skillsLoaded: string[];
+  /**
+   * The names of the skills that the agent read although the run's subject has none of that name, such as from the
+   * project that holds the skill under test, which the agent can search without `--sandbox`. What it read can also be
+   * another skill of that name. The run stays valid, and the report counts it. Absent when there are none, and from
+   * earlier records.
+   */
+  openedSkills?: string[];
   /** Every call that gave the agent a skill or a file of one, with how and where. `skillsLoaded` is the names of its resolved loads. */
   skillEvents: SkillEvent[];
   /** The run's whole transcript, relative to the output directory; null when none was written. Absent from 0.0.1 records. */

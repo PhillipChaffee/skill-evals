@@ -1,6 +1,8 @@
 import { partitionApplicable } from "../applicability.js";
 import type { Case } from "../cases/cases.js";
 import type { Results } from "../evaluate.js";
+import { fairCase } from "../fair/fair-checks.js";
+import { nothingToCompare } from "../fair/fair-cases.js";
 import { actorIdentityOf } from "../harnesses/runtime.js";
 import type { Harness } from "../harnesses/shared.js";
 import { inputHash } from "../input-hash.js";
@@ -15,13 +17,16 @@ const CHANGED_BEYOND_CHECKS =
 
 /** What `rejudge` does with one stored run. */
 type Verdict =
-  { kind: "rescore"; caseDef: Case } | { kind: "keep"; note: string | null };
+  | { kind: "rescore"; caseDef: Case }
+  // The run of a case with nothing to compare, which the new results leave out.
+  | { kind: "leave out"; caseDef: Case }
+  | { kind: "keep"; note: string | null };
 
 /** What `rejudge` does with every run of the earlier command. */
 export interface Plan {
   /** One verdict for each record of the earlier results, in their order. */
   verdicts: Verdict[];
-  /** The cases that are re-scored, by id, as the cases directory has them. */
+  /** The cases that are re-scored or left out, by id, as the cases directory has them. */
   live: Map<string, Case>;
   /** For each harness id, the live cases as that harness runs them. */
   ran: Record<string, Map<string, Case>>;
@@ -77,7 +82,8 @@ const hashNow = (
  * @param source - The earlier results.
  * @param given - The cases now, which of them the user selected, and the harnesses.
  * @returns A verdict for each run. A run is kept as it was when its case is not in the cases directory, was not
- *   selected, does not apply to the harness now, or changed beyond its checks: its `inputHash` differs from the case's.
+ *   selected, does not apply to the harness now, changed beyond its checks (its `inputHash` differs from the case's),
+ *   or has nothing to compare. The case of a run that is scored again is marked by `fairCase`.
  */
 export function planRejudge(source: Results, given: Given): Plan {
   const byId = new Map(given.all.map((one) => [one.id, one]));
@@ -107,25 +113,46 @@ export function planRejudge(source: Results, given: Given): Plan {
       changed.add(record.caseId);
       return { kind: "keep", note: CHANGED_BEYOND_CHECKS };
     }
-    return { kind: "rescore", caseDef };
+    return nothingToCompare(caseDef, source.subjects) === null
+      ? { kind: "rescore", caseDef }
+      : { kind: "leave out", caseDef };
   });
   // A case with any run whose question changed keeps all its runs, so that no summary mixes two questions.
   for (const [index, verdict] of verdicts.entries()) {
     const id = source.records[index]?.caseId;
-    if (verdict.kind === "rescore" && id !== undefined && changed.has(id)) {
+    if (verdict.kind !== "keep" && id !== undefined && changed.has(id)) {
       verdicts[index] = { kind: "keep", note: CHANGED_BEYOND_CHECKS };
     }
   }
+  return { ...liveOf(source, verdicts, byId), verdicts };
+}
+
+/**
+ * Gathers the cases of the runs that are not kept as they were, and marks the case of each run for its subject.
+ * @param source - The earlier results.
+ * @param verdicts - The verdict of each run; the case of a verdict is replaced by the marked one.
+ * @param byId - Every case of the cases directory.
+ * @returns The cases by id, the cases that each harness runs, and their hashes.
+ */
+function liveOf(
+  source: Results,
+  verdicts: Verdict[],
+  byId: Map<string, Case>,
+): Omit<Plan, "verdicts"> {
   const live = new Map<string, Case>();
   const ran: Plan["ran"] = {};
   const hashes: Plan["hashes"] = {};
   for (const [index, verdict] of verdicts.entries()) {
     const record = source.records[index];
-    if (verdict.kind !== "rescore" || record === undefined) continue;
+    if (verdict.kind === "keep" || record === undefined) continue;
     const { caseDef } = verdict;
     live.set(caseDef.id, byId.get(caseDef.id) ?? caseDef);
     (ran[record.harness] ??= new Map()).set(caseDef.id, caseDef);
     (hashes[record.harness] ??= {})[caseDef.id] = caseHash(caseDef);
+    verdicts[index] = {
+      ...verdict,
+      caseDef: fairCase(caseDef, source.subjects, record.subject),
+    };
   }
-  return { verdicts, live, ran, hashes };
+  return { live, ran, hashes };
 }

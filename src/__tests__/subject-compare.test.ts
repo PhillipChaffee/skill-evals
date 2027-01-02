@@ -180,7 +180,8 @@ test("a 0.0.1 two-subject results.json shape is unchanged for a and b", async ()
   const subjectKeys = ["commit", "dir", "kind", "label", "skills", "spec"];
   expect(results.subjects.map((one) => Object.keys(one).sort())).toEqual([
     subjectKeys,
-    subjectKeys,
+    // Of a plugin directory, what Claude Code takes from it is known.
+    [...subjectKeys, "agents", "hooks"].sort(),
   ]);
   expect(results.subjects.map(({ label }) => label)).toEqual(["a", "b"]);
   expect(Object.keys(results.suites[0]?.suite ?? {})).toEqual(["a", "b"]);

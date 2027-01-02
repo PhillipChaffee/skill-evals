@@ -5,12 +5,13 @@
 ### Scores that 0.1.0 got wrong
 
 - **A no-skill side that got credit for a skill.** `skill_loaded` counted a call for a skill that was not there and was refused. It also counted a skill of the same name that the agent ships itself. So a comparison with `--a none` could show too small a gain, or none.
+- **A skill that got credit for being there.** With `--a none`, a passing `skill_loaded` raised the score of the skill's side, so a case could read `helped` when both sides gave the same right answer. A check that only one side can pass, or that one side cannot fail, is now left out of the score of both sides. The report still shows its counts, and says `not counted` and why.
 - **Work in subagents, on Codex and OpenCode.** The calls of a subagent were missing. `tool_not_called` could pass for a tool that a subagent called, and the tokens and the cost left that work out.
 - **A skill that was read with a shell command,** above all on Codex. `cat SKILL.md && npm test` was no load when the tests failed, and `find ... | xargs cat` never was. `cat SKILL.md > copy.md` was one, although the agent saw nothing. The output now decides: a load is a command that showed the agent the text.
 - **The cost of multi-turn cases on Claude Code.** It was too high, because each turn's running total was added up. At six turns it was 4.8 times the real cost.
 - **The cost of a multi-turn run that broke off.** The turns before the break counted nothing toward `--max-cost`, so the limit was never reached. They count now, and `costAtLeastUsd` in `results.json` has their sum.
 
-`npx skill-evals rejudge <results>` scores saved runs again under the new rules and runs no agent. That corrects `skill_loaded` and `skill_not_loaded`. It cannot bring back what 0.1.0 did not record, so run multi-turn cases, and subagent cases on Codex and OpenCode, again.
+`npx skill-evals rejudge <results>` scores saved runs again under the new rules and runs no agent. That corrects `skill_loaded` and `skill_not_loaded`, and leaves out the checks that only one side can pass. It cannot bring back what 0.1.0 did not record, so run multi-turn cases, and subagent cases on Codex and OpenCode, again.
 
 ### Breaking changes
 
@@ -19,6 +20,7 @@
 - **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases.
 - **The skill under test is what Git would ship.** In a Git repository that is the tracked files, and new files that are not ignored. Ignored files are left out with a warning. To bring one back, list it under `subjectInclude` in the config file. Outside Git, dependency folders and `.env` files are left out. The stored hashes changed, so `--resume` runs older results again.
 - **A git ref gives every file that the commit tracks.** That includes the files of its submodules and those that `.gitattributes` marks `export-ignore`, and `export-subst` changes nothing. In 0.1.0 such a skill was missing on side A only, so an unchanged skill read as a gain. A submodule with skills that was never fetched stops the command. `tar` is no longer needed for it.
+- **A comparison leaves out cases with nothing to compare.** A case whose only check is that the skill loads is not run against `none`, or against a version without the skill. It is listed with the cases that are not applicable. `run` exits 2 when no other case is left. Measure loading with `score`.
 - **`run` exits 2 when both sides hold the same skills.** It used to pay for a comparison of a skill with itself. In CI, run it only when a skill changed, or pass `--allow-identical`.
 - **The default agent changed when several are installed.** The order is now Claude Code, Cursor, Pi, OpenCode, Codex. If you have Pi and Claude Code and want Pi, pass `--harness pi`.
 - **`--resume` with another judge exits 2** and leads to `rejudge`, which scores the recorded runs and starts no agent. It used to pay for every agent run again, without a word.
@@ -57,6 +59,8 @@
 - `run` and `score` print how many agent runs they will start, and what they will cost when earlier results can tell.
 - The model that answered is in every record, in the report and in `diff`.
 - The checks of each case are in `report.html`, with the reason for each failure. It can be read on a phone.
+- `validate` reports each placeholder that `init` wrote and you did not replace. `run`, `score` and `plan` refuse such a case before anything is paid for.
+- The report counts the runs without the skill whose agent found a skill of that name on your computer and read it. Before a comparison without `--sandbox`, one line says that the agent can find it.
 - `diff` compares the cost and the time of one run, lists cases that only one side has, and names the harness.
 - `validate` checks the values in the config file. It warns about skills named like one of the agent's own, and about patterns that cannot match.
 - Pi and OpenCode can judge without `--sandbox`.

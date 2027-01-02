@@ -5,10 +5,12 @@ import type { Case } from "../cases/cases.js";
 import type { Check } from "../checks/index.js";
 import type { DeltaSetup } from "../evaluate-setup.js";
 import type { Results } from "../evaluate.js";
+import { comparableOnly } from "../fair/fair-cases.js";
 import type { Finished } from "../finish.js";
 import { summarize } from "../finish.js";
 import { readNoise } from "../noise.js";
 import { messageOf } from "../scope.js";
+import { recounted } from "../run/recount.js";
 import type { RunRecord } from "../run/run.js";
 
 // What a case that `caseMeta` does not list has: nothing.
@@ -188,6 +190,35 @@ const finishedOf = (
 };
 
 /**
+ * Applies the rules of a comparison to the runs of an earlier command, so that an older results directory gives what
+ * the same command gives now: a check that one subject could not be held to does not count, and the runs of a case with
+ * no other check are left out.
+ * @param records - Every run, scored again or kept.
+ * @param parts - What each harness ran.
+ * @param subjects - The subjects of the earlier command.
+ * @returns The runs that are left, and what each harness ran of them.
+ * @throws {UsageError} When no case is left.
+ */
+function fairly(
+  records: RunRecord[],
+  parts: Partition,
+  subjects: Results["subjects"],
+): { records: RunRecord[]; parts: Partition } {
+  const left = comparableOnly(parts, subjects);
+  return {
+    parts: left,
+    records: records.flatMap((record) => {
+      const caseDef = left.ran[record.harness]?.find(
+        (one) => one.id === record.caseId,
+      );
+      return caseDef === undefined
+        ? []
+        : [recounted(record, caseDef, subjects)];
+    }),
+  };
+}
+
+/**
  * Sums up a re-judged command: the earlier command's suites, comparison, bars and lists, over the new records.
  * @param basis - The earlier results, the records, and the cases that were re-scored.
  * @returns The results, the cases in report order, and the cases each harness ran. A case that is not re-scored has the
@@ -202,7 +233,7 @@ export function rejudged(basis: Basis): {
   const { source, live } = basis;
   const caseOf = (id: string): Case => live.get(id) ?? stubCase(id, source);
   const cases = Object.keys(source.caseMeta).map(caseOf);
-  const applied = Object.fromEntries(
+  const before = Object.fromEntries(
     source.suites.map((suite) => [
       suite.harness,
       suite.cases.map(
@@ -211,12 +242,16 @@ export function rejudged(basis: Basis): {
       ),
     ]),
   );
-  const parts: Partition = {
-    ran: applied,
-    notApplicable: source.notApplicable,
-    skippedChecks: source.skippedChecks,
-  };
-  const finished = finishedOf(basis, cases, parts);
+  const { records, parts } = fairly(
+    basis.records,
+    {
+      ran: before,
+      notApplicable: source.notApplicable,
+      skippedChecks: source.skippedChecks,
+    },
+    source.subjects,
+  );
+  const finished = finishedOf({ ...basis, records }, cases, parts);
   const results = summarize(finished);
   const stopped = source.partial?.reason;
   const done =
@@ -227,6 +262,6 @@ export function rejudged(basis: Basis): {
   return {
     results: done ? summarize({ ...finished, partial: null }) : results,
     cases,
-    applied,
+    applied: parts.ran,
   };
 }
