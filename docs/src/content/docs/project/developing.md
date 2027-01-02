@@ -3,7 +3,9 @@ title: Developing
 description: The gates every change passes, and how the website and these docs are built.
 ---
 
-The sources are TypeScript in `src/`, with each test beside the code it covers. The lint, type, documentation, format, coverage, and hygiene gates come from the `typescript/` folder of [full-lint](https://github.com/PhillipChaffee/full-lint), whose README gives the reason for every rule.
+[CONTRIBUTING.md](https://github.com/PhillipChaffee/skill-evals/blob/main/CONTRIBUTING.md) has the setup, a map of the source, and how to add a check type or a harness. This page has the gates and the website.
+
+The sources are TypeScript in `src/`. Most tests are in `src/__tests__/`, and some are in a `__tests__` folder beside the code they cover. The lint, type, documentation, format, coverage, and hygiene gates come from the `typescript/` folder of [full-lint](https://github.com/PhillipChaffee/full-lint), whose README gives the reason for every rule.
 
 ```sh
 npm ci
@@ -22,6 +24,14 @@ The tests run this package's code in the test process and start a stand-in harne
 
 `npm pack` and `npm publish` build first, so the tarball always holds a fresh `dist/`.
 
+### Where `package.json` differs from the template
+
+- **Published fields.** There is no `"private"`, and `bin`, `exports` and `files` are set, because this package is published.
+- **A build.** Node does not strip types under `node_modules`, so the package ships compiled JavaScript.
+- **`@types/node`** is at 22, the lowest Node.js version that the package supports.
+- **`vitest` 5.0.3, and overrides of `minimatch` and `semver`.** `osv-scanner` fails the advisories gate on the versions that the template and some lint tools pin. Drop the `minimatch` override when `eslint`, `typescript-eslint` and `eslint-plugin-sonarjs` ask for 11, and the `semver` override when `dependency-cruiser` is at 18.9.1 or later.
+- **`docs:reference`, and a second half of `lint:lockfile`.** The docs site is a package of its own, and its lockfile passes the same policy.
+
 ## Website
 
 The website has two parts. The `Pages` workflow builds them into one folder and deploys it to GitHub Pages.
@@ -33,11 +43,11 @@ The website has two parts. The `Pages` workflow builds them into one folder and 
 npm ci                # in the repository root: the reference pages are written from src/
 cd docs && npm ci
 npm run dev           # the docs alone, with live reload
-npm run build         # writes docs/dist/: the landing page, the docs under docs/, then a link check
+npm run build         # writes docs/dist/: the landing page, the docs under docs/, then checks such as the link check
 npm run preview       # serves docs/dist/ under the site's base path, as GitHub Pages does
 ```
 
-Prettier and ESLint check both folders with the rest of the repository, the lockfile and advisory gates read `docs/package-lock.json` too, and the npm package holds neither folder.
+Prettier and ESLint check both folders with the rest of the repository, the lockfile and advisory gates read `docs/package-lock.json` too, and the npm package holds the Markdown pages in `docs/src/content/docs/` and nothing else of the two folders.
 
 The landing page repeats facts from the README and the docs: the check types, the command, the requirements, and the sample report. When one of them changes, change the page too.
 
@@ -45,14 +55,14 @@ The landing page repeats facts from the README and the docs: the check types, th
 
 These pages are written from the code, so they cannot say something the tool does not do. Do not edit them. Change the source, then run `npm run docs:reference` in the repository root.
 
-| Page                    | Written from                                                                                                |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `reference/checks.md`   | The check types, fields, and tool kinds in `src/checks/` and `src/harnesses/shared.ts`.                     |
-| `reference/commands.md` | The commands in `src/cli.ts` and the flags in `src/usage.ts`. The help text comes from the same two tables. |
-| `reference/config.md`   | The config keys in `src/project.ts`, each with the flag of the same name.                                   |
-| `reference/api.md`      | The doc comments of everything `src/index.ts` exports.                                                      |
-| `agents/harnesses.md`   | The harness registry in `src/harnesses/index.ts`.                                                           |
-| `project/changelog.md`  | `CHANGELOG.md`. The docs build copies it, and the copy is not committed.                                    |
+| Page                    | Written from                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `reference/checks.md`   | The check types, fields, and tool kinds in `src/checks/` and `src/harnesses/shared.ts`.                   |
+| `reference/commands.md` | The commands in `src/cli.ts` and the flags in `src/flags/`. The help text comes from the same two tables. |
+| `reference/config.md`   | The config keys in `src/project.ts`, each with the flag of the same name.                                 |
+| `reference/api.md`      | The doc comments of everything `src/index.ts` exports.                                                    |
+| `agents/harnesses.md`   | The harness registry in `src/harnesses/index.ts`.                                                         |
+| `project/changelog.md`  | `CHANGELOG.md`. The docs build copies it, and the copy is not committed.                                  |
 
 The first five are committed, because the other pages and the README link to them and those links have to work on GitHub. `src/docs/__tests__/reference.test.ts` compares each one with what the code says, so `npm test` fails while a committed page is stale. `src/docs/__tests__/examples.test.ts` runs every `json` example in the docs and the README through the tool's own validation, so an example the tool would reject fails too.
 

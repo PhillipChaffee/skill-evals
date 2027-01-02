@@ -1,0 +1,22 @@
+name: Bug
+description: Something did not work, or a score is wrong.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Give the command you ran and what it printed. Remove anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: case
+    attributes:
+      label: The case
+      description: The case.json and the prompt, if the bug is about a score. A small case that shows it is best.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: skill-evals (`npx skill-evals --version`), the coding agent, Node.js, and the operating system.
+    validations:
+      required: true

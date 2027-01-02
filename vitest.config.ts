@@ -11,7 +11,7 @@ export default defineConfig({
       enabled: true, // `npm test` never runs without the gate
       provider: "v8", // Default provider; speeds over istanbul with equivalent accuracy since vitest's ast-aware v8 remapping
       include: ["src/**/*.{ts,tsx}"], // Default is only-imported-files; naming src puts never-imported sources in the report too (they count as uncovered, which is the point)
-      exclude: ["**/*.test.ts"], // Tests pad their own axis; the gate measures shipped code, not its harness
+      exclude: ["**/*.test.ts"], // Tests pad their own axis. The helpers in src/testing and the page generators in src/docs are measured too, though the package does not ship them
       thresholds: {
         lines: 95, // Fails under 95% line coverage
         functions: 95, // Fails under 95% function coverage
