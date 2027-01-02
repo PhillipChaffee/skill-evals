@@ -8,7 +8,7 @@ mkdir "$1" "$1/skills" "$1/skills/ai-sdk"
 cd "$1/skills/ai-sdk"
 cp -R "$here/evals" evals
 for name in tool-loop structured-output stream-usage; do
-  cp evals/_shared/project-check.mjs "evals/$name/grader/"
+	cp evals/_shared/project-check.mjs "evals/$name/grader/"
 done
 npm ci --prefix evals/_shared/project --ignore-scripts --no-audit --no-fund
 # The skill comes out of the package, and is not left in the project, so that the side without it cannot read it.

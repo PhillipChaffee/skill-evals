@@ -8,7 +8,7 @@ mkdir -p "$dir/skills"
 cp -R "$src/examples/skills/pipeline-status" "$dir/skills/"
 cd "$dir"
 git init -q -b main
-cat > skills/pipeline-status/SKILL.md <<'MD'
+cat >skills/pipeline-status/SKILL.md <<'MD'
 ---
 name: pipeline-status
 description: Look up the status of a GitLab pipeline.

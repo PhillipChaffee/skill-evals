@@ -79,6 +79,8 @@ for (const card of await page.$$(".image")) {
     const [width, height] = element.dataset.size.split("x");
     element.style.width = `${width}px`;
     element.style.height = `${height}px`;
+    const over = element.scrollHeight - element.clientHeight;
+    if (over > 0) throw new Error(`#${element.id} cuts off ${String(over)} px`);
     return { ...element.dataset };
   });
   const file = siteFile

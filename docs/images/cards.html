@@ -123,6 +123,19 @@
       #terminal .report-title {
         visibility: hidden;
       }
+      /* What the case runs, which the page shows, so that the result fits. */
+      #terminal .terminal code {
+        line-height: 1.4;
+        white-space: normal;
+      }
+      #terminal .row {
+        display: block;
+        white-space: pre;
+      }
+      #terminal .row:last-child,
+      #terminal .row:nth-child(n + 4):nth-child(-n + 9) {
+        display: none;
+      }
       .screen {
         flex: 1;
         min-height: 0;
@@ -209,7 +222,7 @@
     >
       <h1>With and without the skill, in one command</h1>
       <p class="say">
-        Runs a1 to a5 have no skill. Runs b1 to b5 have it. 26 seconds, $0.02.
+        Runs a1 to a5 have no skill. Runs b1 to b5 have it. 30 seconds, $0.02.
       </p>
       <div class="report" data-from="#demo"></div>
     </section>
