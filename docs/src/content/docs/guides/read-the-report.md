@@ -11,7 +11,9 @@ The [quick start](../quick-start.md) checks one answer. A score of `1.00` means 
 npx skill-evals show results greet/morning
 ```
 
-`show` lists the agent’s actions and each check’s score. Read the full answer in `results/claude-code/greet/morning/subject1.final.md`.
+On a terminal, `run` and `score` print a short report: the scores, the verdicts, the checks that some run missed, and the command that shows why. The full report is `report.md` in the results folder. A pipe and a CI log get the full one.
+
+`show` lists the agent’s actions and each check’s score. For a comparison it prints both sides; add `--subject b` for one. Read the full answer in `results/claude-code/greet/morning/subject1.final.md`.
 
 ## Compare two saved runs
 
@@ -62,6 +64,8 @@ A is your local `main`, or whatever your [default branch](../concepts/subjects.m
 If you mark a case with `"guard": true`, the report lists it under `Guard cases`. It still counts toward the average.
 
 The interval comes from resampling the runs (a percentile bootstrap). Five runs that all pass do not prove that the sixth will, so where every run of a side has the same score, the report widens the interval by the [Wilson interval](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval) of that side, on the scale of the scores that the case got. Five passes against five passes give `+0.00, 95% −0.43..+0.43`, and five failures against five passes give `+1.00, 95% +0.39..+1.00`. To narrow an interval, raise `--reps`.
+
+The report resamples the valid runs of each case 2000 times, with a fixed seed (`--seed`, default 1), so the same results give the same interval. The suite delta is the mean of the case deltas by weight, over the cases that have a score on both sides. The suite gets a verdict only when every case it covers has five valid runs on each side.
 
 ## What `within noise` means
 

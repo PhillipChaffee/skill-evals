@@ -19,6 +19,8 @@ const result = await evaluate({
 process.exitCode = result.exit;
 ```
 
+In TypeScript, install `@types/node`, because the example uses `process`.
+
 ## Compare your edits with main
 
 In a Git repository, pass the baseline first. This example fails if the suite score drops. To protect one case, [set `minDelta` in its `case.json`](pass-bars.md).

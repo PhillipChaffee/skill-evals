@@ -14,7 +14,7 @@ The harness also gets only an allowlist of your environment variables. The secre
 
 ## Code that runs on your machine
 
-Three parts of a suite run code that the case author wrote: command checks, setup scripts and mock MCP servers. All of them run as you. The mock servers run inside the sandbox, with the harness, and under `--sandbox` so does the judge's harness process. Command checks and setup scripts do not; neither does the harness's own setup.
+Two parts of a suite run code that the case author wrote: command checks and setup scripts. Both run as you, and neither runs inside the sandbox; the harness's own setup does not either. Mock MCP servers are a program of `skill-evals` that answers from the case's files. Under `--sandbox` they run inside the sandbox with the harness, and so does the judge's harness process.
 
 ### Command checks
 
@@ -156,11 +156,11 @@ A case that needs the network to be off never runs open. The report lists it und
 
 The prompts of a suite are code in all but name: they run with full permissions. Two things let you read them first.
 
-`list --show-prompts` prints what each selected case sends and runs: each prompt or turn, the history preamble with every message in it, each setup step and `command` check as the shell gets it, and each rubric. It also prints what the options give away: the address that the judge or the decision model gets a secret at, the variable that holds the secret, and the variables of `env`. A control character, a zero-width character or a character that changes the order of the text is written out, such as `\x1b` or `\u202e`, so a case cannot hide part of a command from you. It does not print the files of a case: read its `fixture/` and `grader/` folders too.
+`list --show-prompts` prints what each selected case sends and runs: each prompt or turn, the history preamble with every message in it, each setup step and `command` check as the shell gets it, and each rubric. It also prints what the options give away: the address that the judge or the decision model gets a secret at, the variable that holds the secret, and the variables of `env`. A control character, a zero-width character or a character that changes the order of the text is written out, such as `\x1b` or `\u202e`, so a case cannot hide part of a command from you. It names the case's variables, mock MCP servers and folders of files, but does not print the files. Read them in the folders that it names.
 
-`score`, `run` and `calibrate` check whether the cases directory is approved before any harness starts. `rejudge` checks it before it runs a `command` check, and `validate --deep` before it runs a setup step. The approval is the sha256 of the directory's real path and its content, and of the content of the project's config file, kept in `approved.json` in the state directory: `$SKILL_EVALS_STATE_DIR`, else `$XDG_STATE_HOME/skill-evals`, else `~/.local/state/skill-evals`.
+`score`, `run` and `calibrate` check whether the cases directory is approved before any harness starts. `rejudge` checks it only when a `command` check would run or one of your keys would be sent, and `validate --deep` before it runs a setup step. An approval covers the cases that you were shown. It is the sha256 of the directory's real path and its content, and of the content of the project's config file, kept in `approved.json` in the state directory: `$SKILL_EVALS_STATE_DIR`, else `$XDG_STATE_HOME/skill-evals`, else `~/.local/state/skill-evals`.
 
-- A directory that is not approved asks `<directory> has not been approved (see them with "skill-evals list --show-prompts"). Run these N cases? [y/N]` when standard input is a terminal, and remembers a yes. What the options give away is listed above the question. When the state directory cannot be written, it warns and approves for that run only.
+- On a terminal, a directory that is not approved lists what each case runs: every setup step and `command` check in full, and the prompts. Below that it says `<directory> has not been approved.`, names what the options give away, and asks `Run these N cases? [y/N]`. It remembers a yes for the cases that it showed. Long prompts are shortened when there are many, with a count of what is left out. When the state directory cannot be written, it warns and approves for that run only.
 - Without a terminal the command exits 2, unless you pass `--yes`. `--yes` runs without asking and without remembering, which is what a CI job wants.
 - A change to any file of the directory or of the config file, or moving the directory, asks again.
 

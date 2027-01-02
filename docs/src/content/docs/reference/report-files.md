@@ -19,10 +19,11 @@ description: Files, scores, and exit status in the output directory.
 
 ## Report formats
 
-`--report` accepts a comma-separated list. The default, `md`, writes Markdown to standard output.
+`--report` accepts a comma-separated list. The default, `md`, writes Markdown to standard output. On a terminal it prints a short report instead, and writes the Markdown to `report.md`.
 
 | Format  | File          | Contents                                                                                                                        |
 | ------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `md`    | `report.md`   | On a terminal only: the full report as Markdown.                                                                                |
 | `json`  | `report.json` | The summary, comparison method, and one entry per case, harness, and subject.                                                   |
 | `html`  | `report.html` | A standalone page: the missed minimums, each case, and each check with the runs that passed it and why it failed.               |
 | `junit` | `report.xml`  | Test results for CI. A missed minimum is a failure. Invalid runs above tolerance, and a command that stopped early, are errors. |

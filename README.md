@@ -55,6 +55,8 @@ Now find out what the skill adds. This runs the case five times without the skil
 npx skill-evals run --a none --model haiku
 ```
 
+On Linux, add `--sandbox` when you test your own skill this way. Without it, an agent that searches the disk can find the skill in your project.
+
 Then commit the skill, change it, and compare. Without `--a`, `run` compares your default branch with the files on disk.
 
 ```sh
@@ -78,7 +80,7 @@ This is from a real comparison on `claude-haiku-5-5`. The first draft of [`pipel
 
 `Suite delta: helped (+0.38, 95% +0.06..+0.59) over 2 cases`
 
-The draft answered `running` in all five runs of `poll`, and the edit answered `success` in all five. A score is the share of checks that passed, from 0 to 1. `within noise` means that the runs could not tell the two apart. The report also shows each check, the time, the tokens and the cost. [Results](https://phillipchaffee.github.io/skill-evals/docs/results/) has this run and a second one, of the AI SDK's public skill, where five runs could not tell.
+The draft answered `running` in all five runs of `poll`, and the edit answered `success` in all five. A score is the share of checks that passed, from 0 to 1. `within noise` means that the runs could not tell the two apart. On a terminal you get a short report. The full one, `report.md` in the results folder, also shows each check, the time, the tokens and the cost. [Results](https://phillipchaffee.github.io/skill-evals/docs/results/) has this run and a second one, of the AI SDK's public skill, where five runs could not tell.
 
 ## What it costs
 

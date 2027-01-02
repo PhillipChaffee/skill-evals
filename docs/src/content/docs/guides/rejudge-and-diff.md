@@ -37,7 +37,7 @@ If you change a check, apply it to the [quick start](../quick-start.md) result.
 npx skill-evals rejudge results --case greet/morning
 ```
 
-`rejudge` reads the current cases and the saved transcripts. It leaves `results.json` and `results.jsonl` in place and writes `results.rejudged.json`. It prints a Markdown report. Command checks run again, so after you edit a case `rejudge` asks for your [approval](../safety.md#prompt-review), or needs `--yes` without a terminal.
+`rejudge` reads the current cases and the saved transcripts. It leaves `results.json` and `results.jsonl` in place and writes `results.rejudged.json`. It prints a report. On a terminal that is a short one, with the full one in `report.rejudged.md`. When a case has command checks, they run again, so after you edit it `rejudge` asks for your [approval](../safety.md#prompt-review), or needs `--yes` without a terminal.
 
 | Option                                                           | Effect                                                                     |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |

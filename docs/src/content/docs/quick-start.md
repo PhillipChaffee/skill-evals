@@ -70,7 +70,7 @@ npx skill-evals score --case greet/morning \
   --harness claude-code --model haiku --reps 1 --out results
 ```
 
-The command says how many agent runs it will start, and asks once whether it may run these cases. Answer `y`. It starts one run.
+The command says how many agent runs it will start, shows what the case runs, and asks. Answer `y`. It starts one run.
 
 This answer scores `1.00`. Extra words or a missing period score `0.00`.
 
