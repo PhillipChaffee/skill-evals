@@ -49,7 +49,7 @@ export interface Confinement {
 
 const BWRAP: Backend = "bwrap";
 const SANDBOX_EXEC: Backend = "sandbox-exec";
-const BACKENDS: { platform: NodeJS.Platform; backend: Backend }[] = [
+const BACKENDS: { platform: string; backend: Backend }[] = [
   { platform: "linux", backend: BWRAP },
   { platform: "darwin", backend: SANDBOX_EXEC },
 ];
@@ -62,7 +62,7 @@ const BACKENDS: { platform: NodeJS.Platform; backend: Backend }[] = [
  */
 export function sandboxBackend(
   env: Record<string, string | undefined> = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: string = process.platform,
 ): Backend | null {
   const known = BACKENDS.find((entry) => entry.platform === platform);
   return known && findOnPath(known.backend, env) !== null
@@ -78,7 +78,7 @@ export function sandboxBackend(
  */
 export function sandboxCapability(
   env: Record<string, string | undefined> = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: string = process.platform,
 ): SandboxCapability | null {
   const backend = sandboxBackend(env, platform);
   return backend === null ? null : { backend, network: ["off", "open"] };
@@ -112,7 +112,7 @@ const PROBE_MS = 10_000;
  */
 export function requireSandbox(
   env: Record<string, string | undefined> = process.env,
-  platform: NodeJS.Platform = process.platform,
+  platform: string = process.platform,
 ): SandboxCapability {
   const found = sandboxCapability(env, platform);
   if (found === null) {

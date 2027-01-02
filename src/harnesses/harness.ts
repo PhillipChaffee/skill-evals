@@ -31,7 +31,9 @@ export interface Harness extends HistoryAdapter {
    * @returns The paths, each relative to the home or absolute. For a JSON file, `json` lists the key paths to hash, with `*`
    *   for any one key (`projects.*.mcpServers`), because the rest of the file changes while a session runs.
    */
-  canaries?: (env: NodeJS.ProcessEnv) => { path: string; json?: string[] }[];
+  canaries?: (
+    env: Record<string, string | undefined>,
+  ) => { path: string; json?: string[] }[];
   /** Variables of the user's environment that carry the harness's login or choose its provider; they reach it by name. */
   authEnv: string[];
   /** Variables that no process of the harness gets, whatever the config's `env` says, because they change where it looks. */
