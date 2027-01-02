@@ -21,6 +21,7 @@
   "files": [
     "dist",
     "examples",
+    "!examples/results",
     "schema",
     "docs/src/content/docs",
     "README.md",

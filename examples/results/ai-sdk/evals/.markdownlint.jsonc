@@ -1,0 +1,7 @@
+{
+  // A case's prompt.md is sent to the agent byte for byte, so it is a prompt
+  // and not a document: it has no heading to open with, and a
+  // line break would be part of the prompt. Every other rule still applies.
+  "MD041": false,
+  "MD013": false,
+}
