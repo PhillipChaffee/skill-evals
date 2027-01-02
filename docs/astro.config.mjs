@@ -6,11 +6,16 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import { repoMarkdown } from "./repo-markdown.mjs";
 import { SITE_URL } from "./site-url.mjs";
+import { readableTables } from "./tables.mjs";
 
 const REPO = "https://github.com/PhillipChaffee/skill-evals";
 const site = new URL(SITE_URL);
 const FONTS =
   "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap";
+
+// What site/og.png shows. docs/images/make.mjs draws it.
+const PREVIEW_ALT =
+  "The words: Know what your agent skills actually do. Below, a result: score on main 0.25, with the edit 1.00, verdict helped.";
 
 /**
  * Copies the repository's changelog into the docs as a page, so the site
@@ -40,14 +45,25 @@ export default defineConfig({
   // can put the landing page beside them: dist/ is then the whole site.
   outDir: "dist/docs",
   trailingSlash: "always",
-  markdown: { processor: satteri({ mdastPlugins: [repoMarkdown] }) },
+  markdown: {
+    processor: satteri({
+      mdastPlugins: [repoMarkdown],
+      hastPlugins: [readableTables],
+      // Smart punctuation would turn the two hyphens of a flag into a dash, and
+      // the quotes of a config value into curly ones, wherever a page writes
+      // them outside backticks. A reader copies both into a shell.
+      features: { smartPunctuation: false },
+    }),
+  },
   integrations: [
     changelogPage(),
     starlight({
       title: "skill-evals",
       description:
-        "Run your skills across the scenarios you care about, in a real coding agent, and score each run against what you defined as success.",
+        "Run a real coding agent on your own tasks, with and without a skill, and score what it did.",
       favicon: "/favicon.svg",
+      // The file src/pages/404.astro is the page for an address that does not exist.
+      disable404Route: true,
       customCss: ["./src/styles/theme.css"],
       head: [
         {
@@ -64,6 +80,40 @@ export default defineConfig({
         },
         { tag: "link", attrs: { rel: "stylesheet", href: FONTS } },
         { tag: "meta", attrs: { name: "theme-color", content: "#0d0f0c" } },
+        // The icons and the preview image of the landing page, which is built
+        // one level above the docs.
+        {
+          tag: "link",
+          attrs: {
+            rel: "icon",
+            href: `${site.pathname}favicon.ico`,
+            sizes: "32x32",
+          },
+        },
+        {
+          tag: "link",
+          attrs: {
+            rel: "apple-touch-icon",
+            href: `${site.pathname}apple-touch-icon.png`,
+          },
+        },
+        ...Object.entries({
+          "og:image": `${SITE_URL}og.png`,
+          "og:image:type": "image/png",
+          "og:image:width": "1200",
+          "og:image:height": "630",
+          "og:image:alt": PREVIEW_ALT,
+        }).map(([property, content]) => ({
+          tag: /** @type {const} */ ("meta"),
+          attrs: { property, content },
+        })),
+        ...Object.entries({
+          "twitter:image": `${SITE_URL}og.png`,
+          "twitter:image:alt": PREVIEW_ALT,
+        }).map(([name, content]) => ({
+          tag: /** @type {const} */ ("meta"),
+          attrs: { name, content },
+        })),
       ],
       social: [{ icon: "github", label: "GitHub", href: REPO }],
       editLink: { baseUrl: `${REPO}/edit/main/docs/` },

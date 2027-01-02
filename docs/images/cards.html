@@ -1,0 +1,230 @@
+<!doctype html>
+<!--
+  The source of every raster image of the project. Each <section> is one image,
+  and its data attributes say how large it is and where it goes. make.mjs takes
+  the pictures. An element with data-from is filled with that part of the
+  landing page, so an image shows the same recorded run as the page does.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Images of skill-evals</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=block"
+    />
+    <link rel="stylesheet" href="../../site/styles.css" />
+    <style>
+      .image {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      .image h1 {
+        max-width: none;
+        font-size: 74px;
+      }
+      .wordmark {
+        font-family: var(--mono);
+        font-weight: 700;
+        color: var(--accent);
+      }
+
+      #og {
+        justify-content: space-between;
+        padding: 56px 64px;
+      }
+      #og .wordmark {
+        font-size: 40px;
+      }
+      .result {
+        display: flex;
+        align-items: center;
+        gap: 44px;
+        padding: 26px 34px;
+        background: var(--panel-raised);
+        border: 2px solid var(--border-strong);
+        border-radius: 12px;
+        font-family: var(--mono);
+      }
+      .result span {
+        display: flex;
+        flex-direction: column;
+        font-size: 26px;
+        line-height: 1.25;
+        color: var(--text-muted);
+      }
+      .result b {
+        font-size: 64px;
+        line-height: 1.15;
+        color: var(--text-bright);
+      }
+      .result .good b {
+        color: var(--accent);
+      }
+      .result .last {
+        margin-left: auto;
+      }
+
+      .icon {
+        align-items: center;
+        justify-content: center;
+      }
+      .icon img {
+        width: 100%;
+        height: 100%;
+      }
+
+      .gallery {
+        gap: 30px;
+        padding: 48px 56px;
+      }
+      .gallery h1 {
+        font-size: 46px;
+      }
+      .gallery .say {
+        margin-top: -14px;
+        font-size: 24px;
+        color: var(--text-soft);
+      }
+      .gallery .replay-button {
+        display: none;
+      }
+      .gallery .terminal code {
+        font-size: 15.5px;
+        line-height: 1.58;
+      }
+      .gallery .report-bar {
+        font-size: 16px;
+      }
+      .gallery .diff {
+        margin: 0;
+        padding: 18px 24px;
+      }
+      .gallery .diff code {
+        font-size: 19px;
+      }
+      .gallery table {
+        font-size: 17px;
+      }
+      .gallery th,
+      .gallery td {
+        padding: 14px 16px;
+      }
+      .gallery th:nth-child(5),
+      .gallery td:nth-child(5) {
+        display: none;
+      }
+      .gallery .report {
+        flex: none;
+      }
+      #terminal .report-title {
+        visibility: hidden;
+      }
+      .screen {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        text-align: center;
+        background: #161616;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+      }
+      .screen img {
+        height: 100%;
+      }
+      #report {
+        gap: 24px;
+        padding-top: 36px;
+        padding-bottom: 32px;
+      }
+      .gallery .foot {
+        margin-top: auto;
+        font-size: 19px;
+        color: var(--text-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <section class="image" id="og" data-size="1200x630" data-site="og.png">
+      <p class="wordmark"><span class="prompt">$</span> skill-evals</p>
+      <h1>Know what your agent skills actually do.</h1>
+      <div class="result">
+        <span>score on main<b>0.25</b></span>
+        <span class="good">with the edit<b>1.00</b></span>
+        <span class="good last">verdict<b>helped</b></span>
+      </div>
+    </section>
+
+    <section
+      class="image icon"
+      id="touch"
+      data-size="180x180"
+      data-site="apple-touch-icon.png"
+    >
+      <img src="icon.svg" alt="" />
+    </section>
+    <section
+      class="image icon"
+      id="favicon"
+      data-size="32x32"
+      data-site="favicon.ico"
+    >
+      <img src="../../site/favicon.svg" alt="" />
+    </section>
+    <section
+      class="image icon"
+      id="thumbnail"
+      data-size="240x240"
+      data-launch="thumbnail-240x240.png"
+    >
+      <img src="icon.svg" alt="" />
+    </section>
+
+    <section
+      class="image gallery"
+      id="edit"
+      data-size="1270x760"
+      data-launch="gallery-1-did-that-edit-help.png"
+    >
+      <h1>Did that edit help your skill?</h1>
+      <p class="say">
+        skill-evals runs both versions in the real agent and scores them.
+      </p>
+      <pre class="diff" data-from="#sample .diff"></pre>
+      <div class="report" data-from="#sample .report"></div>
+      <p class="foot">
+        A real comparison of a small example skill. Claude Code, Claude Haiku
+        5.5, 5 runs on each side.
+      </p>
+    </section>
+
+    <section
+      class="image gallery"
+      id="terminal"
+      data-size="1270x760"
+      data-launch="gallery-2-first-run.png"
+    >
+      <h1>With and without the skill, in one command</h1>
+      <p class="say">
+        Runs a1 to a5 have no skill. Runs b1 to b5 have it. 26 seconds, $0.02.
+      </p>
+      <div class="report" data-from="#demo"></div>
+    </section>
+
+    <section
+      class="image gallery"
+      id="report"
+      data-size="1270x760"
+      data-launch="gallery-3-report.png"
+    >
+      <h1>See which check failed, and why</h1>
+      <p class="say">
+        The report of the same comparison, as skill-evals wrote it.
+      </p>
+      <div class="screen"><img data-report alt="" /></div>
+    </section>
+  </body>
+</html>

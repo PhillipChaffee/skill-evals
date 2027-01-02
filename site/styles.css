@@ -169,7 +169,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 28px;
-  padding: 72px 0 56px;
+  padding: 40px 0 56px;
 }
 
 .eyebrow {
@@ -194,6 +194,38 @@ h1 {
   color: var(--text-soft);
 }
 
+.lede code,
+.hero-note code,
+.section-note code,
+.card code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--text-bright);
+  white-space: nowrap;
+}
+
+.agents-line {
+  margin-top: -12px;
+  color: var(--text-muted);
+}
+
+.agents-line strong,
+.hero-note strong {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.try {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.try-title {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -203,27 +235,50 @@ h1 {
 
 .command {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 16px;
-  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
   padding: 8px 8px 8px 18px;
   background: var(--panel-raised);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
-  font-family: var(--mono);
-  font-size: 1rem;
+}
+
+.command pre {
+  min-width: 0;
+  padding: 6px 0;
 }
 
 .command code {
-  min-width: 0;
-  padding: 6px 0;
-  font-family: inherit;
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  line-height: 1.7;
   color: var(--text-bright);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-/* A flag and its value stay on one line when the command wraps. */
-.command .flag {
-  white-space: nowrap;
+/* A command that wraps keeps its later lines clear of the prompt sign, which is
+   drawn and not text, so a selection never holds it. */
+.command .line,
+.terminal .row {
+  display: inline-block;
+  width: 100%;
+}
+
+.command .line {
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+
+.command .line::before,
+.terminal .cmd::before {
+  content: "$ ";
+  content: "$ " / "";
+  color: var(--text-faint);
 }
 
 .copy-button {
@@ -247,7 +302,6 @@ h1 {
 
 .hero-note {
   max-width: 720px;
-  margin-top: -8px;
   font-size: 0.875rem;
   color: var(--text-muted);
 }
@@ -313,7 +367,71 @@ h1 {
 }
 
 .report-title {
-  margin-left: 8px;
+  margin: 0 auto 0 8px;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  color: inherit;
+}
+
+/* The bar keeps its height with and without the button. */
+.replay-button {
+  margin: -6px -8px -6px 0;
+}
+
+.terminal {
+  padding: 16px;
+}
+
+.terminal code {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.terminal .cmd,
+.terminal .bright {
+  color: var(--text-bright);
+}
+
+.terminal .good {
+  color: var(--accent);
+}
+
+.terminal .cut {
+  color: var(--text-muted);
+}
+
+/* A line that the replay has not reached. It keeps its place, and a screen
+   reader still reads it. */
+.terminal .waiting {
+  opacity: 0;
+}
+
+.diff {
+  width: fit-content;
+  max-width: 100%;
+  padding: 12px 16px;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+
+.diff code {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.diff .added {
+  color: var(--accent);
+}
+
+.diff .removed {
+  color: var(--warn);
 }
 
 .table-scroll {
@@ -353,31 +471,36 @@ tbody tr:not(:last-child) > * {
   border-bottom: 1px solid var(--border-soft);
 }
 
-td.detail {
-  color: var(--text-soft);
-}
-
-.report-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 40px;
-  padding: 16px;
+tfoot > tr > * {
   border-top: 1px solid var(--border);
-  font-size: 0.9375rem;
+  font-weight: 400;
 }
 
-.report-summary .label {
+tfoot th {
   color: var(--text-muted);
 }
 
-.report-summary .value {
-  color: var(--text-bright);
+td.detail {
+  color: var(--text-soft);
 }
 
 .report-caption {
   margin-top: 12px;
   font-size: 0.875rem;
   color: var(--text-muted);
+}
+
+.report-caption,
+.section-note {
+  text-wrap: pretty;
+}
+
+.sample-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: center;
+  margin-top: 20px;
 }
 
 /* Sections */
@@ -437,6 +560,10 @@ h3 {
   color: var(--accent);
 }
 
+.card .step.limited {
+  color: var(--warn);
+}
+
 .checks {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
@@ -463,23 +590,6 @@ h3 {
   font-family: var(--mono);
   font-size: 0.8125rem;
   color: var(--text);
-}
-
-.harnesses {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 0;
-  list-style: none;
-  font-family: var(--mono);
-  font-size: 0.9375rem;
-}
-
-.harnesses li {
-  padding: 12px 18px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-bright);
 }
 
 .section-note {
@@ -561,7 +671,7 @@ h3 {
 
   .hero {
     gap: 24px;
-    padding: 40px 0 40px;
+    padding: 24px 0 40px;
   }
 
   .lede {
@@ -569,12 +679,40 @@ h3 {
   }
 
   .command {
+    flex-direction: column;
+    gap: 4px;
     width: 100%;
-    font-size: 0.875rem;
+    padding-left: 14px;
   }
 
   .command code {
-    flex: 1;
+    font-size: 0.8125rem;
+  }
+
+  .command .copy-button {
+    align-self: flex-end;
+  }
+
+  .terminal code {
+    font-size: 0.75rem;
+  }
+
+  /* On a phone the tables wrap, and the detail column goes: the score and the
+     verdict are what has to be seen without scrolling. */
+  table {
+    min-width: 0;
+    font-size: 0.75rem;
+  }
+
+  th,
+  td {
+    padding: 12px 8px;
+    white-space: normal;
+    vertical-align: top;
+  }
+
+  .detail {
+    display: none;
   }
 
   .section {

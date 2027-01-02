@@ -19,6 +19,9 @@ const TYPES = {
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
   ".wasm": "application/wasm",
 };
 
@@ -34,9 +37,8 @@ http
     );
     const inside = pathname.startsWith(base) && file.startsWith(root);
     if (!inside || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      response
-        .writeHead(404, { "content-type": "text/plain" })
-        .end("Not found\n");
+      response.writeHead(404, { "content-type": TYPES[".html"] });
+      fs.createReadStream(path.join(root, "404.html")).pipe(response);
       return;
     }
     response.writeHead(200, {
