@@ -60,7 +60,7 @@ test.each([
   [[TIMEOUT_FLAG, "0"], {}],
   [[TIMEOUT_FLAG, "1.5"], {}],
   [[TIMEOUT_FLAG, "soon"], {}],
-  [[TIMEOUT_FLAG, "4294968"], {}],
+  [[TIMEOUT_FLAG, "2147484"], {}],
   [[], { decisionTimeout: -1 }],
 ])(
   "the decision timeout %j with the config %j is a usage error before any run",
@@ -68,7 +68,7 @@ test.each([
     const { result, outDir, received } = await unanswered(extra, config);
     expect(result.status).toBe(USAGE_ERROR);
     expect(result.stderr).toMatch(
-      /decisionTimeout must be a positive integer of seconds, at most 4294967|--decision-timeout is not a decimal number/,
+      /decisionTimeout must be a positive integer of seconds, at most 2147483|--decision-timeout is not a decimal number/,
     );
     expect(received).toHaveLength(0);
     expect(fs.existsSync(outDir), "no run started").toBe(false);

@@ -48,11 +48,11 @@ test.each(["claude-code", "codex"])(
   },
 );
 
-const run = (script: string, args: string[] = []) =>
+const run = (script: string, args: string[] = [], timeoutSeconds = 60) =>
   exec(process.execPath, ["-e", script, "--", ...args], {
     cwd: process.cwd(),
     env: process.env,
-    timeoutSeconds: 60,
+    timeoutSeconds,
   });
 
 test("a command that cannot start because an argument is too long says so in words", async () => {
@@ -72,4 +72,11 @@ test("a command that writes more than is kept fails with the reason, and everyth
   expect(truncated).toBe(true);
   expect(stdout).toHaveLength(128 * MB);
   expect(failure).toMatch(/more than 128 MB of output/);
+});
+
+test("a time limit longer than any timer takes is a long one, not none", async () => {
+  const month = 2_592_000;
+  const { failure, stdout } = await run('console.log("done")', [], month);
+  expect(failure).toBeNull();
+  expect(stdout).toBe("done\n");
 });

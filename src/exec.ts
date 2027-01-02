@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
 import { killTree } from "./processes.js";
 import { onDispose } from "./scope.js";
-import { MS_PER_SECOND } from "./seconds.js";
+import { timerMs } from "./seconds.js";
 
 // How much of a failed command's standard error goes into the failure text.
 const SHOWN_STDERR_LENGTH = 400;
@@ -362,7 +362,7 @@ function watch(
       setTimeout(() => {
         timedOut = true;
         killAndDrain();
-      }, timeoutSeconds * MS_PER_SECOND),
+      }, timerMs(timeoutSeconds)),
     );
     child.on("error", (error) => {
       settle(null, null, error.message);
