@@ -25,7 +25,7 @@ import { UsageError } from "../scope.js";
 import { snapshot } from "../snapshot.js";
 import { resolveSubject } from "../subject/subject.js";
 import { rulesClashes } from "../rules-clash.js";
-import { dispatchKinds } from "./validate-matchers.js";
+import { deadInputs, deadPaths, dispatchKinds } from "./validate-matchers.js";
 import { shippedNames, skillNames } from "./validate-skills.js";
 import type { Subject } from "../subject/subject.js";
 import type { Options } from "../usage.js";
@@ -256,6 +256,8 @@ export const LINTS: LintRule[] = [
   rulesClash,
   blinding,
   dispatchKinds,
+  deadInputs,
+  deadPaths,
 ];
 
 /**
