@@ -32,19 +32,21 @@ interface Unseen {
   code: string[];
   /** True to leave --cases out, because the search or the config file finds the same folders again. */
   automatic: boolean;
+  /** How the reader starts this program, from `programName`. */
+  program: string;
 }
 
 /**
  * Writes the command that shows what is about to run.
  * @param casesDirs - Every directory that holds cases.
- * @param automatic - True to leave --cases out.
+ * @param asked - How the reader starts the program, and whether it finds the directories itself.
  * @returns The command line.
  */
-const showCommand = (casesDirs: string[], automatic: boolean): string =>
+const showCommand = (casesDirs: string[], asked: Unseen): string =>
   clean(
     [
-      "skill-evals list",
-      ...(automatic ? [] : casesDirs).map((dir) => `--cases ${dir}`),
+      `${asked.program} list`,
+      ...(asked.automatic ? [] : casesDirs).map((dir) => `--cases ${dir}`),
       "--show-prompts",
     ].join(" "),
   );
@@ -72,11 +74,11 @@ export function wordsOf(
   asked: Unseen,
 ): { question: string; refusal: string } {
   const { runs, exposes = [], cases } = what;
-  const { unseen, automatic } = asked;
+  const { unseen } = asked;
   const onlyCode = unseen.length === 0;
   const code = clean(namesOf(asked.code));
   const named = clean(what.casesDirs.join(", "));
-  const show = showCommand(what.casesDirs, automatic);
+  const show = showCommand(what.casesDirs, asked);
   const risks = [
     ...(code === ""
       ? []

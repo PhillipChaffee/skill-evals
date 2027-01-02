@@ -7,7 +7,7 @@ import type { Evaluation } from "../evaluate.js";
 import type { RunsOf } from "../run-cells.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
-import type { SuiteScore } from "../score/score.js";
+import type { CaseScore, RunCount, SuiteScore } from "../score/score.js";
 import { formatScore } from "../score/score.js";
 import { checkRate } from "./metrics.js";
 import { oneLine } from "./text.js";
@@ -109,24 +109,32 @@ function laidOut(titles: string[], rows: Row[], screen: Screen): string[] {
   ];
 }
 
+const scoreIn = (scores: SuiteScore["suite"], label: string): string =>
+  formatScore(scores[label] ?? null);
+
+const countIn = (runs: SuiteScore["runs"], label: string): RunCount =>
+  runs[label] ?? { valid: 0, planned: 0 };
+
+/** A case of one harness: its file, its scores, and what its row is called. */
+interface Named {
+  caseDef: Case;
+  scored: CaseScore;
+  name: string;
+}
+
 /**
  * Lists the checks of a case that some run did not pass.
- * @param caseDef - The case, as the harness ran it.
+ * @param one - The case, as the harness ran it.
  * @param labels - The subjects of the table.
  * @param tables - What the table is built from.
  * @returns One line for each, with how many runs of each subject passed it; the first few, then how many more there are.
  */
-function missedChecks(
-  caseDef: Case,
-  labels: string[],
-  tables: Tables,
-): string[] {
+function missedChecks(one: Named, labels: string[], tables: Tables): string[] {
   const { suite, runsOf, screen } = tables;
+  const { caseDef, scored } = one;
   const sides = labels.map((label) => ({
     tag: labels.length > 1 ? `${label.toUpperCase()} ` : "",
-    planned:
-      suite.cases.find(({ id }) => id === caseDef.id)?.runs[label]?.planned ??
-      0,
+    planned: countIn(scored.runs, label).planned,
     valid: runsOf({
       harness: suite.harness,
       caseId: caseDef.id,
@@ -160,18 +168,24 @@ function missedChecks(
 /**
  * Names the cases of a harness, guard cases last, as the report does.
  * @param tables - What the table is built from.
- * @returns The cases, and the name of each row.
+ * @returns The cases, in the order of the rows.
  */
-function namedCases(tables: Tables): { caseDef: Case; name: string }[] {
+function namedCases(tables: Tables): Named[] {
   const { evaluation, suite } = tables;
   const cases = evaluation.applied[suite.harness] ?? [];
+  const all = cases.flatMap((caseDef) =>
+    suite.cases
+      .filter(({ id }) => id === caseDef.id)
+      .map((scored) => ({
+        caseDef,
+        scored,
+        name: caseDef.id + (caseDef.guard ? " (guard)" : ""),
+      })),
+  );
   return [
-    ...cases.filter(({ guard }) => !guard),
-    ...cases.filter(({ guard }) => guard),
-  ].map((caseDef) => ({
-    caseDef,
-    name: caseDef.id + (caseDef.guard ? " (guard)" : ""),
-  }));
+    ...all.filter(({ caseDef }) => !caseDef.guard),
+    ...all.filter(({ caseDef }) => caseDef.guard),
+  ];
 }
 
 /**
@@ -182,26 +196,23 @@ function namedCases(tables: Tables): { caseDef: Case; name: string }[] {
  */
 export function scoreTable(label: string, tables: Tables): string[] {
   const { suite, screen } = tables;
-  const runs = (counts: SuiteScore["runs"]): string =>
-    `${String(counts[label]?.valid ?? 0)} of ${String(counts[label]?.planned ?? 0)}`;
-  const rows = namedCases(tables).map(({ caseDef, name }): Row => {
-    const scored = suite.cases.find(({ id }) => id === caseDef.id);
+  const row = (
+    name: string,
+    { scores, runs }: Pick<CaseScore, "scores" | "runs">,
+    below: string[],
+  ): Row => {
+    const { valid, planned } = countIn(runs, label);
     return {
       name,
-      cells: [
-        formatScore(scored?.scores[label] ?? null),
-        runs(scored?.runs ?? {}),
-      ],
+      cells: [scoreIn(scores, label), `${String(valid)} of ${String(planned)}`],
       verdict: "",
-      below: missedChecks(caseDef, [label], tables),
+      below,
     };
-  });
-  const last = {
-    name: SUITE,
-    cells: [formatScore(suite.suite[label] ?? null), runs(suite.runs)],
-    verdict: "",
-    below: [],
   };
+  const rows = namedCases(tables).map((one) =>
+    row(one.name, one.scored, missedChecks(one, [label], tables)),
+  );
+  const last = row(SUITE, { scores: suite.suite, runs: suite.runs }, []);
   return laidOut(
     [suite.harness, "Score", "Valid runs"],
     [...rows, last],
@@ -238,27 +249,29 @@ export function comparisonTable(
   );
   const cells = (scores: SuiteScore["suite"], judged: Judged | undefined) => ({
     cells: [
-      ...labels.map((label) => formatScore(scores[label] ?? null)),
+      ...labels.map((label) => scoreIn(scores, label)),
       judged === undefined ? "n/a" : changeText(judged),
     ],
     verdict: judged?.verdict ?? "",
   });
-  const rows = namedCases(tables).map(({ caseDef, name }): Row => ({
-    name,
+  const rows = namedCases(tables).map((one): Row => ({
+    name: one.name,
     ...cells(
-      suite.cases.find(({ id }) => id === caseDef.id)?.scores ?? {},
-      found?.cases.find(({ id }) => id === caseDef.id),
+      one.scored.scores,
+      found?.cases.find(({ id }) => id === one.scored.id),
     ),
-    below: missedChecks(caseDef, labels, tables),
+    below: missedChecks(one, labels, tables),
   }));
   const last = { name: SUITE, ...cells(suite.suite, found?.suite), below: [] };
+  const all = [...rows, last];
+  const ranged = all.some((row) => row.cells.at(-1)?.includes("("));
   return laidOut(
     [
       suite.harness,
       ...labels.map((label) => label.toUpperCase()),
-      "Change (95% range)",
+      ranged ? "Change (95% range)" : "Change",
     ],
-    [...rows, last],
+    all,
     screen,
   );
 }

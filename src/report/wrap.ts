@@ -9,7 +9,7 @@ const CUT = "...";
  * @returns The lines. Each one after the first is indented two characters more than the first.
  */
 export function wrap(text: string, width: number): string[] {
-  const indent = / */.exec(text)?.[0] ?? "";
+  const indent = " ".repeat(text.length - text.trimStart().length);
   const lines: string[] = [];
   let line = "";
   for (const word of text.slice(indent.length).split(" ")) {

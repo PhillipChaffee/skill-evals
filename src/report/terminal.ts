@@ -284,7 +284,7 @@ export function renderTerminal(
       ? []
       : wrapped([
           "",
-          `The command stopped early: ${String(notRun.length)} runs did not run. The scores cover the others.`,
+          `The command stopped early: ${String(notRun.length)} ${notRun.length === 1 ? "run" : "runs"} did not run. The scores cover the others.`,
         ])),
     ...tables,
     ...wrapped(commonLines(evaluation)),

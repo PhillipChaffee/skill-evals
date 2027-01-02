@@ -6,6 +6,7 @@ import { createInterface } from "node:readline/promises";
 import { listOf } from "./cases/case-roots.js";
 import type { Runs } from "./approval-cases.js";
 import type { Approval } from "./approval-words.js";
+import { programName } from "./program-name.js";
 import { wordsOf } from "./approval-words.js";
 import { UsageError } from "./scope.js";
 import { canonical, hashTree, sha256 } from "./tree-hash.js";
@@ -178,6 +179,7 @@ export async function requireApproved(
     unseen,
     code: code.map(([, name]) => name),
     automatic: how.automatic ?? false,
+    program: programName(how.env ?? process.env),
   });
   if (!terminal.interactive) throw new UsageError(refusal);
   const answer = await terminal.ask(question);

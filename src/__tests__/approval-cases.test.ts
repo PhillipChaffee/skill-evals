@@ -98,6 +98,36 @@ test("the question shows every command in full, each prompt, and the files that 
   expect(shown.split("\n").at(-1)).toBe("Run these 2 cases? [y/N] ");
 });
 
+test("the question names mock servers, folders inside folders, and what a decision model is asked", async () => {
+  const box = sandbox();
+  box.write("evals/tickets/workspace/src/main.js", "1");
+  box.write("evals/tickets/mcp/jira/get.json", {
+    description: "Reads a ticket.",
+    inputSchema: {},
+  });
+  fs.mkdirSync(path.join(box.root, "evals/tickets/grader"), {
+    recursive: true,
+  });
+  const cases = plant(box, {
+    tickets: {
+      prompt: "Read ticket 7.",
+      file: {
+        mcp: ["./mcp/jira"],
+        mcpResponses: { "jira.get": [{ text: "broken" }] },
+        checks: [
+          { type: "command", run: "true" },
+          { type: "decision", question: "Is it plain?", expect: "yes" },
+        ],
+      },
+    },
+  });
+  const shown = await askedOf(box, { cases });
+  expect(shown).toContain("    mock MCP servers: jira (get)");
+  expect(shown).toContain("tickets/workspace/ (src/main.js)");
+  expect(shown).not.toContain("grader/");
+  expect(shown).toContain("Not shown: 1 question to a judge.");
+});
+
 test("with many cases, prompts are cut with a count and a long command that repeats is there in full once", async () => {
   const box = sandbox();
   const long = `npm run build && ${"x".repeat(90)}`;
@@ -182,6 +212,16 @@ async function scored(checks: object[], keep = true) {
     again: (...more: string[]) => box.cli(["rejudge", out, ...more], ASK),
   };
 }
+
+test("the command that shows the rest starts with npx when npx started this one", async () => {
+  const box = sandbox();
+  box.env["npm_command"] = "exec";
+  const file = { checks: [{ type: "judge", rubric: "Polite?" }] };
+  const cases = plant(box, { one: { prompt: "hi", file } });
+  expect(await askedOf(box, { cases })).toContain(
+    "To see all of it: npx skill-evals list --show-prompts",
+  );
+});
 
 test("rejudge asks nothing when no command would run and no key would be sent", async () => {
   const mark = "echo ran > ran";
