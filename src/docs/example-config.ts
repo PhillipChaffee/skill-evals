@@ -39,6 +39,7 @@ export const EXAMPLE_CONFIG: Record<
   keepWorkspaces: false,
   env: ["AWS_ENDPOINT_URL"],
   subjectExclude: ["notes/**"],
+  subjectInclude: ["skills/greet/dist/**"],
   rules: "rules",
   instructionFile: "AGENTS.md",
   blindingWords: ["benchmark", "grader", "rubric"],

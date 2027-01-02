@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { globToRegExp } from "../glob.js";
 import { UsageError } from "../scope.js";
+import { splitTopLevel } from "../split-top-level.js";
 
 /** What the options of a subject spec ask of the subject's export. Each is absent when the spec does not give it. */
 export interface SubjectOptions {
@@ -38,28 +39,6 @@ export interface ParsedSpec {
 
 const OPTIONS_HELP =
   "hooks=off, rules=on, rules=off, agents=off, agents=except:<glob>, agents=only:<glob>, skills=only:<glob>, skills=except:<glob>";
-
-/**
- * Splits at the commas that are not inside braces, so that a glob such as `{a,b}` stays whole.
- * @param text - The options, joined by commas.
- * @returns Each part, trimmed.
- */
-function splitOptions(text: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let part = "";
-  for (const char of text) {
-    if (char === "{") depth++;
-    else if (char === "}" && depth > 0) depth--;
-    if (char === "," && depth === 0) {
-      parts.push(part);
-      part = "";
-    } else {
-      part += char;
-    }
-  }
-  return [...parts, part].map((each) => each.trim());
-}
 
 /**
  * Checks that a glob compiles and is not empty.
@@ -159,7 +138,9 @@ export function parseSpec(text: string, cwd: string): ParsedSpec {
     );
   }
   const options: SubjectOptions = {};
-  for (const option of splitOptions(list)) readOption(options, option, text);
+  for (const option of splitTopLevel(list)) {
+    readOption(options, option.trim(), text);
+  }
   return { spec, options, text: optionsText(options) };
 }
 

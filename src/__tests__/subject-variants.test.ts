@@ -54,8 +54,6 @@ test("hooks=off removes the hook from the copy and not from the source", () => {
     expect(jsonIn(kit, MANIFEST)).toHaveProperty("hooks");
     expect(jsonIn(kit, ".claude/settings.json")).toHaveProperty("hooks");
     expect(subject.sourceChanges()).toEqual([]);
-    // What was removed is not taken for an edit that a run made.
-    expect(subject.exportChanged()).toEqual([]);
     expect(subject.options).toBe("hooks=off");
     expect(subject.spec).toBe(kit);
   } finally {

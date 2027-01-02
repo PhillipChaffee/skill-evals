@@ -4,7 +4,6 @@ import type { RulesFile } from "../harnesses/rules.js";
 import { rulesFilesOf } from "../subject/subject-rules.js";
 import type { RunCopy } from "../isolate.js";
 import { copyForRun } from "../isolate.js";
-import { UsageError } from "../scope.js";
 import type { SessionResult } from "../session/session.js";
 import type { ChangedFiles } from "../snapshot.js";
 import { mergeChanges } from "../snapshot.js";
@@ -22,19 +21,13 @@ export interface Copy extends RunCopy {
 }
 
 /**
- * Copies a subject's export for one run.
+ * Writes a subject's files to disk for one run.
  * @param subject - What the run loads.
  * @returns The copy; null for "none", which has no files.
  */
 export function copyOf(subject: Subject): Copy | null {
-  if (!hasContent(subject) || subject.exported === null) return null;
-  const edited = subject.exportChanged();
-  if (edited.length > 0) {
-    throw new UsageError(
-      `a run edited the exported copy of the subject, which every later run would load: ${edited.join(", ")}`,
-    );
-  }
-  const copy = copyForRun(subject.exported);
+  if (!hasContent(subject) || subject.image === null) return null;
+  const copy = copyForRun(subject.image);
   const { kind, skills, pluginName } = subject;
   const skillDirs = Object.fromEntries(
     Object.entries(subject.skillDirs).map(([name, dir]) => [

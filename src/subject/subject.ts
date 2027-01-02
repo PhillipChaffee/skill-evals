@@ -1,13 +1,15 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { NO_EXCLUSIONS, globsFor } from "../exclusions.js";
 import type { Exclusions } from "../exclusions.js";
-import { exportSubject, leaveOut } from "../isolate.js";
-import type { Stripped } from "./subject-options.js";
+import { askGit } from "../git.js";
+import type { Image } from "../image.js";
+import { imageOf } from "../image.js";
+import type { Export } from "../isolate.js";
+import { exportSubject } from "../isolate.js";
+import type { Stripped, SubjectOptions } from "./subject-options.js";
 import { parseSpec } from "./subject-options.js";
-import { findSkills } from "./subject-skills.js";
-import type { Stripper, Variant } from "./subject-variant.js";
+import type { Stripper } from "./subject-variant.js";
 import {
   applyOptions,
   requireStrippable,
@@ -16,9 +18,10 @@ import {
 import type { Project } from "../project.js";
 import { UsageError } from "../scope.js";
 import { leaves } from "../paths.js";
-import { hashTree } from "../tree-hash.js";
+import { canonical, hashTree } from "../tree-hash.js";
 import type { RulesOptions, SubjectRules } from "./subject-rules.js";
-import { allChanged, diffSnapshots, snapshot } from "../snapshot.js";
+import type { Content } from "./subject-content.js";
+import { contentOf, warnLeftOut } from "./subject-content.js";
 
 /**
  * A subject's name in the results. A comparison of two has the labels "a" and "b", a single subject is "subject", and
@@ -55,10 +58,10 @@ export interface Subject extends SubjectSummary {
   skillDirs: Record<string, string>;
   /** A plugin's own name from its manifest, which prefixes its skills in the skill tool; null for any other subject. */
   pluginName: string | null;
-  /** The export that every run copies; null for "none". It has left out what the subject excludes. */
+  /** The subject's files on disk, until `dispose`; null for "none". What the subject excludes is not there. */
   exported: string | null;
-  /** Lists what a run edited in the export, which would reach later runs; none unless one did. */
-  exportChanged: () => string[];
+  /** The same files in memory, which every run writes its own copy from; null for "none". */
+  image: Image | null;
   /**
    * The rules the subject names (`rules`, `instructionFile` of the config), which the adapter installs; null when the
    * config names none, and always null for "none".
@@ -70,45 +73,19 @@ export interface Subject extends SubjectSummary {
   stripped: Stripped;
   /** Whether the spec said `rules=on` or `rules=off`; null when it said neither, so the configured behaviour applies. */
   rulesOption: "on" | "off" | null;
-  /** The paths of the source directory that changed since the subject was resolved; none for a git ref and "none". */
+  /** The subject's files that changed in the source directory since it was resolved; none for a git ref and "none". */
   sourceChanges: () => string[];
   /**
    * What a reused result must share: the content hash of the export, which has left out what the subject excludes, for
    * a directory and for a git ref alike; "none" for "none".
    */
   revision: string;
-  /** Removes the export. */
+  /** Removes the export from disk. The image stays. */
   dispose: () => void;
 }
 
-/**
- * Reads a plugin's own name, which prefixes its skills in a harness's skill tool (`<name>:<skill>`).
- * @param dir - The plugin directory.
- * @returns The `name` of the first manifest that has one; null when the directory is no plugin or no manifest names it.
- */
-function pluginNameOf(dir: string): string | null {
-  const manifests = [
-    ...PLUGIN_MARKERS.filter((marker) => marker.endsWith("plugin.json")),
-    "package.json",
-  ];
-  for (const manifest of manifests) {
-    try {
-      const { name } = JSON.parse(
-        fs.readFileSync(path.join(dir, manifest), "utf8"),
-      ) as { name?: unknown };
-      if (typeof name === "string" && name !== "") return name;
-    } catch {
-      // No such manifest, or not JSON: the next one may name the plugin.
-    }
-  }
-  return null;
-}
-
 /** What only a subject that is not "none" has. */
-interface WithContent {
-  kind: "plugin" | "skills";
-  dir: string;
-}
+type WithContent = Pick<Content, "kind" | "dir">;
 
 /**
  * Tells a subject with a directory from the "none" baseline.
@@ -119,40 +96,17 @@ export const hasContent = <S extends Pick<SubjectSummary, "kind" | "dir">>(
   subject: S,
 ): subject is S & WithContent => subject.kind !== "none";
 
-const PLUGIN_MARKERS = [
-  ".claude-plugin/plugin.json",
-  ".cursor-plugin/plugin.json",
-  ".codex-plugin/plugin.json",
-  "plugin.json",
-  ".opencode/plugins",
-];
-
 /**
- * Tells whether a directory carries any harness's plugin packaging.
- * @param dir - The directory to look in.
- * @returns True for a plugin manifest of Claude Code, Cursor, Codex, or OpenCode, or a package.json with a `pi` key.
+ * Names what a run of a subject loads, whatever the subject is called.
+ * @param subject - One side of a comparison.
+ * @returns A text that two subjects share when their files, skills and rules are the same.
  */
-function isPlugin(dir: string): boolean {
-  if (PLUGIN_MARKERS.some((marker) => fs.existsSync(path.join(dir, marker)))) {
-    return true;
-  }
-  try {
-    const manifest: unknown = JSON.parse(
-      fs.readFileSync(path.join(dir, "package.json"), "utf8"),
-    );
-    return (
-      typeof manifest === "object" && manifest !== null && "pi" in manifest
-    );
-  } catch {
-    return false;
-  }
-}
-
-const git = (repoDir: string, ...args: string[]): string =>
-  execFileSync("git", ["-C", repoDir, ...args], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+export const loadsOf = (subject: Subject): string =>
+  canonical([
+    subject.revision,
+    subject.skills,
+    subject.rulesOption === "off" ? null : subject.rules,
+  ]);
 
 /** Where a subject's files are, before they are exported. */
 interface Located {
@@ -179,21 +133,18 @@ function locate(flag: string, spec: string, project: Project): Located {
       `${flag}: not a directory, and it cannot be a git ref because ${project.root} is not in a git repository`,
     );
   }
-  let commit;
-  try {
-    commit = git(
-      project.root,
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      `${spec}^{commit}`,
-    );
-  } catch {
+  const answer = askGit(project.root, [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    `${spec}^{commit}`,
+  ]);
+  if (answer.kind !== "ok") {
     throw new UsageError(
       `${flag}: not a directory and not a git ref of ${project.root}`,
     );
   }
-  return { dir: project.root, commit };
+  return { dir: project.root, commit: answer.out.trim() };
 }
 
 /** Where a command's subjects are looked up, and what their exports leave out. */
@@ -226,28 +177,18 @@ function skillsInside(root: string, skills: readonly string[]): string[] {
 }
 
 /**
- * Exports a subject and applies the options of its spec to the export, and words a failure with the flag it came from.
- * @param source - Where the files are.
- * @param globs - What the export leaves out.
- * @param variant - The options of the spec, and what they need; its `flag` names the subject in the message.
- * @returns The directory of the export, the `dispose` that removes it, and the agents and skills that the options
- *   removed from it.
- * @throws {UsageError} When the export fails, or the options cannot be applied.
+ * Puts the flag that named a subject in front of a usage error.
+ * @param flag - How the user named the subject.
+ * @param work - What may fail.
+ * @returns What the work returned.
+ * @throws {UsageError} The same failure, starting with the flag.
  */
-function exportNamed(
-  source: Parameters<typeof exportSubject>[0],
-  globs: string[],
-  variant: Variant,
-): ReturnType<typeof exportSubject> & { stripped: Stripped } {
-  let stripped: Stripped = { agents: [], skills: [] };
+function underFlag<T>(flag: string, work: () => T): T {
   try {
-    const exported = exportSubject(source, globs, (dir) => {
-      stripped = applyOptions(dir, variant);
-    });
-    return { ...exported, stripped };
+    return work();
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
-    throw new UsageError(`${variant.flag}: ${error.message}`);
+    throw new UsageError(`${flag}: ${error.message}`);
   }
 }
 
@@ -266,7 +207,7 @@ const baseline = (label: Label): Subject => ({
   pluginName: null,
   commit: null,
   exported: null,
-  exportChanged: () => [],
+  image: null,
   rules: null,
   options: "",
   stripped: { agents: [], skills: [] },
@@ -287,6 +228,59 @@ const flagOf = (label: Label, given: string, named: boolean): string =>
   named || !["a", "b", "subject"].includes(label)
     ? `--subjects ${label}=${given}`
     : `--${label} ${given}`;
+
+/**
+ * Cuts an export down to what the subject is, and applies the options of its spec.
+ * @param exported - The export.
+ * @param how - What shapes it.
+ * @param how.scope - The config's rules, and the harnesses that will run.
+ * @param how.options - The options of the spec.
+ * @param how.named - Where the subject came from.
+ * @returns What a run loads.
+ * @throws {UsageError} When the export holds nothing to load, a link that leads out of it, or an option fails.
+ */
+function shaped(
+  exported: Export,
+  how: {
+    scope: SubjectScope;
+    options: SubjectOptions;
+    named: Parameters<typeof contentOf>[1];
+  },
+): Content & Pick<Subject, "rules" | "stripped" | "image" | "revision"> {
+  const { scope, options, named } = how;
+  const { flag, ownName, caseSkills, source } = named;
+  const { dir, leftOut } = exported;
+  const whole = contentOf(dir, { ...named, leftOut });
+  const config = scope.rules ?? {};
+  const rules = rulesUnder(options.rules, { config, root: dir, flag });
+  // A folder of skills is its skills and its rules, and not the project around them.
+  const wanted = [
+    ...Object.values(whole.skillDirs).map((skill) =>
+      path.relative(source, skill),
+    ),
+    rules?.dir ?? null,
+    rules?.instructionFile ?? null,
+  ].filter((one) => one !== null);
+  const stripped = underFlag(flag, () => {
+    exported.settle(whole.kind === "plugin" ? null : wanted);
+    warnLeftOut(whole, flag, leftOut);
+    return applyOptions(dir, {
+      options,
+      flag,
+      strippers: scope.strippers,
+      ownName,
+      shown: source,
+      caseSkills,
+    });
+  });
+  return {
+    ...contentOf(dir, named),
+    rules,
+    stripped,
+    image: imageOf(dir),
+    revision: hashTree(dir),
+  };
+}
 
 /**
  * Turns what the user named into something a harness can load. A subject is never loaded in place: it is exported
@@ -324,32 +318,26 @@ export function resolveSubject(
   );
   const ownName = path.basename(source.dir);
   const caseSkills = skillsInside(source.dir, scope.caseSkills ?? []);
-  const exported = exportNamed({ ...source, repoRoot: scope.root }, left, {
-    options,
-    flag,
-    strippers: scope.strippers,
-    ownName,
-    shown: source.dir,
-    caseSkills,
-  });
+  const exported = underFlag(flag, () =>
+    exportSubject(
+      { ...source, repoRoot: scope.root },
+      { exclude: left, include: scope.left?.include ?? [], caseSkills },
+    ),
+  );
   try {
     return {
-      ...contentOf(exported.dir, { source, flag, ownName, spec, caseSkills }),
+      ...shaped(exported, {
+        scope,
+        options,
+        named: { source: source.dir, flag, ownName, spec, caseSkills },
+      }),
       label,
       spec,
       options: text,
       rulesOption: options.rules ?? null,
       commit: source.commit,
       exported: exported.dir,
-      stripped: exported.stripped,
-      exportChanged: exported.changed,
-      rules: rulesUnder(options.rules, {
-        config: scope.rules ?? {},
-        root: exported.dir,
-        flag,
-      }),
-      sourceChanges: watchSource(source, left),
-      revision: hashTree(exported.dir),
+      sourceChanges: exported.sourceChanges,
       dispose: exported.dispose,
     };
   } catch (error) {
@@ -359,72 +347,12 @@ export function resolveSubject(
 }
 
 /**
- * Reads what an export holds: its skills, and whether it is a plugin.
- * @param root - The export.
- * @param named - Where it came from.
- * @param named.source - The located source; a skill's path is told as it is in the source.
- * @param named.flag - How the user named the subject.
- * @param named.ownName - The skill name of the export's own SKILL.md, the project folder's name.
- * @param named.spec - What the user named, for the message.
- * @param named.caseSkills - The skills with cases inside the subject, relative to it.
- * @returns The kind, the skills with their directories in the source, and the plugin's own name.
- * @throws {UsageError} For a folder that is no plugin and holds no skill.
- */
-function contentOf(
-  root: string,
-  named: {
-    source: Located;
-    flag: string;
-    ownName: string;
-    spec: string;
-    caseSkills: readonly string[];
-  },
-): Pick<Subject, "kind" | "dir" | "skills" | "skillDirs" | "pluginName"> {
-  const { source, ownName, caseSkills } = named;
-  const found = findSkills(root, { ownName, shown: source.dir, caseSkills });
-  const skillDirs = Object.fromEntries(
-    Object.entries(found).map(([name, dir]) => [
-      name,
-      path.join(source.dir, path.relative(root, dir)),
-    ]),
-  );
-  const kind = isPlugin(root) ? "plugin" : "skills";
-  if (kind === "skills" && Object.keys(skillDirs).length === 0) {
-    throw new UsageError(
-      `${named.flag}: no skills found in ${named.spec}; it needs its own SKILL.md, <name>/SKILL.md, skills/<name>/SKILL.md, a skill with cases in a folder named skills, or a plugin manifest`,
-    );
-  }
-  return {
-    kind,
-    dir: source.dir,
-    skills: Object.keys(skillDirs),
-    skillDirs,
-    pluginName: kind === "plugin" ? pluginNameOf(root) : null,
-  };
-}
-
-/**
- * Hashes the source directory of a subject now, for a comparison at the end of the command.
- * @param source - Where the subject's files are.
- * @param globs - What the export leaves out, which the hash leaves out too.
- * @returns A function that hashes the directory again and lists what differs, sorted, as relative posix paths. For a
- *   git ref, whose commit cannot change, it lists nothing.
- */
-function watchSource(source: Located, globs: string[]): () => string[] {
-  if (source.commit) return () => [];
-  const left = leaveOut(globs, source.dir);
-  const before = snapshot(source.dir, left);
-  return () =>
-    allChanged(diffSnapshots(before, snapshot(source.dir, left))).sort();
-}
-
-/**
- * Words the hard error for a subject directory that changed during the command.
+ * Words the warning for a subject that changed on disk during the command.
  * @param paths - The changed paths, as the user would type them.
  * @returns The message, without the program's name.
  */
 export const sourceChangedMessage = (paths: string[]): string =>
-  `the subject directory changed during the run: ${paths.join(", ")}`;
+  `the subject changed during the run, and every run used it as it was at the start: ${paths.join(", ")}`;
 
 /**
  * Finds what changed in the source directories of subjects since they were resolved.

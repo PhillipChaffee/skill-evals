@@ -23,6 +23,25 @@ export function workspaceOf(dir: string, file: string): string | null {
 }
 
 /**
+ * Makes sure that a case takes nothing from outside the cases directory. The approval hashes that directory and a link
+ * by its text, so a prompt or a script that a link finds elsewhere could change without a question.
+ * @param dir - The case's directory.
+ * @param root - The cases directory.
+ * @throws {UsageError} Naming the first entry of the case that is a link out of the cases directory.
+ */
+export function requireOwnEntries(dir: string, root: string): void {
+  const within = fs.realpathSync.native(root);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (!entry.isSymbolicLink() || !fs.existsSync(file)) continue;
+    if (isWithin(within, fs.realpathSync.native(file))) continue;
+    throw new UsageError(
+      `${entry.name}: must stay inside the cases directory, which is all that your approval covers, and it is a link to ${fs.readlinkSync(file)}; copy it in`,
+    );
+  }
+}
+
+/**
  * Finds a case's `grader/` folder.
  * @param dir - The case's directory.
  * @param file - The case file, for an error message.

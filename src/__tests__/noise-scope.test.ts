@@ -98,7 +98,16 @@ test("with two harnesses the noise file applies to the one it was calibrated on,
   const out = path.join(box.root, "results");
   const ran = await box.cli(
     [
-      ...["run", "--a", "none", "--b", "none", "--reps", "5"],
+      ...[
+        "run",
+        "--allow-identical",
+        "--a",
+        "none",
+        "--b",
+        "none",
+        "--reps",
+        "5",
+      ],
       ...["--cases", cases, "--out", out, "--noise", file],
       ...["--harness", "claude-code,pi"],
     ],

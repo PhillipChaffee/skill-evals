@@ -84,56 +84,6 @@ export function sandboxCapability(
   return backend === null ? null : { backend, network: ["off", "open"] };
 }
 
-const PROBES: Record<Backend, string[]> = {
-  bwrap: [
-    "--ro-bind",
-    "/",
-    "/",
-    "--tmpfs",
-    "/tmp",
-    "--dev",
-    "/dev",
-    "--proc",
-    "/proc",
-    "--unshare-all",
-    "true",
-  ],
-  "sandbox-exec": ["-p", "(version 1)(allow default)", "true"],
-};
-const PROBE_MS = 10_000;
-
-/**
- * Computes the sandbox capability for `--sandbox`, and starts the backend once to see that it works.
- * @param env - Where `PATH` is read from.
- * @param platform - The operating system. Default: this one.
- * @returns The capability.
- * @throws {UsageError} When no backend is installed, or the backend cannot start a process here (bwrap needs user
- *   namespaces), so that a run is never made without the sandbox it asked for.
- */
-export function requireSandbox(
-  env: Record<string, string | undefined> = process.env,
-  platform: NodeJS.Platform = process.platform,
-): SandboxCapability {
-  const found = sandboxCapability(env, platform);
-  if (found === null) {
-    throw new UsageError(
-      "no sandbox backend found (looked for bwrap, sandbox-exec)",
-    );
-  }
-  try {
-    execFileSync(
-      findOnPath(found.backend, env) ?? found.backend,
-      PROBES[found.backend],
-      { stdio: "ignore", timeout: PROBE_MS, env },
-    );
-  } catch (error) {
-    throw new UsageError(
-      `the sandbox backend ${found.backend} is installed but cannot start a process here: ${(error as Error).message}`,
-    );
-  }
-  return found;
-}
-
 /**
  * Quotes a path for a sandbox profile.
  * @param file - A path.
@@ -171,7 +121,7 @@ function profile(policy: Policy): string {
  * @param command - The executable and its arguments.
  * @param policy - What the process may do. `provider-only` is refused: no backend can enforce a host allowlist.
  * @returns The vector to spawn. For `bwrap`, in this order: every namespace unshared (the network shared unless it is
- *   off), `/` bound read-only, a tmpfs over each masked directory, the exposed paths bound back read-only, a fresh `/dev`
+ *   off) and every capability dropped, `/` bound read-only, a tmpfs over each masked directory, the exposed paths bound back read-only, a fresh `/dev`
  *   and `/proc`, the writable paths, the read-only ones, and last the files that are writable inside them. For
  *   `sandbox-exec` it is a profile with the same writable set, which hides nothing.
  * @throws {Error} For `provider-only`.
@@ -191,6 +141,9 @@ export function wrap(
     BWRAP,
     "--die-with-parent",
     "--unshare-all",
+    // Root keeps its capabilities otherwise, and could unmount what hides the home.
+    "--cap-drop",
+    "ALL",
     ...(policy.network === "open" ? ["--share-net"] : []),
     "--ro-bind",
     "/",
@@ -207,6 +160,64 @@ export function wrap(
     "--",
     ...command,
   ];
+}
+
+const PROBE_MS = 10_000;
+// What bwrap says where Ubuntu 24.04 and later keep unprivileged programs from making a user namespace.
+const BLOCKED_BY_APPARMOR =
+  /uid map: Permission denied|RTM_NEWADDR: Operation not permitted/;
+
+/**
+ * Words why a sandbox backend could not start.
+ * @param error - What `execFileSync` threw.
+ * @returns The backend's own message when it wrote one, else the error's; with the cause and the fix when bwrap says
+ *   what it says on an Ubuntu that restricts user namespaces.
+ */
+function whyNotStarted(error: unknown): string {
+  const { stderr, message } = error as Error & { stderr?: string };
+  const reason = stderr?.trim() || message;
+  return BLOCKED_BY_APPARMOR.test(reason)
+    ? `${reason}\nUbuntu 24.04 and later do not let bwrap make a user namespace without an AppArmor profile. Add the profile that the Safety page gives under "When bwrap cannot start", then run again`
+    : reason;
+}
+
+/**
+ * Computes the sandbox capability for `--sandbox`, and starts the backend once to see that it works.
+ * @param env - Where `PATH` is read from.
+ * @param platform - The operating system. Default: this one.
+ * @returns The capability.
+ * @throws {UsageError} When no backend is installed, or the backend cannot start a process here (bwrap needs user
+ *   namespaces), so that a run is never made without the sandbox it asked for.
+ */
+export function requireSandbox(
+  env: Record<string, string | undefined> = process.env,
+  platform: NodeJS.Platform = process.platform,
+): SandboxCapability {
+  const found = sandboxCapability(env, platform);
+  if (found === null) {
+    throw new UsageError(
+      `no sandbox backend found (looked for bwrap, sandbox-exec)${platform === "linux" ? "; install bubblewrap, for example with: sudo apt install bubblewrap" : ""}`,
+    );
+  }
+  const [, ...probe] = wrap(found.backend, ["true"], {
+    writable: [],
+    readable: [],
+    masked: ["/tmp"],
+    network: "off",
+  });
+  try {
+    execFileSync(findOnPath(found.backend, env) ?? found.backend, probe, {
+      stdio: ["ignore", "ignore", "pipe"],
+      encoding: "utf8",
+      timeout: PROBE_MS,
+      env,
+    });
+  } catch (error) {
+    throw new UsageError(
+      `the sandbox backend ${found.backend} is installed but cannot start a process here: ${whyNotStarted(error)}`,
+    );
+  }
+  return found;
 }
 
 /**

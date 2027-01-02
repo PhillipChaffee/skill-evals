@@ -1,44 +1,46 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { globToRegExp } from "./glob.js";
-import { leaves } from "./paths.js";
-import { UsageError, tempDir } from "./scope.js";
+import type { Image } from "./image.js";
+import { writeImage } from "./image.js";
+import { leaves, present } from "./paths.js";
+import { UsageError, messageOf, tempDir } from "./scope.js";
 import type { ChangedFiles, Snapshot } from "./snapshot.js";
 import {
   allChanged,
   diffSnapshots,
   mergeChanges,
   snapshot,
+  snapshotFiles,
 } from "./snapshot.js";
+import type { Picks } from "./subject/subject-files.js";
+import {
+  filesOf,
+  filesOfCommit,
+  matchesAny,
+  orBelow,
+} from "./subject/subject-files.js";
+import { keptPaths } from "./subject/subject-narrow.js";
 import { walkTree } from "./walk.js";
 
-// Never part of a subject, at any depth.
-const ALWAYS_LEFT_OUT = new Set([".git", "node_modules"]);
-
 /**
- * Builds the test for the paths an export leaves out.
+ * Builds the test for the paths a subject leaves out.
  * @param globs - Globs relative to the subject's root, each matching a whole path; a directory that matches is left
  *   out with everything in it, and one that ends in `/**` also leaves out the directory itself.
- * @param root - The source directory or unpacked commit, to recognise a skill even when it only exists on one side.
- * @returns Tells a relative posix path that is left out: `.git` and `node_modules` at any depth, or a match of a glob.
+ * @param root - The source directory or unpacked commit, where a skill is recognised by its SKILL.md.
+ * @returns Tells a relative posix path that a glob names, or that is in the `evals` folder of a skill.
  */
-export function leaveOut(
-  globs: string[],
-  root?: string,
+function leaveOut(
+  globs: readonly string[],
+  root: string,
 ): (relative: string) => boolean {
-  // A glob that ends in `/**` also matches the directory itself, so that no empty directory stays behind.
-  const matchers = globs.flatMap((glob) => {
-    const whole = glob.replace(/\/+$/, "");
-    const directory = whole.replace(/\/\*\*$/, "");
-    return [whole, directory].map((each) => globToRegExp(each));
-  });
-  return (relative) =>
-    ALWAYS_LEFT_OUT.has(relative.slice(relative.lastIndexOf("/") + 1)) ||
-    (root !== undefined &&
-      path.basename(relative) === "evals" &&
-      fs.existsSync(path.join(root, path.dirname(relative), "SKILL.md"))) ||
-    matchers.some((matcher) => matcher.test(relative));
+  const named = matchesAny(globs);
+  return orBelow(
+    (relative) =>
+      (path.basename(relative) === "evals" &&
+        fs.existsSync(path.join(root, path.dirname(relative), "SKILL.md"))) ||
+      named(relative),
+  );
 }
 
 /**
@@ -85,66 +87,6 @@ function extractCommit(repoRoot: string, commit: string, into: string): void {
   }
 }
 
-const parentOf = (relative: string): string =>
-  relative.includes("/") ? relative.slice(0, relative.lastIndexOf("/")) : "";
-
-/**
- * Removes what an export leaves out from a tree that was extracted whole.
- * @param root - The tree.
- * @param left - Tells a relative posix path that goes.
- */
-function prune(root: string, left: (relative: string) => boolean): void {
-  walkTree(root, {
-    visit: ({ relative, file }) => {
-      if (!left(relative)) return undefined;
-      fs.rmSync(file, { recursive: true, force: true });
-      return false;
-    },
-  });
-}
-
-/**
- * Finds the directories of a tree that have something in them.
- * @param root - The tree.
- * @returns The relative paths of those directories; the root is "".
- */
-function nonEmptyDirs(root: string): Set<string> {
-  const found = new Set<string>();
-  walkTree(root, {
-    visit: ({ relative }) => {
-      found.add(parentOf(relative));
-      return undefined;
-    },
-  });
-  return found;
-}
-
-/**
- * Removes the directories that an export left empty only because it left something out, so that the path of an
- * excluded directory does not show. A directory that was empty at the source stays.
- * @param root - The export.
- * @param hadEntries - Tells whether a directory, by relative path, had something in it at the source.
- */
-function removeEmptied(
-  root: string,
-  hadEntries: (relative: string) => boolean,
-): void {
-  const dirs: string[] = [];
-  walkTree(root, {
-    visit: ({ relative, dirent }) => {
-      if (dirent.isDirectory()) dirs.push(relative);
-      return undefined;
-    },
-  });
-  // Children come after their parent in the list, so walking it backwards empties a parent before it is looked at.
-  for (const relative of dirs.reverse()) {
-    const dir = path.join(root, relative);
-    if (fs.readdirSync(dir).length === 0 && hadEntries(relative)) {
-      fs.rmdirSync(dir);
-    }
-  }
-}
-
 /**
  * Finds where a link really leads, following every link on the way, even when the end does not exist.
  * @param link - The path of the link, in a tree whose own directories are not links.
@@ -180,12 +122,10 @@ export function requireLinksInside(root: string, owner = "the subject"): void {
     visit: ({ relative, file, dirent }) => {
       if (!dirent.isSymbolicLink()) return undefined;
       const target = fs.readlinkSync(file);
-      if (
-        path.isAbsolute(target) ||
-        leaves(path.relative(real, leadsTo(file, target)))
-      ) {
+      const absolute = path.isAbsolute(target);
+      if (absolute || leaves(path.relative(real, leadsTo(file, target)))) {
         throw new UsageError(
-          `${relative} is a link to ${target}${path.isAbsolute(target) ? ", an absolute path" : ""}; links outside ${owner} are not allowed`,
+          `${relative} is a link to ${target}${absolute ? ", an absolute path" : ""}; links outside ${owner} are not allowed`,
         );
       }
       return undefined;
@@ -216,88 +156,157 @@ interface Source {
   repoRoot: string;
 }
 
-/** What an export is. */
+/** Which files of a source make the subject. */
+export interface Selection extends Picks {
+  /** Globs, relative to the root of the subject, of what to leave out. They win over `include`. */
+  exclude: readonly string[];
+}
+
+/** A copy of a subject in a temp directory, which the command reads before the first run. */
 export interface Export {
   dir: string;
-  /** Hashes the export again and lists what differs from when it was made; nothing, unless a run edited it. */
-  changed: () => string[];
+  /** What was passed over, because git ignores it or because it holds dependencies or secrets, and no glob names it. */
+  leftOut: string[];
+  /**
+   * Cuts the export down to some of its paths and what their links lead to, then checks every link that is left.
+   * @param wanted - The paths, relative to the subject; null keeps all.
+   * @throws {UsageError} For a link that leads outside the subject, or to a file that is not part of it.
+   */
+  settle: (wanted: readonly string[] | null) => void;
+  /** Lists the files of the subject that changed in the source directory since the export; none for a commit. */
+  sourceChanges: () => string[];
   dispose: () => void;
 }
 
 /**
- * Copies a directory as it is on disk.
- * @param source - The directory to copy.
+ * Copies files out of a directory.
+ * @param source - The directory.
+ * @param files - Relative posix paths of files and links.
  * @param into - An empty directory.
- * @param left - Tells a relative posix path that is left out.
  * @throws {UsageError} When an entry cannot be copied, naming it.
  */
-function copyDirectory(
+function copyFiles(
   source: string,
+  files: readonly string[],
   into: string,
-  left: (relative: string) => boolean,
 ): void {
-  try {
-    fs.cpSync(source, into, {
-      recursive: true,
-      verbatimSymlinks: true,
-      filter: (file) => {
-        const relative = path.relative(source, file).split(path.sep).join("/");
-        if (relative !== "" && left(relative)) return false;
-        requireRegular(file);
-        return true;
-      },
-    });
-    removeEmptied(
-      into,
-      (relative) => fs.readdirSync(path.join(source, relative)).length > 0,
-    );
-  } catch (error) {
-    if (error instanceof UsageError) throw error;
-    throw new UsageError(
-      `cannot copy the subject ${source}: ${error instanceof Error ? error.message : String(error)}`,
-    );
+  for (const relative of files) {
+    const from = path.join(source, relative);
+    const to = path.join(into, relative);
+    try {
+      requireRegular(from);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      if (fs.lstatSync(from).isSymbolicLink())
+        fs.symlinkSync(fs.readlinkSync(from), to);
+      else fs.copyFileSync(from, to);
+    } catch (error) {
+      if (error instanceof UsageError) throw error;
+      throw new UsageError(
+        `cannot copy the subject ${source}: ${messageOf(error)}`,
+      );
+    }
   }
 }
 
 /**
- * Exports a subject to a temp directory, so that nothing loads from the source in place.
- * A directory is copied, with links kept as links. A commit is written with `git archive` and `tar`, which honours
- * `export-ignore`. A directory that is empty only because of what was left out is removed.
- * @param source - What to export.
- * @param exclude - Globs, relative to the root of the subject, of what to leave out besides `.git` and `node_modules`.
- * @param modify - Changes the export before it is hashed, so that what it removes is not a change a run made. Default:
- *   nothing. It only ever sees the export, never the source.
- * @returns The export; its `dispose` also runs at process exit.
- * @throws {UsageError} When `git` or `tar` is missing, an entry cannot be copied, or a link of the subject leads
- *   outside it.
+ * Refuses a link whose target is in the source directory and not in the export, which a run would find broken.
+ * @param dir - The export.
+ * @param source - The source directory.
+ * @throws {UsageError} Naming the link and its target.
  */
-export function exportSubject(
-  source: Source,
-  exclude: string[],
-  modify?: (dir: string) => void,
-): Export {
+function requireTargets(dir: string, source: string): void {
+  const real = fs.realpathSync.native(dir);
+  walkTree(dir, {
+    visit: ({ relative, file, dirent }) => {
+      if (!dirent.isSymbolicLink()) return undefined;
+      const led = leadsTo(file, fs.readlinkSync(file));
+      const target = path.relative(real, led);
+      if (!present(led) && present(path.join(source, target))) {
+        throw new UsageError(
+          `${relative} is a link to ${target}, which is left out of the subject; add it to the config key "subjectInclude", or leave the link out with "subjectExclude"`,
+        );
+      }
+      return undefined;
+    },
+  });
+}
+
+/**
+ * Exports a subject to a temp directory, so that nothing loads from the source in place.
+ * From a directory it takes what git would ship: the tracked files, and the untracked ones that are not ignored. A
+ * commit is written with `git archive` and `tar`, which honours `export-ignore`. Links are kept as links.
+ * @param source - What to export.
+ * @param selection - What to take besides, and what to leave out.
+ * @returns The export; its `dispose` also runs at process exit. Its links are checked by `settle`.
+ * @throws {UsageError} When `git` or `tar` is missing, or an entry cannot be copied.
+ */
+export function exportSubject(source: Source, selection: Selection): Export {
   const out = tempDir("kit-");
+  const scratch = source.commit ? tempDir("kit-") : null;
+  const from = scratch?.dir ?? source.dir;
+  let kept: (relative: string) => boolean = () => true;
+  const left = leaveOut(selection.exclude, from);
+  const list = (): string[] =>
+    filesOf(source.dir, selection).files.filter((file) => !left(file));
   try {
-    const left = leaveOut(exclude, source.commit ? out.dir : source.dir);
-    if (source.commit) {
-      extractCommit(source.repoRoot, source.commit, out.dir);
-      const had = nonEmptyDirs(out.dir);
-      prune(out.dir, left);
-      removeEmptied(out.dir, (relative) => had.has(relative));
-    } else {
-      copyDirectory(source.dir, out.dir, left);
-    }
-    requireLinksInside(out.dir);
-    modify?.(out.dir);
+    if (source.commit) extractCommit(source.repoRoot, source.commit, from);
+    const { files, leftOut } = source.commit
+      ? { files: filesOfCommit(from, selection.include), leftOut: [] }
+      : filesOf(from, selection);
+    const taken = files.filter((file) => !left(file));
+    const before = snapshotFiles(source.dir, source.commit ? [] : taken);
+    copyFiles(from, taken, out.dir);
+    return {
+      ...out,
+      leftOut: leftOut.filter((one) => !left(one)),
+      settle: (wanted) => {
+        if (wanted !== null) {
+          kept = keptPaths(out.dir, wanted);
+          removeOthers(out.dir, kept);
+        }
+        requireLinksInside(out.dir);
+        if (!source.commit) requireTargets(out.dir, source.dir);
+      },
+      sourceChanges: () => {
+        if (source.commit) return [];
+        const mine = new Map([...before].filter(([file]) => kept(file)));
+        let now = [...mine.keys()];
+        try {
+          now = list().filter(kept);
+        } catch {
+          // Git stopped answering, as when the directory is gone: the files known from the start tell what changed.
+        }
+        return allChanged(
+          diffSnapshots(mine, snapshotFiles(source.dir, now)),
+        ).sort();
+      },
+    };
   } catch (error) {
     out.dispose();
     throw error;
+  } finally {
+    scratch?.dispose();
   }
-  const before = snapshot(out.dir);
-  return {
-    ...out,
-    changed: () => allChanged(diffSnapshots(before, snapshot(out.dir))),
+}
+
+/**
+ * Removes the files of an export that no kept path covers, and the directories that this leaves empty.
+ * @param root - The export.
+ * @param kept - Tells a relative posix path that stays.
+ */
+function removeOthers(root: string, kept: (relative: string) => boolean): void {
+  const clean = (dir: string, prefix: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const relative = `${prefix}${entry.name}`;
+      if (kept(relative)) continue;
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        clean(file, `${relative}/`);
+        if (fs.readdirSync(file).length === 0) fs.rmdirSync(file);
+      } else fs.unlinkSync(file);
+    }
   };
+  clean(root, "");
 }
 
 /** One run's copy of an export, which the run may edit. */
@@ -309,14 +318,14 @@ export interface RunCopy {
 }
 
 /**
- * Copies an export for one run, so that what the run edits never reaches another run.
- * @param exported - The directory `exportSubject` returned.
+ * Writes a subject to disk for one run, so that what the run edits never reaches another run.
+ * @param image - The subject's files.
  * @returns The copy, in a temp directory whose name gives the agent no hint of why it exists.
  */
-export function copyForRun(exported: string): RunCopy {
+export function copyForRun(image: Image): RunCopy {
   const copy = tempDir("kit-");
   try {
-    fs.cpSync(exported, copy.dir, { recursive: true, verbatimSymlinks: true });
+    writeImage(image, copy.dir);
   } catch (error) {
     copy.dispose();
     throw error;

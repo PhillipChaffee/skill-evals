@@ -134,9 +134,9 @@ test("a directory filled while the subject was exported is refused once the lock
   box.write("kit/one/SKILL.md", "skill\n");
   const out = path.join(box.root, "results");
   fs.mkdirSync(out);
-  const real = fs.cpSync.bind(fs);
+  const real = fs.copyFileSync.bind(fs);
   let filled = false;
-  const spy = vi.spyOn(fs, "cpSync").mockImplementation((...args) => {
+  const spy = vi.spyOn(fs, "copyFileSync").mockImplementation((...args) => {
     // The subject is exported between the early check and the lock: another command finishes there.
     if (!filled) {
       filled = true;

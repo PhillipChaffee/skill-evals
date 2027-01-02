@@ -1,14 +1,15 @@
-import fs from "node:fs";
 import path from "node:path";
 import { literalGlob } from "./glob.js";
-import { leaves } from "./paths.js";
+import { leaves, realDeepest } from "./paths.js";
 import { CONFIG_FILE } from "./project.js";
 import { UsageError } from "./scope.js";
 
-/** What an export leaves out, besides `.git` and `node_modules`. */
+/** What an export leaves out, and what it takes although git ignores it. */
 export interface Exclusions {
   /** Globs relative to the root of the subject, from the config key `subjectExclude`. */
   globs: string[];
+  /** Globs relative to the root of the subject, from the config key `subjectInclude`. */
+  include: string[];
   /** The cases directories. None may be, or contain, a subject. Empty when no command has one. */
   cases: string[];
   /** The output directory. It may not be a subject. Null when it is a temp directory, which is never inside one. */
@@ -16,13 +17,19 @@ export interface Exclusions {
 }
 
 /** No exclusion beyond the built-in ones. */
-export const NO_EXCLUSIONS: Exclusions = { globs: [], cases: [], out: null };
+export const NO_EXCLUSIONS: Exclusions = {
+  globs: [],
+  include: [],
+  cases: [],
+  out: null,
+};
 
 /**
  * Gathers what the export of every subject of a command leaves out.
  * @param options - The command's options after the config file was applied.
  * @param options.cases - The absolute paths of the cases directories.
  * @param options.subjectExclude - The config key of the same name.
+ * @param options.subjectInclude - The config key of the same name.
  * @param options.outDir - The output directory as the user gave it; absent for a temp directory.
  * @param cwd - What a relative output directory resolves against.
  * @returns The globs of the config, every cases directory, and the output directory.
@@ -31,31 +38,17 @@ export function exclusionsOf(
   options: {
     cases: string[];
     subjectExclude?: string[] | undefined;
+    subjectInclude?: string[] | undefined;
     outDir?: string | undefined;
   },
   cwd: string,
 ): Exclusions {
   return {
     globs: options.subjectExclude ?? [],
+    include: options.subjectInclude ?? [],
     cases: options.cases,
     out: options.outDir ? path.resolve(cwd, options.outDir) : null,
   };
-}
-
-/**
- * Resolves the links in a path, even when its last parts do not exist yet.
- * @param target - A path.
- * @returns The real path of its deepest existing ancestor, with the rest appended.
- */
-function realish(target: string): string {
-  try {
-    return fs.realpathSync.native(target);
-  } catch {
-    const parent = path.dirname(path.resolve(target));
-    return parent === target
-      ? target
-      : path.join(realish(parent), path.basename(target));
-  }
 }
 
 /** Where a directory is, seen from a subject's root. */
@@ -68,13 +61,13 @@ type Place = "same" | "inside" | "contains" | "apart";
  * @returns How they relate, and for a directory inside the root, its glob.
  */
 function placeOf(root: string, dir: string): { place: Place; glob: string } {
-  const down = path.relative(realish(root), realish(dir));
+  const down = path.relative(realDeepest(root), realDeepest(dir));
   if (down === "") return { place: "same", glob: "" };
   if (!leaves(down)) {
     const glob = literalGlob(down.split(path.sep).join("/"));
     return { place: "inside", glob };
   }
-  const up = path.relative(realish(dir), realish(root));
+  const up = path.relative(realDeepest(dir), realDeepest(root));
   return { place: leaves(up) ? "apart" : "contains", glob: "" };
 }
 

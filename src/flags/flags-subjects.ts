@@ -2,7 +2,12 @@ const PROJECT = "the project, uncommitted changes included";
 
 /** The flags that name the subjects of a command, and the bar subject. `FLAGS` checks them against `FlagSpec`. */
 export const SUBJECT_FLAGS = {
-  a: { value: "subject", description: "The baseline.", default: "main" },
+  a: {
+    value: "subject",
+    description:
+      "The baseline: a git ref, a directory, or none for no skill. By default it is the branch that the remote calls its default, else main or master, your local copy of it first. Where that branch has no skill yet, and outside a git repository, the baseline is no skill, and a line says so.",
+    default: "the default branch",
+  },
   b: { value: "subject", description: "The change.", default: PROJECT },
   subjects: {
     value: "name=spec,...",
@@ -16,6 +21,14 @@ export const SUBJECT_FLAGS = {
     description:
       "The label of the subject that --min-score, --min-delta and the cases' bars apply to. A delta bar compares it with the baseline, which is the first subject, so the baseline cannot carry one. A usage error when it is not a label.",
     default: "the last subject",
+  },
+  "allow-identical": {
+    as: "allowIdentical" as const,
+    kind: "switch" as const,
+    value: "",
+    description:
+      "Compare subjects that hold the same skills. Without it such a comparison is a usage error before any run, because its difference is only chance. To measure that chance, use calibrate.",
+    default: "off",
   },
   subject: {
     value: "subject",

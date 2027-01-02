@@ -20,7 +20,15 @@ function rejecting() {
   const run = (caseFile: unknown, ...extra: string[]) => {
     box.write("cases/evals/restate/case.json", caseFile);
     const flags = ["--out", outDir, "--cases", cases, ...extra];
-    return box.cli(["run", "--a", pluginA, "--b", pluginA, ...flags]);
+    return box.cli([
+      "run",
+      "--allow-identical",
+      "--a",
+      pluginA,
+      "--b",
+      pluginA,
+      ...flags,
+    ]);
   };
   return { box, outDir, run };
 }

@@ -48,6 +48,12 @@ It does not redact:
 
 Read a results directory before you publish it or attach it to an issue.
 
+### What one version can see of another
+
+In a comparison, the copies of one version of a skill are in the temp directory only while runs of that version are in flight, also with `--jobs` above 1. An agent that searches the temp directory finds no other version there, and with `--a none` it finds no skill.
+
+Without `--sandbox`, that is all it covers. The agent can still read your project folder, which holds the skill you are testing, and the output folder of this command. Pass `--sandbox` on Linux to hide both, above all with `--a none`. Two commands that run at the same time do not hide their copies from each other.
+
 ### The judge
 
 A `judge` check can read instructions in the agent's answer, files, or transcript. Claude Code gets `--tools ""` and `--max-turns 1`. Pi gets `--no-tools`. OpenCode gets a configuration that denies every tool, and its request to the model then lists none. Cursor starts a fresh local SDK session with an empty tool allowlist, no settings, no subject, and no MCP servers. It runs at most one main model step. A tool event, extra step, step-limit stop, or unusable result cannot count as a vote.
@@ -81,7 +87,28 @@ The servers are sealed: the tool hashes every file they run from before the harn
 | Linux    | `bwrap` (bubblewrap) | an executable of that name on `PATH` |
 | macOS    | `sandbox-exec`       | an executable of that name on `PATH` |
 
-With no backend, the command exits 2 with `no sandbox backend found (looked for bwrap, sandbox-exec)`. It also starts the backend once before any run, with the same mounts a run uses (`bwrap --ro-bind / / --tmpfs /tmp --dev /dev --proc /proc --unshare-all true`) and exits 2 when that fails, as it does where user namespaces are off. It never runs unsandboxed when you asked for the sandbox.
+With no backend, the command exits 2 with `no sandbox backend found (looked for bwrap, sandbox-exec)`. On Debian or Ubuntu, `sudo apt install bubblewrap` installs `bwrap`. The command also starts the backend once before any run, in the way a run does, and exits 2 with the backend's own message when that fails. It never runs unsandboxed when you asked for the sandbox.
+
+### When bwrap cannot start
+
+`bwrap` needs to make a user namespace. Ubuntu 24.04 and later [restrict that with AppArmor](https://documentation.ubuntu.com/release-notes/24.04/). `bwrap` then says `setting up uid map: Permission denied` or `loopback: Failed RTM_NEWADDR: Operation not permitted`. `sysctl kernel.apparmor_restrict_unprivileged_userns` prints `1` on such a machine. Give `bwrap` a profile that allows it, as the [Claude Code documentation](https://code.claude.com/docs/en/sandbox-troubleshooting) describes:
+
+```sh
+sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF
+sudo systemctl reload apparmor
+```
+
+This lets every program on the machine that starts `/usr/bin/bwrap` make a user namespace through it.
+
+Inside a container, `bwrap` needs a container that may make user namespaces and mount `/proc`. Many do not allow that, and `bwrap` then says `Can't mount proc on /newroot/proc`.
 
 ### What it does on Linux
 
@@ -89,8 +116,11 @@ The filesystem is bound read-only, in this order, and then these parts are put b
 
 1. `/` is read-only.
 2. An empty temporary filesystem hides your real home, the temp directories, `/run` (and `/var/run`), the cases directory, the output directory and the project root. That takes the credentials in your home, the cases and grader files, the output of other runs, and the Unix sockets under `/run` and `/tmp` out of the agent's view: the Docker socket, the user bus and ssh-agent.
-3. What the harness needs is bound back, read-only: its own install; Node (the one that runs this tool and the one on `PATH`, behind a shim or not) with its install root; the directories of `PATH` that were hidden, unless one is your home, `.`, the cases directory or another hidden directory, which is warned about once; each file that a certificate variable (`NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` and the others) or a variable of `env` names, as the file itself; the directory that `/etc/resolv.conf` points into; the run's copy of the subject; and the paths of `sandboxExpose`.
-4. A fresh `/dev` and `/proc`, with every namespace unshared. The process dies with the command.
+3. What the harness needs is bound back, read-only: its own install; Node (the one that runs this tool and the one on `PATH`, behind a shim or not) with the packages and shared libraries of its install; the directories of `PATH` that were hidden; each file that a certificate variable (`NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` and the others) or a variable of `env` names, as the file itself; the directory that `/etc/resolv.conf` points into; the run's copy of the subject; and the paths of `sandboxExpose`.
+
+   Nothing is bound back that is or holds your home, a hidden directory, or a folder where programs share the space with logins and keyrings: `~/.local`, `~/.local/share`, `~/.local/state`, `~/.config` and `~/.cache`. A `PATH` entry like that, or a relative one, is left out with one warning.
+
+4. A fresh `/dev` and `/proc`, with every namespace unshared and every capability dropped, so that root inside cannot unmount what hides a directory. The process dies with the command.
 5. Writable: the run's workspace, its throwaway home, a temp directory of its own (the agent gets it as `TMPDIR`), the run's fixture remotes, and the mock servers' log file.
 6. The mock servers' own directory is read-only, and then the log inside it is writable again.
 
@@ -100,11 +130,11 @@ The filesystem is bound read-only, in this order, and then these parts are put b
 - **It hides only what is listed.** Your system directories, `/etc`, and everything outside the hidden directories stay readable. The login of the harness is in the throwaway home, so the agent has it. With the network open, the agent can use it.
 - **`provider-only` is unsupported.** Neither backend can allow one set of hosts and deny the rest, so a case with `"network": "provider-only"` is not applicable under `--sandbox`, with the reason `the sandbox cannot enforce provider-only`.
 - **macOS hides nothing.** The `sandbox-exec` profile only denies writes outside the writable set and, for `off`, the network. Your home, the cases and the sockets stay readable. The profile allows `/dev/null`, `/dev/tty`, `/dev/ptmx` and the terminal devices; a harness that needs XPC or mach helpers to start may fail under it, and Apple deprecates `sandbox-exec`. Test your suite on the machine that runs it.
-- **What is bound back stays visible.** A harness installed in a hidden directory has its install and its `PATH` directories readable. For a layout the sandbox does not know, list absolute paths in `sandboxExpose` in the config file: each is bound back read-only, and none may be your real home or the cases directory.
+- **What is bound back stays visible.** A harness installed in a hidden directory has its install and its `PATH` directories readable. For a layout the sandbox does not know, list absolute paths in `sandboxExpose` in the config file: each is bound back read-only, and none may be or hold your real home or the cases directory.
 
 ### What was never run
 
-No test ran the real `bwrap` or `sandbox-exec`: the tests use a stand-in that logs the arguments it was given and runs the command unconfined. The lists above say what the wrap asks of the backend, not what the backend did. The brief's `todo` tool kind is not built (Task 29), and the excuse that lets a run stopped at its limits be scored, although its stream has no ending, is unconfirmed on real streams. [What was verified](agents/verified.md#not-verified) has the details.
+The tests start the real `bwrap` where one can start, and check that a process inside writes only to the workspace, has no capabilities, and cannot unmount or remount. No test ran the real `sandbox-exec`. The other tests use a stand-in that logs the arguments it was given and runs the command unconfined, so the lists above say what the wrap asks of the backend. The brief's `todo` tool kind is not built (Task 29), and the excuse that lets a run stopped at its limits be scored, although its stream has no ending, is unconfirmed on real streams. [What was verified](agents/verified.md#not-verified) has the details.
 
 ### Network policy
 
@@ -129,6 +159,10 @@ The prompts of a suite are code in all but name: they run with full permissions.
 - A directory that is not approved asks `<directory> has not been approved (see them with "skill-evals list --show-prompts"). Run these N cases? [y/N]` when standard input is a terminal, and remembers a yes. When the state directory cannot be written, it warns and approves for that run only.
 - Without a terminal the command exits 2, unless you pass `--yes`. `--yes` runs without asking and without remembering, which is what a CI job wants.
 - A change to any file of the directory or of the config file, or moving the directory, asks again.
+
+The skills under test are part of the question, because the agent can run what they hold. Each file of a subject that is code is approved on its own, by its path and its content: scripts, hooks, the JSON that names them, everything else that is not text or an image, and any file that may be executed. When one is new or has changed, the command names it and asks again. A version you approved before is not asked about again.
+
+A change to the text of a skill, such as `SKILL.md`, does not ask. You edit it all the time, and a question for each edit would teach you to answer without reading. So read the text of a skill you did not write before the first run and after each update: it can tell the agent to run anything.
 
 `--dry-run` and `plan` start nothing, so they do not ask.
 

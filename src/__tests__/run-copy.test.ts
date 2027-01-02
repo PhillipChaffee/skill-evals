@@ -1,8 +1,11 @@
-import { expect, test } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { expect, onTestFinished, test } from "vitest";
 import { copyOf, observe } from "../run/run-copy.js";
 import type { Copy } from "../run/run-copy.js";
 import type { SessionResult } from "../session/session.js";
-import type { Subject } from "../subject/subject.js";
+import { resolveSubject } from "../subject/subject.js";
+import { sandbox } from "../testing/sandbox.js";
 
 const NONE = { created: [], modified: [], deleted: [] };
 const copy = (kind: "plugin" | "skills"): Copy => ({
@@ -31,14 +34,44 @@ test("the changes of the placed copies join those of the subject copy", () => {
   ]);
 });
 
-test("a run does not start from an export that an earlier run edited", () => {
-  const subject = {
-    kind: "plugin",
-    dir: "/source",
-    exported: "/export",
-    exportChanged: () => ["skills/x/SKILL.md"],
-  } as unknown as Subject;
-  expect(() => copyOf(subject)).toThrow(
-    /edited the exported copy of the subject.*skills\/x\/SKILL\.md/,
+test("an edit of a run's copy, or of what is left on disk, never reaches a later run", () => {
+  const box = sandbox();
+  box.write("kit/x/SKILL.md", "first\n");
+  box.write("kit/x/run.sh", "echo hi\n");
+  fs.chmodSync(path.join(box.root, "kit/x/run.sh"), 0o755);
+  const subject = resolveSubject("subject", path.join(box.root, "kit"), {
+    root: box.root,
+    cwd: box.root,
+    isGitRepo: false,
+  });
+  onTestFinished(subject.dispose);
+  const made = () => {
+    const one = copyOf(subject);
+    if (one === null) throw new Error("no copy");
+    onTestFinished(one.dispose);
+    return path.join(one.dir, "x");
+  };
+  const first = made();
+  fs.writeFileSync(path.join(first, "SKILL.md"), "edited\n");
+  fs.writeFileSync(path.join(subject.exported ?? "", "x/SKILL.md"), "edited\n");
+  const second = made();
+  expect(fs.readFileSync(path.join(second, "SKILL.md"), "utf8")).toBe(
+    "first\n",
   );
+  expect(fs.statSync(path.join(second, "run.sh")).mode & 0o777).toBe(0o755);
+});
+
+test("a run gets its copy when the subject is no longer on disk", () => {
+  const box = sandbox();
+  box.write("kit/x/SKILL.md", "first\n");
+  const subject = resolveSubject("subject", path.join(box.root, "kit"), {
+    root: box.root,
+    cwd: box.root,
+    isGitRepo: false,
+  });
+  subject.dispose();
+  expect(fs.existsSync(subject.exported ?? "")).toBe(false);
+  const one = copyOf(subject);
+  expect(fs.readdirSync(one?.dir ?? "")).toEqual(["x"]);
+  one?.dispose();
 });

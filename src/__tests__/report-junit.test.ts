@@ -49,19 +49,6 @@ test("junit has a suite score testcase that fails under --min-score", async () =
   ]);
 });
 
-test("junit has an error testcase when the subject directory changed", () => {
-  const changed = {
-    ...hostileLike(),
-    sourceChanged: ["kit/skills/x/SKILL.md"],
-  };
-  const root = parseXml(renderJunit(changed));
-  const test = testNamed(root, "subject unchanged");
-  expect(test?.children[0]?.name).toBe("error");
-  expect(test?.children[0]?.attributes["message"]).toContain(
-    "kit/skills/x/SKILL.md",
-  );
-});
-
 test("junit files a case with tolerated invalid runs by its score, and one over the budget as an error", async () => {
   const box = sandbox();
   scriptedCase(box, "flaky", { before: CRASH_ONCE });
@@ -121,7 +108,6 @@ test("junit puts a line break in an attribute as a reference, which a reader kee
   expect(text).not.toMatch(/message="[^"]*\n/);
   expect(text).toContain("&#10;");
   const root = parseXml(text);
-  expect(testNamed(root, "subject unchanged")).toBeUndefined();
   const [, skipped] = root.children[0]?.children ?? [];
   expect(skipped?.children[0]?.attributes["message"]).toContain("\n");
 });

@@ -82,13 +82,24 @@ const holdsCases = (skill: string): boolean =>
   true;
 
 /**
+ * Finds the skills of the working tree.
+ * @param root - The project root, which is itself a skill when it holds a SKILL.md.
+ * @returns Each skill's name and folder: the root first, then the skills of every skills folder, in path order.
+ */
+const workingSkills = (root: string): [name: string, dir: string][] => [
+  ...(hasSkillFile(root)
+    ? [[path.basename(root), root] as [string, string]]
+    : []),
+  ...searchSkillsFolders(root).flatMap((folder) => skillsIn(folder)),
+];
+
+/**
  * Locates the cases of the working tree once for all versions under test.
  * @param root - The project root.
- * @returns The evals folder of every skill in a skills folder that has one, in path order.
+ * @returns The evals folder of every skill that has one, in the order of `workingSkills`.
  */
 export const discoverCases = (root: string): string[] =>
-  searchSkillsFolders(root)
-    .flatMap((folder) => skillsIn(folder))
+  workingSkills(root)
     .map(([, skill]) => skill)
     .filter(holdsCases)
     .map(evalsOf);
@@ -118,9 +129,10 @@ export function caseSkillDirs(cases: readonly string[]): string[] {
  */
 function initSkills(project: string, options: CaseLocations): Place[] {
   if (options.casesFrom === "search") {
-    return searchSkillsFolders(project)
-      .flatMap((folder) => skillsIn(folder))
-      .map(([name, skill]) => ({ name, dir: evalsOf(skill) }));
+    return workingSkills(project).map(([name, skill]) => ({
+      name,
+      dir: evalsOf(skill),
+    }));
   }
   if (options.cases.length === 0) {
     throw new UsageError("init cannot use an empty list of case directories");

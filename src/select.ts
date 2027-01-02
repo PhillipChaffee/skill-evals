@@ -5,6 +5,8 @@ import { dirsOf, repeatedIds } from "./cases/case-roots.js";
 import { baseGlobOf, globToRegExp, mayReachVariantOf } from "./glob.js";
 import { declaresVariants } from "./discover.js";
 import { UsageError } from "./scope.js";
+import { byCodeUnit } from "./code-unit-order.js";
+import { splitTopLevel } from "./split-top-level.js";
 
 /** How to add a first case when the CLI finds no case directories. */
 export const NO_CASES =
@@ -45,22 +47,10 @@ export interface SelectionOptions {
  *   an item and empty items are dropped.
  */
 export function splitList(values: string[]): string[] {
-  return values.flatMap((text) => {
-    const items: string[] = [];
-    let depth = 0;
-    let item = "";
-    for (const char of text) {
-      if (char === "{") depth++;
-      else if (char === "}" && depth > 0) depth--;
-      if (char === "," && depth === 0) {
-        items.push(item);
-        item = "";
-      } else {
-        item += char;
-      }
-    }
-    return [...items, item].map((each) => each.trim()).filter(Boolean);
-  });
+  return values
+    .flatMap(splitTopLevel)
+    .map((each) => each.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -196,7 +186,7 @@ export function loadSelection(
         prefix: root.prefix,
       }),
     )
-    .sort((x, y) => x.id.localeCompare(y.id));
+    .sort((x, y) => byCodeUnit(x.id, y.id));
   const twice = repeatedIds(loaded.map(({ id }) => id));
   if (twice.length > 0) {
     throw new UsageError(

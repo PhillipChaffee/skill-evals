@@ -270,6 +270,7 @@ test("two subjects with the same content each keep their own records on resume",
   const out = path.join(box.root, "results");
   const base = [
     "run",
+    "--allow-identical",
     "--a",
     "none",
     "--b",

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { RulesFile } from "../harnesses/rules.js";
 import { UsageError } from "../scope.js";
 import { walkTree } from "../walk.js";
+import { byCodeUnit } from "../code-unit-order.js";
 
 /** The config options that name a subject's rules; both are paths inside the subject. */
 export interface RulesOptions {
@@ -160,7 +161,7 @@ export function rulesFilesOf(rules: SubjectRules, copy: string): RulesFile[] {
       },
     });
   }
-  listed.sort((x, y) => x.relative.localeCompare(y.relative));
+  listed.sort((x, y) => byCodeUnit(x.relative, y.relative));
   return rules.instructionFile === null
     ? listed
     : [

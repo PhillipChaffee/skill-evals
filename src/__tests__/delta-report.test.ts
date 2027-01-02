@@ -81,7 +81,16 @@ test("identical inputs and seed give byte-identical reports", async () => {
       checks: [{ type: "file_exists", path: "out/flaky.txt" }],
     });
     const ran = await box.cli([
-      ...["run", "--a", "none", "--b", "none", "--seed", seed],
+      ...[
+        "run",
+        "--allow-identical",
+        "--a",
+        "none",
+        "--b",
+        "none",
+        "--seed",
+        seed,
+      ],
       ...["--cases", path.join(box.root, "suite", "evals"), "--reps", "4"],
       ...["--out", path.join(box.root, "results"), "--report", "md,json"],
     ]);
@@ -250,7 +259,18 @@ test("a serial run and its resumption at --jobs 4 give the same intervals from s
   });
   const out = path.join(box.root, "results");
   const args = [
-    ...["run", "--a", "none", "--b", "none", "--seed", "9", "--reps", "6"],
+    ...[
+      "run",
+      "--allow-identical",
+      "--a",
+      "none",
+      "--b",
+      "none",
+      "--seed",
+      "9",
+      "--reps",
+      "6",
+    ],
     ...["--cases", path.join(box.root, "suite", "evals"), "--report", "json"],
   ];
   const summary = (): string => {

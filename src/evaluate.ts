@@ -18,7 +18,8 @@ import {
   writeLast,
 } from "./finish.js";
 import type { RunMeta } from "./meta.js";
-import { basePlan, prepare, resolveAll } from "./prepare.js";
+import { basePlan, prepare } from "./prepare.js";
+import { resolveAll } from "./resolve-subjects.js";
 import type { Prepared } from "./prepare.js";
 import { lockDir } from "./lock.js";
 import { requireReady } from "./login.js";
@@ -33,6 +34,8 @@ import type { SelectionOptions } from "./select.js";
 import { outputDir } from "./output-dir.js";
 import { warnModelsMixed } from "./models-ran.js";
 import { warnNoiseSubject } from "./noise-subject.js";
+import type { Code } from "./subject/subject-code.js";
+import { codeOf } from "./subject/subject-code.js";
 import type { Subject, SubjectSummary } from "./subject/subject.js";
 import type { Partition } from "./applicability.js";
 import type { NotRun } from "./not-run.js";
@@ -45,6 +48,10 @@ export interface EvaluateOptions extends SelectionOptions {
   subjects: string[];
   /** One label for each of `subjects`, which `--subjects name=spec,...` sets: unique, lowercase letters, digits and hyphens, starting and ending with a letter. The first subject is the baseline. Default: "subject" for one subject, "a" and "b" for two. */
   labels?: string[] | undefined;
+  /** True when the caller named no baseline: a first subject that holds no skill then counts as "none", with a line that says so. Default: false. */
+  defaultBase?: boolean | undefined;
+  /** Compare subjects that hold the same skills, which is a usage error otherwise. Default: false. */
+  allowIdentical?: boolean | undefined;
   /** The label of the subject that `minScore`, `minDelta` and the cases' bars apply to. A usage error when it is not a label. Default: the last subject. */
   barSubject?: string | undefined;
   /** Comma-separated harness ids, or "all". Default: the first installed harness. */
@@ -55,6 +62,8 @@ export interface EvaluateOptions extends SelectionOptions {
   env?: string[] | undefined;
   /** Globs, relative to the subject, of what a run never gets. Default: `subjectExclude` of the config file. */
   subjectExclude?: string[] | undefined;
+  /** Globs, relative to the subject, of what a run gets although git ignores it. Default: `subjectInclude` of the config file. */
+  subjectInclude?: string[] | undefined;
   /** A directory of the subject whose files are its rules. Default: `rules` of the config file. */
   rules?: string | undefined;
   /** A file of the subject that the harness reads as its instructions. Default: `instructionFile` of the config file. */
@@ -93,12 +102,13 @@ export interface EvaluateOptions extends SelectionOptions {
   sandbox?: boolean | undefined;
   /** `--yes`: run a cases directory that was not approved, without asking. `evaluate` itself never asks; the command line does, through `approve`. */
   yes?: boolean | undefined;
-  /** Where the cases directories are asked about before a run. Called once, after the options are checked and before any harness starts; a rejection ends the command. `--yes` is handled by the caller. */
+  /** Where the cases directories, and the code that the subjects hold, are asked about before a run. Called once, after the options are checked and the subjects resolved, and before any harness starts; a rejection ends the command. `--yes` is handled by the caller. */
   approve?:
     | ((what: {
         casesDirs: string[];
         count: number;
         configFile: string;
+        code: Code;
       }) => Promise<void>)
     | undefined;
   /** How a case's `history.json` reaches the agent: "native" or "preamble". A usage error for any other word. Default: each harness's own, which is "preamble". */
@@ -215,7 +225,7 @@ export interface Results {
   commonSet: CommonSet | null;
   /** The runs that do not count, each with its reason. */
   invalid: string[];
-  /** The paths of a subject directory that changed while the command ran, each as the user would type it. */
+  /** The files of a subject that changed on disk while the command ran, each as the user would type it. No run saw the change. */
   sourceChanged: string[];
   /**
    * Set while the command runs: `results.json` is then a snapshot, rewritten at most every 10 seconds, and `reason` is
@@ -237,7 +247,7 @@ export interface Results {
   records: RunRecord[];
 }
 
-/** What `evaluate` returns. The evaluation succeeded when `exit` is 0, that is when `belowBar`, `sourceChanged` and `invalid` (within `maxInvalid`) are clear, every case has a valid run, and `partial` is null: a command that stopped early (`partial` set, `notRun` listing what did not run) scored only the runs that finished. */
+/** What `evaluate` returns. The evaluation succeeded when `exit` is 0, that is when `belowBar` and `invalid` (within `maxInvalid`) are clear, every case has a valid run, and `partial` is null: a command that stopped early (`partial` set, `notRun` listing what did not run) scored only the runs that finished. */
 export interface Evaluation extends Results {
   /** The exit code the command line gives: 0, 1, 3 or 4. A failure rejects, and a signal ends the process, so 5 and 130 are never returned. `summary.json` holds the same number. */
   exit: ExitCode;
@@ -294,6 +304,8 @@ async function runLocked(
     meta: await metaOfCommand(context, subjects),
   };
   clearStale(outDir);
+  // Each run writes its own copy from memory. On disk, an export would show every version to every run.
+  for (const subject of subjects) subject.dispose();
   const { records, stopped } = await runAll({
     ...basePlan(context, subjects, outDir),
     useCache: resumed !== undefined || (options.useCache ?? false),
@@ -382,15 +394,15 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
     pass: prepared.context.options.env,
     homes: prepared.context.cases.map(({ homeDir }) => homeDir),
   });
-  const roots = rootsOf(prepared.context.options);
-  await approve?.({
-    casesDirs: dirsOf(roots),
-    count: prepared.context.cases.length,
-    configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
-  });
   const subjects: Subject[] = [];
   try {
     resolveAll(prepared, subjects);
+    await approve?.({
+      casesDirs: dirsOf(rootsOf(prepared.context.options)),
+      count: prepared.context.cases.length,
+      configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
+      code: codeOf(subjects),
+    });
     await requireJudgeReady(
       prepared.context.judgeApi,
       Object.values(prepared.context.parts.ran).flat(),

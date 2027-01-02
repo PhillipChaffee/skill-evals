@@ -43,14 +43,14 @@ Save each new run in a separate folder. [See what `diff` compares](rejudge-and-d
 
 ## Compare your edits with main
 
-If your Git repository has the skill on `main`, test both versions in one command.
+If your Git repository has the skill on its default branch, such as `main`, test both versions in one command.
 
 ```sh
 npx skill-evals run --case 'greet/*' \
   --harness claude-code --model sonnet --reps 5 --out comparison
 ```
 
-A is your local `main`. B is your working tree. The report subtracts A’s score from B’s. A change from 1.00 to 0.80 gives a difference of −0.20.
+A is your local `main`, or whatever your [default branch](../concepts/subjects.md) is called. B is your working tree. The report subtracts A’s score from B’s. A change from 1.00 to 0.80 gives a difference of −0.20.
 
 | Report label       | What it means                                                                                              |
 | ------------------ | ---------------------------------------------------------------------------------------------------------- |

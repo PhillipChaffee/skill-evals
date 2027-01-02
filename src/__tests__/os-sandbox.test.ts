@@ -19,6 +19,7 @@ const HOME = "/tmp/home-1";
 const TMP = "/tmp/tmp-1";
 const MCP = "/tmp/mcp-1";
 const UNSHARE = "--unshare-all";
+const DROP = ["--cap-drop", "ALL"];
 const STORE = "/tmp/store-1";
 const LOCAL_BIN = "/root/.local/bin";
 const SUBJECT = "/tmp/subject-1";
@@ -50,6 +51,7 @@ test("wrap builds the expected bwrap vector", () => {
     "bwrap",
     "--die-with-parent",
     UNSHARE,
+    ...DROP,
     "--share-net",
     "--ro-bind",
     "/",
@@ -169,6 +171,34 @@ test("a real bwrap lets the workspace be written and nothing else", (context) =>
   expect(
     run(`(echo out > /etc/skill-evals-smoke) 2>/dev/null || echo denied`),
   ).toBe("denied\n");
+  // Root inside could otherwise unmount what hides a directory, or make the system writable again.
+  expect(run("grep CapEff /proc/self/status")).toMatch(/^CapEff:\s*0+\n$/);
+  for (const escape of ["umount /proc", "mount -o remount,bind,rw /"]) {
+    expect(run(`${escape} 2>/dev/null || echo denied`)).toBe("denied\n");
+  }
+});
+
+test("a bwrap that Ubuntu keeps from making a user namespace is explained, and a missing one says how to install it", () => {
+  const dir = pathWith();
+  const say = (text: string): void => {
+    fs.writeFileSync(
+      path.join(dir, "bwrap"),
+      `#!/bin/sh\necho '${text}' >&2\nexit 1\n`,
+      { mode: 0o755 },
+    );
+  };
+  const started = () => requireSandbox({ PATH: dir }, "linux");
+  expect(started).toThrow(/install bubblewrap/);
+  for (const reason of [
+    "bwrap: setting up uid map: Permission denied",
+    "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted",
+  ]) {
+    say(reason);
+    expect(started).toThrow(reason);
+    expect(started).toThrow(/Ubuntu.*AppArmor profile/);
+  }
+  say("bwrap: Can not mount proc");
+  expect(started).not.toThrow(/Ubuntu/);
 });
 
 test("wrap orders the bwrap vector: / read-only, masks, what is bound back, /dev and /proc, writable, read-only, then the files that are writable", () => {
@@ -181,7 +211,7 @@ test("wrap orders the bwrap vector: / read-only, masks, what is bound back, /dev
     network: "off",
   });
   expect(vector).toEqual([
-    ...["bwrap", "--die-with-parent", UNSHARE],
+    ...["bwrap", "--die-with-parent", UNSHARE, ...DROP],
     ...["--ro-bind", "/", "/"],
     ...["--tmpfs", "/root", "--tmpfs", "/tmp", "--tmpfs", "/run"],
     ...["--ro-bind", LOCAL_BIN, LOCAL_BIN],
@@ -250,7 +280,7 @@ test("--sandbox starts the backend once, and a backend that cannot start is a us
     { mode: 0o755 },
   );
   expect(() => requireSandbox({ PATH: dir }, "linux")).toThrow(
-    /bwrap is installed but cannot start a process here/,
+    "bwrap is installed but cannot start a process here: no user namespaces",
   );
   const works = pathWith("bwrap");
   expect(requireSandbox({ PATH: works }, "linux").backend).toBe("bwrap");
@@ -262,6 +292,6 @@ test("--sandbox starts the backend once, and a backend that cannot start is a us
   );
   requireSandbox({ PATH: probe }, "linux");
   expect(fs.readFileSync(path.join(probe, "args"), "utf8").trim()).toBe(
-    "--ro-bind / / --tmpfs /tmp --dev /dev --proc /proc --unshare-all true",
+    "--die-with-parent --unshare-all --cap-drop ALL --ro-bind / / --tmpfs /tmp --dev /dev --proc /proc -- true",
   );
 });

@@ -54,7 +54,7 @@ ${table(
   [
     [
       code("check"),
-      `${code(String(EXIT.ok))} when every installed harness answered; ${code(String(EXIT.bar))} when one failed its run; ${code(String(EXIT.invalid))} when the subject directory changed while it ran; ${code(String(EXIT.usage))} for a wrong command line. A harness that is not installed is a row of the table, not a failure.`,
+      `${code(String(EXIT.ok))} when every installed harness answered; ${code(String(EXIT.bar))} when one failed its run; ${code(String(EXIT.usage))} for a wrong command line. A harness that is not installed is a row of the table, not a failure.`,
     ],
     [
       code("validate"),

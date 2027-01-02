@@ -20,11 +20,11 @@ const CHUNK = 1_048_576;
 const BUFFER = Buffer.alloc(CHUNK);
 
 /**
- * Hashes text.
+ * Hashes text or bytes.
  * @param text - What to hash.
  * @returns The sha256 in hex.
  */
-export const sha256 = (text: string): string =>
+export const sha256 = (text: string | Buffer): string =>
   createHash("sha256").update(text).digest("hex");
 
 /**

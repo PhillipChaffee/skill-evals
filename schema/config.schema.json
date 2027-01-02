@@ -164,7 +164,7 @@
     },
     "sandboxExpose": {
       "title": "sandboxExpose",
-      "description": "Absolute paths that `--sandbox` binds back, read-only, into the directories it hides (your home, the temp directories, `/run`, the cases, output and project directories), for a layout it does not know: a Node or harness install in an unusual place, a certificate file, a resolver socket. Each path must exist, and none may be your real home or the cases directory. A path outside the hidden directories is already visible and is left alone. See [Safety](../safety.md).",
+      "description": "Absolute paths that `--sandbox` binds back, read-only, into the directories it hides (your home, the temp directories, `/run`, the cases, output and project directories), for a layout it does not know: a Node or harness install in an unusual place, a certificate file, a resolver socket. Each path must exist, and none may be or hold your real home or the cases directory. A path outside the hidden directories is already visible and is left alone. See [Safety](../safety.md).",
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
@@ -189,7 +189,13 @@
     },
     "subjectExclude": {
       "title": "subjectExclude",
-      "description": "Globs, relative to the subject, of paths that a run never gets: they are left out of its copy, besides `.git`, `node_modules`, the cases directory and the output directory. `*` matches within one directory, `**` matches any depth, `?` one character, and `{a,b}` either. See [Subjects](../concepts/subjects.md).",
+      "description": "Globs, relative to the subject, of paths that a run never gets: they are left out of its copy, besides what git ignores, `.git`, `node_modules`, the cases directory and the output directory. `*` matches within one directory, `**` matches any depth, `?` one character, and `{a,b}` either. See [Subjects](../concepts/subjects.md).",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "subjectInclude": {
+      "title": "subjectInclude",
+      "description": "Globs, relative to the subject, of files that a run gets although git ignores them, such as a script that a build writes. Outside a git repository, and for `node_modules`, it brings back what is left out there. The syntax is that of `subjectExclude`, which wins when both match. A git ref never has an ignored file, so the comparison shows the file on one side only. See [Subjects](../concepts/subjects.md).",
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },

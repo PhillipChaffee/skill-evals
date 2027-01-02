@@ -175,16 +175,16 @@ test("a ref is keyed by what its export holds, so a changed subjectExclude re-ru
   const box = sandbox();
   const cases = plantSuite(box, ["alpha"]);
   box.write("one/SKILL.md", "skill\n");
-  box.write("notes/extra.txt", "extra\n");
+  box.write("one/notes/extra.txt", "extra\n");
   const git = gitRepo(box.root);
-  git("add", "one", "notes");
+  git("add", "one");
   git("commit", "-q", "-m", "skill");
   const out = path.join(box.root, "results");
   const args = ["--subject", "HEAD", "--cases", cases, "--reps", "1"];
   await box.cli(["score", ...args, "--out", out]);
   await box.cli(["score", ...args, "--resume", out]);
   expect(startsOf(box)).toBe(1);
-  box.write("skill-evals.config.json", { subjectExclude: ["notes/**"] });
+  box.write("skill-evals.config.json", { subjectExclude: ["one/notes/**"] });
   await box.cli(["score", ...args, "--resume", out]);
   expect(startsOf(box)).toBe(2);
   // Nothing changed since: reused.

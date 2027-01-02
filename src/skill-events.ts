@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AgentRef, ToolCall } from "./harnesses/shared.js";
 import { skillNameArg } from "./harnesses/shared.js";
-import { leaves } from "./paths.js";
+import { leaves, realDeepest } from "./paths.js";
 import { globToRegExp, isGlob } from "./glob.js";
 import { shellCommands } from "./shell-commands.js";
 
@@ -78,22 +78,6 @@ const SKILL_FILE = "SKILL.md";
 const LEGACY_FILE = /skills[\\/]+([\w-]+)[\\/]+skill\.md/gi;
 
 /**
- * Finds the real path of a path that need not exist: the real path of its nearest existing parent, and the rest.
- * @param target - An absolute path.
- * @returns The path with every link of the existing part followed, and the case of its names as the disk has them.
- */
-function realish(target: string): string {
-  try {
-    return fs.realpathSync.native(target);
-  } catch {
-    const parent = path.dirname(target);
-    return parent === target
-      ? target
-      : path.join(realish(parent), path.basename(target));
-  }
-}
-
-/**
  * Tells whether a path is an existing regular file, which is all a read command reads.
  * @param target - A path.
  * @returns True for a file.
@@ -121,7 +105,7 @@ function rootsOf(subject: SkillSubject): Root[] {
   return [
     ...Object.entries(subject.skillDirs),
     ...Object.entries(subject.placed ?? {}),
-  ].map(([skill, dir]) => ({ skill, real: realish(path.resolve(dir)) }));
+  ].map(([skill, dir]) => ({ skill, real: realDeepest(path.resolve(dir)) }));
 }
 
 /** A file of a skill that a call reads. */
@@ -139,7 +123,7 @@ interface Read {
  *   one of them.
  */
 function locate(target: string, base: string, roots: Root[]): Read | null {
-  const real = realish(path.resolve(base, target));
+  const real = realDeepest(path.resolve(base, target));
   if (!isFile(real)) return null;
   for (const { skill, real: root } of roots) {
     const relative = path.relative(root, real);
@@ -160,7 +144,7 @@ function locate(target: string, base: string, roots: Root[]): Read | null {
 function expand(glob: string, base: string, roots: Root[]): Read[] {
   let matcher: RegExp;
   try {
-    matcher = globToRegExp(realish(path.resolve(base, glob)));
+    matcher = globToRegExp(realDeepest(path.resolve(base, glob)));
   } catch {
     return [];
   }

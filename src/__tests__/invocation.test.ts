@@ -15,6 +15,7 @@ import { fakeHarness, gitRepo, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
 import { caseSkillDirs } from "../skill-cases.js";
 import { copyOf } from "../run/run-copy.js";
+import { NO_EXCLUSIONS } from "../exclusions.js";
 import { resolveSubject } from "../subject/subject.js";
 
 const CLAUDE_CODE = "claude-code";
@@ -268,7 +269,7 @@ test.each([".", "HEAD"])(
       root: box.root,
       cwd: box.root,
       isGitRepo: true,
-      left: { globs: [], cases: [evals], out: null },
+      left: { ...NO_EXCLUSIONS, cases: [evals] },
       caseSkills: caseSkillDirs([evals]),
     });
     onTestFinished(loaded.dispose);

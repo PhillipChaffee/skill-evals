@@ -79,7 +79,7 @@ test("exit 3: an invalid run", async () => {
   });
 });
 
-test("exit 3: a subject directory that changed while the command ran, with its message", async () => {
+test("exit 0: a subject that changed on disk while the command ran is a warning, for the runs did not see it", async () => {
   const box = sandbox();
   const kit = plugin(box, "kit", {});
   const skill = box.write("kit/skills/x/SKILL.md", "original\n");
@@ -96,9 +96,9 @@ test("exit 3: a subject directory that changed while the command ran, with its m
     subject: kit,
     cases: path.join(box.root, "cases", "evals"),
   });
-  expect(status).toBe(EXIT.invalid);
+  expect(status, stderr).toBe(EXIT.ok);
   expect(stderr).toContain(
-    `skill-evals: the subject directory changed during the run: ${path.join(kit, "skills/x/SKILL.md")}`,
+    `skill-evals: warning: the subject changed during the run, and every run used it as it was at the start: ${path.join(kit, "skills/x/SKILL.md")}`,
   );
 });
 
@@ -176,7 +176,6 @@ test("--max-invalid 0.5 tolerates one of three", async () => {
  */
 const exiting = (more: Partial<Exiting> = {}): Exiting => ({
   partial: null,
-  sourceChanged: [],
   belowBar: [],
   records: [],
   suites: [
@@ -233,9 +232,6 @@ test("when several exit codes apply, usage wins, then interrupted, error, partia
   expect(
     exitCodeOf(exiting({ ...bad, partial: { reason: "interrupted" } })),
   ).toBe(EXIT.interrupted);
-  expect(
-    exitCodeOf(exiting({ sourceChanged: ["kit/x"], belowBar: ["h: below"] })),
-  ).toBe(EXIT.invalid);
 });
 
 test("a run that did not run is not invalid, and the share is over the planned runs", () => {
@@ -318,7 +314,8 @@ test("a comparison whose baseline has no valid run exits 3 with --max-invalid 0.
   // The first start of the script crashes: that is the baseline's run, which goes first.
   scriptedCase(box, ALPHA, { before: CRASH_ONCE });
   const ran = await box.cli([
-    ...["run", "--a", "none", "--b", "none", "--reps", "1"],
+    ...["run", "--allow-identical", "--reps", "1"],
+    ...["--a", "none", "--b", "none"],
     ...["--cases", path.join(box.root, "suite", "evals")],
     ...["--out", path.join(box.root, RESULTS), MAX_INVALID, "0.9"],
     ...ONCE,

@@ -1,9 +1,8 @@
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeMcpConfig } from "../../mcp/stdio.js";
 import type { Confinement } from "../../os-sandbox.js";
-import { leaves } from "../../paths.js";
+import { isSameOrWithin, realDeepest } from "../../paths.js";
 import type { HarnessRuntime } from "../override.js";
 import { overrideVar } from "../override.js";
 import type { Harness } from "../shared.js";
@@ -26,29 +25,6 @@ const worker = fileURLToPath(new URL("./worker.js", import.meta.url));
 
 const API_KEY = "CURSOR_API_KEY";
 
-const within = (child: string, parent: string): boolean =>
-  !leaves(path.relative(parent, child));
-
-/**
- * Resolves a worker path or its nearest real parent so source-mode checks still match sandbox masks.
- * @param target - The worker path passed to Node.
- * @returns The real path when readable, or the real parent joined with the basename.
- */
-function realWorkerPath(target: string): string {
-  try {
-    return fs.realpathSync.native(target);
-  } catch {
-    try {
-      return path.join(
-        fs.realpathSync.native(path.dirname(target)),
-        path.basename(target),
-      );
-    } catch {
-      return path.resolve(target);
-    }
-  }
-}
-
 /**
  * Checks whether a worker path is hidden by bubblewrap masks and not bound back.
  * @param target - The worker file passed to Node.
@@ -57,10 +33,10 @@ function realWorkerPath(target: string): string {
  */
 function hiddenInBwrap(target: string, sandbox: Confinement): boolean {
   if (sandbox.backend !== "bwrap") return false;
-  const real = realWorkerPath(target);
+  const real = realDeepest(target);
   return (
-    (sandbox.masked ?? []).some((dir) => within(real, dir)) &&
-    !(sandbox.exposed ?? []).some((dir) => within(real, dir))
+    (sandbox.masked ?? []).some((dir) => isSameOrWithin(dir, real)) &&
+    !(sandbox.exposed ?? []).some((dir) => isSameOrWithin(dir, real))
   );
 }
 

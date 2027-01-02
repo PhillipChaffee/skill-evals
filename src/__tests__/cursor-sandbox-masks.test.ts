@@ -54,7 +54,7 @@ fs.appendFileSync(${JSON.stringify(box.started)}, "unconfined\\n");
       `#!/usr/bin/env node
 import fs from "node:fs";
 const at = process.argv.indexOf("--");
-if (at < 0) process.exit(0);
+if (process.argv[at + 1] === "true") process.exit(0);
 const worker = process.argv[at + 2];
 fs.appendFileSync(${JSON.stringify(wrapped)}, JSON.stringify(process.argv.slice(2, at)) + "\\n");
 console.error("Error: Cannot find module '" + worker + "'");
