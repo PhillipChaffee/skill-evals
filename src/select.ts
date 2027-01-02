@@ -3,12 +3,13 @@ import { loadWhere } from "./cases/cases.js";
 import type { CaseRoot } from "./cases/case-roots.js";
 import { dirsOf, repeatedIds } from "./cases/case-roots.js";
 import { baseGlobOf, globToRegExp, mayReachVariantOf } from "./glob.js";
+import type { Found } from "./discover.js";
 import { declaresVariants } from "./discover.js";
 import { UsageError } from "./scope.js";
 
 /** How to add a first case when the CLI finds no case directories. */
 export const NO_CASES =
-  "No cases found. A case is a folder in the evals/ folder beside a skill's SKILL.md, such as .claude/skills/greet/evals/morning/ or skills/greet/evals/morning/. skill-evals searches the whole project for folders named skills, and for skill folders at its top. Create a case with: skill-evals init greet/morning --kind outcome";
+  "No cases found. A case is a folder in the evals/ folder beside a skill's SKILL.md, such as .claude/skills/greet/evals/morning/ or skills/greet/evals/morning/, or an entry of an evals.json in that folder. skill-evals searches the whole project for folders named skills, and for skill folders at its top. Create a case with: skill-evals init greet/morning --kind outcome";
 
 /** Which cases a command works on. Every part that is set must hold; a part that is absent holds for every case. */
 export interface Selection {
@@ -81,8 +82,8 @@ export function selectionOf(options: SelectionOptions): Selection {
 
 /** What the id parts of a selection say, as two tests. */
 interface IdTests {
-  /** Decides from a case's path, before the case is read, whether it may be chosen. */
-  mayLoad: (base: string, dir: string) => boolean;
+  /** Decides, before a case is read, whether it may be chosen. */
+  mayLoad: (found: Found) => boolean;
   /** Decides whether a loaded case or variant is chosen: a glob matches its full id or its case's path. */
   chooses: (one: Pick<Case, "id" | "base">) => boolean;
 }
@@ -103,11 +104,11 @@ function idTests(by: Selection): IdTests {
     globs.some((glob) => ids.some((id) => glob.test(id)));
   const wantedBases = wantedText.map((glob) => globToRegExp(baseGlobOf(glob)));
   return {
-    mayLoad: (base, dir) =>
-      !anyOf(unwanted, base) &&
-      (anyOf(wantedBases, base) ||
-        (wantedText.some((glob) => mayReachVariantOf(glob, base)) &&
-          declaresVariants(dir))),
+    mayLoad: (found) =>
+      !anyOf(unwanted, found.id) &&
+      (anyOf(wantedBases, found.id) ||
+        (wantedText.some((glob) => mayReachVariantOf(glob, found.id)) &&
+          declaresVariants(found))),
     chooses: ({ id, base }) =>
       anyOf(wanted, id, base) && !anyOf(unwanted, id, base),
   };

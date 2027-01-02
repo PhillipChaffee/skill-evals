@@ -236,10 +236,12 @@ const PERCENT = 100;
  * @param cases - The loaded cases.
  * @param context - The limit, `maxJudgedWeightShare`.
  * @returns One warning for each case whose judge and decision checks carry more than the limit of its total check weight.
+ *   An entry of `evals.json` is left out, because that format has no other kind of check.
  */
 function judgedShare(cases: Case[], context: LintContext): Lint[] {
   const limit = context.maxJudgedWeightShare ?? DEFAULT_JUDGED_SHARE;
   return cases.flatMap((one): Lint[] => {
+    if (one.evalsFile !== undefined) return [];
     const total = allChecks(one).reduce((sum, { weight }) => sum + weight, 0);
     const judged = one.checks
       .filter(({ type }) => type === "judge" || type === "decision")

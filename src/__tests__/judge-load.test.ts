@@ -21,10 +21,6 @@ function loadError(check: unknown): string | null {
 
 test.each([
   [
-    { type: "judge", rubric: "r", sees: ["files"] },
-    /sees "files" needs "files"/,
-  ],
-  [
     { type: "judge", rubric: "r", files: ["a"] },
     /"files" needs "sees" to include "files"/,
   ],

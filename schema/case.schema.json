@@ -4085,14 +4085,14 @@
         },
         "sees": {
           "title": "sees",
-          "description": "What the model is shown: a non-empty list of \"final\" (the final answer), \"transcript\" (a compact rendering of what the agent did) and \"files\" (the files that `files` names).",
+          "description": "What the model is shown: a non-empty list of \"final\" (the final answer), \"transcript\" (a compact rendering of what the agent did) and \"files\" (the files that `files` names, or without it the files that the run created or modified and the input files of an `evals.json` entry).",
           "type": "array",
           "minItems": 1,
           "items": { "enum": ["final", "transcript", "files"] }
         },
         "files": {
           "title": "files",
-          "description": "A non-empty list of paths or globs, relative to the workspace, whose files the model sees when `sees` includes \"files\". Each file is cut to 20,000 characters, a binary file or an image is named and not shown, and a glob that matches nothing is stated in the prompt.",
+          "description": "A non-empty list of paths or globs, relative to the workspace, whose files the model sees when `sees` includes \"files\". Each file is cut to 20,000 characters, a binary file or an image is named and not shown, and a glob that matches nothing is stated in the prompt. Without it, a check that sees \"files\" is shown what the run created or modified, up to 60,000 characters in all.",
           "type": "array",
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }
@@ -4163,14 +4163,14 @@
         },
         "sees": {
           "title": "sees",
-          "description": "What the model is shown: a non-empty list of \"final\" (the final answer), \"transcript\" (a compact rendering of what the agent did) and \"files\" (the files that `files` names).",
+          "description": "What the model is shown: a non-empty list of \"final\" (the final answer), \"transcript\" (a compact rendering of what the agent did) and \"files\" (the files that `files` names, or without it the files that the run created or modified and the input files of an `evals.json` entry).",
           "type": "array",
           "minItems": 1,
           "items": { "enum": ["final", "transcript", "files"] }
         },
         "files": {
           "title": "files",
-          "description": "A non-empty list of paths or globs, relative to the workspace, whose files the model sees when `sees` includes \"files\". Each file is cut to 20,000 characters, a binary file or an image is named and not shown, and a glob that matches nothing is stated in the prompt.",
+          "description": "A non-empty list of paths or globs, relative to the workspace, whose files the model sees when `sees` includes \"files\". Each file is cut to 20,000 characters, a binary file or an image is named and not shown, and a glob that matches nothing is stated in the prompt. Without it, a check that sees \"files\" is shown what the run created or modified, up to 60,000 characters in all.",
           "type": "array",
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }

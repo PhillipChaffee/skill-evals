@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { EXIT } from "../exit-codes.js";
 import { idProblem } from "../cases/case-id.js";
+import { entriesOf } from "../cases/evals-file.js";
 import { isCaseDir } from "../discover.js";
 import type { Template } from "../init-templates.js";
 import { TEMPLATES } from "../init-templates.js";
@@ -109,8 +110,8 @@ function writeCase(dir: string, template: Template): void {
  * @param project - Where the config file and the default cases directory are.
  * @param args - The new case's id.
  * @returns The exit code, always 0; a fault throws.
- * @throws {UsageError} For a missing or unknown `--kind`, an id that no case could have, an id inside another case,
- *   or a directory that already exists: nothing is overwritten.
+ * @throws {UsageError} For a missing or unknown `--kind`, an id that no case could have, an id inside another case
+ *   or that an entry of `evals.json` has, or a directory that already exists: nothing is overwritten.
  */
 export function init(
   options: Options,
@@ -139,6 +140,13 @@ export function init(
   if (above !== null) {
     throw new UsageError(
       `${JSON.stringify(id)} would sit inside the case ${above}, and nothing under a case is searched`,
+    );
+  }
+  // A fault in the file is for the commands that read its cases to report.
+  const entry = entriesOf(cases, () => undefined).find((one) => one.id === id);
+  if (entry) {
+    throw new UsageError(
+      `${entry.file} already has an entry with the id ${JSON.stringify(id)}`,
     );
   }
   const dir = path.join(cases, ...id.split("/"));

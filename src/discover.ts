@@ -2,14 +2,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { clean } from "./show-text.js";
 import { nameProblem } from "./cases/case-id.js";
+import type { EvalEntry } from "./cases/evals-file.js";
+import { entriesOf } from "./cases/evals-file.js";
 import { UsageError } from "./scope.js";
 
-/** One case directory that discovery found. */
-export interface Found {
+/** A case that is a directory. */
+export interface FoundDir {
   /** The path of the directory below the cases directory, with `/`. */
   id: string;
   dir: string;
+  entry?: never;
 }
+
+/** One case that discovery found: a directory, or an entry of the skill's `evals.json`. */
+export type Found = FoundDir | { id: string; entry: EvalEntry; dir?: never };
 
 /**
  * Tells whether a directory holds the files of a case.
@@ -29,16 +35,17 @@ export const isCaseDir = (dir: string): boolean =>
 export const isSkippedName = (name: string): boolean => name.startsWith("_");
 
 /**
- * Finds the case directories under a directory, at any depth. A directory is a case when it holds `prompt.md` or
- * `case.json`. Nothing under a case is searched, and a directory whose name starts with `_` is skipped with all it holds.
+ * Finds the case directories under a directory, at any depth, and the entries of the `evals.json` in it. A directory is a
+ * case when it holds `prompt.md` or `case.json`. Nothing under a case is searched, and a directory whose name starts with
+ * `_` is skipped with all it holds.
  * @param dir - The directory to search.
  * @param prefix - The names that every id starts with: those of the directories above `dir`, or the skill's name.
  * @param options - Discovery limits and error handling.
  * @param options.onError - Collecting mode: hears of each fault with the case's id, or the directory when it has none, and
  *   discovery goes on without that directory. Absent: the first fault throws.
  * @returns The cases, unsorted.
- * @throws {UsageError} When a directory cannot be read, or the name of a case's directory holds `@`, `,` or a control character, or is over 255 bytes, and
- *   `onError` is absent.
+ * @throws {UsageError} When a directory cannot be read, or the name of a case's directory holds `@`, `,` or a control character, or is over 255 bytes, or
+ *   `entriesOf` finds a fault, and `onError` is absent.
  */
 export function discover(
   dir: string,
@@ -47,7 +54,13 @@ export function discover(
     onError?: ((caseId: string, message: string) => void) | undefined;
   } = {},
 ): Found[] {
-  return search(dir, { names: prefix, top: true }, options.onError);
+  return [
+    ...search(dir, { names: prefix, top: true }, options.onError),
+    ...entriesOf(dir, options.onError).map((entry) => ({
+      id: [...prefix, entry.id].join("/"),
+      entry,
+    })),
+  ];
 }
 
 /**
@@ -73,7 +86,7 @@ function search(
   dir: string,
   where: { names: string[]; top: boolean },
   onError?: (caseId: string, message: string) => void,
-): Found[] {
+): FoundDir[] {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -106,14 +119,15 @@ function search(
 
 /**
  * Tells whether a case's file declares variants, without reading the case in full.
- * @param dir - The case's directory.
- * @returns True when `case.json` has a `variants` key. A file that is missing declares none. A file that cannot be read or parsed counts as true, so that
+ * @param found - The case.
+ * @returns True when `case.json` has a `variants` key. An entry of `evals.json`, or a file that is missing, declares none. A file that cannot be read or parsed counts as true, so that
  *   loading the case reports the fault and no variant is dropped without a word.
  */
-export function declaresVariants(dir: string): boolean {
+export function declaresVariants(found: Found): boolean {
+  if (found.entry) return false;
   try {
     const parsed: unknown = JSON.parse(
-      fs.readFileSync(path.join(dir, "case.json"), "utf8"),
+      fs.readFileSync(path.join(found.dir, "case.json"), "utf8"),
     );
     return (
       typeof parsed === "object" && parsed !== null && "variants" in parsed

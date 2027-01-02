@@ -85,6 +85,7 @@ export default defineConfig({
           label: "Guides",
           items: [
             "guides/write-a-case",
+            "guides/evals-json",
             "guides/read-the-report",
             "guides/ci",
             "guides/organise-a-suite",

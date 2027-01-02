@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { allChecks } from "./cases/case-checks.js";
+import { copyInputs } from "./cases/case-inputs.js";
 import type { Case } from "./cases/cases.js";
 import type { CommandCopies } from "./command.js";
 import { commandEnv, copiesForCommands } from "./command.js";
@@ -15,6 +16,7 @@ import { walkTree } from "./walk.js";
 export type Layers = Pick<
   Case,
   | "workspaceDir"
+  | "inputs"
   | "fixtureDirs"
   | "fixtureDir"
   | "homeDir"
@@ -138,8 +140,8 @@ const setupEnv = (
   });
 
 /**
- * Builds the workspace the agent starts from: the shared fixtures in order, then the case's `workspace/`, then the
- * setup steps and any final staging. The case's `fixture/` directory is copied outside the workspace, exposed to the
+ * Builds the workspace the agent starts from: the shared fixtures in order, then the case's `workspace/` and
+ * its input files, then the setup steps and any final staging. The case's `fixture/` directory is copied outside the workspace, exposed to the
  * steps only, and removed when they are done.
  * @param caseDef - What the case holds.
  * @param dirs - The run's empty workspace and its throwaway home.
@@ -167,6 +169,7 @@ export async function prepareRun<
     for (const layer of [...caseDef.fixtureDirs, caseDef.workspaceDir]) {
       if (layer) copyTree(layer, dirs.workspace);
     }
+    copyInputs(caseDef.inputs ?? [], dirs.workspace);
     if (fixture) copyTree(fixture.source, fixture.dir);
     const env = setupEnv(caseDef, {
       ...dirs,

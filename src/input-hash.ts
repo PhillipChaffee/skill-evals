@@ -1,3 +1,4 @@
+import { inputsHash } from "./cases/case-inputs.js";
 import type { Case } from "./cases/cases.js";
 import type { HistoryMode } from "./history/history-types.js";
 import { mcpHash } from "./mcp/hash.js";
@@ -38,7 +39,7 @@ function seenFiles(caseDef: Case): string {
  * @param run.model - The model of the run: the case's own `model`, else the command's.
  * @param run.historyMode - How the case's history reached the agent (`recordedMode`); only a case with a history uses it.
  * @returns The sha256 over the prompt, the content of `workspace/`, the shared fixtures, the case's `fixture/` and
- *   `home/`, the effective MCP inputs, the setup steps, the harness, the model, `maxTurns` and the names of the case's `env`; for a case with
+ *   `home/`, the input files, the effective MCP inputs, the setup steps, the harness, the model, `maxTurns` and the names of the case's `env`; for a case with
  *   `turns`, also each turn's text, invocation or event, so that a changed turn prompt file changes it; for a case with
  *   a `history.json` its messages and the mode, and for one with `sessions/` its sessions. The checks,
  *   the rubrics and `grader/` are not in it.
@@ -68,6 +69,8 @@ export function inputHash(
       // Only a case that sets `network` has the key, so that the hash of any other case stays what it was.
       ...(caseDef.network !== undefined && { network: caseDef.network }),
       files: seenFiles(caseDef),
+      // Only a case with input files has the key, so that the hash of any other case stays what it was.
+      ...(caseDef.inputs && { inputs: inputsHash(caseDef.inputs) }),
       ...(caseDef.mcp && { mcp: mcpHash(caseDef.mcp) }),
       setup: caseDef.setup,
       harness: run.harness,

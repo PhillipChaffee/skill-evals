@@ -1,3 +1,4 @@
+import type { InputFile } from "../cases/case-inputs.js";
 import { valueOf } from "../checks/defaults.js";
 import type { Scale } from "../checks/judge-fields.js";
 import type { DecisionCheck, JudgedCheck, Outcome } from "../checks/index.js";
@@ -12,8 +13,8 @@ import { cacheKey, memoOf } from "../cache.js";
 import { judge } from "../judge/judge.js";
 import type { Attachment } from "../judge/judge-api.js";
 import { imagesOf } from "../judge/judge-images.js";
-import type { Seen } from "../judge/judge-render.js";
-import { materialFor } from "../judge/judge-render.js";
+import type { Left, Seen } from "../judge/judge-render.js";
+import { globsOf, materialFor } from "../judge/judge-render.js";
 import type { CheckResult, Usage } from "../run/run-plan.js";
 
 /** What a model scores a run from. */
@@ -21,7 +22,22 @@ interface Material {
   /** The prompt the agent got. */
   task: string;
   outcome: Outcome;
+  /** The case's input files; absent when it has none. */
+  inputs?: readonly InputFile[] | undefined;
 }
+
+/**
+ * Picks what a check may be shown of a run.
+ * @param run - What a model scores the run from.
+ * @returns The run's events, its workspace and changes, and where its input files went.
+ */
+const leftBy = (run: Material): Left => ({
+  ...run.outcome,
+  inputs: (run.inputs ?? []).map((input) => input.path),
+});
+
+// The most images sent for a check that names no files: a run may write hundreds, and a request takes only so many.
+const MAX_CHANGED_IMAGES = 20;
 
 /** How the judge is reached. */
 export interface Via {
@@ -91,13 +107,13 @@ function storedDecision(
   const key = decisionKey(
     run,
     group,
-    first && !final ? materialFor(first, run.outcome) : null,
+    first && !final ? materialFor(first, leftBy(run)) : null,
   );
   // Earlier versions stored a request whose first check spelled `sees: ["final"]` under that spelling, and the case
   // may have dropped the spelling since.
   const spelled =
     first && final
-      ? decisionKey(run, group, materialFor(first, run.outcome))
+      ? decisionKey(run, group, materialFor(first, leftBy(run)))
       : null;
   const stored =
     run.cache?.get(key) ??
@@ -153,7 +169,7 @@ export async function decideAll(
       checks: group,
       ...(first?.sees === undefined
         ? {}
-        : { seen: materialFor(first, run.outcome) }),
+        : { seen: materialFor(first, leftBy(run)) }),
     });
     calls.push(...decided.calls);
     if (decided.results.every((one) => one.score !== null)) {
@@ -183,7 +199,10 @@ export async function judgedResult<
 ): Promise<{ result: CheckResult; replies: Reply[]; hits: number }> {
   const attachments =
     run.images && check.sees?.includes("files")
-      ? imagesOf(check.files ?? [], run.outcome.workspace)
+      ? imagesOf(
+          globsOf(check.files, leftBy(run)),
+          run.outcome.workspace,
+        ).slice(0, check.files === undefined ? MAX_CHANGED_IMAGES : undefined)
       : [];
   const scale = valueOf(check, "scale") as Scale;
   const memo = run.cache
@@ -204,7 +223,7 @@ export async function judgedResult<
       ...(check.votes === undefined ? {} : { votes: check.votes }),
       ...(check.sees === undefined
         ? {}
-        : { seen: materialFor(check, run.outcome, attachments) }),
+        : { seen: materialFor(check, leftBy(run), attachments) }),
       attachments,
     },
     memo,

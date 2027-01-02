@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { inputsHash } from "../cases/case-inputs.js";
 import type { Case } from "../cases/cases.js";
 import { actorIdentityOf, judgeIdentityOf } from "../harnesses/runtime.js";
 import { recordedMode } from "../history/history.js";
@@ -13,15 +14,16 @@ const caseHashes = new WeakMap<Case, string>();
  * Hashes a case as a run sees it.
  * @param caseDef - The resolved case, a variant included.
  * @returns The sha256 over the case as loaded (without the paths it was loaded from) and over every file of the case's
- *   directory, of the shared fixtures it uses and of its grader: sorted relative paths and bytes, a link by its target
+ *   directory, of its input files, of the shared fixtures it uses and of its grader: sorted relative paths and bytes, a link by its target
  *   text. It does not depend on where the checkout is.
  */
 export function caseHash(caseDef: Case): string {
   const known = caseHashes.get(caseDef);
   if (known !== undefined) return known;
-  // Source paths are provenance, not part of the effective MCP input.
-  const { dir, workspaceDir, graderDir, fixtureDir, homeDir, mcp, ...loaded } =
-    caseDef;
+  // Source paths are provenance, not part of the effective MCP input or of an entry of `evals.json`.
+  const { mcp, inputs, ...sourced } = caseDef;
+  const { dir, workspaceDir, graderDir, fixtureDir, homeDir, ...loaded } =
+    sourced;
   // A case with one prompt has no `turns` key, so its hash is what it was before turns existed.
   const { turns, ...rest } = loaded;
   const own = [
@@ -34,11 +36,18 @@ export function caseHash(caseDef: Case): string {
   ];
   const hash = sha256(
     canonical({
-      loaded: { ...rest, fixtureDirs: undefined, ...(turns && { turns }) },
+      loaded: {
+        ...rest,
+        fixtureDirs: undefined,
+        evalsFile: undefined,
+        ...(turns && { turns }),
+      },
       files: own.flatMap((each) =>
         each === undefined || each === null ? [] : [hashTree(each)],
       ),
       ...(mcp && { mcp: mcpHash(mcp) }),
+      // Only a case with input files has the key, so that the hash of any other case stays what it was.
+      ...(inputs && { inputs: inputsHash(inputs) }),
     }),
   );
   caseHashes.set(caseDef, hash);

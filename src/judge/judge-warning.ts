@@ -3,6 +3,23 @@ import { isJudged } from "../checks/index.js";
 import { DEFAULT_API_MODEL } from "./judge-api.js";
 
 /**
+ * Warns, once, when a harness judges the entries of an `evals.json`: their authors expect charts to be graded, and only
+ * the API path can show the judge an image.
+ * @param judgeApi - Set when the judge asks an API.
+ * @param cases - The cases of the command.
+ */
+export function warnOfImages(
+  judgeApi: string | undefined,
+  cases: Case[],
+): void {
+  if (judgeApi !== undefined) return;
+  if (!cases.some((one) => one.evalsFile !== undefined)) return;
+  console.error(
+    "skill-evals: warning: the judge is a harness session, which cannot open images, so an evals.json assertion about a chart or a screenshot can fail on good work; set --judge-api anthropic",
+  );
+}
+
+/**
  * Picks the judge's model, and warns, once, when a judge check would run on the model under test.
  * @param options - The model under test and the judge's model, each undefined when not set.
  * @param options.model - The model under test.

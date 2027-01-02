@@ -153,15 +153,20 @@ test("an event that names no tool, holds no input, or is a hook still gets a lin
 });
 
 test("the material follows sees: the final answer by default, and only what was asked", () => {
-  const outcome = { transcript: [], workspace: os.tmpdir() };
+  const outcome = {
+    transcript: [],
+    workspace: os.tmpdir(),
+    changed: { created: [], modified: [], deleted: [] },
+    inputs: [],
+  };
   expect(materialFor({}, outcome)).toEqual({ final: true });
   expect(materialFor({ sees: ["transcript"] }, outcome)).toEqual({
     final: false,
     transcript: "(no events)",
   });
-  expect(materialFor({ sees: ["files"] }, outcome).files).toBe(
-    "No file matches: ",
-  );
+  expect(
+    materialFor({ sees: ["files"], files: ["none.txt"] }, outcome).files,
+  ).toBe("No file matches: none.txt");
 });
 
 test("the cut note counts only the outputs that were cut", () => {

@@ -205,7 +205,12 @@ async function judgedSlot(
     return { ...check, ...skipped(reason) };
   }
   const { ask, via, task, outcome } = run;
-  const judged = await judgedResult(ask, { task, outcome, ...via }, check);
+  const { inputs } = run.plan.caseDef;
+  const judged = await judgedResult(
+    ask,
+    { task, outcome, inputs, ...via },
+    check,
+  );
   scored.replies.push(...judged.replies);
   scored.hits += judged.hits;
   return judged.result;
@@ -259,6 +264,7 @@ async function decideChecks(
     {
       model: plan.decision.model,
       ...run,
+      inputs: plan.caseDef.inputs,
       cache: plan.cache ?? null,
       modelId: plan.decisionModel,
     },

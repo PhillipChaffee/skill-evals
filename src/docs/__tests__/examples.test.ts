@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { loadCases } from "../../cases/cases.js";
 import { CHECKS } from "../../checks/index.js";
+import { plantEvals } from "../../testing/evals-file.js";
 import { TOOL } from "../../testing/mcp.js";
 import type { Sandbox } from "../../testing/sandbox.js";
 import { sandbox } from "../../testing/sandbox.js";
@@ -37,9 +38,14 @@ const examples: Example[] = sources.flatMap((file) =>
 const isCheck = ({ value }: Example): boolean => "type" in value;
 const isCase = ({ value }: Example): boolean => "checks" in value;
 const isTool = ({ value }: Example): boolean => "inputSchema" in value;
+const isEvals = ({ value }: Example): boolean => "evals" in value;
 const cases = examples.filter((example) => isCheck(example) || isCase(example));
 const configs = examples.filter(
-  (example) => !isCheck(example) && !isCase(example) && !isTool(example),
+  (example) =>
+    !isCheck(example) &&
+    !isCase(example) &&
+    !isTool(example) &&
+    !isEvals(example),
 );
 
 /**
@@ -135,6 +141,19 @@ test.each(cases)(
     expect(loaded?.checks.length).toBeGreaterThan(0);
   },
 );
+
+test("the documented evals.json loads, and its file goes where the guide says", () => {
+  const documented = examples.filter(isEvals);
+  expect(documented.length).toBeGreaterThan(0);
+  for (const { value } of documented) {
+    const { evals, ...more } = value;
+    const [one] = loadCases(plantEvals(sandbox(), evals as unknown[], more));
+    expect(one?.inputs?.map((input) => input.path)).toEqual([
+      "data/sales_2025.csv",
+    ]);
+    expect(one?.checks).toHaveLength(2);
+  }
+});
 
 test.each(configs)(
   "the config file in $where is accepted",

@@ -21,13 +21,13 @@ const SEES_FIELDS: Record<string, FieldDef> = {
     type: "texts",
     values: SEES_VALUES,
     meaning:
-      'What the model is shown: a non-empty list of "final" (the final answer), "transcript" (a compact rendering of what the agent did) and "files" (the files that `files` names).',
+      'What the model is shown: a non-empty list of "final" (the final answer), "transcript" (a compact rendering of what the agent did) and "files" (the files that `files` names, or without it the files that the run created or modified and the input files of an `evals.json` entry).',
     default: { value: { "*": ["final"] }, note: "what 0.0.1 sent" },
   },
   files: {
     type: "texts",
     meaning:
-      'A non-empty list of paths or globs, relative to the workspace, whose files the model sees when `sees` includes "files". Each file is cut to 20,000 characters, a binary file or an image is named and not shown, and a glob that matches nothing is stated in the prompt.',
+      'A non-empty list of paths or globs, relative to the workspace, whose files the model sees when `sees` includes "files". Each file is cut to 20,000 characters, a binary file or an image is named and not shown, and a glob that matches nothing is stated in the prompt. Without it, a check that sees "files" is shown what the run created or modified, up to 60,000 characters in all.',
   },
   maxChars: {
     type: "int",
@@ -101,7 +101,7 @@ export const JUDGE_PARSERS: Pick<Record<FieldType, FieldParser>, "rubric"> = {
  * Checks the fields of a judge or decision check against each other.
  * @param given - The fields that are set, each already of its type.
  * @param where - Names the file and the check in an error message.
- * @throws {UsageError} When `votes` is even, `sees` has "files" and `files` is missing, `files` is given without it, or `maxChars` is given without "transcript".
+ * @throws {UsageError} When `votes` is even, `files` is given without it, or `maxChars` is given without "transcript".
  */
 export function checkModelFields(
   given: Record<string, unknown>,
@@ -118,9 +118,6 @@ export function checkModelFields(
       where,
       '"sees" must be a non-empty list of "final", "transcript" or "files", each at most once',
     );
-  }
-  if (sees.includes("files") && given["files"] === undefined) {
-    throw failure(where, 'sees "files" needs "files", a list of globs');
   }
   if (!sees.includes("files") && given["files"] !== undefined) {
     throw failure(where, '"files" needs "sees" to include "files"');

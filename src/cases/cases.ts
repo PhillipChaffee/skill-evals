@@ -6,7 +6,7 @@ import { extensionsOf } from "../checks/extensions.js";
 import { readField } from "../checks/field-parsers.js";
 import type { Check } from "../checks/index.js";
 import { readCheck } from "../checks/index.js";
-import type { Found } from "../discover.js";
+import type { Found, FoundDir } from "../discover.js";
 import { declaresVariants, discover } from "../discover.js";
 import { baseGlobOf, globToRegExp, mayReachVariantOf } from "../glob.js";
 import { graderOf, workspaceOf } from "./case-dirs.js";
@@ -14,10 +14,14 @@ import type { History, PriorSession } from "../history/history-types.js";
 import type { McpCatalog } from "../mcp/types.js";
 import { readUnblinded } from "../blinding/blinding.js";
 import { allChecks } from "./case-checks.js";
+import type { InputFile } from "./case-inputs.js";
 import { CASE_KEYS } from "./case-keys.js";
 import { readPreconditions } from "./case-preconditions.js";
 import { layersOf } from "./case-layers.js";
 import { limitsOf } from "./case-limits.js";
+import type { Read } from "./case-settings.js";
+import { DEFAULT_TIMEOUT_SECONDS, settingsOf } from "./case-settings.js";
+import { caseOfEntry } from "./evals-file.js";
 import type { Network } from "../os-sandbox.js";
 import type { OnTimeout } from "../session/session-end.js";
 import { SCHEMA_KEY, checkSchemaKey } from "../schema-key.js";
@@ -113,33 +117,13 @@ export interface Case {
   extensions: Record<string, unknown>;
   /** The case's directory; set by the loader. A reused result is tied to its content (`runKey`). */
   dir?: string | undefined;
+  /** Single files copied into the workspace; only an entry of `evals.json` has them, so any other case keeps its hash. */
+  inputs?: InputFile[];
+  /** The absolute path of the `evals.json` that the case is an entry of; absent for a case with a directory. */
+  evalsFile?: string;
 }
 
 export { CASE_KEYS } from "./case-keys.js";
-
-const DEFAULT_TIMEOUT_SECONDS = 600;
-
-/** Reads one key of a case file with its type's parser; undefined when the file leaves the key out. */
-type Read = (key: string) => unknown;
-
-/**
- * Reads the keys that label a case and override the command's settings for it.
- * @param read - Reads a key of the case file.
- * @returns The labels and overrides, with their defaults for the keys the file leaves out.
- */
-const settingsOf = (read: Read) => ({
-  tags: (read("tags") as string[] | undefined) ?? [],
-  description: read("description") as string | undefined,
-  targets: (read("targets") as string[] | undefined) ?? [],
-  kind: read("kind") as string | undefined,
-  expected: read("expected") as string | undefined,
-  guard: (read("guard") as boolean | undefined) ?? false,
-  reps: read("reps") as number | undefined,
-  model: read("model") as string | undefined,
-  judgeModel: read("judgeModel") as string | undefined,
-  env: (read("env") as Record<string, string> | undefined) ?? {},
-  minDelta: read("minDelta") as number | undefined,
-});
 
 /**
  * Reads the files of a case directory.
@@ -147,7 +131,7 @@ const settingsOf = (read: Read) => ({
  * @returns What `prompt.md` holds, or null when the case has no such file, and the parsed case file.
  * @throws {UsageError} When a file cannot be read, is not JSON, or `prompt.md` is empty; when no prompt source exists.
  */
-function readFiles(found: Found) {
+function readFiles(found: FoundDir) {
   const { id, dir } = found;
   const promptFile = path.join(dir, "prompt.md");
   try {
@@ -296,7 +280,7 @@ function caseExtensions(at: FieldAt, mode: Mode): Record<string, unknown> {
  * @returns The case, read and checked against the tables of keys and checks: one case, or one for each of its variants.
  * @throws {UsageError} When a file is missing or does not hold a valid case.
  */
-function loadCase(found: Found, mode: Mode, root: string): Case[] {
+function loadCase(found: FoundDir, mode: Mode, root: string): Case[] {
   const { id, dir } = found;
   const file = path.join(dir, "case.json");
   const { prompt, raw } = readFiles(found);
@@ -369,14 +353,14 @@ export interface LoadOptions {
 /**
  * Loads the cases whose ids a test accepts. A case that the test rejects is never read, so a fault in it is no error.
  * @param casesDir - The directory to search at any depth.
- * @param keep - Decides from a case's id and directory whether to load it.
+ * @param keep - Decides from what discovery found whether to load it.
  * @param options - How to treat unknown keys, and how to name the ids.
  * @returns The cases, sorted by id.
  * @throws {UsageError} When the directory cannot be read, or a case is invalid.
  */
 export function loadWhere(
   casesDir: string,
-  keep: (id: string, dir: string) => boolean,
+  keep: (found: Found) => boolean,
   options: LoadOptions,
 ): Case[] {
   const warn =
@@ -384,8 +368,14 @@ export function loadWhere(
     ((text: string) => {
       console.error(`skill-evals: warning: ${text}`);
     });
-  return discover(casesDir, options.prefix ? [options.prefix] : [], options)
-    .filter(({ id, dir }) => keep(id, dir))
+  const kept = discover(
+    casesDir,
+    options.prefix ? [options.prefix] : [],
+    options,
+  ).filter(keep);
+  const entry = kept.find((found) => found.entry)?.entry;
+  if (entry?.notice) warn(entry.notice, entry.file);
+  return kept
     .flatMap((found) => {
       const mode: Mode = {
         lenient: options.lenient ?? false,
@@ -394,7 +384,9 @@ export function loadWhere(
         },
       };
       try {
-        return loadCase(found, mode, casesDir);
+        return found.entry
+          ? [caseOfEntry(found.id, found.entry, mode)]
+          : loadCase(found, mode, casesDir);
       } catch (error) {
         if (!options.onError || !(error instanceof UsageError)) throw error;
         options.onError(found.id, error.message);
@@ -407,7 +399,8 @@ export function loadWhere(
 /**
  * Loads the cases of a suite.
  * @param casesDir - A directory that holds the cases at any depth. A case is a directory with a `prompt.md` or a
- *   `case.json`, and its id is its path below `casesDir`, with `/`.
+ *   `case.json`, and its id is its path below `casesDir`, with `/`. Each entry of an `evals.json` in `casesDir` is a case
+ *   too, and its id is the entry's `id`.
  * @param glob - Selects cases by id: `*` stays within one directory, `**` crosses directories, `?` is one character
  *   and `{a,b}` is either. Default: every case.
  * @param options - `lenient` drops a key that a case file does not take instead of failing, and `onWarning` hears of
@@ -428,8 +421,9 @@ export function loadCases(
   const bases = globToRegExp(baseGlobOf(glob));
   const cases = loadWhere(
     casesDir,
-    (id, dir) =>
-      bases.test(id) || (mayReachVariantOf(glob, id) && declaresVariants(dir)),
+    (found) =>
+      bases.test(found.id) ||
+      (mayReachVariantOf(glob, found.id) && declaresVariants(found)),
     options,
   ).filter((one) => matcher.test(one.id) || matcher.test(one.base));
   if (cases.length === 0) {

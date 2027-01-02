@@ -1,16 +1,22 @@
 import fs from "node:fs";
 import type { Sees } from "../checks/judge-fields.js";
 import { valueOf } from "../checks/defaults.js";
-import { filesNamed } from "../checks/tree.js";
-import { GLOB_LIMIT } from "../glob.js";
+import { filesNamed, shown as listed } from "../checks/tree.js";
+import { GLOB_LIMIT, literalGlob } from "../glob.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import type { Attachment } from "./judge-api.js";
+import type { ChangedFiles } from "../snapshot.js";
 import { forRecord } from "../transcript.js";
 
 /** The size each tool output is cut to when a rendering does not fit. */
 const OUTPUT_CHARS = 400;
 /** The size each file is cut to. */
 const FILE_CHARS = 20_000;
+/** The size of all files together, when a check names none and is shown what the run changed. */
+const CHANGED_CHARS = 60_000;
+// What tools write on the side, which says nothing about the work and would crowd it out.
+const BY_PRODUCT = /(^|\/)(\.git|node_modules|__pycache__|\.venv)\//;
+const isByProduct = (file: string): boolean => BY_PRODUCT.test(file);
 /** How much of a file is looked at for a NUL byte. */
 const SNIFF_BYTES = 8192;
 const UTF8_MAX_BYTES = 4;
@@ -245,15 +251,93 @@ export function renderFiles(
   return [...shown, ...notes].join("\n");
 }
 
+/** What a run left, as far as a judge or decision check may be shown it. */
+export interface Left {
+  /** The events to render. */
+  transcript: TranscriptEvent[];
+  /** The directory the `files` globs resolve against. */
+  workspace: string;
+  changed: ChangedFiles;
+  /** The relative paths of the case's input files. */
+  inputs: string[];
+}
+
+/**
+ * Lists the files that a check which sees files is shown.
+ * @param files - The check's `files`; undefined when it names none.
+ * @param left - What the run left.
+ * @returns The check's own globs; without them, one for each file that the run created or modified, those nearest the
+ *   top first, and then for each input file, leaving out by-products such as `node_modules/`.
+ */
+export function globsOf(
+  files: string[] | undefined,
+  left: Pick<Left, "changed" | "inputs">,
+): string[] {
+  if (files !== undefined) return files;
+  const depth = (one: string): number => one.split("/").length;
+  const changed = [...left.changed.created, ...left.changed.modified]
+    .filter((one) => !isByProduct(one))
+    .sort((x, y) => depth(x) - depth(y) || x.localeCompare(y));
+  return [...new Set([...changed, ...left.inputs])].map(literalGlob);
+}
+
+/**
+ * Shows what a run did to its files, for a check that names none.
+ * @param left - What the run left.
+ * @param attached - The images that are sent with the prompt.
+ * @returns The names of the input files and of what was created, modified and deleted, and then one block for each file
+ *   that `globsOf` lists, up to 60,000 characters in all. Notes count the by-products and name the files that did not fit.
+ */
+function renderChanged(left: Left, attached: Attachment[]): string {
+  const { changed, inputs, workspace } = left;
+  const lists: [string, string[]][] = [
+    ["Input files", inputs],
+    ["Created by the run", changed.created],
+    ["Modified by the run", changed.modified],
+    ["Deleted by the run", changed.deleted],
+  ];
+  const aside = lists.flatMap(([, paths]) => paths.filter(isByProduct)).length;
+  const sent = new Set(attached.map(({ name }) => name));
+  const blocks: string[] = [];
+  const over: string[] = [];
+  let size = 0;
+  for (const glob of globsOf(undefined, left)) {
+    for (const [relative, real] of filesNamed(workspace, [glob]).files) {
+      const block = fileBlock(relative, real, sent);
+      if (size + block.length > CHANGED_CHARS) {
+        over.push(relative);
+        continue;
+      }
+      size += block.length;
+      blocks.push(block);
+    }
+  }
+  return [
+    ...lists.map(
+      ([name, paths]) =>
+        `${name}: ${listed(paths.filter((one) => !isByProduct(one))) || "none"}`,
+    ),
+    ...(aside > 0
+      ? [
+          `[… ${String(aside)} files under .git, node_modules, __pycache__ or .venv are left out …]`,
+        ]
+      : []),
+    ...blocks,
+    ...(over.length > 0
+      ? [
+          `[… ${String(over.length)} files are not shown, for lack of room: ${listed(over)} …]`,
+        ]
+      : []),
+  ].join("\n");
+}
+
 /**
  * Gathers what a judge or decision check is to see.
  * @param check - The check's `sees`, `files` and `maxChars`.
  * @param check.sees - Default: the final answer only.
- * @param check.files - The globs for "files".
+ * @param check.files - The globs for "files". Default: what the run changed, and the case's input files.
  * @param check.maxChars - The size of the transcript rendering.
- * @param outcome - The run's events and the workspace it left, from which the parts are read.
- * @param outcome.transcript - The events to render.
- * @param outcome.workspace - The directory the `files` globs resolve against.
+ * @param left - What the run left, from which the parts are read.
  * @param attached - The images that are sent with the prompt. Default: none.
  * @returns The parts to show.
  */
@@ -263,17 +347,22 @@ export function materialFor(
     files?: string[] | undefined;
     maxChars?: number | undefined;
   },
-  outcome: { transcript: TranscriptEvent[]; workspace: string },
+  left: Left,
   attached: Attachment[] = [],
 ): Seen {
   const sees = check.sees ?? (valueOf({ type: "judge" }, "sees") as Sees[]);
   return {
     final: sees.includes("final"),
     ...(sees.includes("transcript")
-      ? { transcript: renderTranscript(outcome.transcript, check.maxChars) }
+      ? { transcript: renderTranscript(left.transcript, check.maxChars) }
       : {}),
     ...(sees.includes("files")
-      ? { files: renderFiles(check.files ?? [], outcome.workspace, attached) }
+      ? {
+          files:
+            check.files === undefined
+              ? renderChanged(left, attached)
+              : renderFiles(check.files, left.workspace, attached),
+        }
       : {}),
   };
 }

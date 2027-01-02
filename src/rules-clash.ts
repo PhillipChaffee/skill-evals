@@ -1,3 +1,4 @@
+import { inputAt } from "./cases/case-inputs.js";
 import type { Case } from "./cases/cases.js";
 import { obstacleAt } from "./harnesses/rules.js";
 import type { Harness, RulesFile, RulesTarget } from "./harnesses/shared.js";
@@ -14,7 +15,7 @@ export interface Clash {
 
 /**
  * Finds the file of a case that a rule would be installed over.
- * @param caseDef - The case, whose shared fixtures, `workspace/` and `home/` the run copies first.
+ * @param caseDef - The case, whose shared fixtures, `workspace/`, input files and `home/` the run copies first.
  * @param target - Where an adapter puts a rule; its `area` is the directory that holds the rules, which the case may
  *   not put a file in either.
  * @returns The path of the case's file at that place, or in that directory; null when the case has none.
@@ -34,7 +35,7 @@ function takenBy(caseDef: Case, target: RulesTarget): string | null {
         : obstacleAt(dir, target.area, { whole: true, followLinks }));
     if (found !== null) return found;
   }
-  return null;
+  return inputAt(caseDef.inputs ?? [], target);
 }
 
 /**

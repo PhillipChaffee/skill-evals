@@ -104,6 +104,10 @@ export function scanCase(
         ? []
         : [{ area: `${path.basename(dir)}/`, paths: pathsUnder(dir) }],
     ),
+    {
+      area: "workspace/",
+      paths: (caseDef.inputs ?? []).map((input) => input.path),
+    },
     { area: "home/", paths: pathsUnder(caseDef.homeDir) },
   ];
   return [

@@ -27,6 +27,8 @@ skills/
 
 The case IDs are `greet/morning` and `commit-message/routing/commit-guard`. Adding a skill leaves existing IDs unchanged.
 
+An `evals/` folder can also hold an `evals.json`, whose entries are cases too. See [Use an evals.json file](evals-json.md).
+
 The CLI searches the project folder and every folder named `skills` below it, such as `skills/`, `.claude/skills/`, `.cursor/skills/`, `.agents/skills/`, `.opencode/skills/`, `plugins/<name>/skills/` and `packages/<name>/.claude/skills/`. Each subfolder of those that holds `SKILL.md` is a skill, and its `evals/` folder holds its cases. In a Git repository, the search starts at the repository root, so every folder of the project finds the same cases. Outside Git, it starts in the current directory.
 
 The search skips:

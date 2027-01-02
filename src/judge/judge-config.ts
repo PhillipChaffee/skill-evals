@@ -3,7 +3,7 @@ import { runtimeOf } from "../harnesses/runtime.js";
 import type { Harness } from "../harnesses/shared.js";
 import type { Located } from "../harnesses/index.js";
 import { selectHarnesses } from "../harnesses/index.js";
-import { judgeModelOf } from "./judge-warning.js";
+import { judgeModelOf, warnOfImages } from "./judge-warning.js";
 import { isJudged } from "../checks/index.js";
 import type { JudgeApi } from "./judge-api.js";
 import type { Config } from "../project.js";
@@ -95,6 +95,7 @@ export function judgeSetup(
   },
 ): { judgeApi: JudgeApi | null; judgeModel: string | undefined } {
   const judgeModel = judgeModelOf(options, cases);
+  warnOfImages(options.judgeApi, cases);
   return {
     judgeApi: judgeApiFor(cases, options, judgeModel ?? ""),
     judgeModel,

@@ -38,7 +38,7 @@ function resolve(roots: CaseRoot[], id: string, lenient: boolean): Case[] {
   const base = id.split("@")[0];
   const found = roots
     .flatMap((root) =>
-      loadWhere(root.dir, (each) => each === base, {
+      loadWhere(root.dir, (each) => each.id === base, {
         lenient,
         prefix: root.prefix,
       }),
@@ -71,6 +71,8 @@ const REWRITTEN = new Set([
   "homeDir",
   "dir",
   "mcp",
+  "inputs",
+  "evalsFile",
 ]);
 
 /**
@@ -82,8 +84,9 @@ const REWRITTEN = new Set([
  *   the capabilities the case and its checks need.
  */
 function resolved(one: Case, casesDirs: string[]): object {
+  const from = one.dir ?? path.dirname(one.evalsFile ?? "");
   const casesDir =
-    casesDirs.find((dir) => !leaves(path.relative(dir, one.dir ?? ""))) ?? "";
+    casesDirs.find((dir) => !leaves(path.relative(dir, from))) ?? "";
   const shown = (dir: string): string =>
     path.relative(casesDir, dir).split(path.sep).join("/");
   const orNull = (dir: string | null): string | null =>
@@ -95,6 +98,13 @@ function resolved(one: Case, casesDirs: string[]): object {
     onTimeout: one.onTimeout ?? "invalid",
     ...(one.mcp && { mcp: one.mcp.directories }),
     files: {
+      ...(one.evalsFile !== undefined && { evals: shown(one.evalsFile) }),
+      ...(one.inputs && {
+        inputs: one.inputs.map(({ source, path: to }) => ({
+          path: shown(source),
+          to,
+        })),
+      }),
       layers: [
         ...one.fixtureDirs.map((dir) => ({
           layer: "fixture",

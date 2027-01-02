@@ -2,7 +2,7 @@ import path from "node:path";
 import { fixtureOf, fixturesOf, homeOf } from "./case-dirs.js";
 import type { FieldDef } from "../checks/fields.js";
 import { seedsOf } from "../history/history-files.js";
-import type { Found } from "../discover.js";
+import type { FoundDir } from "../discover.js";
 import { loadCatalog } from "../mcp/mocks.js";
 import type { SetupStep } from "../setup-steps.js";
 
@@ -44,7 +44,7 @@ export const LAYER_KEYS: Record<string, FieldDef> = {
  *   and prior sessions and mock servers when it has them.
  */
 export function layersOf(
-  found: Found,
+  found: FoundDir,
   read: (key: string) => unknown,
   root: string,
 ) {

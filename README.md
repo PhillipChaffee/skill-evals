@@ -23,6 +23,8 @@ skills/
 
 The CLI finds the cases automatically. [Choose a model](#configure) and run one case. `--case` filters by ID. `--cases skills/greet/evals` selects that skill's folder instead of auto-discovery; the ID is still `greet/morning`.
 
+An `evals/evals.json` from the [agentskills guide](https://agentskills.io/skill-creation/evaluating-skills) works [as it is](docs/src/content/docs/guides/evals-json.md).
+
 ```sh
 npx skill-evals list
 npx skill-evals score --case greet/morning

@@ -28,13 +28,13 @@ function loadCases(
 
 Loads the cases of a suite.
 
-| Parameter           | Description                                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `casesDir`          | A directory that holds the cases at any depth. A case is a directory with a `prompt.md` or a `case.json`, and its id is its path below `casesDir`, with `/`. |
-| `glob`              | Selects cases by id: `*` stays within one directory, `**` crosses directories, `?` is one character and `{a,b}` is either. Default: every case.              |
-| `options`           | `lenient` drops a key that a case file does not take instead of failing, and `onWarning` hears of each one.                                                  |
-| `options.lenient`   | Drop unknown keys instead of failing. Default: false.                                                                                                        |
-| `options.onWarning` | Called with a line of text for each key that `lenient` drops.                                                                                                |
+| Parameter           | Description                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `casesDir`          | A directory that holds the cases at any depth. A case is a directory with a `prompt.md` or a `case.json`, and its id is its path below `casesDir`, with `/`. Each entry of an `evals.json` in `casesDir` is a case too, and its id is the entry's `id`. |
+| `glob`              | Selects cases by id: `*` stays within one directory, `**` crosses directories, `?` is one character and `{a,b}` is either. Default: every case.                                                                                                         |
+| `options`           | `lenient` drops a key that a case file does not take instead of failing, and `onWarning` hears of each one.                                                                                                                                             |
+| `options.lenient`   | Drop unknown keys instead of failing. Default: false.                                                                                                                                                                                                   |
+| `options.onWarning` | Called with a line of text for each key that `lenient` drops.                                                                                                                                                                                           |
 
 **Returns.** Every matching case, sorted by id: a case with variants comes as one case for each variant, under the id `<case id>@<variant id>`. A glob matches a variant by that id or by the case's id.
 
@@ -160,6 +160,8 @@ One prompt and what a good run of it does.
 | `sessions?`            | `PriorSession[] \| undefined`                     | Earlier sessions for the harness's prior-session store, from `sessions/sessions.json`; absent when the case has none.                                                                                                          |
 | `extensions`           | `Record<string, unknown>`                         | The keys of the case file that start with `x-`, which belong to the case's author.                                                                                                                                             |
 | `dir?`                 | `string \| undefined`                             | The case's directory; set by the loader. A reused result is tied to its content (`runKey`).                                                                                                                                    |
+| `inputs?`              | `InputFile[] \| undefined`                        | Single files copied into the workspace; only an entry of `evals.json` has them, so any other case keeps its hash.                                                                                                              |
+| `evalsFile?`           | `string \| undefined`                             | The absolute path of the `evals.json` that the case is an entry of; absent for a case with a directory.                                                                                                                        |
 
 ### LoadOptions
 
