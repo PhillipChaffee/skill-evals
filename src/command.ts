@@ -127,7 +127,7 @@ export function commandEnv(context: CommandContext): Record<string, string> {
  * Runs one command of a command check, as the invoking user and without a sandbox.
  * @param command - Shell text, run with `/bin/sh -c` in the workspace, in its own process group.
  * @param context - The directories it may use.
- * @param timeoutSeconds - How long it may run before its whole process group is killed.
+ * @param timeoutSeconds - How long it may run before it is killed with everything it started.
  * @returns What it did. It never rejects: a timeout and a start that failed are in `failure`.
  */
 export async function runCommand(
@@ -209,10 +209,7 @@ export function copiesForCommands(
   workspace: string,
   graderDir: string | null,
 ): CommandCopies {
-  // The seed copy removes itself with its own cleanup, which restores the write bits first, also at process exit.
-  const seed = tempDir(COPY_PREFIX, (dir) => {
-    setWritable(dir, true);
-  });
+  const seed = tempDir(COPY_PREFIX);
   try {
     fs.cpSync(workspace, seed.dir, { recursive: true, verbatimSymlinks: true });
   } catch (error) {

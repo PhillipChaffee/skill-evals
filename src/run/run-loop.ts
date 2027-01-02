@@ -213,7 +213,7 @@ function ended(plan: Plan, tally: Tally): Ran {
  * records, the judge cache and the results files are written from this process only. `flush` is called once after
  * the reused records are placed, then at most every `FLUSH_INTERVAL_MS`; the caller writes the last one. Before each
  * launch and each retry the gate of `plan.limits` is asked: after it says "stop" no run starts, and those in flight
- * finish, with their judged and decision checks skipped. On SIGINT or SIGTERM the harness processes are killed and
+ * finish, with their judged and decision checks skipped. On a signal the harness processes are killed and
  * `flush` is called with "interrupted" before the process exits.
  * @param plan - What to run.
  * @param clock - The time in milliseconds, for the rate of `flush`, the time limit and the estimate. Default: the system clock.

@@ -26,7 +26,7 @@ export const EXIT_MEANINGS: Record<keyof typeof EXIT, string> = {
   error:
     "An internal failure that is not a usage error, including a report that could not be written, and an error that nothing caught. The stack trace is on standard error. `summary.json` says `partial` is `error`, with no suites when the failure came before the first run; `results.json` says so too when the failure came during or after the runs.",
   interrupted:
-    "SIGINT or SIGTERM ended the command. The results so far are written first.",
+    "SIGINT, SIGTERM or SIGHUP (a closed terminal) ended the command. The results so far are written first.",
 };
 
 /** One of the values of `EXIT`. */

@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import type { CanaryReport } from "../canaries.js";
 import { watchCanaries } from "../canaries.js";
+import { removeLogin } from "../command.js";
+import { killHomed } from "../processes.js";
 import { tempDir } from "../scope.js";
 import type { RunEnd } from "./session-end.js";
 import { inputOf } from "./session-attempt.js";
@@ -280,7 +282,11 @@ export async function session<T>(
   use: (result: SessionResult) => T | Promise<T>,
 ): Promise<T> {
   const { harness } = input;
-  const home = tempDir("home-");
+  // The login goes first: it must not stay behind in a home that cannot be removed as a whole.
+  const home = tempDir("home-", (dir) => {
+    killHomed(dir);
+    removeLogin(harness.authFiles, dir);
+  });
   const workspace = tempDir("proj-");
   // Every run gets a temp directory of its own as TMPDIR, sandboxed or not, so that the agent finds no other run's files
   // and none of this tool's there. Under the sandbox it is the only one it may write to besides the two above.
@@ -329,10 +335,11 @@ export async function session<T>(
       }),
     );
   } finally {
+    // The home ends what the run left running, which could still write into the other directories.
+    home.dispose();
     mcp?.staged.dispose();
     tmp.dispose();
     prepared?.dispose();
-    home.dispose();
     workspace.dispose();
   }
 }

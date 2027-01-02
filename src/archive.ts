@@ -186,9 +186,7 @@ export interface Staged {
  * @throws {Error} When a file cannot be copied; nothing is left staged.
  */
 export function stageRun(source: Archivable): Staged {
-  const area = tempDir(STAGE_PREFIX, (dir) => {
-    setWritable(dir, true);
-  });
+  const area = tempDir(STAGE_PREFIX);
   try {
     const protectedPaths = source.protectedAuthPaths ?? [];
     const homeAuth = [...new Set([...source.authFiles, ...protectedPaths])];
@@ -270,9 +268,7 @@ export const archiveRun = (source: Archivable, target: string): number =>
  * @throws {Error} When the archive cannot be read or unpacked.
  */
 export function unpackArchive(file: string): Unpacked {
-  const area = tempDir(UNPACK_PREFIX, (dir) => {
-    setWritable(dir, true);
-  });
+  const area = tempDir(UNPACK_PREFIX);
   try {
     execFileSync(
       "tar",

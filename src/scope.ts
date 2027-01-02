@@ -51,12 +51,13 @@ export function runCleanups(): void {
   }
 }
 process.on("exit", runCleanups);
-const SIGNALS = ["SIGINT", "SIGTERM"] as const;
+// SIGHUP is what closing the terminal sends.
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 const interruptHooks = new Set<() => void>();
 let signalled = false;
 
 /**
- * Ends the process on SIGINT or SIGTERM. The hooks of `onInterrupt` run first, then the process exits with 130, which
+ * Ends the process on SIGINT, SIGTERM or SIGHUP. The hooks of `onInterrupt` run first, then the process exits with 130, which
  * runs the cleanups. A second signal while this runs ends the process at once.
  * @returns Never: the process exits.
  */
@@ -77,7 +78,7 @@ function interrupted(): never {
  * Registers what must happen when a signal ends the process, before the cleanups run: a command writes its partial
  * results here. The hook runs once, synchronously, and a hook that throws is reported and does not stop the others.
  * It has effect only while a cleanup is registered, as with `onDispose`.
- * @param hook - What to do on SIGINT or SIGTERM.
+ * @param hook - What to do when one of those signals arrives.
  * @returns Unregisters the hook.
  */
 export function onInterrupt(hook: () => void): () => void {
@@ -133,12 +134,56 @@ export const TEMP_PREFIXES = [
 /** One of `TEMP_PREFIXES`. */
 export type TempPrefix = (typeof TEMP_PREFIXES)[number];
 
+const OWNER_ALL = 0o700;
+const REMOVE_RETRIES = 5;
+
+/**
+ * Lets the owner change every directory of a tree, best effort, so that what is in them can be removed.
+ * @param dir - The tree. A link in it is left alone.
+ */
+function unlock(dir: string): void {
+  try {
+    fs.chmodSync(dir, OWNER_ALL);
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) unlock(path.join(dir, entry.name));
+    }
+  } catch {
+    // The removal that follows says what is left.
+  }
+}
+
+/**
+ * Removes a temp directory. It never throws: what a run left behind, such as a read-only module cache, must not
+ * cost the run its result.
+ * @param dir - The directory.
+ */
+function removeTemp(dir: string): void {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return;
+  } catch {
+    unlock(dir);
+  }
+  try {
+    fs.rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: REMOVE_RETRIES,
+    });
+  } catch (error) {
+    console.error(
+      `skill-evals: warning: cannot remove the temp directory ${dir}; remove it yourself: ${messageOf(error)}`,
+    );
+  }
+}
+
 /**
  * Makes a temp directory whose name gives the agent no hint about why it exists.
  * @param prefix - The start of the directory name, one of `TEMP_PREFIXES`; random characters follow it.
  * @param beforeRemove - Runs just before the directory is removed, at the end of the run and at process exit.
  * @param parent - Where to make it. Default: the system's temp directory.
- * @returns The real path of the directory, and a `dispose` that removes it and also runs at process exit.
+ * @returns The real path of the directory, and a `dispose` that removes it and also runs at process exit. A directory
+ *   that cannot be removed is a warning, not an error.
  */
 export function tempDir(
   prefix: TempPrefix,
@@ -150,7 +195,7 @@ export function tempDir(
     dir,
     dispose: onDispose(() => {
       beforeRemove?.(dir);
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeTemp(dir);
     }),
   };
 }

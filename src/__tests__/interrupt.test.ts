@@ -114,9 +114,10 @@ test.skipIf(!process.features.typescript)(
   TEST_TIMEOUT_MS,
 );
 
-test(
-  "a signal in the process kills the harness, writes the partial results first, and ends with 130",
-  async () => {
+// SIGHUP is what closing the terminal sends.
+test.each(["SIGINT", "SIGHUP"] as const)(
+  "%s in the process kills the harness, writes the partial results first, and ends with 130",
+  async (signal) => {
     const box = sandbox();
     plant(box);
     const out = path.join(box.root, "results");
@@ -132,7 +133,7 @@ test(
           hanging(box),
         "bravo to hang",
       );
-      process.emit("SIGINT");
+      process.emit(signal);
       // The file was written inside the signal, before anything else could run.
       expect(readResults(out).partial).toEqual({ reason: "interrupted" });
       expect(readResults(out).records).toHaveLength(1);

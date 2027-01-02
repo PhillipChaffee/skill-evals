@@ -216,7 +216,7 @@ export interface Results {
   /**
    * Set while the command runs: `results.json` is then a snapshot, rewritten at most every 10 seconds, and `reason` is
    * "running". The last write of a command that stopped early has its reason: "error" when a run threw, "budget" at
-   * `maxCost`, "duration" at `maxDuration` (both exit 4), "interrupted" on SIGINT or SIGTERM (exit 130). A command that
+   * `maxCost`, "duration" at `maxDuration` (both exit 4), "interrupted" on a signal (exit 130). A command that
    * ran to the end has null. A run in flight at "budget" or "duration" may carry `skippedGraders`; `--resume` repeats it.
    */
   partial: {
@@ -361,8 +361,8 @@ async function runSuite(
 /**
  * Runs every case against each subject, scores the runs, and writes `results.json` and each run's files to the
  * output directory. One subject is scored on its own. With two, the first is the baseline and the second is the one
- * under test, which the pass bars apply to. It prints nothing and never calls process.exit. While it runs, SIGINT
- * and SIGTERM end the process with exit code 130 after the cleanup.
+ * under test, which the pass bars apply to. It prints nothing and never calls process.exit. While it runs, SIGINT,
+ * SIGTERM and SIGHUP end the process with exit code 130 after the cleanup.
  * @param given - What to evaluate and how. An option that is not set takes its value from the project's config file.
  * @returns The scores, every run record, and where the files are.
  * @throws {UsageError} For a wrong option, case file, or config file, before any harness starts.

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";
+import { killTree } from "./processes.js";
 import { onDispose } from "./scope.js";
 import { MS_PER_SECOND } from "./seconds.js";
 
@@ -161,8 +162,8 @@ function concluded(
 const killers = new Set<() => void>();
 
 /**
- * Kills the process group of every command that `exec` is running now. Used when a signal ends the process, so that the
- * results can be written with no harness still running.
+ * Kills every command that `exec` is running now, with everything it started. Used when a signal ends the process, so
+ * that the results can be written with no harness still running.
  */
 export function killRunning(): void {
   for (const kill of killers) kill();
@@ -170,7 +171,7 @@ export function killRunning(): void {
 
 /**
  * Makes a command stoppable by `killRunning`, and by the cleanup at process exit.
- * @param kill - Kills the command's process group.
+ * @param kill - Kills the command.
  * @returns Ends both; call it when the command is done.
  */
 function track(kill: () => void): () => void {
@@ -183,11 +184,17 @@ function track(kill: () => void): () => void {
 }
 
 /**
- * Stops every process of a group.
- * @param pid - The group leader's process id; none when the command never started.
+ * Stops a command and what it started. After its exit only its process group is left to find: the kernel gives the
+ * children of a process that ended to another parent.
+ * @param child - The command, the leader of its process group.
  */
-function killGroup(pid: number | undefined): void {
+function killCommand(child: ReturnType<typeof start>): void {
+  const { pid } = child;
   if (pid === undefined) return;
+  if (child.exitCode === null && child.signalCode === null) {
+    killTree(pid);
+    return;
+  }
   try {
     process.kill(-pid, "SIGKILL");
   } catch {
@@ -287,8 +294,8 @@ function readers(
 }
 
 /**
- * Waits for a started command to end, kills its process group on a timeout or a stop that `onStdout` asks for, and
- * lets go of pipes that a process outside the group holds open.
+ * Waits for a started command to end, kills it and what it started on a timeout or a stop that `onStdout` asks for, and
+ * lets go of pipes that a process outside its group holds open.
  * @param child - The started process.
  * @param options - How long it may run, how much of its output to keep, whether to reap it on exit, and who may stop it.
  * @returns How it ended.
@@ -300,9 +307,9 @@ function watch(
   const { timeoutSeconds } = options;
   return new Promise((resolve) => {
     const kill = (): void => {
-      killGroup(child.pid);
+      killCommand(child);
     };
-    // Runs when the child closes too, so nothing the command left in the background outlives the run.
+    // Runs when the child closes too, so that what the command left in its process group ends with it.
     const reap = track(kill);
     let timedOut = false;
     let ended: { code: number | null; signal: string | null } | null = null;

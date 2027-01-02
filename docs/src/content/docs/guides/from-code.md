@@ -48,7 +48,7 @@ process.exitCode = result.exit;
 
 `evaluate` writes `results.json` and `summary.json`. Use `onFinal` to write your own report after `results.json`. If `onFinal` throws, both files record the error and the promise rejects.
 
-An invalid option, case, or configuration file rejects the promise with `UsageError`. On SIGINT or SIGTERM, the process exits with code 130 after cleanup.
+An invalid option, case, or configuration file rejects the promise with `UsageError`. On SIGINT, SIGTERM or SIGHUP, the process exits with code 130 after cleanup.
 
 ## Other exports
 
