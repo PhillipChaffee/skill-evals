@@ -1,0 +1,7 @@
+{
+  "cases": [
+    "examples/skills/demo/evals",
+    "examples/skills/greet/evals",
+    "examples/skills/pipeline-status/evals"
+  ]
+}
