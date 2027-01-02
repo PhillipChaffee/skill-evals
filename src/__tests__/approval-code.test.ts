@@ -151,3 +151,35 @@ test("no copy of the subject is left behind when the command is refused", async 
   expect((await score({ TMPDIR: temp })).status).toBe(EXIT.usage);
   expect(fs.readdirSync(temp)).toEqual([]);
 });
+
+test("a file counts as code unless its name or its extension says that it is text", () => {
+  const image = new Map<string, { bytes: Buffer; mode: number }>();
+  const put = (name: string, text: string) =>
+    image.set(name, { bytes: Buffer.from(text), mode: 0o644 });
+  for (const name of [
+    "hooks/session-start",
+    "Makefile",
+    "bin/license-check",
+    ".envrc",
+  ])
+    put(name, "echo hi\n");
+  put("hooks/notes.md", "#!/bin/sh\necho hi\n");
+  const code = Object.values(codeOf([{ image }])).sort();
+  for (const name of [
+    "LICENSE",
+    "README",
+    "deep/NOTICE",
+    ".gitignore",
+    "notes.md",
+    "empty.txt",
+  ])
+    put(name, name === "empty.txt" ? "" : "text\n");
+  expect(code).toEqual([
+    ".envrc",
+    "Makefile",
+    "bin/license-check",
+    "hooks/notes.md",
+    "hooks/session-start",
+  ]);
+  expect(Object.values(codeOf([{ image }])).sort()).toEqual(code);
+});

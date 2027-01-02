@@ -38,6 +38,7 @@
 - As root, an agent could leave `--sandbox` with `umount`. Every capability is now dropped.
 - With Node installed in `~/.local` or `~/bin`, `--sandbox` left logins and keyrings in the home readable. It no longer does.
 - The approval question shows every command and prompt as it will run, with control characters written out, and names each URL that gets one of your keys.
+- The approval question names scripts without an extension too, and any file that starts with `#!`. An edit to one is asked about.
 - A run gets a copy of your login without the refresh token and without the logins of MCP servers. A run can no longer sign you out of your own agent.
 - Logins that the tool gave the agent are replaced by `[redacted]` in result files, reports and output. That holds for the free text of a run, also where JSON, HTML or a URL writes a login with other characters. The ids, labels and paths of cases and skills stay, so `--resume`, `rejudge` and `show` find the runs of a skill that is called what a password is.
 - Variables named `PAT`, `PASS`, `PASSWD`, `PASSPHRASE`, `AUTH` or `WEBHOOK`, alone or as a word of a longer name such as `GITHUB_PAT`, count as logins too, and so do names that end in `_PWD`.
