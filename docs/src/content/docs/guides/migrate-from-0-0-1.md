@@ -43,4 +43,4 @@ An adapter declares a capability only when a test proves it on a stream. A case 
 - `historyNative` (a conversation written into the harness's own session store and resumed from it): only Claude Code declares it, confirmed with a real model.
 - `sessionStore` (sessions in files that a run can read after it ends): only Claude Code declares it, confirmed with a real model.
 - `rulesReport` (the harness reports the rule texts it loaded): no harness declares it, even when it can install rules.
-- Codex, OpenCode, and Pi ran through scripted endpoints. [What was verified](../agents/verified.md) describes the live Claude Code and Cursor tests and the limits of each.
+- Codex, OpenCode, and Pi ran a few cases each with a real model, and the rest through scripted endpoints. [What was verified](../agents/verified.md) describes the live tests and the limits of each.

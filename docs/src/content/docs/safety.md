@@ -10,7 +10,7 @@ description: What a run is allowed to do on your machine, what runs outside the 
 
 Each run starts the harness in a new, empty home directory and a new workspace. The runner supplies the harness's login as files or environment variables. Your settings and the skills you installed globally are not copied in. [What one run does](concepts/one-run.md) has every step and lists the environment variables the harness gets.
 
-The harness also gets only an allowlist of your environment variables, so a secret in your shell, such as a cloud key or a token, is not in its environment unless you name it in `env` in the config file. That keeps your own configuration out of the measurement. It does not confine the agent: without `--sandbox` the harness runs as you, with full permissions, so a prompt can still make it read or change anything you can.
+The harness also gets only an allowlist of your environment variables. The secrets in it are the harness's own [login variables](agents/how-they-run.md#logins), such as `ANTHROPIC_API_KEY`. Claude Code gets your AWS keys only when `CLAUDE_CODE_USE_BEDROCK` selects Bedrock in your shell. Any other secret in your shell, such as a cloud key or a token, is not in its environment unless you name it in `env` in the config file. That keeps your own configuration out of the measurement. It does not confine the agent: without `--sandbox` the harness runs as you, with full permissions, so a prompt can still make it read or change anything you can.
 
 ## Code that runs on your machine
 
@@ -26,11 +26,11 @@ A held-out `grader/` folder is copied out only after the agent has exited, into 
 
 ### The judge
 
-A `judge` check can read instructions in the agent's answer, files, or transcript. Claude Code gets `--tools ""` and `--max-turns 1`. Cursor starts a fresh local SDK session with an empty tool allowlist, no settings, no subject, and no MCP servers. It runs at most one main model step. A tool event, extra step, step-limit stop, or unusable result cannot count as a vote.
+A `judge` check can read instructions in the agent's answer, files, or transcript. Claude Code gets `--tools ""` and `--max-turns 1`. Pi gets `--no-tools`. OpenCode gets a configuration that denies every tool, and its request to the model then lists none. Cursor starts a fresh local SDK session with an empty tool allowlist, no settings, no subject, and no MCP servers. It runs at most one main model step. A tool event, extra step, step-limit stop, or unusable result cannot count as a vote.
 
 The Cursor SDK judge needs an explicit model and `CURSOR_API_KEY`. The worker passes the key to the SDK and removes it from the process environment before loading the SDK, so tool subprocesses do not inherit it through that environment. These controls are not an OS sandbox or proof of loaded settings.
 
-Other harnesses keep their tools. A judged check on one of them stops the command before any run starts (exit 2), unless you use `--sandbox` or `--judge-api`. The sandbox also wraps the judge process, with the network open so the judge can reach its model. `rejudge` has no `--sandbox`. It can use Claude Code, Cursor, or the API, but Cursor cannot prove what it loaded and cannot judge a run or archive made with `--isolated`.
+Codex keeps its tools. A judged check on it stops the command before any run starts (exit 2), unless you use `--sandbox` or `--judge-api`. The sandbox also wraps the judge process, with the network open so the judge can reach its model. `rejudge` has no `--sandbox`. It can use Claude Code, Cursor, OpenCode, Pi, or the API, but Cursor cannot prove what it loaded and cannot judge a run or archive made with `--isolated`.
 
 An API judge starts no harness process. A `decision` check also makes no harness call.
 
