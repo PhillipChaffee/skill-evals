@@ -260,7 +260,7 @@ test("two unusable answers leave the decision checks without a score and the run
   expect(record?.score).toBeNull();
   expect(record?.decision?.calls).toBe(2);
   expect(result.stdout).toContain(
-    `- SUBJECT \`cases/restate\` rep 1: a decision check has no score: ${reason}`,
+    `- SUBJECT \`cases/restate\` rep 1: \`a decision check has no score: ${reason}\``,
   );
   expect(tableRow(result.stdout, "cases/restate")).toMatch(
     /^\| cases\/restate \| n\/a \(0 of 1 runs\) \|/,

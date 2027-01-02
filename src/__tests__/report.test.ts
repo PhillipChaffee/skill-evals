@@ -204,3 +204,15 @@ test("the common set counts the planned runs, not only the finished ones", async
   expect(commonSet?.runs["pi"]?.["subject"]).toEqual({ valid: 0, planned: 3 });
   expect(ran.stdout).toContain("- claude-code: 1.00 (2 of 3 runs)");
 });
+
+test("text of a harness reaches the markdown report as a code span, and the terminal with no escape", async () => {
+  const box = sandbox();
+  const hostile = "boom <img src=x> @someone [a](b) \u001b[31m `tick`";
+  scriptedCase(box, "broken", { before: [{ fail: hostile }] });
+  const ran = await box.cli(scoreArgs(box, RESULTS));
+  const shown = "boom <img src=x> @someone [a](b) \\x1b[31m `tick`";
+  expect(ran.stdout).toMatch(/^- SUBJECT `suite\/broken` rep 1: `` ?\S/m);
+  expect(ran.stdout).toContain(shown);
+  expect(ran.stderr).toContain(shown);
+  expect(`${ran.stdout}${ran.stderr}`).not.toContain("\u001b");
+});

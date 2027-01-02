@@ -6,6 +6,7 @@ import type { Progress } from "../progress.js";
 import { progressText } from "../progress.js";
 import type { Project } from "../project.js";
 import { withConfig } from "../project.js";
+import { oneLine } from "../report/text.js";
 import { emitReports } from "../report/emit.js";
 import { reportFormats } from "../report/formats.js";
 import type { RunRecord } from "../run/run.js";
@@ -51,9 +52,11 @@ export async function execute(
     record: RunRecord,
     info: { reused: boolean; progress: Progress },
   ): void => {
+    const reason = invalidReason(record);
     const outcome =
-      invalidReason(record) ??
-      `score ${formatScore(record.score)}${STOPS[record.stoppedBy ?? "agent"]}`;
+      reason !== null
+        ? oneLine(reason)
+        : `score ${formatScore(record.score)}${STOPS[record.stoppedBy ?? "agent"]}`;
     console.error(
       `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
     );

@@ -16,6 +16,7 @@ import {
 } from "./delta.js";
 import { discriminationLines } from "./discrimination-table.js";
 import { noteSections } from "./notes.js";
+import { codeSpan, oneLine } from "./text.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
@@ -74,7 +75,7 @@ function caseRow(caseDef: Case, section: Section): string {
           planned: scored?.runs[label]?.planned ?? 0,
         }),
     );
-    return `\`${describeCheck(check)}\` ${rates.join(", ")}`;
+    return `${codeSpan(describeCheck(check))} ${rates.join(", ")}`;
   });
   const flakes = allChecks(caseDef).map((_check, index) =>
     valid
@@ -185,9 +186,9 @@ function harnessSection(section: Section): string {
   const invalid = records.flatMap((record) => {
     const reason = invalidReason(record);
     if (reason === null) return [];
-    const shown = reason.replace(/\s+/g, " ").slice(0, SHOWN_REASON_LENGTH);
+    const shown = oneLine(reason).slice(0, SHOWN_REASON_LENGTH);
     return [
-      `- ${record.subject.toUpperCase()} \`${record.caseId}\` rep ${String(record.rep)}: ${shown}`,
+      `- ${record.subject.toUpperCase()} \`${record.caseId}\` rep ${String(record.rep)}: ${codeSpan(shown)}`,
     ];
   });
   const tableOf = (those: Case[]): string[] => caseTable(those, section);

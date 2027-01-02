@@ -70,7 +70,7 @@ test(
     });
     expect(result.stdout).toMatch(
       new RegExp(
-        `^- SUBJECT \`cases/hello\` rep 1: run failed: timed out after ${String(TIMEOUT_SECONDS)} s$`,
+        `^- SUBJECT \`cases/hello\` rep 1: \`run failed: timed out after ${String(TIMEOUT_SECONDS)} s\`$`,
         "m",
       ),
     );
