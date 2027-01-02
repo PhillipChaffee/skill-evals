@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { findOnPath } from "./capabilities.js";
 import { CA_VARIABLES } from "./env.js";
-import { leaves } from "./paths.js";
+import { isSameOrWithin, realOrNull } from "./paths.js";
 import { UsageError } from "./scope.js";
 
 // How many path parts of an npm package a scoped (`@scope/name`) and a plain name take after `node_modules`.
@@ -18,19 +18,6 @@ const SHARED_IN_HOME = [
   ".local/share",
   ".local/state",
 ];
-
-/**
- * Resolves a path.
- * @param file - A path.
- * @returns Its real path; null when it does not exist.
- */
-function realOrNull(file: string | undefined): string | null {
-  try {
-    return file ? fs.realpathSync.native(file) : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Resolves a path to a real directory.
@@ -48,15 +35,6 @@ function realDir(target: string | undefined): string | null {
 }
 
 /**
- * Tells whether a path is a directory or lies inside one.
- * @param child - A path.
- * @param parent - A directory.
- * @returns True for the directory itself and for anything below it.
- */
-const within = (child: string, parent: string): boolean =>
-  !leaves(path.relative(parent, child));
-
-/**
  * Drops the paths that lie inside another of the list, and repeats.
  * @param paths - Real paths.
  * @returns The outermost ones, in the order given.
@@ -64,7 +42,8 @@ const within = (child: string, parent: string): boolean =>
 const outermost = (paths: string[]): string[] => {
   const unique = [...new Set(paths)];
   return unique.filter(
-    (one) => !unique.some((other) => other !== one && within(one, other)),
+    (one) =>
+      !unique.some((other) => other !== one && isSameOrWithin(other, one)),
   );
 };
 
@@ -75,7 +54,7 @@ const outermost = (paths: string[]): string[] => {
  * @returns True when the path is one of them or holds one.
  */
 const tooWide = (target: string, kept: string[]): boolean =>
-  kept.some((dir) => within(dir, target));
+  kept.some((dir) => isSameOrWithin(target, dir));
 
 /**
  * Finds what a harness's executable needs to start: where it really is, and the package around it when it is an npm
@@ -210,12 +189,16 @@ export function requireExposable(paths: string[], casesDirs: string[]): void {
         `sandboxExpose: "${one}" must be an absolute path that exists`,
       );
     }
-    if (roots.includes(real) || (home !== null && within(home, real))) {
+    if (roots.includes(real) || (home !== null && isSameOrWithin(real, home))) {
       throw new UsageError(
         `sandboxExpose: "${one}" is or holds your home or the cases directory, which the sandbox exists to hide`,
       );
     }
-    if (roots.some((dir) => within(real, dir) || within(dir, real))) {
+    if (
+      roots.some(
+        (dir) => isSameOrWithin(dir, real) || isSameOrWithin(real, dir),
+      )
+    ) {
       throw new UsageError(
         `sandboxExpose: "${one}" holds a cases directory, or is inside one, so it would show cases to the agent`,
       );
@@ -269,7 +252,7 @@ export function maskingOf(where: Where): Masking {
     paths
       .flatMap((one) => realOrNull(one) ?? [])
       .filter((one) => !tooWide(one, wide))
-      .filter((one) => masked.some((dir) => within(one, dir)));
+      .filter((one) => masked.some((dir) => isSameOrWithin(dir, one)));
   return {
     masked,
     exposed: outermost([

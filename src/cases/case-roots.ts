@@ -1,9 +1,8 @@
-import fs from "node:fs";
 import path from "node:path";
 import type { CaseLocations } from "../skill-cases.js";
 import { skillOf } from "../skill-cases.js";
 import { nameProblem } from "./case-id.js";
-import { leaves } from "../paths.js";
+import { isSameOrWithin, realDeepest } from "../paths.js";
 import { UsageError } from "../scope.js";
 
 const ONE = 1;
@@ -25,29 +24,6 @@ export const listOf = (value: string | string[] | undefined): string[] =>
   value === undefined ? [] : [value].flat();
 
 /**
- * Resolves a directory's links, if it exists.
- * @param dir - A path that may not exist.
- * @returns Its real path, or its absolute path when it cannot be resolved.
- */
-function realOf(dir: string): string {
-  try {
-    return fs.realpathSync.native(dir);
-  } catch {
-    return path.resolve(dir);
-  }
-}
-
-/**
- * Tells whether a directory is the same as another or holds it.
- * @param outer - A real path.
- * @param inner - Another real path.
- * @returns True when `inner` is `outer` or is below it.
- */
-function holds(outer: string, inner: string): boolean {
-  return !leaves(path.relative(outer, inner));
-}
-
-/**
  * Names the roots of a command.
  * @param options - The skills' evals folders.
  * @returns The roots, in the order of the folders.
@@ -58,17 +34,24 @@ function holds(outer: string, inner: string): boolean {
 export function rootsOf(options: Pick<CaseLocations, "cases">): CaseRoot[] {
   const roots = options.cases.map((dir) => ({ dir, prefix: skillOf(dir) }));
   const seen = new Map<string, string>();
-  const resolved = roots.map((root) => ({ ...root, real: realOf(root.dir) }));
+  const resolved = roots.map((root) => ({
+    ...root,
+    real: realDeepest(root.dir),
+  }));
   resolved.forEach(({ dir, real }, index) => {
     for (const other of resolved.slice(index + ONE)) {
-      if (!holds(real, other.real) && !holds(other.real, real)) continue;
+      if (
+        !isSameOrWithin(real, other.real) &&
+        !isSameOrWithin(other.real, real)
+      )
+        continue;
       if (real === other.real) {
         const also = other.dir === dir ? "" : `, also as ${other.dir}`;
         throw new UsageError(
           `the evals folder ${dir} is listed twice${also}; name each skill's evals folder once`,
         );
       }
-      const [outer, inner] = holds(real, other.real)
+      const [outer, inner] = isSameOrWithin(real, other.real)
         ? [dir, other.dir]
         : [other.dir, dir];
       throw new UsageError(

@@ -27,6 +27,7 @@ import type { Turn } from "../turns/turn-spec.js";
 import { readTurns, taskOf } from "../turns/turn-spec.js";
 import { readVariants } from "../variants.js";
 import type { Resolved } from "../variants.js";
+import { byCodeUnit } from "../code-unit-order.js";
 
 /** One prompt and what a good run of it does. */
 export interface Case {
@@ -403,7 +404,7 @@ export function loadWhere(
         return [];
       }
     })
-    .sort((x, y) => x.id.localeCompare(y.id));
+    .sort((x, y) => byCodeUnit(x.id, y.id));
 }
 
 /**

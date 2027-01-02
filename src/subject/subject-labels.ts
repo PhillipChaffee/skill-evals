@@ -1,5 +1,6 @@
 import type { Case } from "../cases/cases.js";
 import { UsageError } from "../scope.js";
+import { splitTopLevel } from "../split-top-level.js";
 
 /** The fewest and the most subjects of `--subjects`. */
 const MIN_NAMED = 2;
@@ -26,9 +27,7 @@ export interface NamedSubject {
  */
 export function parseNamed(text: string): NamedSubject[] {
   const items: string[] = [];
-  let depth = 0;
-  let item = "";
-  const flush = (): void => {
+  for (const item of splitTopLevel(text)) {
     const joins = OPTION_WORDS.some((word) =>
       item.trim().startsWith(`${word}=`),
     );
@@ -36,15 +35,7 @@ export function parseNamed(text: string): NamedSubject[] {
     if (joins && last !== undefined)
       items[items.length - 1] = `${last},${item}`;
     else items.push(item);
-    item = "";
-  };
-  for (const char of text) {
-    if (char === "{") depth++;
-    else if (char === "}" && depth > 0) depth--;
-    if (char === "," && depth === 0) flush();
-    else item += char;
   }
-  flush();
   return items.map((each) => {
     const at = each.indexOf("=");
     if (at <= 0 || at === each.length - 1) {

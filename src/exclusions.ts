@@ -1,7 +1,6 @@
-import fs from "node:fs";
 import path from "node:path";
 import { literalGlob } from "./glob.js";
-import { leaves } from "./paths.js";
+import { leaves, realDeepest } from "./paths.js";
 import { CONFIG_FILE } from "./project.js";
 import { UsageError } from "./scope.js";
 
@@ -52,22 +51,6 @@ export function exclusionsOf(
   };
 }
 
-/**
- * Resolves the links in a path, even when its last parts do not exist yet.
- * @param target - A path.
- * @returns The real path of its deepest existing ancestor, with the rest appended.
- */
-function realish(target: string): string {
-  try {
-    return fs.realpathSync.native(target);
-  } catch {
-    const parent = path.dirname(path.resolve(target));
-    return parent === target
-      ? target
-      : path.join(realish(parent), path.basename(target));
-  }
-}
-
 /** Where a directory is, seen from a subject's root. */
 type Place = "same" | "inside" | "contains" | "apart";
 
@@ -78,13 +61,13 @@ type Place = "same" | "inside" | "contains" | "apart";
  * @returns How they relate, and for a directory inside the root, its glob.
  */
 function placeOf(root: string, dir: string): { place: Place; glob: string } {
-  const down = path.relative(realish(root), realish(dir));
+  const down = path.relative(realDeepest(root), realDeepest(dir));
   if (down === "") return { place: "same", glob: "" };
   if (!leaves(down)) {
     const glob = literalGlob(down.split(path.sep).join("/"));
     return { place: "inside", glob };
   }
-  const up = path.relative(realish(dir), realish(root));
+  const up = path.relative(realDeepest(dir), realDeepest(root));
   return { place: leaves(up) ? "apart" : "contains", glob: "" };
 }
 
