@@ -106,6 +106,23 @@ export function unionLoaded(reports: Loaded[]): Loaded {
 }
 
 /**
+ * Joins the states that the processes reported of their MCP servers, so that one process without a server shows.
+ * @param states - The `mcpStatus` of each process, in order.
+ * @returns For each server, the first state that is not `connected`, else `connected`; null when none states any.
+ */
+function worstStatus(
+  states: Parsed["mcpStatus"][],
+): Record<string, string> | null {
+  const stated = states.filter((state) => state != null);
+  if (stated.length === 0) return null;
+  const worst: Record<string, string> = {};
+  for (const [name, state] of stated.flatMap(Object.entries<string>)) {
+    if ((worst[name] ?? "connected") === "connected") worst[name] = state;
+  }
+  return worst;
+}
+
+/**
  * Renumbers the events of each turn into one run: every event gets the number of its turn as `userTurn`, from 1; the
  * positions of events run on without a break; and the assistant turns are counted on from the turns before.
  * @param parts - The parse of each turn, in order.
@@ -136,7 +153,7 @@ function eventsOf(parts: Parsed[]): TranscriptEvent[] {
  * @param ran - Which of them came from a harness process.
  * @returns One parse: the events of every turn with their `userTurn`, tool calls renumbered across turns and each
  *   marked with its `userTurn`, the final text of the last turn that ran a process, the tokens summed, the
- *   cost by `sumCosts`, `loaded` the union over every process (`unionLoaded`), and the session id of the
+ *   cost by `sumCosts`, `loaded` the union over every process (`unionLoaded`), the worst state of each MCP server, and the session id of the
  *   last process. `error` is the first error of a turn.
  */
 export function mergeTurns(parts: Parsed[], ran: boolean[]): Parsed {
@@ -160,6 +177,7 @@ export function mergeTurns(parts: Parsed[], ran: boolean[]): Parsed {
     agentTokens: sumAgents(processes.map((part) => part.agentTokens)),
     costUsd: sumCosts(processes),
     loaded: unionLoaded(processes.map((part) => part.loaded)),
+    mcpStatus: worstStatus(processes.map((part) => part.mcpStatus)),
     askedUser: last?.askedUser ?? null,
     error: parts.find((part) => part.error !== null)?.error ?? null,
     ...(last?.hitMaxTurns === undefined

@@ -73,6 +73,7 @@
 - A slow pattern stops after ten seconds, and only that run is lost.
 - A prompt of more than 100,000 bytes reaches Claude Code and Codex.
 - A plugin that Codex or OpenCode cannot load stops the command before the first run.
+- A case of several turns whose mock MCP server failed is an invalid run. It used to get a score.
 - A case whose `grader/` folder is a link is scored. Every run of it used to be paid for and lost.
 - `--max-cost` counts the cost of a run that could not be scored.
 - A used-up allowance of the provider ends the run at once with the provider's message. OpenCode used to wait in silence until the time limit.
