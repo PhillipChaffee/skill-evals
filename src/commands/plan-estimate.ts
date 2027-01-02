@@ -1,3 +1,4 @@
+import { dollars } from "../run-cost.js";
 import { median } from "../stats.js";
 import type { RunRecord } from "../run/run.js";
 import { costOf } from "../run-cost.js";
@@ -63,7 +64,6 @@ export function estimateOf(
 
 const SECONDS_PER_MINUTE = 60;
 const SECOND_DIGITS = 2;
-const CENT_DIGITS = 2;
 
 /**
  * Writes the estimate as text.
@@ -88,7 +88,7 @@ export function renderEstimate(
   const cost =
     estimate.costUsd === null
       ? "unknown, no earlier run reported a cost"
-      : `$${estimate.costUsd.toFixed(CENT_DIGITS)} (from ${String(estimate.costed)} of ${String(estimate.total)} runs)`;
+      : `${dollars(estimate.costUsd)} (from ${String(estimate.costed)} of ${String(estimate.total)} runs)`;
   const left = String(estimate.total);
   return [
     from.reused === null

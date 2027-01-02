@@ -2,9 +2,8 @@ import type { EvaluateOptions } from "./evaluate.js";
 import type { ProbeOptions } from "./probe.js";
 import type { Flag, FlagSpec } from "./flags/flags.js";
 import { FLAGS } from "./flags/flags.js";
+import { DOCS_URL } from "./docs-url.js";
 import { CONFIG_FILE, CONFIG_KEYS } from "./project.js";
-
-const DOCS_URL = "https://phillipchaffee.github.io/skill-evals/docs/";
 
 /** Every option a command line can set, under the name the code uses for it. */
 export type Options = Omit<
@@ -116,6 +115,8 @@ Get started, in a project that has a skill:
   1. skill-evals init <skill>/<case> --kind answer    write a case, then edit its prompt and checks
   2. skill-evals score --case <skill>/<case>          run it with the skill and see its score
   3. skill-evals run --a none                         compare the scores without and with the skill
+Steps 2 and 3 use the default model of your agent, which may be an expensive one.
+To choose another, add --model, such as --model haiku for Claude Code.
 
 Commands:
 ${Object.values(commands)

@@ -106,10 +106,10 @@ test(
   async () => {
     const { ran, out } = await discriminated();
     expect(ran.stdout).toContain(
-      "non-discriminating when the none arm scores at least 0.9 (NON_DISCRIMINATING_FLOOR)",
+      "non-discriminating when the none arm scores at least 0.9",
     );
     expect(ran.stdout).toContain(
-      "failing with the subject when the subject scores below 0.5 (FAILING_CEILING)",
+      "failing with the subject when the subject scores below 0.5",
     );
     const report = readJson(out, REPORT_JSON) as Report;
     expect(report.method.discrimination).toEqual({

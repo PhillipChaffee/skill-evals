@@ -1,8 +1,7 @@
 import type { PlannedSpend } from "../planned-spend.js";
+import { dollars } from "../run-cost.js";
 import { earlierRunsOf } from "./earlier-runs.js";
 import { estimateOf } from "./plan-estimate.js";
-
-const CENT_DIGITS = 2;
 
 /**
  * Words what is known of the cost of a command.
@@ -34,7 +33,7 @@ function costLine(spend: PlannedSpend): string {
     costed === total
       ? ""
       : ` for ${String(costed)} of them, and unknown for the rest`;
-  return `estimated cost $${costUsd.toFixed(CENT_DIGITS)}${which}, by the median of earlier runs of the same cases; ${limit}`;
+  return `estimated cost ${dollars(costUsd)}${which}, by the median of earlier runs of the same cases; ${limit}`;
 }
 
 /**

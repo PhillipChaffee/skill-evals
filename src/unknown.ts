@@ -5,6 +5,9 @@ import { UsageError } from "./scope.js";
 import type { CommandDoc } from "./usage.js";
 import { commandsTaking } from "./usage.js";
 
+// What other test tools call the command that compares two versions.
+const ALSO_RUN = ["test", "eval", "compare", "bench"];
+
 /**
  * Words a command that does not exist.
  * @param name - What was typed.
@@ -15,7 +18,9 @@ export function unknownCommand(
   name: string,
   commands: Record<string, CommandDoc>,
 ): UsageError {
-  const meant = closest(name, Object.keys(commands));
+  const meant = ALSO_RUN.includes(name)
+    ? "run"
+    : closest(name, Object.keys(commands));
   return new UsageError(
     `unknown command "${name}"${meant === undefined ? "." : `: did you mean "${meant}"?`} See skill-evals --help`,
   );

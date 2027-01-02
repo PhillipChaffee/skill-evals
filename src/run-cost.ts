@@ -1,6 +1,17 @@
 import { knownCost } from "./harnesses/shared.js";
 import type { RunRecord } from "./run/run-plan.js";
 
+const DECIMALS = 2;
+const CENT = 0.01;
+
+/**
+ * Writes a sum of money for a person.
+ * @param usd - The sum in dollars.
+ * @returns "$1.23"; "under $0.01" for less than a cent, which "$0.00" would call free.
+ */
+export const dollars = (usd: number): string =>
+  usd > 0 && usd < CENT ? "under $0.01" : `$${usd.toFixed(DECIMALS)}`;
+
 /**
  * Adds up what runs cost. `summary.json`, `diff` and `plan` all count cost with this one function.
  * @param records - Run records.

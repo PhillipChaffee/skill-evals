@@ -316,10 +316,11 @@ function loadCase(found: Found, mode: Mode, root: string): Case[] {
     hasTurns,
     hasVariants: raw?.["variants"] !== undefined,
   });
-  const checks = listedChecks(raw ?? {}, file);
   const at = { where: file, owner: "a case", siblings: raw ?? {} };
   checkSchemaKey(file, at.siblings);
+  // Before the checks: a misspelled "checks" is an unknown key, not a case without checks.
   const extensions = caseExtensions(at, mode);
+  const checks = listedChecks(raw ?? {}, file);
   const read = readerOf(CASE_KEYS, at);
   const shared: Read = {
     checks: checks.map((check: unknown, index) =>

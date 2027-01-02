@@ -5,18 +5,17 @@ import type { Evaluation, Results } from "../evaluate.js";
 import type { Case } from "../cases/cases.js";
 import type { ExitCode } from "../exit-codes.js";
 import type { Format } from "../report/formats.js";
-import { requireApproved } from "../approval.js";
-import { exposureLines } from "../exposure.js";
 import { lockDir } from "../lock.js";
 import { leaves } from "../paths.js";
 import type { Project } from "../project.js";
 import { dirsOf, rootsOf } from "../cases/case-roots.js";
 import { CONFIG_FILE, withConfig } from "../project.js";
 import { planRejudge } from "../rejudge/rejudge-plan.js";
+import { approveScoring } from "../rejudge/rejudge-approval.js";
 import { rejudged } from "../rejudge/rejudge-results.js";
 import { harnessOf, rescoreAll } from "../rejudge/rejudge-run.js";
 import { readSource, requireSource } from "../rejudge/rejudge-source.js";
-import { emitReports, rendered } from "../report/emit.js";
+import { emitReports, printSummary, rendered } from "../report/emit.js";
 import { reportFormats } from "../report/formats.js";
 import { UsageError } from "../scope.js";
 import { loadSelection, selectionOf } from "../select.js";
@@ -27,6 +26,8 @@ import { privateDir } from "../private-files.js";
 
 /** Where a re-judged command writes its results when `--out` is not given. */
 const REJUDGED_FILE = "results.rejudged.json";
+// The full report that goes with it, when a terminal got the short one.
+const REJUDGED_REPORT = "report.rejudged.md";
 
 /**
  * Resolves the links in a path, also one that does not exist yet.
@@ -63,6 +64,7 @@ function sameDir(first: string, second: string): boolean {
  * @param where.dir - The earlier command's directory.
  * @param where.out - Another directory for the full set; null for `results.rejudged.json` beside the earlier results.
  * @param where.formats - The report formats of the config, which only `--out` writes.
+ * @param where.cwd - Where the command runs.
  */
 function write(
   made: {
@@ -71,7 +73,7 @@ function write(
     applied: Record<string, Case[]>;
     exit: ExitCode;
   },
-  where: { dir: string; out: string | null; formats: Format[] },
+  where: { dir: string; out: string | null; formats: Format[]; cwd: string },
 ): void {
   const { results, exit } = made;
   const evaluation = (outDir: string): Evaluation => ({
@@ -85,12 +87,18 @@ function write(
     const file = path.join(where.dir, REJUDGED_FILE);
     writeAtomic(file, results);
     console.error(`skill-evals: wrote ${file}`);
-    console.log(rendered(evaluation(where.dir), "md"));
+    const done = evaluation(where.dir);
+    const report = path.join(where.dir, REJUDGED_REPORT);
+    const place = { report, results: file, cwd: where.cwd };
+    const text = rendered(done, "md");
+    if (printSummary(done, ["md"], place)) fs.writeFileSync(report, text);
+    else console.log(text);
     return;
   }
   writeAtomic(path.join(where.out, "results.json"), results);
   writeAtomic(path.join(where.out, "summary.json"), summaryOf(results, exit));
   emitReports(evaluation(where.out), where.formats);
+  printSummary(evaluation(where.out), where.formats, { cwd: where.cwd });
 }
 
 /**
@@ -100,7 +108,7 @@ function write(
  * @param given - The options after the config file was applied, and the report formats.
  * @param given.options - The options after the config file was applied.
  * @param given.formats - The report formats.
- * @param given.root - The project folder, which holds the config file.
+ * @param given.project - Where the command runs, and the folder that holds the config file.
  * @returns The exit code of the new results.
  */
 async function rejudgeIn(
@@ -109,7 +117,7 @@ async function rejudgeIn(
   given: {
     options: ReturnType<typeof withConfig<Options>>;
     formats: Format[];
-    root: string;
+    project: Project;
   },
 ): Promise<number> {
   const { options } = given;
@@ -126,16 +134,11 @@ async function rejudgeIn(
       harness: harnessOf(id),
     })),
   });
-  await requireApproved(
-    {
-      casesDirs: dirsOf(rootsOf(options)),
-      count: plan.live.size,
-      configFile: path.join(given.root, CONFIG_FILE),
-      runs: "command checks",
-      exposes: exposureLines(options),
-    },
-    { yes: options.yes, automatic: options.casesFrom !== "flag" },
-  );
+  await approveScoring(source, plan, {
+    casesDirs: dirsOf(rootsOf(options)),
+    configFile: path.join(given.project.root, CONFIG_FILE),
+    options,
+  });
   const rescored = await rescoreAll(source, plan, options);
   const made = rejudged({
     source: source.results,
@@ -147,8 +150,9 @@ async function rejudgeIn(
     hashes: plan.hashes,
   });
   const exit = exitCodeOf(made.results, made.results.maxInvalid);
-  write({ ...made, exit }, { dir, out, formats: given.formats });
   for (const note of rescored.notes) console.error(`skill-evals: ${note}`);
+  const { cwd } = given.project;
+  write({ ...made, exit }, { dir, out, formats: given.formats, cwd });
   return exit;
 }
 
@@ -209,7 +213,7 @@ export async function rejudge(
     return await rejudgeIn(dir, out, {
       options: merged,
       formats,
-      root: project.root,
+      project,
     });
   } finally {
     releaseOut();

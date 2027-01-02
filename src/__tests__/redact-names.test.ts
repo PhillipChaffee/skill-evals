@@ -7,6 +7,7 @@ import { noteSecretVariables, redact } from "../secrets.js";
 import { script } from "../testing/plant.js";
 import type { Sandbox } from "../testing/sandbox.js";
 import { readResults, sandbox } from "../testing/sandbox.js";
+import { terminal } from "../testing/terminal.js";
 
 const RUNS = 2;
 const SECRET = 'pa"ss/w<ö>rd&42';
@@ -190,4 +191,20 @@ test("a stored check matches the one of the case file although a secret was take
       [check("say hello to me"), check("other"), check("say hello to you")],
     ),
   ).toEqual([0, 1, null]);
+});
+
+test("the short report of a terminal keeps the name of the case, and not the password that a check looks for", async () => {
+  const box = sandbox();
+  plantPostgres(box);
+  box.write("project/skills/postgres/evals/migrate/case.json", {
+    checks: [{ type: "output_contains", text: "key postgres" }],
+  });
+  terminal(80);
+  const env = { PGPASSWORD: "postgres" };
+  const cwd = path.join(box.root, "project");
+  const command = ["score", "--subject", "./skills", "--yes", "--reps", "1"];
+  const ran = await box.cli(command, env, cwd);
+  expect(ran.stdout).toContain(`  ${CASE}`);
+  expect(ran.stdout).toContain('output_contains "key [redacted]"');
+  expect(ran.stdout).toMatch(/^See why: .* postgres\/migrate$/m);
 });

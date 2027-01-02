@@ -4,10 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { listOf } from "./cases/case-roots.js";
+import type { Runs } from "./approval-cases.js";
+import type { Approval } from "./approval-words.js";
+import { programName } from "./program-name.js";
+import { wordsOf } from "./approval-words.js";
 import { UsageError } from "./scope.js";
-import { clean } from "./show-text.js";
-import type { Code } from "./subject/subject-code.js";
-import { namesOf } from "./subject/subject-code.js";
 import { canonical, hashTree, sha256 } from "./tree-hash.js";
 
 const APPROVED_FILE = "approved.json";
@@ -107,11 +108,17 @@ export function processTerminal(
     // A stream that is no terminal has no `isTTY` at all.
     interactive: (input as { isTTY?: boolean }).isTTY === true,
     ask: async (question) => {
+      // Readline draws its question again on each key that edits the answer, so it gets the last line only.
+      const last = question.lastIndexOf("\n") + 1;
+      output.write(question.slice(0, last));
       const lines = createInterface({ input, output });
       try {
         // Ctrl-C, Ctrl-D and the end of the input close the terminal with no answer, which is not a yes.
         const closed = once(lines, "close").then(() => "");
-        return await Promise.race([lines.question(question), closed]);
+        return await Promise.race([
+          lines.question(question.slice(last)),
+          closed,
+        ]);
       } catch (error) {
         if (error instanceof Error && error.name === "AbortError") return "";
         throw error;
@@ -122,95 +129,28 @@ export function processTerminal(
   };
 }
 
-/** What is about to happen that someone must have agreed to. */
-interface Approval {
-  /** Every directory that holds cases. */
-  casesDirs: string[];
-  /** The number of selected cases. */
-  count: number;
-  /** The project's config file, which is part of what is approved. */
-  configFile?: string | null;
-  /** The part of the cases that runs; absent for all of it, prompts included. */
-  runs?: "command checks" | "setup steps" | undefined;
-  /** What the options give away of this machine, one line each, from `exposureLines`. */
-  exposes?: string[] | undefined;
-  /**
-   * The code that the subjects hold. Each file is approved on its own, so that a question names only what is new. Text
-   * such as SKILL.md is not part of it: a question for each edit would be answered without reading.
-   */
-  code?: Code;
-}
-
 /**
- * Writes the command that shows what is about to run.
- * @param casesDirs - Every directory that holds cases.
- * @param automatic - True to leave --cases out, because the search or the config file finds the same folders again.
- * @returns The command line.
+ * Names the key that the approval of a case is kept under.
+ * @param digest - The digest of the folders and the config file.
+ * @param id - The case's id.
+ * @param runs - The part of the case that was approved; absent for all of it.
+ * @returns The key. An approval of a part is not one of the case, whose prompts nobody was shown.
  */
-const showCommand = (casesDirs: string[], automatic: boolean): string =>
-  [
-    "skill-evals list",
-    ...(automatic ? [] : casesDirs).map((dir) => `--cases ${dir}`),
-    "--show-prompts",
-  ].join(" ");
-
-/** What is not approved yet. */
-interface Asked {
-  /** What is about to happen. */
-  what: Approval;
-  /** True when the cases are approved and only code is new. */
-  onlyCode: boolean;
-  /** The files of code that are not approved; empty for none. */
-  code: string;
-  /** The command that prints the cases. */
-  show: string;
-}
+const keyOf = (digest: string, id: string, runs?: Runs): string =>
+  `${digest} ${id}${runs === undefined ? "" : `: ${runs}`}`;
 
 /**
- * Words the question, and the refusal where no one can answer it.
- * @param asked - What is not approved yet.
- * @returns Both texts.
- */
-function wordsOf(asked: Asked): { question: string; refusal: string } {
-  const { what, onlyCode, code, show } = asked;
-  const { runs, exposes = [], count } = what;
-  const named = clean(what.casesDirs.join(", "));
-  const holds = `the skills under test hold code that the agent can run with full permissions${onlyCode ? ", new or changed since you approved them" : ""}: ${code}`;
-  const risks = [...(code === "" ? [] : [holds]), ...exposes];
-  const cases = count === 1 ? "this case" : `these ${String(count)} cases`;
-  const notes = [
-    ...risks.map((line) => `- ${line}\n`),
-    code === ""
-      ? ""
-      : "A change to this code asks again. A change to text, such as SKILL.md, does not.\n",
-  ].join("");
-  if (onlyCode) {
-    return {
-      question: `${notes}Run ${cases}? [y/N] `,
-      refusal: `${risks.join("; ")}. Read the code, then run again with --yes`,
-    };
-  }
-  const first =
-    runs === undefined
-      ? "its prompts run unattended with full permissions"
-      : `its ${runs} run as you, on this machine`;
-  return {
-    question: `${notes}${named} has not been approved (see ${runs === undefined ? "them" : `its ${runs}`} with "${show}"). Run ${runs === undefined ? "" : `the ${runs} of `}${cases}? [y/N] `,
-    refusal: `${named} has not been approved: ${[first, ...risks].join("; ")}. Read them with "${show}", then run again with --yes`,
-  };
-}
-
-/**
- * Makes sure that someone has agreed to run what the cases of a directory hold. The prompts run unattended with full
- * permissions and the commands run as the user, so a directory that this machine has not seen is asked about first.
- * @param what - The cases directories and what of them is about to run.
+ * Makes sure that someone has agreed to run what cases hold. The prompts run unattended with full permissions and the
+ * commands run as the user, so a case that this machine has not seen is shown and asked about first. A yes covers what
+ * was shown: the selected cases, or the part of them that runs.
+ * @param what - The cases, their directories and what of them is about to run.
  * @param how - How to ask.
  * @param how.automatic - Leave --cases out of the list command, because the search or the config file finds the same
  *   folders again.
  * @param how.yes - `--yes`: run without asking, and without remembering.
  * @param how.terminal - Where the question goes. Default: the process's streams.
  * @param how.env - The environment that names the state directory. Default: the process's.
- * @throws {UsageError} When the directory or a file of code is new or changed and there is no terminal and no `--yes`, or the answer is no.
+ * @throws {UsageError} When a case or a file of code is new or changed and there is no terminal and no `--yes`, or the answer is no.
  */
 export async function requireApproved(
   what: Approval,
@@ -228,23 +168,31 @@ export async function requireApproved(
   const code = Object.entries(what.code ?? {}).filter(
     ([key]) => !Object.hasOwn(known, key),
   );
-  const casesKnown = Object.hasOwn(known, digest);
-  if (casesKnown && code.length === 0) return;
+  const unseen = what.cases.filter(
+    ({ id }) =>
+      !Object.hasOwn(known, keyOf(digest, id)) &&
+      !Object.hasOwn(known, keyOf(digest, id, what.runs)),
+  );
+  if (unseen.length === 0 && code.length === 0) return;
   const terminal = how.terminal ?? processTerminal();
-  const { question, refusal } = wordsOf({
-    what,
-    onlyCode: casesKnown,
-    code: clean(namesOf(code.map(([, name]) => name))),
-    show: clean(showCommand(what.casesDirs, how.automatic ?? false)),
+  const { question, refusal } = wordsOf(what, {
+    unseen,
+    code: code.map(([, name]) => name),
+    automatic: how.automatic ?? false,
+    program: programName(how.env ?? process.env),
   });
   if (!terminal.interactive) throw new UsageError(refusal);
   const answer = await terminal.ask(question);
   if (!YES.test(answer)) throw new UsageError("not approved; nothing was run");
+  const where = what.casesDirs
+    .map((dir) => fs.realpathSync.native(dir))
+    .join(", ");
+  const agreed = unseen.map(({ id }) => [keyOf(digest, id, what.runs), where]);
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(
       file,
-      `${JSON.stringify({ ...known, ...Object.fromEntries(code), [digest]: what.casesDirs.map((dir) => fs.realpathSync.native(dir)).join(", ") }, null, INDENT)}\n`,
+      `${JSON.stringify({ ...known, ...Object.fromEntries([...code, ...agreed]) }, null, INDENT)}\n`,
     );
   } catch (error) {
     console.error(

@@ -109,6 +109,9 @@ export interface EvaluateOptions extends SelectionOptions {
   approve?:
     | ((what: {
         casesDirs: string[];
+        /** The cases that will run. A case that applies to no chosen harness is not among them. */
+        cases: Case[];
+        /** How many cases those are. */
         count: number;
         configFile: string;
         code: Code;
@@ -404,9 +407,17 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
     const prepared = comparable(settled, subjects);
     // Before the question and the first run: a resume that cannot use what was paid for says so.
     await checkResume(prepared.context, subjects);
+    const ran = new Set(
+      Object.values(prepared.context.parts.ran).flatMap((applied) =>
+        applied.map(({ id }) => id),
+      ),
+    );
+    // As the case files have them, with the checks that a harness would drop.
+    const cases = prepared.context.cases.filter(({ id }) => ran.has(id));
     await approve?.({
       casesDirs: dirsOf(rootsOf(prepared.context.options)),
-      count: prepared.context.cases.length,
+      cases,
+      count: cases.length,
       configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
       code: codeOf(subjects),
       spend: plannedSpend(prepared, subjects),

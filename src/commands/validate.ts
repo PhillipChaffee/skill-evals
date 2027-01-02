@@ -72,12 +72,12 @@ async function approveSteps(
   options: ReturnType<typeof withConfig<Options>>,
   project: Project,
 ): Promise<void> {
-  const { length } = cases.filter(({ setup }) => setup.length > 0);
-  if (length === 0) return;
+  const prepared = cases.filter(({ setup }) => setup.length > 0);
+  if (prepared.length === 0) return;
   await requireApproved(
     {
       casesDirs: dirsOf(rootsOf(options)),
-      count: length,
+      cases: prepared,
       configFile: path.join(project.root, CONFIG_FILE),
       runs: "setup steps",
     },

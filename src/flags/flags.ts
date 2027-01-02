@@ -141,7 +141,7 @@ export const FLAGS = {
     kind: "list",
     value: "formats",
     description:
-      "The report formats to write: md, json, junit or html. Repeat the flag or separate formats with commas. md goes to standard output, and only when it is listed. The others go to report.json, report.xml (JUnit) and report.html in the output directory. summary.json is always written there.",
+      "The report formats to write: md, json, junit or html. Repeat the flag or separate formats with commas. md goes to standard output, and only when it is listed; a terminal gets a short form of it, and the whole report goes to report.md in the output directory. The others go to report.json, report.xml (JUnit) and report.html in the output directory. summary.json is always written there.",
     default: "md",
   },
   "judge-harness": {

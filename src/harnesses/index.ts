@@ -1,5 +1,6 @@
 import path from "node:path";
 import { findOnPath, isExecutable } from "../capabilities.js";
+import { DOCS_URL } from "../docs-url.js";
 import { UsageError } from "../scope.js";
 import claudeCode from "./claude-code/index.js";
 import codex from "./codex/index.js";
@@ -18,6 +19,9 @@ export { overrideVar };
  * The order is how much of each was proven with a real model (see agents/verified).
  */
 export const HARNESSES: Harness[] = [claudeCode, cursor, pi, opencode, codex];
+
+const CLAUDE_CODE_SETUP = "https://code.claude.com/docs/en/setup";
+const AGENTS_PAGE = `${DOCS_URL}agents/harnesses/`;
 
 /** A harness with the executable to spawn for it. */
 export interface Located {
@@ -130,7 +134,7 @@ export function selectHarnesses(
       .filter((entry) => !entry.bin)
       .map(
         ({ harness }) =>
-          `${harness.id} (${runtimeOf(harness.id)?.installation(harness) ?? `no "${harness.bin}" on PATH; set ${overrideVar(harness)}`})`,
+          `${harness.id} (${runtimeOf(harness.id)?.installation(harness) ?? `no "${harness.bin}" on PATH; ${harness === claudeCode ? `install it from ${CLAUDE_CODE_SETUP} or ` : ""}set ${overrideVar(harness)}`})`,
       );
     if (missing.length) {
       throw new UsageError(`harness not installed: ${missing.join("; ")}`);
@@ -139,7 +143,13 @@ export function selectHarnesses(
   }
   const [first] = installed;
   if (!first) {
-    throw new UsageError(`no harness is installed; looked for ${order}`);
+    throw new UsageError(
+      [
+        `found no agent program on PATH; looked for ${order}`,
+        `Install Claude Code first: ${CLAUDE_CODE_SETUP}`,
+        `The others work too: ${AGENTS_PAGE}`,
+      ].join("\n"),
+    );
   }
   if (spec === "all") {
     return { chosen: installed, reason: `every installed harness of ${order}` };

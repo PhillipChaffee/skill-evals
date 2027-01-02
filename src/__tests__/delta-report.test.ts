@@ -228,7 +228,7 @@ test("the html report shows the verdicts, the footnote and a suite row", async (
   const rows = htmlRows(html).join("\n");
   expect(rows).toContain("| helped (+1.00, 95% +0.39..+1.00) |");
   expect(rows).toContain("| A: 0% / B: 0% |");
-  expect(html).toContain("2000 resamples, seed 1");
+  expect(html).toContain("How to read a verdict:");
 });
 
 test("a serial run and its resumption at --jobs 4 give the same intervals from scores that vary", async () => {

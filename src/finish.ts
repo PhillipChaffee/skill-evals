@@ -8,7 +8,7 @@ import path from "node:path";
 import type { Evaluation, Results } from "./evaluate.js";
 import type { ExitCode } from "./exit-codes.js";
 import { EXIT, exitCodeOf } from "./exit-codes.js";
-import { FORMATS } from "./report/formats.js";
+import { FORMATS, MARKDOWN_FILE } from "./report/formats.js";
 import type { Located } from "./harnesses/index.js";
 import type { JudgeApi } from "./judge/judge-api.js";
 import { DEFAULT_JUDGE_URL } from "./judge/judge-config.js";
@@ -330,7 +330,12 @@ export function finalWrite(
  * @param outDir - The output directory.
  */
 export function clearStale(outDir: string): void {
-  for (const file of ["summary.json", NOISE_FILE, ...Object.values(FORMATS)]) {
+  for (const file of [
+    "summary.json",
+    NOISE_FILE,
+    MARKDOWN_FILE,
+    ...Object.values(FORMATS),
+  ]) {
     if (file !== null) fs.rmSync(path.join(outDir, file), { force: true });
   }
 }

@@ -41,7 +41,5 @@ test("the progress text has n of N, the spend and the time left", () => {
   expect(progressText({ ...base, unreported: 2 })).toBe(
     "[3/12] \u2265$0.0420 ETA 01:12",
   );
-  expect(progressText({ ...base, spentUsd: null, etaMs: null })).toBe(
-    "[3/12] $? ETA --:--",
-  );
+  expect(progressText({ ...base, spentUsd: null, etaMs: null })).toBe("[3/12]");
 });

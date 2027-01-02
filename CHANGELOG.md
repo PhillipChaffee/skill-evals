@@ -16,8 +16,8 @@
 ### Breaking changes
 
 - **`skill_loaded` and `skill_not_loaded` count only loads that worked.** The agent must have been given the skill under test. Set `"resolved": false` on the check to count refused calls too. `skillsLoaded` in `results.json` follows the same rule.
-- **`rejudge` and `validate --deep` ask before they run the scripts of a case.** In CI, add `--yes`.
-- **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases.
+- **`rejudge` and `validate --deep` ask before they run the scripts of a case.** In CI, add `--yes`. `rejudge` asks nothing when no command would run and none of your keys would be sent.
+- **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases that you were shown. A case that `--case` left out is asked about when you first run it.
 - **The skill under test is what Git would ship.** In a Git repository that is the tracked files, and new files that are not ignored. Ignored files are left out with a warning. To bring one back, list it under `subjectInclude` in the config file. Outside Git, dependency folders and `.env` files are left out. The stored hashes changed, so `--resume` runs older results again.
 - **A git ref gives every file that the commit tracks.** That includes the files of its submodules and those that `.gitattributes` marks `export-ignore`, and `export-subst` changes nothing. In 0.1.0 such a skill was missing on side A only, so an unchanged skill read as a gain. A submodule with skills that was never fetched stops the command. `tar` is no longer needed for it.
 - **A comparison leaves out cases with nothing to compare.** A case whose only check is that the skill loads is not run against `none`, or against a version without the skill. It is listed with the cases that are not applicable. `run` exits 2 when no other case is left. Measure loading with `score`.
@@ -42,7 +42,7 @@
 
 - As root, an agent could leave `--sandbox` with `umount`. Every capability is now dropped.
 - With Node installed in `~/.local` or `~/bin`, `--sandbox` left logins and keyrings in the home readable. It no longer does.
-- The approval question shows every command and prompt as it will run, with control characters written out, and names each URL that gets one of your keys.
+- The approval question shows every setup step and command check in full, the prompts, and the folders of files that they can run. Control characters are written out. It names each URL that gets one of your keys. Long prompts are shortened when there are many, with a count of what is left out.
 - The approval question names scripts without an extension too, and any file that starts with `#!`. An edit to one is asked about.
 - A run gets a copy of your login without the refresh token and without the logins of MCP servers. A run can no longer sign you out of your own agent.
 - Logins that the tool gave the agent are replaced by `[redacted]` in result files, reports and output. That holds for the free text of a run, also where JSON, HTML or a URL writes a login with other characters. The ids, labels and paths of cases and skills stay, so `--resume`, `rejudge` and `show` find the runs of a skill that is called what a password is.
@@ -54,6 +54,11 @@
 
 ### Added
 
+- A short report on a terminal. It has the scores, the verdicts and the command that shows why. The full report goes to `report.md` in the output folder. A pipe and a CI log still get the Markdown report.
+- With no agent installed, the message says where to get one.
+- `init` without `--kind` says what each kind is for. `skill-evals test`, `eval`, `compare` and `bench` lead to `run`.
+- A misspelled `checks` in `case.json` is named. An estimate of less than a cent says so.
+- `show` prints both sides of a comparison. `--subject b` prints one.
 - `--version`, `-v` and `-h`. A mistyped command or flag gets the closest name.
 - `init --kind answer`, for a skill whose result is its text. `init` writes a case that names your skill.
 - `run` and `score` print how many agent runs they will start, and what they will cost when earlier results can tell.

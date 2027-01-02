@@ -1,4 +1,5 @@
 import { UsageError, isObject } from "./scope.js";
+import { shellWord } from "./shell-word.js";
 
 /** The built-in git step: what a case needs to start in a repository. */
 interface GitStep {
@@ -22,15 +23,6 @@ export const DEFAULT_STEP_SECONDS = 60;
 const GIT_KEYS = ["init", "branch", "commitAll", "remote"];
 const BRANCH = /^[A-Za-z0-9_][A-Za-z0-9._/-]*$/;
 const REMOTE = /^[A-Za-z0-9_-]+$/;
-const SAFE_WORD = /^[A-Za-z0-9_./-]+$/;
-
-/**
- * Quotes a word for `/bin/sh`.
- * @param word - Any text.
- * @returns The word as it is when it holds only safe characters, else in single quotes.
- */
-const quoted = (word: string): string =>
-  SAFE_WORD.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 
 /**
  * Reads the `git` object of a step.
@@ -143,10 +135,10 @@ export function stepCommand(step: SetupStep): string {
   const { init, branch, commitAll, remote } = step.git;
   const bare = remote && `"$SKILL_EVALS_REMOTE_DIR/${remote}.git"`;
   return [
-    init ? `git init -q -b ${quoted(branch ?? "main")}` : null,
+    init ? `git init -q -b ${shellWord(branch ?? "main")}` : null,
     commitAll === undefined
       ? null
-      : `git add -A && git commit -q -m ${quoted(commitAll)}`,
+      : `git add -A && git commit -q -m ${shellWord(commitAll)}`,
     remote
       ? `git init -q --bare ${String(bare)} && git remote add ${remote} ${String(bare)} && git push -q -u ${remote} HEAD`
       : null,

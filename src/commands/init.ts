@@ -13,8 +13,9 @@ import type { Options } from "../usage.js";
 
 const JSON_INDENT = 2;
 
-/** The kinds of case that `init` starts from. */
-const KINDS = Object.keys(TEMPLATES);
+const KIND_WIDTH = Math.max(
+  ...Object.keys(TEMPLATES).map((kind) => kind.length),
+);
 
 /**
  * Finds a case that the new id would sit inside, because discovery never looks below a case.
@@ -126,7 +127,14 @@ export function init(
       : undefined;
   if (!template) {
     throw new UsageError(
-      `init needs --kind ${KINDS.join("|")}${kind === undefined ? "" : `, not ${JSON.stringify(kind)}`}`,
+      [
+        `init needs --kind <kind>${kind === undefined ? "" : `, not ${JSON.stringify(kind)}`}. What a case of each kind checks:`,
+        ...Object.entries(TEMPLATES).map(
+          ([name, one]) =>
+            `  ${name.padEnd(KIND_WIDTH)}  ${one.case(requested).description}`,
+        ),
+        "If none stands out, take answer.",
+      ].join("\n"),
     );
   }
   const problem = idProblem(requested);

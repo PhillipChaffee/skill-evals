@@ -11,7 +11,7 @@ export const SAFETY_FLAGS = {
     kind: "switch" as const,
     value: "",
     description:
-      "Run a cases directory that has not been approved, without asking. On a terminal skill-evals asks about a directory whose path and content it has not seen before it runs its prompts or its commands, and remembers the answer; without a terminal it exits 2 unless this is given. validate asks only for --deep. It does not remember a --yes.",
+      "Run cases that have not been approved, without asking. On a terminal skill-evals shows what the cases that it has not seen would run, asks, and remembers a yes until a file of the cases directory or the config file changes; without a terminal it exits 2 unless this is given. validate asks only for --deep, and rejudge only when a command check runs or a key of yours is sent. It does not remember a --yes.",
     default: "off: ask on a terminal, refuse without one",
   },
   "show-prompts": {
@@ -19,7 +19,7 @@ export const SAFETY_FLAGS = {
     kind: "switch" as const,
     value: "",
     description:
-      "Print what each selected case sends and runs: every prompt, whether a history preamble is added, the setup steps and command checks as the shell gets them, and the rubrics; and which secrets and variables the options give away. A character that a terminal would not show is written out.",
+      "Print what each selected case sends and runs: every prompt, whether a history preamble is added, the variables, the names of the files and the mock MCP servers that it brings, the setup steps and command checks as the shell gets them, and the rubrics; and which secrets and variables the options give away. A character that a terminal would not show is written out.",
     default: "off",
   },
 };

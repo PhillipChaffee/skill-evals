@@ -9,7 +9,7 @@ export interface Template {
   /** The text of `prompt.md`. */
   prompt: string;
   /** Makes the content of `case.json` for the skill of that name. */
-  case: (skill: string) => object;
+  case: (skill: string) => Record<string, unknown> & { description: string };
   /** What to do next, besides editing the two files; shown after the files are written. */
   next?: string;
 }
