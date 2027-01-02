@@ -50,12 +50,3 @@ export function mcpToolOf(
   const tool = rest.join("__");
   return server === "" || tool === "" ? null : { server, tool };
 }
-
-/**
- * Names an MCP tool as Claude Code does, for a call that only the mock log shows.
- * @param server - The name of the server directory selected by the case.
- * @param tool - The tool of that server, as its spec file names it.
- * @returns `mcp__<server>__<tool>`.
- */
-export const mcpToolName = (server: string, tool: string): string =>
-  `mcp__${server}__${tool}`;

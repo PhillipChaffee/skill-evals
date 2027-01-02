@@ -13,6 +13,29 @@ import type {
   ToolCall,
 } from "./shared.js";
 
+/** What a run gets of one login file. */
+export interface LoginCopy {
+  /** The text of the run's file; null when the user's holds no login. */
+  text: string | null;
+  /** When the login ends, in milliseconds since 1970; null when the file does not say. */
+  expiresAt: number | null;
+}
+
+/** What an adapter may look at before the first run. */
+export interface Preflight {
+  /** The environment a run would get, with a throwaway home that holds the copied login. */
+  env: Record<string, string>;
+  /** The user's own login files, whether they exist or not. */
+  sources: string[];
+  /** The home folders that the cases bring. */
+  homes: string[];
+  platform: NodeJS.Platform;
+  /** The user's id; null where there is none. */
+  uid: number | null;
+  /** Runs the CLI in that environment and returns its standard output. */
+  ask: (args: string[]) => Promise<string>;
+}
+
 /** The adapter of one coding-agent CLI or local SDK runtime. */
 export interface Harness extends HistoryAdapter {
   id: string;
@@ -20,6 +43,25 @@ export interface Harness extends HistoryAdapter {
   bin: string;
   /** Login files to copy into the throwaway home, relative to the user's home. */
   authFiles: string[];
+  /** How a run gets the login. Absent: `authFiles` are copied as they are, from the user's home. */
+  login?: {
+    /** The user's variable that moves the directory of the login files, and that directory in a home without it. */
+    dir: { variable: string; path: string };
+    /**
+     * Takes from a login file what a run may have: never a refresh token that works once, because a run that spends it
+     * signs the user out of their own agent.
+     */
+    copy: (text: string) => LoginCopy;
+    /** The arguments of a command that asks no model and renews the login in the user's own home when it is about to end. */
+    renew: string[];
+    /** Variables that carry a login of their own, which the harness prefers to the one in the file. */
+    variables: string[];
+  };
+  /**
+   * Finds, before the first run, what would stop every run. It asks no model.
+   * @returns What is wrong and what the user can do about it, or null.
+   */
+  preflight?: (asked: Preflight) => Promise<string | null>;
   /** Additional login paths to protect without copying them into the throwaway home. */
   protectedAuthPaths?: string[];
   /**
@@ -112,15 +154,8 @@ export interface Harness extends HistoryAdapter {
    * How a harness with the `mcp` capability proves its mock MCP calls.
    * `stream` (the default): the stream shows them, so the mock log is a cross-check and disagreement invalidates the run.
    * `complete`: requires per-prompt discovery receipts plus complete, admission-order-consistent stream evidence.
-   * `log` (not supported yet; test stubs only): merges the mock log into the transcript when the stream cannot show calls.
    */
-  mcpEvidence?: "stream" | "complete" | "log";
-  /**
-   * Not used yet: the runner reads it only under `mcpEvidence: "log"`, which no shipped adapter sets, so the names Claude
-   * Code gives here are never read. The harness's own name of an MCP tool, which a call that only the mock log shows
-   * gets as its `native` name, as the stream would have named it. Absent: such a call has no native name.
-   */
-  mcpToolName?: (server: string, tool: string) => string;
+  mcpEvidence?: "stream" | "complete";
   /** May throw on a stream it does not understand; the caller reports that as a failed run. */
   parse: (stdout: string) => Parsed;
   /**

@@ -93,6 +93,9 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 
+// A question about the login, which it does not understand: it says nothing, and it is no start.
+if (process.argv[2] === "auth") process.exit(0);
+
 // Every start is logged, so a test can tell that no harness ran.
 if (process.env.FAKE_START_LOG) {
   fs.appendFileSync(process.env.FAKE_START_LOG, "start\n");

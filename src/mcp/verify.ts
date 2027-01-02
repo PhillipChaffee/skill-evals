@@ -4,7 +4,6 @@ import { isObject, messageOf } from "../scope.js";
 import { resultsByCall } from "../transcript.js";
 import { canonical } from "../tree-hash.js";
 import { finishJournal } from "./journal.js";
-import { mergeMockLog } from "./merge.js";
 import type { McpStarted } from "./stage.js";
 import { seal } from "./stage.js";
 import { toolKey, type McpCall } from "./types.js";
@@ -15,8 +14,6 @@ const REPLY_MISMATCH = "inputs or replies differ";
 
 /** What reading the mock log after a run came to. */
 export interface MockLogRead {
-  /** What the adapter read, with the logged calls merged in for an adapter whose stream cannot show them. */
-  parsed: Parsed;
   /** The log's text; null for a case with no servers. */
   mcpLog: string | null;
   /** Why the run cannot be trusted, which makes it invalid; empty when the log and the stream agree. */
@@ -190,7 +187,8 @@ function compareCompleteStream(parsed: Parsed, calls: McpCall[]): string[] {
 }
 
 /**
- * Compares stream MCP calls targeting the staged servers against the journal as multisets.
+ * Compares stream MCP calls targeting the staged servers against the journal as multisets. A call that the harness says
+ * it refused is left out: the server never got it, so the journal must not have it.
  * @param parsed - What the adapter read from the stream.
  * @param calls - Verified calls from the journal.
  * @param servers - Staged server names whose calls the stream reports.
@@ -201,8 +199,11 @@ function compareReportedStream(
   calls: McpCall[],
   servers: readonly string[],
 ): string[] {
+  const results = resultsByCall(parsed.transcript);
   const observed = parsed.toolCalls.flatMap((call, index) =>
-    call.kind === "mcp" && servers.some((s) => call.name.startsWith(`${s}.`))
+    call.kind === "mcp" &&
+    servers.some((s) => call.name.startsWith(`${s}.`)) &&
+    !results.get(index)?.refused
       ? [{ ...call, index }]
       : [],
   );
@@ -249,10 +250,10 @@ function checkedJournal(
  * @param harness - The adapter.
  * @param parsed - What the adapter read from the stream.
  * @param expectation - Staged servers (optionally paired with prompt turn indices), or null when none were staged.
- * @returns The log's text, the stream (merged or not), and the problems.
+ * @returns The log's text and the problems.
  */
 export function withMockLog(
-  harness: Pick<Harness, "capabilities" | "mcpEvidence" | "mcpToolName">,
+  harness: Pick<Harness, "capabilities" | "mcpEvidence">,
   parsed: Parsed,
   expectation: McpExpectation,
 ): MockLogRead {
@@ -264,7 +265,6 @@ export function withMockLog(
       evidence === "complete" &&
       parsed.toolCalls.some(({ kind }) => kind === "mcp");
     return {
-      parsed,
       mcpLog: null,
       mcpProblems: unexpected
         ? ["the stream shows MCP calls but no mock servers were staged"]
@@ -273,7 +273,6 @@ export function withMockLog(
   }
   if (evidence === "complete" && promptTurns === undefined) {
     return {
-      parsed,
       mcpLog: "",
       mcpProblems: [
         "complete MCP evidence requires promptTurns for discovery verification",
@@ -289,18 +288,11 @@ export function withMockLog(
     problems.push("the mock servers' files were changed during the run");
   }
   if (!harness.capabilities.has("mcp")) {
-    return { parsed, mcpLog, mcpProblems: problems };
-  }
-  if (evidence === "log") {
-    return {
-      parsed: mergeMockLog(parsed, calls, harness.mcpToolName),
-      mcpLog,
-      mcpProblems: problems,
-    };
+    return { mcpLog, mcpProblems: problems };
   }
   const extra =
     evidence === "complete"
       ? compareCompleteStream(parsed, calls)
       : compareReportedStream(parsed, calls, started.source.servers);
-  return { parsed, mcpLog, mcpProblems: [...problems, ...extra] };
+  return { mcpLog, mcpProblems: [...problems, ...extra] };
 }

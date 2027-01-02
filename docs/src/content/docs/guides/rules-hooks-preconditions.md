@@ -41,7 +41,7 @@ A rule is never installed over a file. If a case's `workspace/`, a shared fixtur
 | Cursor      | yes              | `.cursor/rules/<relative-stem>.mdc` and `AGENTS.md`, in the run's workspace                               | no                     |
 | Others      | no               | Not installed                                                                                             | no                     |
 
-The mechanism of Claude Code was read from the binary's strings, not from a real run.
+Real runs of Claude Code 2.1.358 show both sides. A rule that the config names reaches the model. A plugin's own `rules/` folder that nothing names does not, because Claude Code loads no rules from a plugin, so the command warns about one. `:rules=off` on the subject says that it is meant, and `:rules=on` installs the folder for that subject only.
 
 For Cursor, each `.md` rule keeps its path under the rules directory and gets an `alwaysApply: true` header. Cursor gets the instruction file unchanged as `AGENTS.md`. These files go in after setup and before the seed snapshot and command-check seed copy. The files are part of the starting workspace; only subsequent edits to them count as changes. If setup leaves a conflict, the run is invalid and the actor does not start.
 
@@ -79,7 +79,7 @@ A field the stream does not carry is null. `context` is what the hook put in fro
 {
   "type": "context_injected",
   "pattern": "30 seconds",
-  "source": "rules"
+  "source": "hooks"
 }
 ```
 
@@ -92,7 +92,7 @@ A field the stream does not carry is null. `context` is what the hook put in fro
 ```json
 {
   "preconditions": [
-    { "type": "context_injected", "pattern": "30 seconds", "source": "rules" }
+    { "type": "context_injected", "pattern": "30 seconds", "source": "hooks" }
   ],
   "checks": [
     {

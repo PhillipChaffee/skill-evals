@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Staged } from "../archive.js";
 import { ARCHIVE_SUFFIX, stageRun, writeArchive } from "../archive.js";
+import { loginSource } from "../login.js";
 import { messageOf } from "../scope.js";
 import type { SessionResult } from "../session/session.js";
 import type { RunPlan } from "./run-plan.js";
@@ -33,6 +34,9 @@ export function stageKept(plan: RunPlan, ran: SessionResult): Staged | null {
     return stageRun({
       ...ran,
       authFiles: plan.harness.authFiles,
+      authSources: plan.harness.authFiles.map((relative) =>
+        loginSource(plan.harness, relative),
+      ),
       protectedAuthPaths: plan.harness.protectedAuthPaths,
     });
   } catch (error) {

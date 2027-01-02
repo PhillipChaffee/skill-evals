@@ -226,7 +226,6 @@ test("a well-shaped MCP call on the private wire is invalid when no mock servers
   expect(parsed.toolCalls.map(({ name }) => name)).toEqual([start.name]);
   expect(withMockLog(claudeCode, parsed, null).mcpProblems).toEqual([]);
   expect(withMockLog(cursor, parsed, null)).toEqual({
-    parsed,
     mcpLog: null,
     mcpProblems: ["the stream shows MCP calls but no mock servers were staged"],
   });

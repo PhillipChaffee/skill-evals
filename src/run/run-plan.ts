@@ -5,7 +5,7 @@ import type { Cache } from "../cache.js";
 import type { CanaryReport } from "../canaries.js";
 import type { DecisionService } from "../decision.js";
 import type { StopReason } from "../gate.js";
-import type { Harness, Tokens } from "../harnesses/shared.js";
+import type { AgentTokens, Harness, Tokens } from "../harnesses/shared.js";
 import type { HistoryMode } from "../history/history-types.js";
 import type { JudgeApi } from "../judge/judge-api.js";
 import type { SandboxCapability } from "../os-sandbox.js";
@@ -162,8 +162,10 @@ export interface RunRecord extends Usage, LimitFields {
   error: string | null;
   finalText: string;
   toolCalls: ToolCall[];
-  /** The run's tokens by agent id (`main`, or the id of the dispatch call), summed from the usage of each assistant message; null where the stream does not state usage per message. `tokens` is unchanged. Absent from earlier records. */
-  agentTokens?: Record<string, Tokens> | null;
+  /** The run's input tokens by agent id (`main`, or the id of the dispatch call), summed from the usage of each assistant message; null where the stream does not state usage per message. A stream does not state the output of each agent. Claude Code's own `tokens` cover the main agent only. Absent from earlier records. */
+  agentTokens?: Record<string, AgentTokens> | null;
+  /** The model that answered, as the harness's stream names it, such as `claude-haiku-5-5` for `--model haiku`; null where the adapter reads none. Absent from earlier records. */
+  model?: string | null;
   skillsLoaded: string[];
   /** Every call that gave the agent a skill or a file of one, with how and where. `skillsLoaded` is the names of its resolved loads. */
   skillEvents: SkillEvent[];

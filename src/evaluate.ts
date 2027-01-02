@@ -13,6 +13,7 @@ import {
   finalWrite,
   metaOfCommand,
   noteFailure,
+  startedBy,
   summarize,
   writeLast,
 } from "./finish.js";
@@ -20,6 +21,7 @@ import type { RunMeta } from "./meta.js";
 import { basePlan, prepare, resolveAll } from "./prepare.js";
 import type { Prepared } from "./prepare.js";
 import { lockDir } from "./lock.js";
+import { requireReady } from "./login.js";
 import type { Progress } from "./progress.js";
 import type { RunRecord } from "./run/run.js";
 import { runAll } from "./run/run-loop.js";
@@ -29,6 +31,7 @@ import { openStore, requireFresh } from "./store.js";
 import type { CommonSet, SuiteScore } from "./score/score.js";
 import type { SelectionOptions } from "./select.js";
 import { outputDir } from "./output-dir.js";
+import { warnModelsMixed } from "./models-ran.js";
 import { warnNoiseSubject } from "./noise-subject.js";
 import type { Subject, SubjectSummary } from "./subject/subject.js";
 import type { Partition } from "./applicability.js";
@@ -313,6 +316,7 @@ async function runLocked(
     began: hooks.began,
     rateLimitBackoffMs: options.rateLimitBackoffMs,
   });
+  warnModelsMixed(records);
   return finalWrite(store, finished, {
     records,
     stopped,
@@ -374,6 +378,10 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
   const began = Date.now();
   const { onRun, onFinal, approve, ...rest } = given;
   const prepared = prepare(rest);
+  await requireReady(startedBy(prepared.context), {
+    pass: prepared.context.options.env,
+    homes: prepared.context.cases.map(({ homeDir }) => homeDir),
+  });
   const roots = rootsOf(prepared.context.options);
   await approve?.({
     casesDirs: dirsOf(roots),

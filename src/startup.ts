@@ -1,7 +1,11 @@
-import type { Harness, Loaded, LoadedSubject } from "./harnesses/shared.js";
+import type {
+  Harness,
+  Loaded,
+  LoadedSubject,
+  Parsed,
+} from "./harnesses/shared.js";
 import { foreignOf, reportMissing, samePath } from "./harnesses/shared.js";
 import { mcpProblems } from "./mcp/problems.js";
-import type { Stripped } from "./subject/subject-options.js";
 import type { Confinement } from "./os-sandbox.js";
 import type { Copy } from "./run/run-copy.js";
 import type { SessionResult } from "./session/session.js";
@@ -35,23 +39,57 @@ export interface StartupRecord {
   strippedLoaded?: string[];
 }
 
+/** What a finished session says of its start. */
+type Ran = Pick<
+  SessionResult,
+  | "home"
+  | "placed"
+  | "seed"
+  | "homeSeed"
+  | "userTurns"
+  | "mcpServers"
+  | "mcpProblems"
+> & {
+  parsed: Pick<Parsed, "loaded" | "transcript" | "mcpStatus">;
+};
+
+// Settings that a case brings may hold hooks of their own, which `hooks=off` leaves alone.
+const CASE_SETTINGS = /^\.claude\/settings(\.local)?\.json$/;
+
 /**
- * Finds what the options removed from the subject and a harness still reports as loaded.
- * @param stripped - The agents and skills removed from the copy.
- * @param reported - What each harness process said it loaded.
- * @returns The removed names that were reported, once each; a plugin prefix (`plugin:name`) is ignored.
+ * Finds what the options of a subject removed and the harness has all the same.
+ * @param copy - The run's copy of the subject, and what its export lost.
+ * @param ran - What the run's home and workspace held, and what the stream shows.
+ * @param reported - What each process of the run reported as loaded.
+ * @returns The names, each once. A skill or an agent of the harness itself may share a name with a removed one, so only
+ *   what carries the plugin's name, or what the run placed, counts.
  */
-function stillLoaded(stripped: Stripped, reported: Loaded[]): string[] {
-  const last = (name: string): string => name.slice(name.lastIndexOf(":") + 1);
-  const seen = (names: string[] | null, gone: string[]): string[] =>
-    (names ?? []).map(last).filter((name) => gone.includes(name));
+function stillLoaded(copy: Copy, ran: Ran, reported: Loaded[]): string[] {
+  const { stripped, loaded } = copy;
+  const prefix =
+    loaded.kind === "plugin" ? `${String(loaded.pluginName)}:` : "";
+  const skills = stripped.skills
+    .filter((name) => prefix !== "" || ran.placed?.[name] !== undefined)
+    .map((name) => prefix + name);
+  const files = [...ran.seed.keys(), ...ran.homeSeed.keys()];
+  // A hook of another event is not the subject's: an organization's managed settings can have hooks too.
+  const hooks = files.some((file) => CASE_SETTINGS.test(file))
+    ? []
+    : ran.parsed.transcript.flatMap(({ type, name = "" }) =>
+        type === "hook" && stripped.hooks?.includes(name)
+          ? [`a ${name} hook`]
+          : [],
+      );
   return [
-    ...new Set(
-      reported.flatMap((each) => [
-        ...seen(each.agents, stripped.agents),
-        ...seen(each.skills, stripped.skills),
+    ...new Set([
+      ...reported.flatMap((each) => [
+        ...(each.agents ?? []).filter((name) => stripped.agents.includes(name)),
+        ...(each.rawSkills ?? each.skills ?? []).filter((name) =>
+          skills.includes(name),
+        ),
       ]),
-    ),
+      ...hooks,
+    ]),
   ];
 }
 
@@ -60,19 +98,13 @@ function stillLoaded(stripped: Stripped, reported: Loaded[]): string[] {
  * @param run - The run's harness, and whether it was isolated.
  * @param run.harness - The adapter that ran.
  * @param run.isolated - Whether the run was started with `--isolated`.
-
  * @param ran - What the session produced: the report, and the home and placed skills that the adapter inspects.
  * @param copy - The run's copy of the subject; null for "none".
  * @returns The part of the run record that comes from the report.
  */
 export function startupRecord(
   run: { harness: Harness; isolated?: boolean | undefined },
-  ran: Pick<
-    SessionResult,
-    "home" | "placed" | "userTurns" | "mcpServers" | "mcpProblems"
-  > & {
-    parsed: { loaded: Loaded; mcpStatus?: Record<string, string> | null };
-  },
+  ran: Ran,
   copy: Copy | null,
 ): StartupRecord {
   const { loaded } = ran.parsed;
@@ -109,7 +141,7 @@ export function startupRecord(
     }),
     ...ran.mcpProblems,
   ];
-  const strippedLoaded = copy ? stillLoaded(copy.stripped, reported) : [];
+  const strippedLoaded = copy ? stillLoaded(copy, ran, reported) : [];
   return {
     ...(strippedLoaded.length > 0 && { strippedLoaded }),
     ...(problems.length > 0 && { mcpProblems: [...new Set(problems)] }),

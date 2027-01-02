@@ -1,3 +1,4 @@
+import { modelText } from "../models-ran.js";
 import { allChecks } from "../cases/case-checks.js";
 import type { Case } from "../cases/cases.js";
 import type { HarnessDelta } from "../comparison.js";
@@ -361,7 +362,7 @@ export function renderReport(evaluation: Evaluation): string {
         `- ${subject.label.toUpperCase()}: ${describeSubject(subject)}`,
     ),
     `- Harness: ${evaluation.harnesses.join(", ")} (${evaluation.harnessReason})`,
-    `- Model: ${evaluation.model ?? "the harness default"}`,
+    `- Model: ${modelText(evaluation.model, records)}`,
     ...(judged ? [`- Judge: ${evaluation.judge}`] : []),
     ...(evaluation.decisionModel === null
       ? []

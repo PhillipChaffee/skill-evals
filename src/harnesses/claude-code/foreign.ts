@@ -17,9 +17,9 @@ export function foreignOfClaude(
         subject?.kind === "plugin" && samePath(plugin.path, subject.dir),
     )
     .map((plugin) => plugin.name);
-  // `plugin:name` and `plugin:skill` carry the plugin's name before the last colon.
+  // The plugin's name is before the first colon: an agent in a subfolder is `plugin:folder:name`.
   const ofOther = (name: string): boolean => {
-    const colon = name.lastIndexOf(":");
+    const colon = name.indexOf(":");
     return colon >= 0 && !own.includes(name.slice(0, colon));
   };
   // A plugin's MCP server is `plugin:<plugin>:<server>`; every other server comes from somewhere else.

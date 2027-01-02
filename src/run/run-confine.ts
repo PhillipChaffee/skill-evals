@@ -43,6 +43,8 @@ export function confinementOf(
         network: caseDef.network ?? "open",
         ...maskingOf({
           ...plan,
+          // A login variable can name a file, as GOOGLE_APPLICATION_CREDENTIALS does.
+          pass: [...plan.harness.authEnv, ...(plan.pass ?? [])],
           expose: plan.sandboxExpose,
           subjectDir,
         }),

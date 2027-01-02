@@ -30,3 +30,22 @@ The adapter passes `loadParentRules: false` to the SDK. It enables project setti
 ## Check a harness on your machine
 
 `skill-evals check` runs one small prompt in each installed harness. It reports whether the harness ran, whether it reported the subject as loaded, which skills the agent loaded, and which record fields the adapter filled. A harness that fails, for example because it has no login, gets its own error message in its row, and the next harness still runs.
+
+## How a run signs in
+
+Each run has a new home directory, so the login has to be brought into it. Before the first run, `run` and `score` ask Claude Code whether a login reaches such a home. They stop with exit code 2 when none does, before anything is paid for. `check` reports the same in the harness's row.
+
+| Claude Code login         | What to do                                                                                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/login` on Linux         | Nothing. The login in `~/.claude/.credentials.json` is copied.                                                                                                           |
+| `/login` on macOS         | The login is in the Keychain, which skill-evals does not read. Use one of the next two rows.                                                                             |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Run [`claude setup-token`](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token) and export the token it prints. It uses your Claude subscription. |
+| `ANTHROPIC_API_KEY`       | Export a key from the Claude Console. Each run is billed to your Console account, by token.                                                                              |
+| Vertex AI                 | `CLAUDE_CODE_USE_VERTEX`, `CLOUD_ML_REGION`, `ANTHROPIC_VERTEX_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS` reach the run. A `gcloud` login in your home does not.   |
+| Amazon Bedrock            | `CLAUDE_CODE_USE_BEDROCK`, `AWS_REGION`, `AWS_BEARER_TOKEN_BEDROCK` and the `AWS_*` key variables reach the run. Profiles in `~/.aws` do not.                            |
+
+When `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is set, the login comes from that directory, and never from the default one.
+
+A refresh token works once: a run that spent yours would sign you out of your own agent. So the copy for Claude Code and Codex leaves it out. When your login has less than five minutes left, skill-evals runs `claude auth status` or `codex mcp list` once in your own home. Neither asks a model, and each makes the CLI renew its login and save it where your own agent finds it. Each run copies the login as it is when that run starts. A login that ends in the middle of a run fails that run; a token from `claude setup-token` lasts a year.
+
+Claude Code does not start as root with the permissions a run needs. Run skill-evals as another user. In a container made for it, export `IS_SANDBOX=1` and list the name under `env` in the [config file](../reference/config.md).

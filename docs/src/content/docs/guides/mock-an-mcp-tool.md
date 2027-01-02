@@ -157,6 +157,8 @@ The average rose from 0.63 to 0.83. In `failed`, the tool returned `failed`, but
 
 The repository has both cases: [`poll`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/poll/case.json) and [`failed`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/failed/case.json). Each also has a `skill_loaded` check, so a run that answers without the skill scores lower.
 
+With Claude Code, a call that a hook of the plugin stops never reaches the mock server. The run still counts: the call is in the transcript with its error, and it uses up no reply.
+
 A server can also live inside one case. [Local server example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/mcp-mocks)
 
 ## Cursor

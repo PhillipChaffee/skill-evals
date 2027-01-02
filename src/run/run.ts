@@ -299,6 +299,7 @@ async function record(
     durationMs,
     tokens: parsed.tokens,
     agentTokens: parsed.agentTokens ?? null,
+    model: parsed.model ?? null,
     costUsd: parsed.costUsd,
   };
   const staged = stageKept(plan, ran);

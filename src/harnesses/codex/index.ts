@@ -20,6 +20,7 @@ import {
   sumTokens,
 } from "../shared.js";
 import { looksRateLimited } from "../rate-limit.js";
+import { codexLogin } from "./login.js";
 
 /** A thread item of `codex exec --json`; which fields are set depends on its type. */
 interface Item {
@@ -201,6 +202,7 @@ const codex: Harness = {
   pathOf: () => null,
   placedAfterSetup: installedSkills,
   authFiles: [".codex/auth.json"],
+  login: codexLogin,
   authEnv: OPENAI_ENV,
   capabilities: new Set([
     "subagents",

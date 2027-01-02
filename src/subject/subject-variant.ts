@@ -56,20 +56,73 @@ export function requireStrippable(
  * @param root - The export.
  * @param variant - The options and what they need.
  * @returns The names of the agents and skills that were removed.
- * @throws {UsageError} When a skills option leaves no skill, or a file that holds hooks or agents cannot be read.
+ * @throws {UsageError} When an option matches nothing or a skills option leaves no skill, or a file that holds hooks or agents cannot be read.
  */
 export function applyOptions(root: string, variant: Variant): Stripped {
   const { options, strippers } = variant;
-  const skills = options.skills
-    ? pareSkills(findSkills(root, variant), options.skills, root)
-    : [];
+  const found = options.skills ? findSkills(root, variant) : {};
+  const skills = options.skills ? pareSkills(found, options.skills, root) : [];
   const stripped = (strippers ?? []).map(
     (one) => one.strip?.(root, options) ?? { agents: [], skills: [] },
   );
-  return {
+  const gone: Stripped = {
+    ...(options.hooks && {
+      hooks: [...new Set(stripped.flatMap(({ hooks }) => hooks ?? []))],
+    }),
     agents: [...new Set(stripped.flatMap((one) => one.agents))],
     skills: [...new Set([...skills, ...stripped.flatMap((one) => one.skills)])],
   };
+  if (strippers !== undefined) requireEffect(gone, { ...variant, found });
+  return gone;
+}
+
+/**
+ * Tells the user of an option that changed nothing, because its variant would be compared with a copy of itself.
+ * @param gone - What the options removed.
+ * @param variant - The options and the flag, and the skills that the export had.
+ * @throws {UsageError} For a `skills=except` whose glob matches no skill.
+ */
+function requireEffect(
+  gone: Stripped,
+  variant: Variant & { found: Record<string, string> },
+): void {
+  const { options, flag, found } = variant;
+  if (options.skills?.mode === "except" && gone.skills.length === 0) {
+    throw new UsageError(
+      `skills=except:${options.skills.glob} matches no skill; the subject has ${Object.keys(found).join(", ") || "none"}`,
+    );
+  }
+  const idle = [
+    ...(gone.hooks?.length === 0 ? ["hooks=off"] : []),
+    ...(options.agents === "off" && gone.agents.length === 0
+      ? ["agents=off"]
+      : []),
+  ];
+  for (const option of idle) {
+    console.error(
+      `skill-evals: warning: ${flag}: ${option} removes nothing, because the subject has none`,
+    );
+  }
+}
+
+/**
+ * Warns of a Claude Code plugin whose `rules/` folder nothing installs. Claude Code reads rules from a home or a
+ * project and not from a plugin, so such a plugin would be scored without them.
+ * @param root - The export.
+ * @param flag - How the user named the subject.
+ */
+function warnRulesLeft(root: string, flag: string): void {
+  const dir = path.join(root, "rules");
+  if (
+    !fs.existsSync(path.join(root, ".claude-plugin/plugin.json")) ||
+    !fs.existsSync(dir) ||
+    !fs.readdirSync(dir).some((name) => name.endsWith(".md"))
+  ) {
+    return;
+  }
+  console.error(
+    `skill-evals: warning: ${flag}: its rules/ folder is not installed, and Claude Code does not load a plugin's rules by itself. Set "rules": "rules" in the config to install them, or add :rules=off to the subject if this is meant`,
+  );
 }
 
 /**
@@ -91,6 +144,9 @@ export function rulesUnder(
   const { config, root, flag } = where;
   if (rules === "off") return null;
   const named = resolveRules(config, root, flag);
+  if (rules === undefined && config.rules === undefined) {
+    warnRulesLeft(root, flag);
+  }
   if (rules !== "on" || named !== null) return named;
   if (!fs.existsSync(path.join(root, "rules"))) {
     throw new UsageError(

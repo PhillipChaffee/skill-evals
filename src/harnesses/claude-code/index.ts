@@ -3,9 +3,10 @@ import { writeMcpConfig } from "../../mcp/stdio.js";
 import { awaitedCalls } from "../../question.js";
 import { callsOf, numbered } from "../../transcript.js";
 import type { MessageEvent } from "./stream.js";
-import { agentTokens, countTurns, transcriptParts } from "./stream.js";
-import type { Harness, ToolKind, TranscriptEvent } from "../shared.js";
+import { agentTokens, countTurns, modelOf, transcriptParts } from "./stream.js";
+import type { Harness, Tokens, ToolKind, TranscriptEvent } from "../shared.js";
 import {
+  sumTokens,
   ANTHROPIC_ENV,
   jsonLines,
   opt,
@@ -14,10 +15,11 @@ import {
   promptInput,
   stringArg,
 } from "../shared.js";
-import { mcpArgs, mcpToolName, mcpEnv, statusOfServers } from "./mcp.js";
+import { mcpArgs, mcpEnv, statusOfServers } from "./mcp.js";
 import { installClaudeHistory, installClaudeSessions } from "./history.js";
 import { foreignOfClaude, lastSegment } from "./foreign.js";
 import { claudeCanaries } from "./canaries.js";
+import { claudeLogin, claudePreflight } from "./login.js";
 import { claudeQuestionText } from "./question.js";
 import { strayskills } from "./strays.js";
 import { stripClaudeCode } from "./strip.js";
@@ -47,6 +49,8 @@ type Event =
   | {
       type: "system";
       subtype: string;
+      model?: string;
+      claude_code_version?: string;
       plugins?: { name: string; path: string; source?: string }[];
       skills?: string[];
       agents?: string[];
@@ -100,6 +104,39 @@ const ISOLATION: NonNullable<Harness["isolation"]> = {
   ].join("\n"),
 };
 
+type ResultEvent = Extract<Event, { type: "result" }>;
+
+/**
+ * Adds up what the results of one process used. A background subagent that ends after the answer starts another turn,
+ * with a result of its own, and each result's usage covers only its own turn.
+ * @param results - The result events.
+ * @returns The totals, cached input included; null when no result states any.
+ */
+const tokensOf = (results: ResultEvent[]): Tokens | null =>
+  sumTokens(
+    results.flatMap(({ usage }) =>
+      usage
+        ? {
+            input:
+              usage.input_tokens +
+              (usage.cache_read_input_tokens ?? 0) +
+              (usage.cache_creation_input_tokens ?? 0),
+            output: usage.output_tokens,
+          }
+        : [],
+    ),
+  );
+
+/**
+ * Tells whether a result's cost covers the whole session, earlier processes included.
+ * @param version - The CLI's version, as the init event states it.
+ * @returns True from 2.1.277 on. Before it, a resumed session started its totals at zero
+ *   (https://code.claude.com/docs/en/headless).
+ */
+const statesSessionCost = (version: string | undefined): boolean =>
+  version !== undefined &&
+  version.localeCompare("2.1.277", "en", { numeric: true }) >= 0;
+
 /**
  * Tells whether the harness refused the question call that the run ended on.
  * @param denials - The result's `permission_denials`.
@@ -150,11 +187,22 @@ const claudeCode: Harness = {
   skillOf: (call) => stringArg(call, ["skill"]),
   questionText: claudeQuestionText,
   authFiles: [".claude/.credentials.json"],
+  login: claudeLogin,
+  preflight: claudePreflight,
   canaries: claudeCanaries,
   // `CLAUDE_CODE_OAUTH_TOKEN` (made by `claude setup-token`; the name is in the binary) carries a subscription login in
   // the environment, for a machine whose login is not a file the run copies, such as CI. Only Claude Code reads it, so
   // it is not in `ANTHROPIC_ENV`, which Pi and OpenCode also take.
-  authEnv: [...ANTHROPIC_ENV, "CLAUDE_CODE_OAUTH_TOKEN"],
+  // The rest choose and sign in to Vertex AI and Bedrock
+  // (https://code.claude.com/docs/en/google-vertex-ai, https://code.claude.com/docs/en/amazon-bedrock).
+  authEnv: [
+    ...ANTHROPIC_ENV,
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLOUD_ML_REGION",
+    "ANTHROPIC_VERTEX_PROJECT_ID",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    "AWS_BEARER_TOKEN_BEDROCK",
+  ],
   // https://code.claude.com/docs/en/authentication: in non-interactive mode (`-p`) the key is always used when present.
   keyOverLogin: { key: "ANTHROPIC_API_KEY", login: "CLAUDE_CODE_OAUTH_TOKEN" },
   capabilities: new Set([
@@ -268,7 +316,6 @@ const claudeCode: Harness = {
   installSessions: installClaudeSessions,
 
   registerMcp: writeMcpConfig,
-  mcpToolName,
 
   rulesTargets,
   installRules: (files, input) => placeRules(files, rulesTargets(files), input),
@@ -289,8 +336,8 @@ const claudeCode: Harness = {
       (plugin) =>
         !(plugin.path === "builtin" && plugin.source?.endsWith("@builtin")),
     );
-    const result = events.filter((e) => e.type === "result").at(-1);
-    const usage = result?.usage;
+    const results = events.filter((e) => e.type === "result");
+    const result = results.at(-1);
     // The CLI's own turn limit is a stop the case asked for, not a failure.
     const hitMaxTurns = result?.subtype === "error_max_turns";
     const failure =
@@ -302,15 +349,8 @@ const claudeCode: Harness = {
       transcript,
       sessionId:
         (raw as MessageEvent[]).find((e) => e.session_id)?.session_id ?? null,
-      tokens: usage
-        ? {
-            input:
-              usage.input_tokens +
-              (usage.cache_read_input_tokens ?? 0) +
-              (usage.cache_creation_input_tokens ?? 0),
-            output: usage.output_tokens,
-          }
-        : null,
+      model: modelOf(raw as MessageEvent[], init?.model),
+      tokens: tokensOf(results),
       agentTokens: agentTokens(raw as MessageEvent[]),
       // Unconfirmed against a real run: a `-p` process refuses the question tool, and its result lists the refusal as
       // `{ tool_name, tool_use_id, tool_input }`. Only a refusal of the question that the run ended on counts: the agent
@@ -319,6 +359,7 @@ const claudeCode: Harness = {
         ? stoppedOn(result.permission_denials, transcript)
         : null,
       costUsd: result?.total_cost_usd ?? null,
+      costOfSession: statesSessionCost(init?.claude_code_version),
       loaded: {
         paths: plugins ? plugins.map((plugin) => plugin.path) : null,
         // A plugin's skill is listed as `plugin:skill`.

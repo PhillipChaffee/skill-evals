@@ -201,7 +201,7 @@ test("one line says that the agent bills a key when a subscription login is ther
   const { ran } = await run([], shared);
   expect(lines(ran.stderr)).toEqual([
     expect.stringMatching(
-      /claude-code runs are billed to ANTHROPIC_API_KEY, .*~\/\.claude\/\.credentials\.json.*SKILL_EVALS_JUDGE_API_KEY/,
+      /claude-code runs are billed to ANTHROPIC_API_KEY, .*user-home\/\.claude\/\.credentials\.json.*SKILL_EVALS_JUDGE_API_KEY/,
     ),
   ]);
   const plan = await box.cli(

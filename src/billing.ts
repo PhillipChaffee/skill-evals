@@ -1,7 +1,6 @@
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import type { Located } from "./harnesses/index.js";
+import { loginSource } from "./login.js";
 
 /**
  * Says, once for each harness, that its runs are billed to an API key although a subscription login is there. The key
@@ -13,12 +12,10 @@ export function warnBilledKey(chosen: Located[], judgeKey: string): void {
   for (const { harness } of chosen) {
     const { id, keyOverLogin, authFiles } = harness;
     if (!keyOverLogin || !process.env[keyOverLogin.key]) continue;
-    const file = authFiles.find((one) =>
-      fs.existsSync(path.join(os.homedir(), one)),
-    );
-    const login = process.env[keyOverLogin.login]
-      ? keyOverLogin.login
-      : file && `~/${file}`;
+    const file = authFiles
+      .map((one) => loginSource(harness, one))
+      .find((one) => fs.existsSync(one));
+    const login = process.env[keyOverLogin.login] ? keyOverLogin.login : file;
     if (!login) continue;
     console.error(
       `skill-evals: warning: the ${id} runs are billed to ${keyOverLogin.key}, not to the subscription login in ${login}, because ${id} uses the key when both are there; to use the login, unset ${keyOverLogin.key}, and put a key for the judge in ${judgeKey}`,

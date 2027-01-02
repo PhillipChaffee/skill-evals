@@ -14,6 +14,7 @@ import type { Project } from "./project.js";
 import { withConfig } from "./project.js";
 import type { RunRecord } from "./run/run.js";
 import { invalidReason, runOnce } from "./run/run.js";
+import { notReady } from "./login.js";
 import { UsageError } from "./scope.js";
 import { outputDir } from "./output-dir.js";
 import type { Subject } from "./subject/subject.js";
@@ -235,7 +236,10 @@ async function probeAll(
   const probed: Probed[] = [];
   let failed = false;
   for (const { harness, bin } of located) {
-    const error = bin ? probePreflightError(harness.id, run) : null;
+    const error = bin
+      ? (probePreflightError(harness.id, run) ??
+        (await notReady({ harness, bin }, { pass: run.pass, homes: [] })))
+      : null;
     if (!bin || error) {
       const none = probedOf(harness, null);
       const seen = error

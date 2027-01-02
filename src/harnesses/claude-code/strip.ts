@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { frontMatterValue, withoutFrontMatterKey } from "../../front-matter.js";
 import { isWithin } from "../../paths.js";
 import { UsageError } from "../../scope.js";
 import { matches } from "../../subject/subject-options.js";
@@ -64,32 +65,65 @@ function insideRoot(root: string, named: string): string | null {
 }
 
 /**
- * Removes a file that a manifest names, when it lies inside the export.
+ * Removes the hooks that skills, commands and agents declare in their front matter, which Claude Code runs like any
+ * other (https://code.claude.com/docs/en/hooks#hooks-in-skills-and-agents).
  * @param root - The export.
- * @param named - The path as the manifest writes it.
+ * @returns The text that was removed, one for each file that declared any.
  */
-function removeNamed(root: string, named: string): void {
-  const file = insideRoot(root, named);
-  if (file !== null) fs.rmSync(file, { force: true });
+function removeDeclaredHooks(root: string): string[] {
+  const removed: string[] = [];
+  walkTree(root, {
+    visit: ({ file, dirent }) => {
+      if (!dirent.isFile() || !/\.md$/i.test(file)) return undefined;
+      const parted = withoutFrontMatterKey(
+        fs.readFileSync(file, "utf8"),
+        "hooks",
+      );
+      if (parted === null) return undefined;
+      removed.push(parted.cut);
+      fs.writeFileSync(file, parted.left);
+      return undefined;
+    },
+  });
+  return removed;
 }
 
 /**
  * Removes the hook configuration: `hooks/hooks.json`, the files that the manifest's `hooks` names, and the `hooks`
- * key of the manifest and of the settings files.
+ * key of the manifest, of the settings files, and of the front matter of Markdown files.
  * @param root - The export.
+ * @returns The events that it named, such as `PreToolUse`, sorted.
  */
-function removeHooks(root: string): void {
-  fs.rmSync(path.join(root, "hooks/hooks.json"), { force: true });
+function removeHooks(root: string): string[] {
+  const removed: string[] = [];
+  const files = new Set([path.resolve(root, "hooks/hooks.json")]);
   for (const name of [MANIFEST, ...SETTINGS]) {
     const file = path.join(root, name);
     const object = readObject(file);
     if (object === null || !("hooks" in object)) continue;
+    removed.push(JSON.stringify(object["hooks"]));
     if (name === MANIFEST) {
-      for (const named of pathsOf(object["hooks"])) removeNamed(root, named);
+      for (const named of pathsOf(object["hooks"])) {
+        const other = insideRoot(root, named);
+        if (other !== null) files.add(other);
+      }
     }
     delete object["hooks"];
     fs.writeFileSync(file, `${JSON.stringify(object, null, INDENT)}\n`);
   }
+  for (const file of files) {
+    if (!fs.existsSync(file)) continue;
+    removed.push(fs.readFileSync(file, "utf8"));
+    fs.rmSync(file);
+  }
+  removed.push(...removeDeclaredHooks(root));
+  // Every event is a key in capitals, which no other key of a hook is.
+  const events = removed.flatMap((text) =>
+    [...text.matchAll(/\b([A-Z][A-Za-z]+)["']?\s*:/g)].map(([, name]) =>
+      String(name),
+    ),
+  );
+  return [...new Set(events)].sort();
 }
 
 /**
@@ -118,65 +152,96 @@ function namedDirs(root: string, manifest: Json | null, key: string): string[] {
     .map((named) => path.posix.normalize(named.replaceAll("\\", "/")));
 }
 
+/** An agent definition or a skill of the export, and how the glob of an option may name it. */
+interface Entry {
+  file: string;
+  /** The name that Claude Code lists it by. */
+  listed: string;
+  names: string[];
+}
+
 /**
- * Removes the entries of directories that a filter does not keep. A link is judged by its name and removed as a link,
- * never followed.
+ * Lists the entries of directories. A link is listed as itself and never followed.
  * @param root - The export.
  * @param dirs - The directories to walk, relative to the export; a missing one is skipped.
- * @param rule - Tells whether an entry goes, and names it.
- * @param rule.goes - True for the name of an entry that is removed.
- * @param rule.nameOf - The name of an entry: its file name, without `.md` for an agent.
- * @param rule.only - Which entries are judged: `file` for agents' Markdown files and links, `dir` for skill directories and links.
- * @returns The names that were removed.
+ * @param only - What is an entry: `file` for agents' Markdown files and links, `dir` for skill directories and links.
+ * @returns Each entry's path, and the folders between the walked directory and it.
  */
-function removeEntries(
+function entriesOf(
   root: string,
   dirs: string[],
-  rule: {
-    goes: (name: string) => boolean;
-    nameOf: (file: string) => string;
-    only: "file" | "dir";
-  },
-): string[] {
-  const removed: string[] = [];
+  only: "file" | "dir",
+): { file: string; under: string[] }[] {
+  const found = new Map<string, string[]>();
   for (const dir of dirs) {
-    if (!fs.existsSync(path.join(root, dir))) continue;
+    const from = path.join(root, dir);
+    if (!fs.existsSync(from)) continue;
     walkTree(root, {
       from: dir,
       visit: ({ file, dirent }) => {
-        const link = dirent.isSymbolicLink();
         const own =
-          rule.only === "dir"
+          only === "dir"
             ? dirent.isDirectory()
             : dirent.isFile() && file.endsWith(".md");
-        // A skill's own folders are not skills, so only the top of a skill directory is judged.
-        const inside = rule.only === "file" && dirent.isDirectory();
-        if (!(link || own)) return inside ? undefined : false;
-        const name = rule.nameOf(file);
-        if (!rule.goes(name)) return false;
-        fs.rmSync(file, { recursive: true, force: true });
-        removed.push(name);
+        // A skill's own folders are not skills, so only the top of a skill directory is an entry.
+        const inside = only === "file" && dirent.isDirectory();
+        if (!(dirent.isSymbolicLink() || own))
+          return inside ? undefined : false;
+        const folder = path.relative(from, path.dirname(file));
+        found.set(file, folder === "" ? [] : folder.split(path.sep));
         return false;
       },
     });
   }
-  return removed;
+  return [...found].map(([file, under]) => ({ file, under }));
 }
 
 /**
- * Tells whether an agent goes under an `agents` option.
- * @param agents - The `agents` option.
- * @param name - The agent's name, without `.md`.
- * @returns True for every agent under `off`, for one that matches `except`, and for one that does not match `only`.
+ * Names an agent the way Claude Code does: by the `name` of its front matter, else its file's name, after the plugin's
+ * name and the folders it lies in (https://code.claude.com/docs/en/sub-agents#choose-the-subagent-scope).
+ * @param plugin - The plugin's name; undefined for a manifest without one.
+ * @param file - The definition.
+ * @param under - The folders between the agents directory and the file; none for a file that the manifest names.
+ * @returns The agent, which a glob may name by its own name or by the one listed.
  */
-function agentGoes(
+function agentAt(plugin: unknown, file: string, under: string[]): Entry {
+  const readable = fs.existsSync(file) && fs.statSync(file).isFile();
+  const name =
+    (readable && frontMatterValue(fs.readFileSync(file, "utf8"), "name")) ||
+    path.basename(file, ".md");
+  const scope = typeof plugin === "string" ? [plugin] : [];
+  const listed = [...scope, ...under, name].join(":");
+  return { file, listed, names: [name, listed] };
+}
+
+/**
+ * Removes the agents that an option switches off.
+ * @param agents - The `agents` option.
+ * @param found - Every agent of the export.
+ * @returns The agents that go.
+ * @throws {UsageError} When the option's glob matches no agent, which would leave the subject as it is, or empty.
+ */
+function goingOf(
   agents: NonNullable<SubjectOptions["agents"]>,
-  name: string,
-): boolean {
-  if (agents === "off") return true;
-  return "except" in agents
-    ? matches(agents.except, name)
-    : !matches(agents.only, name);
+  found: Entry[],
+): Entry[] {
+  if (agents === "off") return found;
+  const [mode, glob] =
+    "except" in agents ? ["except", agents.except] : ["only", agents.only];
+  const named = new Set(
+    found.filter(({ names }) => names.some((name) => matches(glob, name))),
+  );
+  if (named.size === 0) {
+    throw new UsageError(
+      `agents=${mode}:${glob} matches no agent; the subject has ${
+        found
+          .map(({ listed }) => listed)
+          .sort()
+          .join(", ") || "none"
+      }`,
+    );
+  }
+  return found.filter((one) => named.has(one) === (mode === "except"));
 }
 
 /**
@@ -184,7 +249,8 @@ function agentGoes(
  * manifest names, and the manifest's entries for them.
  * @param root - The export.
  * @param agents - The `agents` option.
- * @returns The names of the agents that were removed.
+ * @returns The names of the agents that were removed, as Claude Code lists them.
+ * @throws {UsageError} When the option's glob matches no agent.
  */
 function removeAgents(
   root: string,
@@ -192,16 +258,29 @@ function removeAgents(
 ): string[] {
   const manifestFile = path.join(root, MANIFEST);
   const manifest = readObject(manifestFile);
-  const goes = (name: string): boolean => agentGoes(agents, name);
-  const nameOf = (file: string): string => path.basename(file, ".md");
-  const removed = removeEntries(
+  const plugin = manifest?.["name"];
+  const entries = pathsOf(manifest?.["agents"]);
+  const files = entries.filter((named) => !isDirectory(root, named));
+  const byFile = new Map<string, Entry>();
+  for (const { file, under } of entriesOf(
     root,
     [...AGENT_DIRS, ...namedDirs(root, manifest, "agents")],
-    { goes, nameOf, only: "file" },
-  );
+    "file",
+  )) {
+    byFile.set(file, agentAt(plugin, file, under));
+  }
+  for (const named of files) {
+    const file = path.resolve(root, named);
+    byFile.set(file, agentAt(plugin, file, []));
+  }
+  const going = goingOf(agents, [...byFile.values()]);
+  const gone = new Set(going.map(({ file }) => file));
+  for (const file of gone) {
+    if (isWithin(path.resolve(root), file)) fs.rmSync(file, { force: true });
+  }
   if (manifest !== null && "agents" in manifest) {
-    const left = pathsOf(manifest["agents"]).filter(
-      (named) => isDirectory(root, named) || !goes(nameOf(named)),
+    const left = entries.filter(
+      (named) => !gone.has(path.resolve(root, named)),
     );
     if (left.length === 0) delete manifest["agents"];
     else manifest["agents"] = left;
@@ -210,7 +289,7 @@ function removeAgents(
       `${JSON.stringify(manifest, null, INDENT)}\n`,
     );
   }
-  return removed;
+  return going.map(({ listed }) => listed);
 }
 
 /**
@@ -225,15 +304,13 @@ function removeSkillLinks(
   skills: NonNullable<SubjectOptions["skills"]>,
 ): string[] {
   const manifest = readObject(path.join(root, MANIFEST));
-  return removeEntries(
-    root,
-    ["skills", ...namedDirs(root, manifest, "skills")],
-    {
-      goes: (name) => matches(skills.glob, name) !== (skills.mode === "only"),
-      nameOf: (file) => path.basename(file),
-      only: "dir",
-    },
+  const dirs = ["skills", ...namedDirs(root, manifest, "skills")];
+  const going = entriesOf(root, dirs, "dir").filter(
+    ({ file }) =>
+      matches(skills.glob, path.basename(file)) !== (skills.mode === "only"),
   );
+  for (const { file } of going) fs.rmSync(file, { recursive: true });
+  return going.map(({ file }) => path.basename(file));
 }
 
 /**
@@ -248,8 +325,8 @@ export function stripClaudeCode(
   root: string,
   options: SubjectOptions,
 ): Stripped {
-  if (options.hooks !== undefined) removeHooks(root);
   return {
+    ...(options.hooks !== undefined && { hooks: removeHooks(root) }),
     agents:
       options.agents === undefined ? [] : removeAgents(root, options.agents),
     skills:
