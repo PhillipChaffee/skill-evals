@@ -15,7 +15,9 @@ import fs from "node:fs";
  * @param out - The output directory.
  * @returns The parsed lines.
  */
-const CRASHED: unknown = expect.objectContaining({ error: "no result event" });
+const CRASHED: unknown = expect.objectContaining({
+  error: "exit 1: segfault (no result event)",
+});
 const stored = (out: string) =>
   linesIn(out).map(
     (line) => JSON.parse(line) as { attempt: number; attempts?: unknown },
@@ -67,7 +69,7 @@ test("the retries run out: three crashes with --retries 2 leave an invalid run w
   expect(startsOf(box)).toBe(3);
   const [record] = readResults(out).records;
   expect(record?.attempts).toHaveLength(2);
-  expect(record?.error).toBe("no result event");
+  expect(record?.error).toBe("exit 1: segfault (no result event)");
   expect(stored(out)[0]?.attempt).toBe(3);
 });
 

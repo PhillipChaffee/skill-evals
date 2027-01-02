@@ -86,7 +86,7 @@ test("the report says how many runs were retried, and what the failed attempts c
   );
   const [record] = readResults(path.join(box.root, RESULTS)).records;
   expect(record?.attempts?.[0]).toMatchObject({
-    error: "no result event",
+    error: "exit 1: segfault (no result event)",
     costUsd: null,
   });
   expect(record?.attempts?.[0]?.durationMs).toBeGreaterThan(0);

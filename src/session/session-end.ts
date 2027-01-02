@@ -89,9 +89,13 @@ export function endOf(run: Ended): RunEnd {
     };
   }
   if (stoppedBy === "agent") {
-    // The harness's own message is the most specific one, but only when it produced a stream at all.
+    // The harness's own message is the most specific one. That the stream has no ending is not one: a process that
+    // failed says why in its exit code and on standard error.
+    const own = run.stdout.trim() ? parsed.error : null;
     const error =
-      (run.stdout.trim() && parsed.error) || failure || parsed.error || null;
+      own && parsed.unfinished && failure
+        ? `${failure.replace(/: $/, "")} (${own})`
+        : own || failure || parsed.error || null;
     return { stoppedBy, error, parsed };
   }
   const error = stoppedError(run, stoppedBy);
