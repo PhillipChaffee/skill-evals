@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { requireBlindingWords } from "./blinding/blinding.js";
 import { requireEnvNames } from "./env.js";
 import { reportFormats } from "./report/formats.js";
+import { askGit } from "./git.js";
 import { globToRegExp } from "./glob.js";
 import { SCHEMA_KEY, checkSchemaKey } from "./schema-key.js";
 import type { CaseLocations } from "./skill-cases.js";
@@ -19,21 +19,36 @@ export interface Project {
 }
 
 /**
+ * Tells whether a directory or one above it holds `.git`.
+ * @param dir - An absolute path.
+ * @returns True inside a repository, as far as the disk tells.
+ */
+function belowGit(dir: string): boolean {
+  if (fs.existsSync(path.join(dir, ".git"))) return true;
+  const parent = path.dirname(dir);
+  return parent !== dir && belowGit(parent);
+}
+
+/**
  * Finds the project that holds a working directory.
  * @param cwd - The working directory of the command.
  * @returns The git top level of cwd, or cwd itself when it is not in a git repository.
+ * @throws {UsageError} When cwd is in a repository that git refuses to read, or there is no git to read it with.
  */
 export function findProject(cwd: string): Project {
-  try {
-    const root = execFileSync(
-      "git",
-      ["-C", cwd, "rev-parse", "--show-toplevel"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    );
-    return { root: root.trim(), isGitRepo: true, cwd };
-  } catch {
-    return { root: fs.realpathSync.native(cwd), isGitRepo: false, cwd };
+  const answer = askGit(cwd, ["rev-parse", "--show-toplevel"]);
+  if (answer.kind === "ok")
+    return { root: answer.out.trim(), isGitRepo: true, cwd };
+  const root = fs.realpathSync.native(cwd);
+  if (answer.kind === "failed") {
+    throw new UsageError(`git cannot read the repository: ${answer.message}`);
   }
+  if (answer.kind === "missing" && belowGit(root)) {
+    throw new UsageError(
+      `${root} is in a git repository, and git was not found on PATH; install git`,
+    );
+  }
+  return { root, isGitRepo: false, cwd };
 }
 
 /** The largest seed: the generator takes 32 bits. */
