@@ -73,11 +73,17 @@ function shortfall(check: With<"run">, result: CommandResult): string | null {
   const expected = valueOf(check, "expectExit") as number;
   if (result.exit !== expected) return `expected exit ${String(expected)}`;
   const { stdoutMatches, stdoutLacks, flags } = check;
-  if (stdoutMatches && !regex(stdoutMatches, flags).test(result.stdout)) {
-    return `stdout does not match /${stdoutMatches}/`;
+  const stdout = result.stdout.replace(/\r?\n$/, "");
+  const shown = JSON.stringify(
+    stdout.length > SHOWN_LINE_LENGTH
+      ? `${stdout.slice(0, SHOWN_LINE_LENGTH)}...`
+      : stdout,
+  );
+  if (stdoutMatches && !regex(stdoutMatches, flags).test(stdout)) {
+    return `stdout does not match /${stdoutMatches}/: ${shown}`;
   }
-  if (stdoutLacks && regex(stdoutLacks, flags).test(result.stdout)) {
-    return `stdout matches /${stdoutLacks}/`;
+  if (stdoutLacks && regex(stdoutLacks, flags).test(stdout)) {
+    return `stdout matches /${stdoutLacks}/: ${shown}`;
   }
   return null;
 }

@@ -3993,13 +3993,13 @@
         },
         "stdoutMatches": {
           "title": "stdoutMatches",
-          "description": "A regular expression that the command's standard output must match.",
+          "description": "A regular expression that the command's standard output must match. One newline at the end of the output is left out first, as `$(...)` leaves it out, so `^1$` matches what `echo 1` prints.",
           "type": "string",
           "minLength": 1
         },
         "stdoutLacks": {
           "title": "stdoutLacks",
-          "description": "A regular expression that the command's standard output must not match.",
+          "description": "A regular expression that the command's standard output must not match, without the one newline at its end.",
           "type": "string",
           "minLength": 1
         },
