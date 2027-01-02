@@ -110,6 +110,7 @@ test("a text that runs itself, doubles a value or nests without end is read in b
     "(".repeat(20_000),
     "$(".repeat(20_000),
     `"${"$(".repeat(20_000)}`,
+    `${loops.slice(0, 3).join("; do ")}; do echo ${"y ".repeat(50_000)}; ${"done; ".repeat(3)}`,
   ]) {
     const started = Date.now();
     shellCommands(text, { home: "/h", cwd: "/w" });

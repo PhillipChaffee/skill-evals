@@ -322,9 +322,8 @@ class Reader {
   private endPass(): void {
     const loop = this.loops.pop();
     const [value, ...rest] = loop?.rest ?? [];
-    const { session } = this.shell;
-    if (!loop || value === undefined || session.left <= 0) return;
-    session.left -= 1;
+    if (!loop || value === undefined) return;
+    if (!this.shell.passes(this.cursor.at - loop.start)) return;
     this.cursor.at = loop.start;
     this.shell.set(loop.name, value);
     this.loops.push({ ...loop, rest });
@@ -377,9 +376,7 @@ class Reader {
    * @param shell - The shell that runs it.
    */
   private script(text: string, shell: Shell): void {
-    const { session } = shell;
-    if (!shell.nests || session.left <= 0) return;
-    session.left -= 1;
+    if (!shell.nests || !shell.passes(text.length)) return;
     new Reader({ text, at: 0 }, shell).run();
   }
 }

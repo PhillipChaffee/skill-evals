@@ -13,13 +13,16 @@ export interface ShellCommand {
 /** What all the shells of one text share. */
 export interface Session {
   found: ShellCommand[];
-  /** How many more loop passes and scripts are read, so that a text that runs itself ends. */
+  /** How many more loop passes and scripts are read, so that a text that runs itself ends. A long one counts as several. */
   left: number;
 }
 
 const ASSIGNMENT = /^([A-Za-z_]\w*)=(.*)$/s;
 const MAX_VALUE = 10_000;
 const MAX_DEPTH = 50;
+
+// A pass over more text than this counts as several.
+const PASS_LENGTH = 1000;
 
 /** What a shell knows while it runs. */
 export class Shell {
@@ -61,6 +64,18 @@ export class Shell {
    */
   get nests(): boolean {
     return this.depth < MAX_DEPTH;
+  }
+
+  /**
+   * Counts one more pass of a loop, or one more script, by its text: a long body in a loop cannot hold the process.
+   * @param length - How many characters it reads.
+   * @returns Whether it may be read.
+   */
+  passes(length: number): boolean {
+    const { session } = this;
+    if (session.left <= 0) return false;
+    session.left -= 1 + Math.floor(length / PASS_LENGTH);
+    return true;
   }
 
   /**
