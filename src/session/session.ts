@@ -115,7 +115,7 @@ async function single(
 interface Made {
   seeded: Seeded;
   done: Done;
-  /** The run's stream, and what the mock log said of it. */
+  /** What the mock log said of the run's stream. */
   read: MockLogRead;
   dirs: Dirs;
   seed: Snapshot;
@@ -136,7 +136,7 @@ function resultOf(run: SessionInput, made: Made): SessionResult {
   return {
     seeded: made.seeded.history,
     stdout: done.stdout,
-    parsed: made.read.parsed,
+    parsed: done.end.parsed,
     error: done.end.error,
     durationMs: done.durationMs,
     stoppedBy: done.end.stoppedBy,

@@ -149,15 +149,8 @@ export interface Harness extends HistoryAdapter {
    * How a harness with the `mcp` capability proves its mock MCP calls.
    * `stream` (the default): the stream shows them, so the mock log is a cross-check and disagreement invalidates the run.
    * `complete`: requires per-prompt discovery receipts plus complete, admission-order-consistent stream evidence.
-   * `log` (not supported yet; test stubs only): merges the mock log into the transcript when the stream cannot show calls.
    */
-  mcpEvidence?: "stream" | "complete" | "log";
-  /**
-   * Not used yet: the runner reads it only under `mcpEvidence: "log"`, which no shipped adapter sets, so the names Claude
-   * Code gives here are never read. The harness's own name of an MCP tool, which a call that only the mock log shows
-   * gets as its `native` name, as the stream would have named it. Absent: such a call has no native name.
-   */
-  mcpToolName?: (server: string, tool: string) => string;
+  mcpEvidence?: "stream" | "complete";
   /** May throw on a stream it does not understand; the caller reports that as a failed run. */
   parse: (stdout: string) => Parsed;
   /**

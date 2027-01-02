@@ -146,7 +146,6 @@ export function callsOf(events: TranscriptEvent[]): ToolCall[] {
         ...(e.kind === "subagent"
           ? { dispatch: e.dispatch ?? { ...NO_DISPATCH } }
           : {}),
-        ...(e.source === undefined ? {} : { source: e.source }),
         ...(e.native === undefined ? {} : { native: e.native }),
         ...(e.question === undefined ? {} : { question: e.question }),
         ...(e.turn === null ? {} : { turn: e.turn }),

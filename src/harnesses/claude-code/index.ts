@@ -14,7 +14,7 @@ import {
   pluginDir,
   stringArg,
 } from "../shared.js";
-import { mcpArgs, mcpToolName, mcpEnv, statusOfServers } from "./mcp.js";
+import { mcpArgs, mcpEnv, statusOfServers } from "./mcp.js";
 import { installClaudeHistory, installClaudeSessions } from "./history.js";
 import { foreignOfClaude, lastSegment } from "./foreign.js";
 import { claudeCanaries } from "./canaries.js";
@@ -310,7 +310,6 @@ const claudeCode: Harness = {
   installSessions: installClaudeSessions,
 
   registerMcp: writeMcpConfig,
-  mcpToolName,
 
   rulesTargets,
   installRules: (files, input) => placeRules(files, rulesTargets(files), input),

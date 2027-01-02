@@ -235,8 +235,8 @@ function resultsOf(
  * @param one - The event.
  * @returns Its blocks; none for an event whose message is a plain text, or that has no message.
  */
-const blocksOf = ({ message }: MessageEvent): Block[] =>
-  Array.isArray(message?.content) ? message.content : [];
+const blocksOf = (one: MessageEvent): Block[] =>
+  Array.isArray(one.message?.content) ? one.message.content : [];
 
 /**
  * Reads the text, tool calls and tool results of a stream, with the assistant turn of each.

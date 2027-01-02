@@ -37,11 +37,6 @@ export interface ToolCall {
   agent?: AgentRef;
   /** What the dispatch asked for, on a `subagent` call; null in each field the harness's stream does not show. */
   dispatch?: Dispatch;
-  /**
-   * Not supported yet: only `mcpEvidence: "log"` sets it, and no shipped adapter uses that. `mock-log` for a call
-   * that only the mock MCP servers' log shows; its agent is then of type `unknown`. Absent otherwise.
-   */
-  source?: "mock-log";
   /** On an `mcp` call: the harness's own tool name, such as `mcp__tracker__get_issue`, which `name` maps to `<server>.<tool>`. A `name` pattern matches either. */
   native?: string;
   /**
@@ -104,20 +99,10 @@ export interface TranscriptEvent {
   durationMs?: number;
   /** On a `hook`: the hook that ran. A hook event is never a tool call, so no tool check counts it. */
   hook?: HookEvent;
-  /**
-   * When the event happened, as an ISO 8601 time, where the stream states it. No adapter reads one today; only events
-   * merged from a mock log under `mcpEvidence: "log"`, which is not supported yet, have one.
-   */
-  at?: string;
   /** On an `mcp` `tool_call` or its result: the harness's own tool name, as `ToolCall.native` has it. */
   native?: string;
   /** Not supported yet, as for `ToolCall.question`. On a `question` `tool_call`: what it asks, as `ToolCall.question` has it. */
   question?: string;
-  /**
-   * Not supported yet: only `mcpEvidence: "log"` sets it, and no shipped adapter uses that. `mock-log` for an event
-   * that the runner took from the mock MCP servers' log, not from the harness's stream. Absent otherwise.
-   */
-  source?: "mock-log";
 }
 
 /** Token counts; input counts every prompt token, cached ones included. */

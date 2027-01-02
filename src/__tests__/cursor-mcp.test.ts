@@ -126,7 +126,7 @@ async function exercise(
     const parsed = parseCursor(lines(...frames));
     const checked = check(parsed, started);
     const sdk: unknown = await load.mock.results[0]?.value;
-    return { ...checked, started, sdk, load, frames, marker };
+    return { ...checked, parsed, started, sdk, load, frames, marker };
   } finally {
     cwd.mockRestore();
     vi.unstubAllEnvs();
@@ -202,7 +202,6 @@ test("swapping exact reply pairs between sequential lookups contradicts admissio
   expect([...failedCalls(transcript)]).toEqual([0, 3]);
   const altered = { ...parsed, transcript };
   const checked = check(altered, started);
-  expect(checked.parsed).toBe(altered);
   expect(checked.mcpProblems).toEqual([
     expect.stringMatching(/river-desk\.lookup:.*admission order/),
   ]);
