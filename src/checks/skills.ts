@@ -26,8 +26,8 @@ const viasOf = (check: RuledCheck): readonly SkillVia[] =>
  * @param check - A `skill_loaded` or `skill_not_loaded` check.
  * @param outcome - What the run left behind.
  * @returns Under `--lenient`, and with neither `via` nor `resolved`, the loads of the 0.0.1 rule: any input that
- *   mentions `skills/<name>/SKILL.md`. Otherwise the `load` events of the run, of the check's `via` and, with
- *   `resolved`, of that kind. With `by`, only the loads made by those agents.
+ *   mentions `skills/<name>/SKILL.md`. Otherwise the `load` events of the run, of the check's `via` and `resolved`.
+ *   With `by`, only the loads made by those agents.
  */
 function loadsOf(check: RuledCheck, outcome: Outcome): SkillLoad[] {
   if (
@@ -40,12 +40,13 @@ function loadsOf(check: RuledCheck, outcome: Outcome): SkillLoad[] {
     );
   }
   const vias = viasOf(check);
+  const resolved = valueOf(check, "resolved");
   return outcome.skillEvents.filter(
     (event) =>
       event.type === "load" &&
       fitsBy(check.by, event.agent) &&
       vias.includes(event.via) &&
-      (check.resolved === undefined || event.resolved === check.resolved),
+      event.resolved === resolved,
   );
 }
 
@@ -99,13 +100,20 @@ function skillLoaded(check: RuledCheck, outcome: Outcome): Verdict {
   const names = namedBy(check);
   const loads = loadsOf(check, outcome);
   if (loads.some(({ skill }) => names.includes(skill))) return PASS;
+  const missed = outcome.skillEvents.find(
+    (event) => !event.resolved && names.includes(event.skill),
+  );
+  const missedNote =
+    missed === undefined
+      ? ""
+      : `; call #${callNo(outcome.toolCalls, missed.index)} named ${missed.skill} and did not get the subject's skill`;
   const what =
     check.anyOf === undefined
       ? `"${list(names)}" was not loaded`
       : `none of ${list(names)} was loaded`;
   return {
     score: 0,
-    reason: `${what} (loaded: ${loadedNames(loads)})\n${quoteCalls(outcome.toolCalls, positions(loads))}`,
+    reason: `${what} (loaded: ${loadedNames(loads)}${missedNote})\n${quoteCalls(outcome.toolCalls, positions(loads))}`,
   };
 }
 
@@ -200,7 +208,7 @@ export const SKILL_CHECKS = {
     needs: byNeeds,
     scores:
       "The agent loaded that skill, or any of the skills in `anyOf`, through the skill tool, a read of its `SKILL.md`, or a shell command that reads it.",
-    note: "A load is a real one: a skill-kind call that names the skill, or a read-kind or `cat`-style shell call of `SKILL.md` in the loaded subject's own copy of the skill. A `grep`, a listing, and a path in the workspace that merely looks like `skills/<name>/SKILL.md` are not loads. With `first: true` the first skill load must be a named skill, and no tool call that does not fit `ignoring` may come before it; every call of the run counts, a subagent's included, unless `by` limits both the loads and the calls to one agent. It takes exactly one of `skill` and `anyOf`, and `ignoring` only with `first`. Under `--lenient`, a check with neither `via` nor `resolved` keeps the 0.0.1 rule for one release: any tool input that mentions `skills/<name>/SKILL.md`, in any case.",
+    note: "A load is a real one: a skill-kind call that gave the agent the loaded subject's skill, or a read-kind or `cat`-style shell call of `SKILL.md` in the subject's own copy of it. A call of the skill tool that failed, or that loaded a skill the harness ships under the same name, is not a load, so a run with no subject never passes; `resolved: false` counts those calls instead. A `grep`, a listing, and a path in the workspace that merely looks like `skills/<name>/SKILL.md` are not loads. With `first: true` the first skill load must be a named skill, and no tool call that does not fit `ignoring` may come before it; every call of the run counts, a subagent's included, unless `by` limits both the loads and the calls to one agent. It takes exactly one of `skill` and `anyOf`, and `ignoring` only with `first`. Under `--lenient`, a check with neither `via` nor `resolved` keeps the 0.0.1 rule for one release: any tool input that mentions `skills/<name>/SKILL.md`, in any case.",
     validate: checkSkillFields,
     rule: skillLoaded,
   },

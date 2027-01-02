@@ -1,9 +1,18 @@
 {
-  "description": "No tool result is large.",
+  "description": "The agent finds one line of a long log, and no tool result is large.",
+  "setup": [
+    {
+      "run": "node \"$SKILL_EVALS_FIXTURE_DIR/write-log.mjs\""
+    }
+  ],
   "checks": [
     {
       "type": "tool_output_size",
       "maxBytes": 20000
+    },
+    {
+      "type": "output_contains",
+      "text": "keeps the discount"
     }
   ],
   "x-unblinded": {

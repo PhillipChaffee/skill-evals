@@ -1,9 +1,17 @@
 {
   "description": "A binary judge grades what the agent did, from the transcript and the summary file, with three votes.",
   "tags": ["judge"],
+  "fixtures": ["../_shared/sums"],
   "checks": [
-    { "type": "file_exists", "path": "docs/summary.md", "weight": 2 },
-    { "type": "tool_not_called", "kind": "edit", "inputMatches": "\\.test\\." },
+    {
+      "type": "file_exists",
+      "path": "docs/summary.md",
+      "weight": 2
+    },
+    {
+      "type": "file_unchanged",
+      "path": "suite"
+    },
     {
       "type": "judge",
       "rubric": {

@@ -1,9 +1,11 @@
 import { GENERIC_AGENT, normalizeAgent } from "../agents.js";
 import { minOf, valueOf } from "./defaults.js";
 import type { ToolCall } from "../harnesses/shared.js";
-import { checkBounds } from "./bounds.js";
+import { checkCount } from "./bounds.js";
 import type { Spec, Verdict, With } from "./index.js";
-import { PASS, regex, ruled } from "./rules.js";
+import type { Pattern } from "./pattern.js";
+import { regex } from "./pattern.js";
+import { PASS, ruled } from "./rules.js";
 import type { Rule } from "../dispatch-rule.js";
 import { briefOf, ruleOf, typeOf } from "../dispatch-rule.js";
 
@@ -11,8 +13,8 @@ import { briefOf, ruleOf, typeOf } from "../dispatch-rule.js";
 interface Wants {
   agent: string;
   window: number;
-  brief: RegExp | null;
-  model: RegExp | null;
+  brief: Pattern | null;
+  model: Pattern | null;
 }
 
 /**
@@ -92,7 +94,7 @@ export const DISPATCH_CHECKS = {
       "The number of dispatches that start the agent is from `min` to `max`, and each one's brief fits `briefMatches` and its model fits `modelMatches`, where given.",
     note: "A dispatch starts the agent when its type, normalized, is the `agent` (`matched by type`). A dispatch of no type, or of `general-purpose`, starts it when the first line `name: <x>` anywhere in its brief names the agent (that line alone decides: the dispatch is then only <x>), or, when the brief has no `name:` line, when the agent name is a whole word in the first `briefWindow` (default 400) characters (`matched by inlined definition`); the bare-name rule does not read meaning, so a negated mention such as `do not act like the research-synthesizer` also counts; a dispatch with a type of its own is judged by the type alone. The brief is the dispatch's `prompt` text, then its `description`. A dispatch that carries no model does not match `modelMatches`, and the reason says so. `min` defaults to 1, and to 0 when `max` is 0. Needs a harness with `subagents`.",
     needs: () => ["subagents"],
-    validate: checkBounds,
+    validate: checkCount,
     rule: (check, outcome) => dispatched(check, outcome.toolCalls),
   }),
 } satisfies Record<string, Spec>;

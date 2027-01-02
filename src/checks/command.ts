@@ -4,8 +4,8 @@ import type { CommandResult } from "../command.js";
 import { runCommand } from "../command.js";
 import { allChanged, diffSnapshots, snapshot } from "../snapshot.js";
 import type { Outcome, Verdict, With } from "./index.js";
-import { regex, ruled } from "./rules.js";
-import { budgeted } from "./big-match.js";
+import { ruled } from "./rules.js";
+import { budgeted, regex } from "./pattern.js";
 import { shown } from "./tree.js";
 
 const KEPT_BYTES = 2000;
@@ -73,11 +73,17 @@ function shortfall(check: With<"run">, result: CommandResult): string | null {
   const expected = valueOf(check, "expectExit") as number;
   if (result.exit !== expected) return `expected exit ${String(expected)}`;
   const { stdoutMatches, stdoutLacks, flags } = check;
-  if (stdoutMatches && !regex(stdoutMatches, flags).test(result.stdout)) {
-    return `stdout does not match /${stdoutMatches}/`;
+  const stdout = result.stdout.replace(/\r?\n$/, "");
+  const shown = JSON.stringify(
+    stdout.length > SHOWN_LINE_LENGTH
+      ? `${stdout.slice(0, SHOWN_LINE_LENGTH)}...`
+      : stdout,
+  );
+  if (stdoutMatches && !regex(stdoutMatches, flags).test(stdout)) {
+    return `stdout does not match /${stdoutMatches}/: ${shown}`;
   }
-  if (stdoutLacks && regex(stdoutLacks, flags).test(result.stdout)) {
-    return `stdout matches /${stdoutLacks}/`;
+  if (stdoutLacks && regex(stdoutLacks, flags).test(stdout)) {
+    return `stdout matches /${stdoutLacks}/: ${shown}`;
   }
   return null;
 }
@@ -162,7 +168,7 @@ const commandRule = async (
   const timeout =
     check.timeoutSeconds ?? (valueOf(check, "timeoutSeconds") as number);
   const result = await runCommand(check.run, outcome.command, timeout);
-  // The stdout patterns of a large output are tested in a worker thread, as the other checks' are.
+  // The budget of `ruled` ended at the await above.
   return budgeted(() => verdictOf(check, result, timeout));
 };
 

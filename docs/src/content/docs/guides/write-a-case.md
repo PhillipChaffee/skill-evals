@@ -65,7 +65,7 @@ Expect a warning that the revision differs because you edited the skill. [Compar
 To test whether the agent chooses `greet` on its own, give it a separate prompt such as `Give me a morning greeting.` Check which skill it loads.
 
 ```json
-{ "checks": [{ "type": "skill_loaded", "skill": "greet", "resolved": true }] }
+{ "checks": [{ "type": "skill_loaded", "skill": "greet" }] }
 ```
 
 For Cursor, a read of the subject's own `SKILL.md` can supply activation evidence. Cursor does not report what it loaded at startup. A passing output or tool check does not show activation on its own: both arms can pass the [mock tracker lookup](mock-an-mcp-tool.md#cursor) even when only one arm reads a skill.

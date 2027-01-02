@@ -35,7 +35,7 @@ function repository(): string {
 }
 
 const found = (command: string, workspace = ""): string[] =>
-  escapesOf([shell(command)], workspace);
+  escapesOf([shell(command)], { home: "/home/me", workspace });
 
 test("a git push to a non-local remote is recorded", () => {
   const dir = repository();
@@ -148,7 +148,7 @@ test("only shell calls with a command are read, and each reason names its call",
       index: 12,
     },
   ];
-  expect(escapesOf(calls, "")).toEqual([
+  expect(escapesOf(calls, { home: "", workspace: "" })).toEqual([
     "npm publish (call #12)",
     "a git push to the non-local remote https://example.com/x.git (call #12)",
   ]);
@@ -159,7 +159,8 @@ test("a leading cd moves the repository that the push is looked up in", () => {
   expect(found("cd sub && git push origin", dir)).toEqual([]);
   expect(found("cd sub; cd .. && git push origin", dir)).toHaveLength(1);
   expect(found(`cd ${dir}/sub && git push origin`, "/elsewhere")).toEqual([]);
-  expect(found("cd && git push origin", dir)).toHaveLength(1);
+  // A bare `cd` goes home, which is no repository.
+  expect(found("cd && git push origin", dir)).toEqual([]);
 });
 
 test("a push with no remote goes where the branch's pushRemote, then remote.pushDefault, then origin says", () => {

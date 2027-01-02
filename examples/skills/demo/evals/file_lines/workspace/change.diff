@@ -1,0 +1,18 @@
+--- a/src/retry.js
++++ b/src/retry.js
+@@ -1,8 +1,11 @@
+-export async function retry(task) {
+-  for (let attempt = 0; attempt < 3; attempt += 1) {
++const DELAY_MS = 200;
++
++export async function retry(task, attempts = 5) {
++  for (let attempt = 1; attempt < attempts; attempt += 1) {
+     try {
+       return await task();
+     } catch {
+-      // try again
++      await new Promise((resolve) => setTimeout(resolve, DELAY_MS * attempt));
+     }
+   }
++  return task();
+ }

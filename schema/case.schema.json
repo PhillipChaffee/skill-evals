@@ -465,7 +465,7 @@
     },
     "check-skill_loaded": {
       "title": "skill_loaded",
-      "description": "The agent loaded that skill, or any of the skills in `anyOf`, through the skill tool, a read of its `SKILL.md`, or a shell command that reads it. A load is a real one: a skill-kind call that names the skill, or a read-kind or `cat`-style shell call of `SKILL.md` in the loaded subject's own copy of the skill. A `grep`, a listing, and a path in the workspace that merely looks like `skills/<name>/SKILL.md` are not loads. With `first: true` the first skill load must be a named skill, and no tool call that does not fit `ignoring` may come before it; every call of the run counts, a subagent's included, unless `by` limits both the loads and the calls to one agent. It takes exactly one of `skill` and `anyOf`, and `ignoring` only with `first`. Under `--lenient`, a check with neither `via` nor `resolved` keeps the 0.0.1 rule for one release: any tool input that mentions `skills/<name>/SKILL.md`, in any case.",
+      "description": "The agent loaded that skill, or any of the skills in `anyOf`, through the skill tool, a read of its `SKILL.md`, or a shell command that reads it. A load is a real one: a skill-kind call that gave the agent the loaded subject's skill, or a read-kind or `cat`-style shell call of `SKILL.md` in the subject's own copy of it. A call of the skill tool that failed, or that loaded a skill the harness ships under the same name, is not a load, so a run with no subject never passes; `resolved: false` counts those calls instead. A `grep`, a listing, and a path in the workspace that merely looks like `skills/<name>/SKILL.md` are not loads. With `first: true` the first skill load must be a named skill, and no tool call that does not fit `ignoring` may come before it; every call of the run counts, a subagent's included, unless `by` limits both the loads and the calls to one agent. It takes exactly one of `skill` and `anyOf`, and `ignoring` only with `first`. Under `--lenient`, a check with neither `via` nor `resolved` keeps the 0.0.1 rule for one release: any tool input that mentions `skills/<name>/SKILL.md`, in any case.",
       "type": "object",
       "required": ["type"],
       "properties": {
@@ -598,7 +598,7 @@
         },
         "via": {
           "title": "via",
-          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
+          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s, `awk`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
           "anyOf": [
             {
               "type": "string",
@@ -616,7 +616,7 @@
         },
         "resolved": {
           "title": "resolved",
-          "description": "For `skill_loaded` and `skill_not_loaded`: true counts only a load of a skill of the loaded subject, so a run with no subject that calls the skill tool with a name does not count; false counts only the loads that are not. Default: both count.",
+          "description": "For `skill_loaded` and `skill_not_loaded`: true counts only the calls that gave the agent a skill of the loaded subject. False counts only the calls of the skill tool that named a skill and did not: the call failed, or the skill was not the subject's, such as one the harness ships. On a harness without `toolOutputs`, a failed call of a skill that the subject has cannot be told from a load.",
           "type": "boolean"
         },
         "by": {
@@ -676,7 +676,7 @@
         },
         "via": {
           "title": "via",
-          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
+          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s, `awk`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
           "anyOf": [
             {
               "type": "string",
@@ -694,7 +694,7 @@
         },
         "resolved": {
           "title": "resolved",
-          "description": "For `skill_loaded` and `skill_not_loaded`: true counts only a load of a skill of the loaded subject, so a run with no subject that calls the skill tool with a name does not count; false counts only the loads that are not. Default: both count.",
+          "description": "For `skill_loaded` and `skill_not_loaded`: true counts only the calls that gave the agent a skill of the loaded subject. False counts only the calls of the skill tool that named a skill and did not: the call failed, or the skill was not the subject's, such as one the harness ships. On a harness without `toolOutputs`, a failed call of a skill that the subject has cannot be told from a load.",
           "type": "boolean"
         },
         "by": {
@@ -839,7 +839,7 @@
         },
         "via": {
           "title": "via",
-          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
+          "description": "How the skill reached the agent: `\"skill_tool\"` (a call of the harness's skill tool), `\"file_read\"` (a read-kind call of a file in the skill's directory), `\"shell_read\"` (a shell command that `cat`s, `head`s, `tail`s, `less`es, `bat`s, `nl`s, `awk`s or `sed -n`s such a file), or a list of them. `\"injected\"`, for a harness that puts a skill into the context itself, is not supported yet: no harness produces it, so a case that names it does not load.",
           "anyOf": [
             {
               "type": "string",
@@ -3993,13 +3993,13 @@
         },
         "stdoutMatches": {
           "title": "stdoutMatches",
-          "description": "A regular expression that the command's standard output must match.",
+          "description": "A regular expression that the command's standard output must match. One newline at the end of the output is left out first, as `$(...)` leaves it out, so `^1$` matches what `echo 1` prints.",
           "type": "string",
           "minLength": 1
         },
         "stdoutLacks": {
           "title": "stdoutLacks",
-          "description": "A regular expression that the command's standard output must not match.",
+          "description": "A regular expression that the command's standard output must not match, without the one newline at its end.",
           "type": "string",
           "minLength": 1
         },

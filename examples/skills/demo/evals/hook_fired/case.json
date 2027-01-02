@@ -1,9 +1,22 @@
 {
-  "description": "The session-start hook ran once, and the pre-tool hook did not run at all.",
+  "description": "The session-start hook of the home's settings ran once, and no hook ran before a tool.",
   "tags": ["hooks"],
+  "home": "home",
   "checks": [
-    { "type": "hook_fired", "event": "SessionStart" },
-    { "type": "hook_fired", "event": "Stop", "min": 0, "max": 1 },
-    { "type": "hook_fired", "event": "PreToolUse", "max": 0 }
+    {
+      "type": "hook_fired",
+      "event": "SessionStart"
+    },
+    {
+      "type": "hook_fired",
+      "event": "Stop",
+      "min": 0,
+      "max": 1
+    },
+    {
+      "type": "hook_fired",
+      "event": "PreToolUse",
+      "max": 0
+    }
   ]
 }

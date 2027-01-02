@@ -87,6 +87,21 @@ function plantMcpRefs(
   }
 }
 
+test("list in a clone of the repository shows every example case", async () => {
+  const ran = await sandbox().cli(["list"], {}, root);
+  expect(ran.status, ran.stderr).toBe(0);
+  const skills = new Set(
+    [...ran.stdout.matchAll(/^- ([\w-]+)\//gm)].map(([, skill]) => skill),
+  );
+  expect(skills).toEqual(
+    new Set(
+      fs
+        .globSync("*/evals", { cwd: path.join(root, "examples/skills") })
+        .map((dir) => path.dirname(dir)),
+    ),
+  );
+});
+
 test("the docs and the README hold case and config examples", () => {
   expect(cases.length).toBeGreaterThan(1);
   expect(configs.length).toBeGreaterThan(0);

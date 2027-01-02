@@ -38,7 +38,11 @@ async function scored(steps: Steps, checks: unknown[]) {
   const box = sandbox();
   script(box, "run", { turns: [[...steps, { final: "done" }]] });
   const ran = await scoreSubject(box, {
-    subject: skillsFolder(box, "skills", { bro: "# bro\n" }),
+    subject: skillsFolder(box, "skills", {
+      bro: "# bro\n",
+      how: "# how\n",
+      [ENTRY]: "# entry\n",
+    }),
     cases: plantCase(box, checks),
   });
   expect(ran.status, ran.stderr).toBe(0);

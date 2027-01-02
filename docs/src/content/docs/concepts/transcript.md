@@ -59,7 +59,7 @@ An adapter declares a capability only when a parser test proves it on a fixture 
 
 A tool matcher or a check on tool calls can bound a call's duration with `minDurationMs` and `maxDurationMs`. That needs `toolDurations`; a call whose duration is unknown never fits a bound.
 
-A skill-tool call whose tool result was an error is not resolved, on a harness that has `toolOutputs`. Elsewhere the rule is the one it was.
+A skill-tool call whose tool result was an error is not a skill load, on a harness that has `toolOutputs`. Elsewhere such a call of a skill that the subject has cannot be told from a load. The call stays in `skillEvents` with `resolved: false`.
 
 ## Checks that read it
 

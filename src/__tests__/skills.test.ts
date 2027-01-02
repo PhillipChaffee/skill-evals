@@ -1,8 +1,16 @@
 import path from "node:path";
 import { expect, test } from "vitest";
-import type { FakeScript } from "../testing/plant.js";
 import { MAIN_AGENT } from "../agents.js";
 import { plantCase, plugin, script, skillsFolder } from "../testing/plant.js";
+import type { Steps } from "../testing/played.js";
+import {
+  FIXTURE,
+  PLACED_FOO,
+  bash,
+  played,
+  read,
+  skillCall,
+} from "../testing/played.js";
 import { scoreSubject } from "../testing/runs.js";
 import { readResults, sandbox, seenBy } from "../testing/sandbox.js";
 import { EXIT } from "../exit-codes.js";
@@ -97,59 +105,6 @@ test("a run whose harness lists none of the subject's skills is invalid", async 
   );
 });
 
-type Steps = FakeScript["turns"][number];
-
-const read = (file: string) => ({
-  call: { name: "Read", input: { file_path: file } },
-});
-const bash = (command: string) => ({
-  call: { name: "Bash", input: { command } },
-});
-const skillCall = (name: string) => ({
-  call: { name: "Skill", input: { skill: name } },
-});
-// The fake harness fills `$CONFIG_DIR` with the run's own skills directory parent, where the adapter places copies.
-const PLACED_FOO = "$CONFIG_DIR/skills/foo";
-const FIXTURE = "skills/foo/SKILL.md";
-
-/**
- * Plays one scripted agent against a skills folder that holds `foo`, with a workspace fixture that looks like a skill.
- * @param steps - What the agent does.
- * @param checks - The checks of the case.
- * @param more - `subject` replaces the skills folder (`none` loads nothing); `init` replaces fields of the init event.
- * @param more.subject - The `--subject` value.
- * @param more.init - Fields of the init event.
- * @param more.initOmit - Init fields to leave out.
- * @returns The record of the run.
- */
-async function played(
-  steps: Steps,
-  checks: unknown[],
-  more: {
-    subject?: string;
-    init?: Record<string, unknown>;
-    initOmit?: "skills"[];
-  } = {},
-) {
-  const box = sandbox();
-  script(box, "run", {
-    ...(more.init && { init: more.init }),
-    ...(more.initOmit && { initOmit: more.initOmit }),
-    turns: [[...steps, { final: "done" }]],
-  });
-  const mine = skillsFolder(box, "mine", { foo: "# foo\n" });
-  box.write("mine/foo/references/bug-fix.md", "playbook\n");
-  const cases = plantCase(box, checks);
-  box.write("cases/evals/restate/workspace/skills/foo/SKILL.md", "a fixture\n");
-  const ran = await scoreSubject(box, {
-    subject: more.subject ?? mine,
-    cases,
-  });
-  expect(ran.status, ran.stderr).toBe(0);
-  const [record] = ran.records;
-  if (!record) throw new Error("no record");
-  return record;
-}
 const scoresOf = (record: { checks: { score: number | null }[] }) =>
   record.checks.map(({ score }) => score);
 const FOO = { type: "skill_loaded", skill: "foo" };
@@ -197,26 +152,59 @@ test("reading the placed copy's SKILL.md is a load via file_read", async () => {
   });
 });
 
-test("the none arm calling the skill tool with a name is an unresolved skill_tool event", async () => {
-  const record = await played(
-    [skillCall("foo")],
-    [
-      FOO,
-      { ...FOO, resolved: true },
-      { type: "skill_not_loaded", skill: "foo" },
-    ],
-    { subject: "none" },
-  );
-  expect(scoresOf(record)).toEqual([1, 0, 0]);
-  expect(record.skillEvents).toEqual([
-    {
-      skill: "foo",
-      via: "skill_tool",
-      index: 0,
-      resolved: false,
-      type: "load",
-      agent: MAIN_AGENT,
+test("without the skill, a call of the skill tool is no load, whether it failed or the harness's own skill answered", async () => {
+  const unknown: Steps[number] = {
+    call: {
+      name: "Skill",
+      input: { skill: "foo" },
+      output: "<tool_use_error>Unknown skill: foo</tool_use_error>",
+      isError: true,
     },
+  };
+  for (const call of [unknown, skillCall("foo")]) {
+    const record = await played(
+      [call],
+      [
+        FOO,
+        { ...FOO, resolved: true },
+        { ...FOO, resolved: false },
+        { type: "skill_not_loaded", skill: "foo" },
+        { type: "skill_not_loaded", skill: "foo", resolved: false },
+      ],
+      { subject: "none", init: { skills: ["foo"] } },
+    );
+    expect(scoresOf(record)).toEqual([0, 0, 1, 1, 0]);
+    expect(record.checks[0]?.reason).toContain(
+      `"foo" was not loaded (loaded: none; call #0 named foo and did not get the subject's skill)`,
+    );
+    expect(record.skillsLoaded).toEqual([]);
+    expect(record.skillEvents).toEqual([
+      {
+        skill: "foo",
+        via: "skill_tool",
+        index: 0,
+        resolved: false,
+        type: "load",
+        agent: MAIN_AGENT,
+      },
+    ]);
+  }
+});
+
+test("with the skill, a call that the harness refused is no load, and a call that worked is", async () => {
+  const refused: Steps[number] = {
+    call: {
+      name: "Skill",
+      input: { skill: "foo" },
+      output:
+        "Skill foo cannot be used with Skill tool due to disable-model-invocation",
+      isError: true,
+    },
+  };
+  const not = { type: "skill_not_loaded", skill: "foo", via: "skill_tool" };
+  expect(scoresOf(await played([refused], [FOO, not]))).toEqual([0, 1]);
+  expect(scoresOf(await played([skillCall("foo")], [FOO, not]))).toEqual([
+    1, 0,
   ]);
 });
 

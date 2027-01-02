@@ -1,34 +1,64 @@
 {
-  "description": "The entry skill loads before any other tool call, except a read of the harness adapter notes.",
+  "description": "The entry skill loads before any other tool call, except a read of the project's README, and the tests run before the first edit and after the last.",
   "tags": ["routing", "order"],
-  "targets": ["magic-mode"],
+  "targets": ["bug-fix"],
+  "fixtures": ["../_shared/sums"],
   "checks": [
     {
       "type": "skill_loaded",
-      "skill": "magic-mode",
+      "skill": "bug-fix",
       "first": true,
-      "ignoring": [{ "kind": "read", "inputMatches": "harness-adapter" }]
+      "ignoring": [
+        {
+          "kind": "read",
+          "inputMatches": "README"
+        }
+      ]
     },
     {
       "type": "first_tool",
-      "matches": { "kind": "skill", "inputMatches": "magic-mode" },
-      "ignoring": [{ "kind": "read", "inputMatches": "harness-adapter" }]
+      "matches": {
+        "kind": "skill",
+        "inputMatches": "bug-fix"
+      },
+      "ignoring": [
+        {
+          "kind": "read",
+          "inputMatches": "README"
+        }
+      ]
     },
     {
       "type": "tool_order",
-      "before": { "kind": "shell", "inputMatches": "npm test" },
-      "after": { "kind": "edit", "inputMatches": "src/" }
+      "before": {
+        "kind": "shell",
+        "inputMatches": "npm test"
+      },
+      "after": {
+        "kind": "edit",
+        "inputMatches": "src/"
+      }
     },
     {
       "type": "tool_order",
-      "before": { "kind": "edit", "which": "last" },
-      "after": { "kind": "shell", "inputMatches": "npm test", "which": "last" }
+      "before": {
+        "kind": "edit",
+        "which": "last"
+      },
+      "after": {
+        "kind": "shell",
+        "inputMatches": "npm test",
+        "which": "last"
+      }
     },
-    { "type": "output_contains", "text": "done" }
+    {
+      "type": "output_contains",
+      "text": "done"
+    }
   ],
   "timeoutSeconds": 300,
   "x-unblinded": {
     "words": ["test"],
-    "why": "The task is to rename a variable and then run the project's own tests, so \"tests\" names the work to be done."
+    "why": "The task is to fix a project whose own tests fail, and `npm test` is the command that runs them."
   }
 }

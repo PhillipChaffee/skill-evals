@@ -44,7 +44,7 @@ If the harness cannot count turns, `maxTurnsEnforced` is `false` and the time li
 
 `tool_order` checks which call came first. A `by` selector limits a check to a specific agent. [Tool order example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/tool_order) · [Subagent example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/by-agent)
 
-`skill_loaded` detects a call to the skill tool or a read of the skill's `SKILL.md`. With `"resolved": true`, only a load of a skill in the subject counts. [Skill load example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/skill_loaded)
+`skill_loaded` detects a call to the skill tool or a read of the skill's `SKILL.md`. Only a load of the subject's own skill counts: a call that failed, or that loaded a skill the harness ships under the same name, does not. [Skill load example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/skill_loaded)
 
 ## File checks
 

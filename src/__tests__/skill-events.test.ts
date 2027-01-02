@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import type { ToolCall } from "../harnesses/shared.js";
-import { shellWords } from "../shell-words.js";
 import {
   legacySkillLoads,
   skillEvents,
@@ -68,24 +67,6 @@ test("only a successful retry loads an existing skill", () => {
 
 const via = (events: { via: string }[]) => events.map((event) => event.via);
 
-test("shellWords splits at &&, ||, ;, | and newlines outside quotes, and unquotes words", () => {
-  expect(
-    shellWords(`cd x && cat 'a b' | head -n 1; echo "q;r" || ls\nwc -l`),
-  ).toEqual([
-    ["cd", "x"],
-    ["cat", "a b"],
-    ["head", "-n", "1"],
-    ["echo", "q;r"],
-    ["ls"],
-    ["wc", "-l"],
-  ]);
-  expect(shellWords(String.raw`cat a\ b "c\"d" '' "e\n"`)).toEqual([
-    ["cat", "a b", `c"d`, "", String.raw`e\n`],
-  ]);
-  expect(shellWords("cat 'unclosed path")).toEqual([["cat", "unclosed path"]]);
-  expect(shellWords("")).toEqual([]);
-});
-
 test("a read-kind call of SKILL.md is a file_read load, and a file under the directory is a file_read event with its relative path", () => {
   const { foo, events } = world();
   const found = events([
@@ -113,8 +94,8 @@ test("a file in a folder of the skill whose name starts with two dots is a file_
   ]);
 });
 
-test("only a read command of a shell call reads: cat, head, tail, less, bat, nl and sed -n count; grep, rg, ls, find and wc do not", () => {
-  const { foo, events } = world();
+test("only a read command of a shell call reads: cat, head, tail, less, bat, nl, awk and sed -n count; grep, rg, ls, find and wc do not", () => {
+  const { dir, foo, events } = world();
   const file = path.join(foo, SKILL_MD);
   const reads = [
     `cat ${file}`,
@@ -128,6 +109,16 @@ test("only a read command of a shell call reads: cat, head, tail, less, bat, nl 
     `cd /tmp && /usr/bin/cat '${file}' | wc -l`,
     `/bin/bash -lc 'cat ${file}'`,
     `sh -c "echo hi; head ${file}"`,
+    `awk 1 ${file}`,
+    `cat < ${file}`,
+    `# Let's read the skill\ncat ${file}`,
+    `(cat ${file})`,
+    `if true; then cat ${file}; fi`,
+    `for f in ${file}; do cat $f; done`,
+    `echo "$(cat ${file})"`,
+    `cat ${path.join(dir, "skills")}/*/SKILL.md`,
+    `cd ${dir} && cat skills/{foo,bar}/SKILL.m?`,
+    `F=${file}; cat $F`,
   ];
   const not = [
     `grep -r x ${file}`,
@@ -139,6 +130,10 @@ test("only a read command of a shell call reads: cat, head, tail, less, bat, nl 
     `echo ${file}`,
     `bash script.sh ${file}`,
     `bash -c`,
+    `# cat ${file}`,
+    `cat notes # ${file}`,
+    `cat ${dir}/none/*/SKILL.md`,
+    `cat ${dir}/skills/{foo/SKILL.md`,
   ];
   expect(via(events(reads.map(shell)))).toEqual(reads.map(() => "shell_read"));
   expect(events(not.map(shell))).toEqual([]);
@@ -256,6 +251,15 @@ test("a prefixed skill-tool name resolves only under the subject plugin's own na
     { home: "/h", workspace: "/w", pathOf: () => null },
   );
   expect(folder.map(({ resolved }) => resolved)).toEqual([false, true]);
+  const listing = (listed: string[]) =>
+    skillEvents(
+      [named("kit:foo"), named("foo")],
+      { skillDirs: { foo: "/x" }, pluginName: "kit" },
+      { home: "/h", workspace: "/w", pathOf: () => null, listed },
+    ).map(({ resolved }) => resolved);
+  // The harness ships a `foo` too, and lists it beside the plugin's.
+  expect(listing(["kit:foo", "foo"])).toEqual([true, false]);
+  expect(listing(["kit:foo", "other"])).toEqual([true, true]);
 });
 
 test("redirect targets and here-document bodies are not reads", () => {

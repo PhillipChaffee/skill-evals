@@ -55,14 +55,14 @@ export const modesOf = (options: {
 });
 
 /**
- * Names the kind of a check for the reason that it has no score.
+ * Names a check for the reason that it has no score.
  * @param check - A check without a score.
- * @returns "decision" or "judged" for a model's check, "command" for a command, else "file".
+ * @returns The kind of a model's check or a command, else the type.
  */
 function checkKind(check: Check): string {
-  if (isDecision(check)) return "decision";
-  if (isJudged(check)) return "judged";
-  return check.type === "command" ? "command" : "file";
+  if (isDecision(check)) return "a decision";
+  if (isJudged(check)) return "a judged";
+  return check.type === "command" ? "a command" : `the ${check.type}`;
 }
 
 /**
@@ -129,7 +129,7 @@ export function invalidReason(
     (check) => check.score === null && check.notScored === undefined,
   );
   if (unscored) {
-    return `a ${checkKind(unscored)} check has no score: ${String(unscored.reason)}`;
+    return `${checkKind(unscored)} check has no score: ${String(unscored.reason)}`;
   }
   return nothingScored(record.checks);
 }
@@ -184,6 +184,7 @@ const skillEventsOf = (
     },
     {
       failed: failedCalls(ran.parsed.transcript),
+      listed: ran.parsed.loaded.rawSkills,
       home: ran.home,
       workspace: ran.workspace,
       pathOf: harness.pathOf,

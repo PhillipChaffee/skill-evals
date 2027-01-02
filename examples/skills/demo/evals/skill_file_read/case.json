@@ -3,7 +3,7 @@
   "tags": ["skills", "routing"],
   "targets": ["bug-fix"],
   "checks": [
-    { "type": "skill_loaded", "skill": "bug-fix", "resolved": true },
+    { "type": "skill_loaded", "skill": "bug-fix" },
     {
       "type": "skill_file_read",
       "skill": "bug-fix",

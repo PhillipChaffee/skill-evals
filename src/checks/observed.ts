@@ -24,7 +24,7 @@ const noWritesOutside: Rule = (_check, outcome) => {
     ...(changed.length > 0
       ? [`changed outside the workspace: ${shown(changed)}`]
       : []),
-    ...escapesOf(outcome.toolCalls, outcome.workspace),
+    ...escapesOf(outcome.toolCalls, outcome),
   ];
   return reasons.length === 0
     ? { score: 1 }

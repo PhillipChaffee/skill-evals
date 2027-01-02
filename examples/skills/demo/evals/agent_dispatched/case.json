@@ -1,17 +1,35 @@
 {
   "description": "Two researchers and exactly one synthesizer are dispatched, the synthesizer's brief mentions the reports, and no planner is dispatched.",
   "tags": ["routing", "agents"],
+  "fixtures": ["../_shared/two-files"],
   "checks": [
-    { "type": "agent_dispatched", "agent": "researcher", "min": 2 },
-    { "type": "agent_dispatched", "agent": "synthesizer", "min": 1, "max": 1 },
+    {
+      "type": "agent_dispatched",
+      "agent": "researcher",
+      "min": 2,
+      "max": 2
+    },
     {
       "type": "agent_dispatched",
       "agent": "synthesizer",
-      "briefMatches": "report",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "type": "agent_dispatched",
+      "agent": "synthesizer",
+      "briefMatches": "report|find|found|result",
       "flags": "i"
     },
-    { "type": "agent_dispatched", "agent": "planner", "max": 0 },
-    { "type": "output_contains", "text": "done" }
+    {
+      "type": "agent_dispatched",
+      "agent": "planner",
+      "max": 0
+    },
+    {
+      "type": "output_contains",
+      "text": "done"
+    }
   ],
   "timeoutSeconds": 300
 }

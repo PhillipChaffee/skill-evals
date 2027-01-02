@@ -4,7 +4,7 @@ import { isGlob } from "../glob.js";
 import type { Outcome, Spec, Verdict, With } from "./index.js";
 import { CHANGE_CHECKS } from "./file-changes.js";
 import { TEXT_CHECKS } from "./file-text.js";
-import { checkBounds } from "./bounds.js";
+import { checkCount } from "./bounds.js";
 import { PASS, ruled } from "./rules.js";
 import {
   find,
@@ -168,7 +168,7 @@ export const FILE_CHECKS = {
     optional: ["min", "max", ...ROOT],
     scores:
       "The number of files that `path` matches is from `min` (default 1) to `max`. Directories are not counted. A plain path that names a directory, or ends in `/`, means every file under it.",
-    validate: checkBounds,
+    validate: checkCount,
     rule: fileCount,
   }),
   dir_exists: ruled({

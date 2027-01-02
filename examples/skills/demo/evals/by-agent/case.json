@@ -1,11 +1,19 @@
 {
-  "description": "The researcher never edits, the main thread makes no source edit, and the delegate does.",
+  "description": "The researcher never edits, the main thread makes no source edit, and the delegate does. The two agent types are Claude Code's own.",
   "tags": ["routing", "agents"],
+  "fixtures": ["../_shared/two-files"],
   "checks": [
+    {
+      "type": "agent_dispatched",
+      "agent": "Explore",
+      "max": 1
+    },
     {
       "type": "tool_not_called",
       "kind": "edit",
-      "by": { "agent": "researcher" }
+      "by": {
+        "agent": "Explore"
+      }
     },
     {
       "type": "tool_not_called",
@@ -17,21 +25,14 @@
       "type": "tool_called",
       "kind": "edit",
       "inputMatches": "src/",
-      "by": { "agent": "delegate" }
+      "by": {
+        "agent": "general-purpose"
+      }
     },
     {
-      "type": "tool_called",
-      "kind": "read",
-      "by": { "agent": "delegate" },
-      "first": true
-    },
-    {
-      "type": "transcript_matches",
-      "pattern": "\\S",
-      "scope": "first_message",
-      "by": { "agent": "researcher" }
-    },
-    { "type": "output_contains", "text": "done" }
+      "type": "output_contains",
+      "text": "done"
+    }
   ],
   "timeoutSeconds": 300
 }

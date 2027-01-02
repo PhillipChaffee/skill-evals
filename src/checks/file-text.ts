@@ -2,7 +2,8 @@ import fs from "node:fs";
 import { valueOf } from "./defaults.js";
 import { countLines } from "../lines.js";
 import type { Field, Outcome, Spec, Verdict, With } from "./index.js";
-import { PASS, regex, ruled } from "./rules.js";
+import { regex } from "./pattern.js";
+import { PASS, ruled } from "./rules.js";
 import { checkBounds } from "./bounds.js";
 import { find, shown, treeOf, withUnlisted } from "./tree.js";
 
@@ -110,14 +111,6 @@ function overText<C extends With<"path">>(
   );
 }
 
-// The compiled pattern of a check, tested without the position a `g` or `y` flag would carry between files.
-const patternTest = (check: With<"pattern">): ((text: string) => boolean) => {
-  const expression = regex(check.pattern, check.flags);
-  return (text) => {
-    expression.lastIndex = 0;
-    return expression.test(text);
-  };
-};
 const shownPattern = (check: With<"pattern">): string =>
   `/${check.pattern}/${check.flags ?? ""}`;
 
@@ -127,8 +120,8 @@ const MATCHES: TextRule<With<"path" | "pattern">> = {
   none: absent,
   quantifier: (check) => valueOf(check, "quantifier") as "any" | "all",
   test: (check) => {
-    const matched = patternTest(check);
-    return (text) => ({ pass: matched(text) });
+    const pattern = regex(check.pattern, check.flags);
+    return (text) => ({ pass: pattern.test(text) });
   },
   failed: (check, quantifier) =>
     quantifier === "any"
@@ -142,8 +135,8 @@ const LACKS: TextRule<With<"path" | "pattern">> = {
   none: () => PASS,
   quantifier: (check) => valueOf(check, "quantifier") as "any" | "all",
   test: (check) => {
-    const matched = patternTest(check);
-    return (text) => ({ pass: !matched(text) });
+    const pattern = regex(check.pattern, check.flags);
+    return (text) => ({ pass: !pattern.test(text) });
   },
   failed: (check, quantifier) =>
     `${quantifier === "any" ? "every file" : "files"} that match ${shownPattern(check)} or cannot be read`,

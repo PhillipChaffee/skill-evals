@@ -1,6 +1,7 @@
 {
   "description": "The skill is loaded for a request that is its job.",
   "targets": ["bug-fix"],
+  "fixtures": ["../_shared/sums"],
   "checks": [
     {
       "type": "skill_loaded",

@@ -823,9 +823,15 @@ if (bootstrap) {
     outcome: "success",
   });
 }
+// Claude Code names a plugin's skill after the plugin's manifest.
+const pluginName =
+  pluginDir &&
+  JSON.parse(
+    fs.readFileSync(path.join(pluginDir, ".claude-plugin/plugin.json"), "utf8"),
+  ).name;
 const used = [
-  ...(behavior.skill ? [`plugin:${behavior.skill}`] : []),
-  ...(bootstrap ?? []).map((name) => `plugin:${name}`),
+  ...(behavior.skill ? [`${pluginName}:${behavior.skill}`] : []),
+  ...(bootstrap ?? []).map((name) => `${pluginName}:${name}`),
   ...installed.filter((name) => prompt.includes(name)),
 ];
 for (const skill of used) {

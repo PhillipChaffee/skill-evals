@@ -1,7 +1,7 @@
 import type { Capability } from "../capabilities.js";
 import { tester } from "../matchers.js";
 import type { Check, Outcome, Spec, Verdict, With } from "./index.js";
-import { checkBounds, checkOpenMin } from "./bounds.js";
+import { checkCount } from "./bounds.js";
 import { minOf, valueOf } from "./defaults.js";
 import type { Source } from "./hook-fields.js";
 import { PASS, ruled } from "./rules.js";
@@ -108,10 +108,7 @@ export const HOOK_CHECKS = {
       "The number of hooks of that event that ran is from `min` to `max`.",
     note: "`min` is 1, and 0 when `max` is 0. A hook event is never a tool call, so `tool_called` does not count it. Needs a harness with `hooks`.",
     needs: () => ["hooks"],
-    validate: (given, where) => {
-      checkBounds(given, where);
-      checkOpenMin(given, where);
-    },
+    validate: checkCount,
     rule: hookFired,
   }),
   context_injected: ruled({

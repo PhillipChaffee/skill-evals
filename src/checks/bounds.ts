@@ -19,15 +19,16 @@ export function checkBounds(
 }
 
 /**
- * Refuses a count whose `min` is 0 and that has no `max`, which no run can fail.
+ * Checks the bounds of a check that counts things and passes by the count alone.
  * @param given - The fields that are set.
  * @param where - Names the file and the check in an error message.
- * @throws {UsageError} When `min` is 0 and `max` is absent.
+ * @throws {UsageError} When `min` is above `max`, or `min` is 0 with no `max`, which no run can fail.
  */
-export function checkOpenMin(
+export function checkCount(
   given: Record<string, unknown>,
   where: string,
 ): void {
+  checkBounds(given, where);
   if (given["min"] === 0 && given["max"] === undefined) {
     throw new UsageError(
       `${where}: "min" 0 with no "max" passes every run; set "max", or drop "min"`,

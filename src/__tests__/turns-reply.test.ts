@@ -1,6 +1,7 @@
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { loadCases } from "../cases/cases.js";
+import { setMatchBudget } from "../checks/pattern.js";
 import { LINTS } from "../commands/validate.js";
 import { diffResults } from "../diff/diff.js";
 import { EXIT } from "../exit-codes.js";
@@ -118,6 +119,28 @@ test("a reply answers the question the turn ended on, not an earlier one", async
     skipped: "not asked",
     why: `no question of turn 1 matches /${WHICH}/`,
   });
+});
+
+test("a whenAsked that never ends fails its run with the pattern, and the command goes on", async () => {
+  installAsking();
+  setMatchBudget(300);
+  onTestFinished(() => {
+    setMatchBudget();
+  });
+  const box = sandbox();
+  const turns = [
+    { prompt: "one.md" },
+    { reply: { whenAsked: String.raw`^(\w+\s?)+$`, prompt: "answer.md" } },
+  ];
+  const checks = [{ type: "ended_awaiting_user" }];
+  plant(box, { turns, checks }, [
+    [askCall("Which of these two databases do you want me to use here?")],
+  ]);
+  const { status, records } = await score(box);
+  expect(status).toBe(EXIT.invalid);
+  expect(invalidReason(records[0] as never)).toMatch(
+    /^run failed: .*the pattern \/\^\(\\w\+\\s\?\)\+\$\/ took longer than 0\.3 s on 56 bytes/,
+  );
 });
 
 test("every question of the message the turn ended on counts", async () => {

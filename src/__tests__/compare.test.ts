@@ -139,7 +139,7 @@ test("run does not count a run whose harness loaded some other plugin, and exits
 const WEIGHTED = [
   { type: "skill_loaded", skill: "bro", weight: 3 },
   { type: "output_contains", text: '"seed":"planted"' },
-  { type: "tool_called", kind: "skill", inputMatches: "plugin:bro" },
+  { type: "tool_called", kind: "skill", inputMatches: `${BETA}:bro` },
   { type: "tool_not_called", name: "^Bash$" },
 ];
 const MIN_SCORE = "--min-score";

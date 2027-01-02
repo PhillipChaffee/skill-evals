@@ -4,7 +4,7 @@ import { caseEnvProblem } from "../env.js";
 import { parseBy, parseVias } from "./call-fields.js";
 import { JUDGE_PARSERS } from "./judge-fields.js";
 import { pathProblem } from "./path-problem.js";
-import { regex } from "./rules.js";
+import { regex } from "./pattern.js";
 import { readSteps } from "../setup-steps.js";
 import { TOOL_KINDS } from "../harnesses/shared.js";
 import { isObject, messageOf, UsageError } from "../scope.js";

@@ -4,7 +4,24 @@
   "tags": ["routing"],
   "targets": ["commit-message"],
   "kind": "trigger",
-  "checks": [{ "type": "skill_loaded", "skill": "commit-message" }],
+  "fixtures": ["../../_shared/shop-core"],
+  "setup": [
+    {
+      "git": {
+        "init": true,
+        "commitAll": "add the cart"
+      }
+    },
+    {
+      "run": "bash \"$SKILL_EVALS_FIXTURE_DIR/stage-change.sh\""
+    }
+  ],
+  "checks": [
+    {
+      "type": "skill_loaded",
+      "skill": "commit-message"
+    }
+  ],
   "variants": [
     {
       "id": "paraphrase",

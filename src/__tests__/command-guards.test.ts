@@ -212,3 +212,17 @@ test("a seed copy keeps execute bits, so a script runs from it and a diff agains
   const checks = got.results?.records[0]?.checks ?? [];
   expect(checks.map((check) => check.score)).toEqual([1, 1]);
 });
+
+test("stdoutMatches and stdoutLacks see the output without its last newline, and a miss shows the output", async () => {
+  const got = await ran(sandbox(), {
+    checks: [
+      { type: "command", run: "echo 1", stdoutMatches: "^1$" },
+      { type: "command", run: "echo done", stdoutLacks: "\\n$" },
+      { type: "command", run: "echo 12", stdoutMatches: "^1$" },
+      { type: "command", run: "printf '1\\n\\n'", stdoutMatches: "^1$" },
+    ],
+  });
+  const checks = got.results?.records[0]?.checks ?? [];
+  expect(checks.map((check) => check.score)).toEqual([1, 1, 0, 0]);
+  expect(checks[2]?.reason).toMatch(/stdout does not match \/\^1\$\/: "12"$/);
+});

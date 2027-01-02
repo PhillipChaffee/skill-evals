@@ -106,7 +106,7 @@ test("skill events carry the agent, so skill_loaded takes by", () => {
   ];
   const events = skillEvents(
     calls,
-    { skillDirs: {} },
+    { pluginName: "magic", skillDirs: { [MODE]: "/m", workflow: "/w" } },
     {
       home: "",
       workspace: "",
@@ -162,7 +162,7 @@ test("a by check on a harness without child calls is not applicable", () => {
   if (!loaded) return;
   expect(applicability(harnessOf("codex"), loaded)).toMatchObject({
     applicable: false,
-    missing: ["childCalls", "childText"],
+    missing: ["childCalls"],
   });
   expect(applicability(harnessOf(CLAUDE_CODE), loaded)).toEqual({
     applicable: true,

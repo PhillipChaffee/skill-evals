@@ -1,4 +1,5 @@
-import { fails, holds, regex } from "./rules.js";
+import { regex } from "./pattern.js";
+import { fails, holds } from "./rules.js";
 import type { Spec, Test } from "./index.js";
 
 const FLAGS = { optional: ["flags"] } satisfies Partial<Spec>;

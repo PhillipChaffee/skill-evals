@@ -18,12 +18,12 @@ export const COMMAND_FIELDS: Record<string, FieldDef> = {
   stdoutMatches: {
     type: "regex",
     meaning:
-      "A regular expression that the command's standard output must match.",
+      "A regular expression that the command's standard output must match. One newline at the end of the output is left out first, as `$(...)` leaves it out, so `^1$` matches what `echo 1` prints.",
   },
   stdoutLacks: {
     type: "regex",
     meaning:
-      "A regular expression that the command's standard output must not match.",
+      "A regular expression that the command's standard output must not match, without the one newline at its end.",
   },
   timeoutSeconds: {
     type: "int",
