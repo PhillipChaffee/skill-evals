@@ -4,6 +4,7 @@ import { globToRegExp } from "./glob.js";
 import { namedHarnesses } from "./harnesses/index.js";
 import { HISTORY_MODES } from "./history/history-types.js";
 import { isAbsolute } from "node:path";
+import type { Config } from "./project.js";
 import { FORMATS, reportFormats } from "./report/formats.js";
 import { UsageError } from "./scope.js";
 import { MAX_TIMEOUT_SECONDS } from "./seconds.js";
@@ -104,7 +105,7 @@ const globs: Rule = {
 
 // The one definition of what an option's value may be. The config file, the command line, `evaluate` and the JSON Schema
 // all read it, so that `validate` refuses what a run would refuse. An option that is not here takes any value of its type.
-const RULES: Record<string, Rule> = {
+const RULES: Partial<Record<keyof Config, Rule>> = {
   harness,
   reps: count,
   jobs: count,
@@ -175,6 +176,10 @@ const RULES: Record<string, Rule> = {
   blindingWords: { check: requireBlindingWords },
 };
 
+// The rule of an option, whose name may be any text.
+const ruleOf = (option: string): Rule | undefined =>
+  Object.hasOwn(RULES, option) ? RULES[option as keyof Config] : undefined;
+
 /**
  * Checks the value of one option, whose type is known to be right.
  * @param option - The name, as the config file spells it.
@@ -187,7 +192,7 @@ export function requireOption(
   value: unknown,
   where = option,
 ): void {
-  if (Object.hasOwn(RULES, option)) RULES[option]?.check(value as never, where);
+  ruleOf(option)?.check(value as never, where);
 }
 
 /**
@@ -196,4 +201,4 @@ export function requireOption(
  * @returns The keywords; none for a key whose rule a schema cannot word.
  */
 export const optionSchema = (option: string): Record<string, unknown> =>
-  (Object.hasOwn(RULES, option) ? RULES[option]?.schema : undefined) ?? {};
+  ruleOf(option)?.schema ?? {};
