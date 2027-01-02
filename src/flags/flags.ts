@@ -255,7 +255,7 @@ export const FLAGS = {
   resume: {
     value: "dir",
     description:
-      "Continue the earlier command whose output directory this is. It implies --out and must name the same directory as --out when both are given. A run whose key matches a valid record in results.jsonl is not repeated; every other run is made and added. It also turns the judge cache on.",
+      "Continue the earlier command whose output directory this is. It implies --out and must name the same directory as --out when both are given. A run whose key matches a valid record in results.jsonl is not repeated; every other run is made and added. When recorded runs cannot be used again, it says how many and what changed before the first run; when only the judge or the decision model changed, it is a usage error that leads to rejudge. It also turns the judge cache on.",
     default: "none: a fresh run",
   },
   strict: {

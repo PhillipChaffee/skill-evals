@@ -197,18 +197,19 @@ export function startedBy(context: Context): Located[] {
 }
 
 /**
- * Gathers what a command records about how its runs are made. It asks each harness that will start for its version, all
- * at once, and waits for the answers.
+ * Gathers what a command records about how its runs are made.
  * @param context - What `prepare` settled.
  * @param subjects - The resolved subjects.
+ * @param versions - The version of each harness, by id.
  * @returns The `meta` of `results.json`.
  */
-export async function metaOfCommand(
+export const metaWith = (
   context: Context,
   subjects: Subject[],
-): Promise<RunMeta> {
-  return runMetaOf({
-    versions: await harnessVersions(startedBy(context)),
+  versions: RunMeta["harnessVersions"],
+): RunMeta =>
+  runMetaOf({
+    versions,
     models: {
       agent: context.model,
       judge: context.judgeModel,
@@ -229,7 +230,19 @@ export async function metaOfCommand(
       ...(context.judgeApi ? { url: publicUrl(context.judgeApi.url) } : {}),
     },
   });
-}
+
+/**
+ * Gathers what a command records about how its runs are made. It asks each harness that will start for its version, all
+ * at once, and waits for the answers.
+ * @param context - What `prepare` settled.
+ * @param subjects - The resolved subjects.
+ * @returns The `meta` of `results.json`.
+ */
+export const metaOfCommand = async (
+  context: Context,
+  subjects: Subject[],
+): Promise<RunMeta> =>
+  metaWith(context, subjects, await harnessVersions(startedBy(context)));
 
 /**
  * Writes the last `results.json` and `summary.json` of a command.

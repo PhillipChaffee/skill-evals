@@ -4,6 +4,7 @@ import type { EvaluateOptions } from "../evaluate.js";
 import type { Context, Prepared } from "../prepare.js";
 import { basePlan, prepare } from "../prepare.js";
 import { resolveAll } from "../resolve-subjects.js";
+import { checkPlannedResume } from "../resume-changes.js";
 import type { Project } from "../project.js";
 import type { RunRecord } from "../run/run.js";
 import type { Planned } from "../run/run-loop.js";
@@ -127,6 +128,7 @@ function planText(given: PlanOptions, inspect: boolean): string {
   const subjects: Subject[] = [];
   try {
     resolveAll(prepared, subjects);
+    checkPlannedResume(context, subjects);
     const prior = context.resumed ?? context.options.outDir;
     const dir = prior === undefined ? null : path.resolve(context.cwd, prior);
     const earlier = dir === null ? null : priorOf(dir);

@@ -21,6 +21,7 @@
 - **A git ref gives every file that the commit tracks.** That includes the files of its submodules and those that `.gitattributes` marks `export-ignore`, and `export-subst` changes nothing. In 0.1.0 such a skill was missing on side A only, so an unchanged skill read as a gain. A submodule with skills that was never fetched stops the command. `tar` is no longer needed for it.
 - **`run` exits 2 when both sides hold the same skills.** It used to pay for a comparison of a skill with itself. In CI, run it only when a skill changed, or pass `--allow-identical`.
 - **The default agent changed when several are installed.** The order is now Claude Code, Cursor, Pi, OpenCode, Codex. If you have Pi and Claude Code and want Pi, pass `--harness pi`.
+- **`--resume` with another judge exits 2** and leads to `rejudge`, which scores the recorded runs and starts no agent. It used to pay for every agent run again, without a word.
 - **`--retries` is 2 by default.** It was 0. Only a rate limit, a crash of the agent or a start that stalled is tried again, never a low score. Each retry is paid for. Pass `--retries 0` for the old behavior.
 - **Codex reads `CODEX_API_KEY`.** `OPENAI_API_KEY` never signed it in, and is no longer passed to it.
 - **AWS keys reach only Claude Code,** and only with `CLAUDE_CODE_USE_BEDROCK` set. For Pi or OpenCode on Bedrock, list the `AWS_*` names under `env` in the config file.
@@ -68,6 +69,8 @@
 - **macOS with Claude Code.** A run cannot use the login in the Keychain. The command now stops before the first run and says what to do.
 - Claude Code as root stops before the first run and says what to set.
 - `run` with no flags finds your default branch whatever its name, and compares a skill that is not there yet with no skill.
+- A clone of one feature branch is no longer compared with itself. The command says that it found no default branch.
+- When a skill, a case or a setting changed, `--resume` says how many recorded runs it cannot use, and what changed, before it pays for them again.
 - A project folder that has a `SKILL.md` at its top is a skill.
 - A `.venv` or another ignored folder no longer stops a run, and neither does a file that changes meanwhile.
 - The two versions in a comparison cannot see each other's copies.
