@@ -157,9 +157,15 @@ test("diff warns about other harnesses, tool versions and case hashes", () => {
   const warnings = diffResults(base, other).warnings.join("\n");
   expect(warnings).toContain("the harnesses differ: A h; B g, h");
   expect(warnings).toContain("the tool version differs: A 1; B 2");
-  expect(warnings).toContain(
-    "the case changed (its hash differs) in: h c, h d",
-  );
+  expect(warnings).toContain("only in A: h c");
+  expect(warnings).toContain("only in B: h d");
+  expect(warnings).not.toContain("the case changed");
+  const edited = results([record([1])], {
+    meta: { ...base.meta, caseHashes: { h: { c: "another" } } },
+  });
+  expect(diffResults(base, edited).warnings).toEqual([
+    "the case changed (its hash differs) in: h c",
+  ]);
   const judged = results([record([1])], {
     meta: { ...base.meta, models: { agent: "m", judge: "j", decision: "d" } },
   });
@@ -225,7 +231,7 @@ test("a label that a suite does not score reads as no score, and a missing hash 
     "the agent model differs: A unset; B m",
   );
   expect(found.warnings.join("\n")).toContain("the decision model differs");
-  expect(found.warnings.join("\n")).toContain("other c, h c");
+  expect(found.warnings.join("\n")).toContain("only in A: other c");
 });
 
 test("a diff with a case on one side only and no cost renders absent and n/a", () => {
@@ -246,4 +252,36 @@ test("diff counts a run's failed attempts in its cost, as summary.json does", ()
   const found = diffResults(plain, results([retried]));
   expect(found.sections[0]?.totals.a.costUsd).toBe(0.5);
   expect(found.sections[0]?.totals.b.costUsd).toBe(0.75);
+});
+
+test("diff compares the cost and time of one run, so that more runs at the same price are no change", () => {
+  const a = results([record([1])]);
+  const b = results([1, 2, 3].map((rep) => record([1], { rep })));
+  const text = renderDiff(diffResults(a, b), { a: "a", b: "b" });
+  expect(text).toContain("| Cost change per run | Duration change per run |");
+  expect(text).toContain("| +0.00 | +$0.0000 | +0.0s |");
+  // The totals are totals: three runs cost three times as much.
+  expect(text).toContain("| Cost | $0.5000 | $1.5000 | +$1.0000 |");
+});
+
+test("a diff of two harnesses names the harness of each case and check", () => {
+  const side = (score: number): Results => {
+    const one = results([record([score])]);
+    const other = results([record([1 - score], { harness: "g" })]);
+    return {
+      ...one,
+      harnesses: ["h", "g"],
+      suites: [
+        ...one.suites,
+        ...other.suites.map((suite) => ({ ...suite, harness: "g" })),
+      ],
+      records: [...one.records, ...other.records],
+    };
+  };
+  const text = renderDiff(diffResults(side(1), side(0)), { a: "a", b: "b" });
+  expect(text).toContain("| Harness | Case |");
+  expect(text).toMatch(/^\| h \| c \|/m);
+  expect(text).toMatch(/^\| g \| c \|/m);
+  expect(text).toContain("- newly failing: h c: `");
+  expect(text).toContain("- newly passing: g c: `");
 });

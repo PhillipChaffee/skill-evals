@@ -6,14 +6,19 @@ import type { RunRecord } from "../run/run.js";
 import type { RunsOf } from "../run-cells.js";
 import { runsByCell } from "../run-cells.js";
 import { costOf } from "../run-cost.js";
+import { mean } from "../stats.js";
 
 /** What one side of a diff says of a case. */
 export interface SideCase {
   score: number | null;
   runs: { valid: number; planned: number };
-  /** The cost of the case's runs, judge, decision and failed attempts included; null when none reported one. */
-  costUsd: number | null;
-  durationMs: number;
+  /**
+   * What one run cost on average, judge, decision and failed attempts included, over the runs that reported a cost; null
+   * when none did. The sides may have different numbers of runs, so their totals do not compare.
+   */
+  runCostUsd: number | null;
+  /** How long one run took on average; null for no run. */
+  runMs: number | null;
 }
 
 /** What changed for one case of one harness. */
@@ -73,7 +78,7 @@ function totalsOf(records: readonly RunRecord[]): Totals {
  * @param where.caseId - The id of the case that is read.
  * @param where.label - The subject whose score is read.
  * @param runs - The runs of that harness, case and subject on this side.
- * @returns The case's score and counts, its cost and time; null when the side has no such case.
+ * @returns The case's score and counts, and the cost and time of one run; null when the side has no such case.
  */
 function sideCase(
   results: Results,
@@ -85,12 +90,12 @@ function sideCase(
     .find((suite) => suite.harness === harness)
     ?.cases.find((one) => one.id === caseId);
   if (scored === undefined) return null;
-  const totals = totalsOf(runs);
+  const costs = runs.flatMap((run) => costOf([run]) ?? []);
   return {
     score: scored.scores[label] ?? null,
     runs: scored.runs[label] ?? { valid: 0, planned: 0 },
-    costUsd: totals.costUsd,
-    durationMs: totals.durationMs,
+    runCostUsd: costs.length === 0 ? null : mean(costs),
+    runMs: runs.length === 0 ? null : mean(runs.map((run) => run.durationMs)),
   };
 }
 

@@ -1,25 +1,49 @@
 import type { Results } from "../evaluate.js";
 
+/** The case hashes of one side, by harness id and case id. */
+type Hashes = Record<string, Record<string, string>>;
+
 /**
- * Finds the cases whose hash differs between two sides.
- * @param a - The earlier side's hashes, by harness id and case id.
- * @param b - The later side's.
- * @returns `<harness> <case>` for each pair whose hash differs or is on one side only.
+ * Lists the cases of one side.
+ * @param mine - The side's hashes.
+ * @param keep - Tells whether to list a case, from its hash and the other side's, which is undefined for a case that the
+ *   other side lacks.
+ * @param theirs - The other side's hashes.
+ * @returns `<harness> <case>` for each case that is kept.
  */
-function changedHashes(
-  a: Record<string, Record<string, string>>,
-  b: Record<string, Record<string, string>>,
-): string[] {
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap(
-    (harness) => {
-      const ids = new Set([
-        ...Object.keys(a[harness] ?? {}),
-        ...Object.keys(b[harness] ?? {}),
-      ]);
-      return [...ids]
-        .filter((id) => a[harness]?.[id] !== b[harness]?.[id])
-        .map((id) => `${harness} ${id}`);
+const casesWhere = (
+  mine: Hashes,
+  keep: (hash: string, other: string | undefined) => boolean,
+  theirs: Hashes,
+): string[] =>
+  Object.entries(mine).flatMap(([harness, cases]) =>
+    Object.entries(cases)
+      .filter(([id, hash]) => keep(hash, theirs[harness]?.[id]))
+      .map(([id]) => `${harness} ${id}`),
+  );
+
+/**
+ * Says how the cases of two results differ.
+ * @param a - The earlier side's hashes.
+ * @param b - The later side's.
+ * @returns A line for the cases that changed, and one for the cases that only one side has; none when there are none.
+ */
+function caseWarnings(a: Hashes, b: Hashes): string[] {
+  const alone = (_hash: string, other: string | undefined): boolean =>
+    other === undefined;
+  return [
+    {
+      text: "the case changed (its hash differs) in",
+      ids: casesWhere(
+        a,
+        (hash, other) => other !== undefined && other !== hash,
+        b,
+      ),
     },
+    { text: "cases only in A", ids: casesWhere(a, alone, b) },
+    { text: "cases only in B", ids: casesWhere(b, alone, a) },
+  ].flatMap(({ text, ids }) =>
+    ids.length === 0 ? [] : [`${text}: ${ids.join(", ")}`],
   );
 }
 
@@ -52,13 +76,7 @@ export function warningsOf(a: Results, b: Results): string[] {
       `the tool version differs: A ${metaA.toolVersion}; B ${metaB.toolVersion}`,
     );
   }
-  const changed = changedHashes(metaA.caseHashes, metaB.caseHashes);
-  if (changed.length > 0) {
-    warnings.push(
-      `the case changed (its hash differs) in: ${changed.join(", ")}`,
-    );
-  }
-  return warnings;
+  return [...warnings, ...caseWarnings(metaA.caseHashes, metaB.caseHashes)];
 }
 
 /**

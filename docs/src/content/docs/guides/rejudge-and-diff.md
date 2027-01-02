@@ -13,13 +13,13 @@ Save each run in a separate folder with `--out`. [Write a case](write-a-case.md)
 npx skill-evals diff before after
 ```
 
-For each case, `diff` shows the change in score, cost, and duration. It lists valid and planned runs and the checks that started or stopped passing.
+For each case, `diff` shows the change in score, and in the cost and duration of one run. It lists valid and planned runs and the checks that started or stopped passing.
 
 - You can pass two folders or two `results.json` files.
 - `diff` compares subjects with matching labels. If no labels match, it compares the last subject from each run and warns you.
 - Two checks match only when every field is the same, with each default written out, so an edited check counts as a new one and a field set to its default value does not. Equal checks match by position. Only checks in both results count. A mean score of 0.50 or more counts as a pass for this list.
 
-After a skill edit, expect a warning that the revision differs. Other warnings cover changes to models, harnesses, tool versions, case hashes, subject labels, or subject options.
+After a skill edit, expect a warning that the revision differs. Other warnings cover changes to models, harnesses, tool versions, case hashes, cases that only one side has, subject labels, or subject options.
 
 Use `--strict` when you expect both runs to use the same revision.
 
