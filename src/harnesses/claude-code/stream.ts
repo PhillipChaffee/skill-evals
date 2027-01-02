@@ -10,8 +10,8 @@ import {
 } from "../../transcript.js";
 import type {
   AgentRef,
+  AgentTokens,
   Dispatch,
-  Tokens,
   ToolKind,
   TurnState,
 } from "../shared.js";
@@ -33,7 +33,6 @@ interface Block {
 /** The token counts of one assistant message. */
 interface MessageUsage {
   input_tokens?: number;
-  output_tokens?: number;
   cache_read_input_tokens?: number;
   cache_creation_input_tokens?: number;
 }
@@ -54,6 +53,7 @@ export interface MessageEvent {
   parent_tool_use_id?: string | null;
   message?: {
     id?: string;
+    model?: string;
     content?: Block[] | string;
     usage?: MessageUsage;
   };
@@ -281,15 +281,16 @@ export function countTurns(line: unknown, state: TurnState): void {
 }
 
 /**
- * Adds up the usage of each assistant message by the agent that produced it.
+ * Adds up the input of each assistant message by the agent that produced it. The output count beside it is the one from
+ * the start of the message, far below what the message came to.
  * @param events - The events of the stream, in order.
- * @returns Agent id (`main`, or the id of the dispatch call) to its tokens, input counting cached tokens as the run's
+ * @returns Agent id (`main`, or the id of the dispatch call) to its input tokens, counting cached tokens as the run's
  *   total does. A message that the stream states in several events counts once, at its last statement. Null when no
  *   assistant message carries usage.
  */
 export function agentTokens(
   events: MessageEvent[],
-): Record<string, Tokens> | null {
+): Record<string, AgentTokens> | null {
   const stated = new Map<string, { agent: string; usage: MessageUsage }>();
   events.forEach((one, position) => {
     const usage = one.message?.usage;
@@ -300,14 +301,31 @@ export function agentTokens(
     });
   });
   if (stated.size === 0) return null;
-  const totals: Record<string, Tokens> = {};
+  const totals: Record<string, AgentTokens> = {};
   for (const { agent, usage } of stated.values()) {
-    const total = (totals[agent] ??= { input: 0, output: 0 });
+    const total = (totals[agent] ??= { input: 0 });
     total.input +=
       (usage.input_tokens ?? 0) +
       (usage.cache_read_input_tokens ?? 0) +
       (usage.cache_creation_input_tokens ?? 0);
-    total.output += usage.output_tokens ?? 0;
   }
   return totals;
+}
+
+/**
+ * Finds the model that answered. It can differ from the one the session started with, which a fallback replaces.
+ * @param events - The events of the stream, in order.
+ * @param started - The model that the init event names.
+ * @returns The model of the main agent's last message; without one, `started`.
+ */
+export function modelOf(
+  events: MessageEvent[],
+  started: string | undefined,
+): string | null {
+  const answered = [...events].reverse().find(
+    ({ message, parent_tool_use_id: parent }) =>
+      // A message that the CLI wrote itself, such as an error, names the model `<synthetic>`.
+      !parent && message?.model && !message.model.startsWith("<"),
+  );
+  return answered?.message?.model ?? started ?? null;
 }

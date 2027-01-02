@@ -5,7 +5,7 @@ import { script } from "../testing/plant.js";
 import { exec } from "../testing/runs.js";
 import { sandbox } from "../testing/sandbox.js";
 import { emptyParse, mergeTurns } from "../turns/turn-merge.js";
-import type { TranscriptEvent } from "../harnesses/shared.js";
+import type { Parsed, TranscriptEvent } from "../harnesses/shared.js";
 import { numbered, callPart, textPart } from "../transcript.js";
 
 const TOOL_CALLED = { type: "tool_called", kind: "shell" };
@@ -103,7 +103,7 @@ const parseOf = (turn: number, cost: number | null) => {
     finalText: `final ${String(turn)}`,
     sessionId: `s${String(turn)}`,
     tokens: { input: 10, output: 5 },
-    agentTokens: { main: { input: 10, output: 5 } },
+    agentTokens: { main: { input: 10 } },
     costUsd: cost,
     toolCalls: [],
   };
@@ -131,8 +131,25 @@ test("merging turns renumbers events and calls, marks each with its turn, and su
   expect(merged.finalText).toBe("final 1");
   expect(merged.sessionId).toBe("s1");
   expect(merged.tokens).toEqual({ input: 20, output: 10 });
-  expect(merged.agentTokens).toEqual({ main: { input: 20, output: 10 } });
+  expect(merged.agentTokens).toEqual({ main: { input: 20 } });
   expect(merged.costUsd).toBeCloseTo(0.75);
+});
+
+test("the last total of a session is its cost, and a clear starts another session", () => {
+  const turn = (sessionId: string, costUsd: number | null): Parsed => ({
+    ...parseOf(1, costUsd),
+    sessionId,
+    costOfSession: true,
+  });
+  const turns = [turn("a", 1), turn("a", 1.5), turn("b", 0.25), turn("b", 0.5)];
+  const ran = turns.map(() => true);
+  expect(mergeTurns(turns, ran).costUsd).toBeCloseTo(1.5 + 0.5);
+  // A turn that was cut states no cost; the next total of its session covers it.
+  const cut = [turn("a", 1), turn("a", null), turn("a", 2)];
+  expect(mergeTurns(cut, [true, true, true]).costUsd).toBe(2);
+  expect(
+    mergeTurns([turn("a", 1), turn("a", null)], [true, true]).costUsd,
+  ).toBeNull();
 });
 
 test("a cost that one turn does not state leaves the sum unstated, and no turn's usage is null", () => {

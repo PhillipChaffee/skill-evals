@@ -66,6 +66,7 @@ const OPTIONAL_FIELDS: Record<string, Shape> = {
       value["problems"].every((each) => typeof each === "string"),
   ),
   historyMode: optional(orNull(text)),
+  model: optional(orNull(text)),
   workspaceArchive: optional(
     orNull((value) => isObject(value) && text(value["path"])),
   ),

@@ -3,9 +3,10 @@ import { writeMcpConfig } from "../../mcp/stdio.js";
 import { awaitedCalls } from "../../question.js";
 import { callsOf, numbered } from "../../transcript.js";
 import type { MessageEvent } from "./stream.js";
-import { agentTokens, countTurns, transcriptParts } from "./stream.js";
-import type { Harness, ToolKind, TranscriptEvent } from "../shared.js";
+import { agentTokens, countTurns, modelOf, transcriptParts } from "./stream.js";
+import type { Harness, Tokens, ToolKind, TranscriptEvent } from "../shared.js";
 import {
+  sumTokens,
   ANTHROPIC_ENV,
   jsonLines,
   opt,
@@ -47,6 +48,8 @@ type Event =
   | {
       type: "system";
       subtype: string;
+      model?: string;
+      claude_code_version?: string;
       plugins?: { name: string; path: string; source?: string }[];
       skills?: string[];
       agents?: string[];
@@ -99,6 +102,39 @@ const ISOLATION: NonNullable<Harness["isolation"]> = {
     "- Not proven by the record: managed policy settings (hooks, environment, permissions), a managed `CLAUDE.md` file, rules, hooks, and managed agents. The report does not list them.",
   ].join("\n"),
 };
+
+type ResultEvent = Extract<Event, { type: "result" }>;
+
+/**
+ * Adds up what the results of one process used. A background subagent that ends after the answer starts another turn,
+ * with a result of its own, and each result's usage covers only its own turn.
+ * @param results - The result events.
+ * @returns The totals, cached input included; null when no result states any.
+ */
+const tokensOf = (results: ResultEvent[]): Tokens | null =>
+  sumTokens(
+    results.flatMap(({ usage }) =>
+      usage
+        ? {
+            input:
+              usage.input_tokens +
+              (usage.cache_read_input_tokens ?? 0) +
+              (usage.cache_creation_input_tokens ?? 0),
+            output: usage.output_tokens,
+          }
+        : [],
+    ),
+  );
+
+/**
+ * Tells whether a result's cost covers the whole session, earlier processes included.
+ * @param version - The CLI's version, as the init event states it.
+ * @returns True from 2.1.277 on. Before it, a resumed session started its totals at zero
+ *   (https://code.claude.com/docs/en/headless).
+ */
+const statesSessionCost = (version: string | undefined): boolean =>
+  version !== undefined &&
+  version.localeCompare("2.1.277", "en", { numeric: true }) >= 0;
 
 /**
  * Tells whether the harness refused the question call that the run ended on.
@@ -295,8 +331,8 @@ const claudeCode: Harness = {
       (plugin) =>
         !(plugin.path === "builtin" && plugin.source?.endsWith("@builtin")),
     );
-    const result = events.filter((e) => e.type === "result").at(-1);
-    const usage = result?.usage;
+    const results = events.filter((e) => e.type === "result");
+    const result = results.at(-1);
     // The CLI's own turn limit is a stop the case asked for, not a failure.
     const hitMaxTurns = result?.subtype === "error_max_turns";
     const failure =
@@ -308,15 +344,8 @@ const claudeCode: Harness = {
       transcript,
       sessionId:
         (raw as MessageEvent[]).find((e) => e.session_id)?.session_id ?? null,
-      tokens: usage
-        ? {
-            input:
-              usage.input_tokens +
-              (usage.cache_read_input_tokens ?? 0) +
-              (usage.cache_creation_input_tokens ?? 0),
-            output: usage.output_tokens,
-          }
-        : null,
+      model: modelOf(raw as MessageEvent[], init?.model),
+      tokens: tokensOf(results),
       agentTokens: agentTokens(raw as MessageEvent[]),
       // Unconfirmed against a real run: a `-p` process refuses the question tool, and its result lists the refusal as
       // `{ tool_name, tool_use_id, tool_input }`. Only a refusal of the question that the run ended on counts: the agent
@@ -325,6 +354,7 @@ const claudeCode: Harness = {
         ? stoppedOn(result.permission_denials, transcript)
         : null,
       costUsd: result?.total_cost_usd ?? null,
+      costOfSession: statesSessionCost(init?.claude_code_version),
       loaded: {
         paths: plugins ? plugins.map((plugin) => plugin.path) : null,
         // A plugin's skill is listed as `plugin:skill`.

@@ -106,8 +106,8 @@ test("agent tokens sum the usage of each message by agent, counting a message on
     ),
   );
   expect(parsed.agentTokens).toEqual({
-    main: { input: 10 + 5 + 1 + 20 + 1, output: 1 + 2 },
-    t1: { input: 7 + 1 + 8 + 1, output: 3 + 4 },
+    main: { input: 10 + 5 + 1 + 20 + 1 },
+    t1: { input: 7 + 1 + 8 + 1 },
   });
   // The run's own total is the result event's, unchanged.
   expect(parsed.tokens).toEqual({ input: 2, output: 1 });
@@ -169,10 +169,7 @@ test("a run keeps the dispatch of each subagent call and the tokens of each agen
   const tokens = Object.entries(record?.agentTokens ?? {});
   expect(
     tokens.map(([, value]) => value).sort((a, b) => a.input - b.input),
-  ).toEqual([
-    { input: 4, output: 2 },
-    { input: 9, output: 1 },
-  ]);
+  ).toEqual([{ input: 4 }, { input: 9 }]);
   expect(record?.agentTokens).toHaveProperty("main");
 });
 

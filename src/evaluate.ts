@@ -30,6 +30,7 @@ import { openStore, requireFresh } from "./store.js";
 import type { CommonSet, SuiteScore } from "./score/score.js";
 import type { SelectionOptions } from "./select.js";
 import { outputDir } from "./output-dir.js";
+import { warnModelsMixed } from "./models-ran.js";
 import { warnNoiseSubject } from "./noise-subject.js";
 import type { Subject, SubjectSummary } from "./subject/subject.js";
 import type { Partition } from "./applicability.js";
@@ -312,6 +313,7 @@ async function runLocked(
     began: hooks.began,
     rateLimitBackoffMs: options.rateLimitBackoffMs,
   });
+  warnModelsMixed(records);
   return finalWrite(store, finished, {
     records,
     stopped,

@@ -1,5 +1,6 @@
 import type { Results } from "../evaluate.js";
 import type { RunMeta } from "../meta.js";
+import { modelsRan } from "../models-ran.js";
 
 /**
  * Finds the cases whose hash differs between two sides.
@@ -43,6 +44,17 @@ export function warningsOf(a: Results, b: Results): string[] {
     if (meta === undefined) {
       warnings.push(
         `${name} has no meta, so its models, versions and case hashes cannot be compared`,
+      );
+    }
+  }
+  const ranA = modelsRan(a.records);
+  for (const [harness, models] of modelsRan(b.records)) {
+    const [from, to] = [ranA.get(harness) ?? [], models].map((one) =>
+      [...one].sort().join(", "),
+    );
+    if (from && from !== to) {
+      warnings.push(
+        `${harness} ran on another model: A ${from}; B ${String(to)}`,
       );
     }
   }

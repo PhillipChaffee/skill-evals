@@ -124,6 +124,9 @@ export interface Tokens {
   output: number;
 }
 
+/** What a stream states of one agent's tokens. The output is not stated until the end, and then only for the run. */
+export type AgentTokens = Pick<Tokens, "input">;
+
 /** A harness's output stream in the one shape every harness shares. Null means the harness does not report the field. */
 export interface Parsed {
   finalText: string;
@@ -133,10 +136,17 @@ export interface Parsed {
   transcript: TranscriptEvent[];
   /** The harness's own id of the session, for a stream that carries one; null otherwise. */
   sessionId: string | null;
+  /** The model that answered, as the stream names it; null or absent for a harness whose adapter reads none. */
+  model?: string | null;
   tokens: Tokens | null;
-  /** Tokens by agent id, summed from the usage of each assistant message; null where the stream states none. Absent: null. */
-  agentTokens?: Record<string, Tokens> | null;
+  /**
+   * Input tokens by agent id, summed from the usage of each assistant message; null where the stream states none.
+   * Absent: null.
+   */
+  agentTokens?: Record<string, AgentTokens> | null;
   costUsd: number | null;
+  /** True when `costUsd` is the whole session's so far, earlier processes of it included. Absent: this process's own. */
+  costOfSession?: boolean;
   /** What the harness says it loaded at startup: its plugin directories, skills, agents, rules, hooks and MCP servers. */
   loaded: Loaded;
   /**

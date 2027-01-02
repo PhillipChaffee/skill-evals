@@ -48,6 +48,7 @@ export function failedRecord(plan: RunPlan, message: string): RunRecord {
     durationMs: 0,
     tokens: null,
     agentTokens: null,
+    model: null,
     costUsd: null,
   };
 }

@@ -1,7 +1,7 @@
 import type {
+  AgentTokens,
   Loaded,
   Parsed,
-  Tokens,
   TranscriptEvent,
 } from "../harnesses/shared.js";
 import { NOT_REPORTED, sumTokens, withIndexes } from "../harnesses/shared.js";
@@ -24,21 +24,20 @@ export const emptyParse = (events: TranscriptEvent[] = []): Parsed => ({
 });
 
 /**
- * Adds up the usage of each agent over several turns.
+ * Adds up the input tokens of each agent over several turns.
  * @param parts - The `agentTokens` of each turn.
  * @returns Agent id to its total; null when no turn states any.
  */
 function sumAgents(
-  parts: (Record<string, Tokens> | null | undefined)[],
-): Record<string, Tokens> | null {
+  parts: (Record<string, AgentTokens> | null | undefined)[],
+): Record<string, AgentTokens> | null {
   const stated = parts.filter((part) => part != null);
   if (stated.length === 0) return null;
-  const totals: Record<string, Tokens> = {};
+  const totals: Record<string, AgentTokens> = {};
   for (const part of stated) {
     for (const [agent, tokens] of Object.entries(part)) {
-      const total = (totals[agent] ??= { input: 0, output: 0 });
+      const total = (totals[agent] ??= { input: 0 });
       total.input += tokens.input;
-      total.output += tokens.output;
     }
   }
   return totals;
@@ -46,13 +45,19 @@ function sumAgents(
 
 /**
  * Sums the cost of the turns that ran a process.
- * @param costs - Each such turn's cost; null for one that stated none.
- * @returns The sum; null when any turn stated none, since a partial sum would read as the whole cost.
+ * @param parts - The parse of each such turn, in order.
+ * @returns The sum; null when a cost that counts was not stated, since a partial sum would read as the whole cost. A
+ *   cost that the next process of the same session states again, as part of its own, does not count.
  */
-const sumCosts = (costs: (number | null)[]): number | null =>
-  costs.length > 0 && costs.every((cost) => cost !== null)
+function sumCosts(parts: Parsed[]): number | null {
+  const costs = parts.flatMap(({ costUsd, sessionId }, index) => {
+    const next = parts[index + 1];
+    return next?.costOfSession && next.sessionId === sessionId ? [] : [costUsd];
+  });
+  return costs.length > 0 && costs.every((cost) => cost !== null)
     ? costs.reduce((total, cost) => total + cost, 0)
     : null;
+}
 
 /**
  * Joins what several processes reported of one kind of thing.
@@ -130,8 +135,8 @@ function eventsOf(parts: Parsed[]): TranscriptEvent[] {
  * @param parts - The parse of each turn, in order, with an empty parse for a turn that sent nothing.
  * @param ran - Which of them came from a harness process.
  * @returns One parse: the events of every turn with their `userTurn`, tool calls renumbered across turns and each
- *   marked with its `userTurn`, the final text of the last turn that ran a process, the tokens and the cost summed
- *   (the cost is null when any process turn stated none), `loaded` the union over every process (`unionLoaded`), and the session id of the
+ *   marked with its `userTurn`, the final text of the last turn that ran a process, the tokens summed, the
+ *   cost by `sumCosts`, `loaded` the union over every process (`unionLoaded`), and the session id of the
  *   last process. `error` is the first error of a turn.
  */
 export function mergeTurns(parts: Parsed[], ran: boolean[]): Parsed {
@@ -150,9 +155,10 @@ export function mergeTurns(parts: Parsed[], ran: boolean[]): Parsed {
     toolCalls,
     transcript,
     sessionId: last?.sessionId ?? null,
+    model: last?.model ?? null,
     tokens: sumTokens(processes.flatMap((part) => part.tokens ?? [])),
     agentTokens: sumAgents(processes.map((part) => part.agentTokens)),
-    costUsd: sumCosts(processes.map((part) => part.costUsd)),
+    costUsd: sumCosts(processes),
     loaded: unionLoaded(processes.map((part) => part.loaded)),
     askedUser: last?.askedUser ?? null,
     error: parts.find((part) => part.error !== null)?.error ?? null,
