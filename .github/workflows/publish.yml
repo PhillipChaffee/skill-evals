@@ -2,6 +2,11 @@
 # makes a tag or publishes: a person pushes the tag, and this workflow decides
 # whether that tag may ship. scripts/release-plan.sh holds the guards, and the
 # same gates as ci.yml run first.
+#
+# Each job has only the rights that it needs. The one that installs and runs
+# the development dependencies can change nothing; the one that can publish
+# runs no code of this repository or of a dependency; only the last can write
+# to the repository.
 name: Publish
 
 on:
@@ -9,27 +14,25 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read  # least privilege by default; the job asks for more
+  contents: read  # least privilege by default
+
+# One release at a time, and a later tag never cancels one in flight.
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  pack:
     runs-on: ubuntu-latest
     timeout-minutes: 20  # bounds a hung network step; GitHub's default is 360
-    # Give this environment required reviewers in the repository settings and
-    # every release waits for a person's approval.
-    environment: npm
-    # One release at a time, and a later tag never cancels one in flight.
-    concurrency:
-      group: publish
-      cancel-in-progress: false
-    permissions:
-      contents: write  # makes the GitHub release for the tag
-      id-token: write  # npm trusted publishing (OIDC) and provenance
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-      # Node 24 bundles npm >= 11.5.1 for OIDC trusted publishing without a
-      # token. Omit cache and registry-url: release builds avoid shared caches,
-      # and registry-url writes an empty _authToken line that blocks OIDC.
+        with:
+          persist-credentials: false
+      # No cache: release builds avoid shared caches.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: 24
@@ -47,15 +50,62 @@ jobs:
       - run: npm run lint:lockfile
       - run: npm run lint:graph
       # The prepack script builds, so the tarball cannot hold a stale dist/.
-      # Skipped when the version is already on npm, so a rerun never publishes twice.
+      - name: Pack the tarball and the release notes
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          npm pack --pack-destination "$RUNNER_TEMP/release"
+          awk -v heading="## $VERSION" '$0 == heading { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/release/notes.md"
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+  publish:
+    needs: pack
+    # Skipped when the version is already on npm, so a rerun never publishes twice.
+    if: needs.pack.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10  # bounds a hung network step; GitHub's default is 360
+    # Give this environment required reviewers in the repository settings and
+    # every release waits for a person's approval.
+    environment: npm
+    permissions:
+      id-token: write  # npm trusted publishing (OIDC) and provenance
+    steps:
+      # Node 24 bundles npm >= 11.5.1 for OIDC trusted publishing without a
+      # token. Omit registry-url: it writes an empty _authToken line that
+      # blocks OIDC.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: release
+          path: release
       - name: Publish to npm
-        if: steps.plan.outputs.publish == 'true'
-        run: npm publish --provenance --access public
+        run: npm publish ./release/*.tgz --provenance --access public --ignore-scripts
+
+  release:
+    needs: [pack, publish]
+    # Also after a skipped publish: an earlier run may have stopped between the two.
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10  # bounds a hung network step; GitHub's default is 360
+    permissions:
+      contents: write  # makes the GitHub release for the tag
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: release
+          path: release
       - name: Make the GitHub release
         run: |
-          awk -v heading="## $VERSION" '$0 == heading { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release view "v$VERSION" > /dev/null 2>&1 ||
-            gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file release/notes.md
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.plan.outputs.version }}
+          GH_REPO: ${{ github.repository }}  # no checkout to read it from
+          VERSION: ${{ needs.pack.outputs.version }}
