@@ -6,6 +6,10 @@ import { linesIn, plantSuite, startsOf } from "../testing/suite.js";
 
 const JUDGE = "--judge-model";
 const OUT = "results";
+const RESULTS = "results.json";
+const SKILL = "kit/one/SKILL.md";
+const PROMPT = "suite/evals/alpha/prompt.md";
+const ANOTHER = "Another question.\n";
 const USAGE = 2;
 
 /**
@@ -16,12 +20,14 @@ const USAGE = 2;
 async function finished(...flags: string[]) {
   const box = sandbox();
   const cases = plantSuite(box, ["alpha", "bravo"]);
-  box.write("kit/one/SKILL.md", "first\n");
+  box.write(SKILL, "first\n");
   const out = path.join(box.root, OUT);
   const command = (name: string, ...more: string[]) =>
     box.cli([
-      ...[name, "--subject", path.join(box.root, "kit"), "--cases", cases],
-      ...["--reps", "1", ...more],
+      ...[name, "--cases", cases, "--reps", "1", ...more],
+      ...(more.includes("--subjects")
+        ? []
+        : ["--subject", path.join(box.root, "kit")]),
     ]);
   const first = await command("score", "--out", out, ...flags);
   expect(first.status, first.stderr).toBe(0);
@@ -44,8 +50,8 @@ test("a resume with another judge stops before an agent starts, and leads to rej
 
 test("a resume says which skill, case and setting changed, with the number of lost runs, and goes on", async () => {
   const { box, out, command } = await finished("--model", "m1");
-  box.write("kit/one/SKILL.md", "second\n");
-  box.write("suite/evals/alpha/prompt.md", "Another question.\n");
+  box.write(SKILL, "second\n");
+  box.write(PROMPT, ANOTHER);
   const ran = await command("score", "--resume", out, "--model", "m2");
   expect(ran.status, ran.stderr).toBe(0);
   const warning = ran.stderr.indexOf(
@@ -58,7 +64,7 @@ test("a resume says which skill, case and setting changed, with the number of lo
 
 test("a resume names another version of the tool and of the harness", async () => {
   const { out, command } = await finished();
-  const file = path.join(out, "results.json");
+  const file = path.join(out, RESULTS);
   const results = JSON.parse(fs.readFileSync(file, "utf8")) as {
     meta: { toolVersion: string; harnessVersions: Record<string, string> };
   };
@@ -80,7 +86,7 @@ test("a resume names another version of the tool and of the harness", async () =
 
 test("a resume says so when the earlier results do not tell what changed", async () => {
   const { out, command } = await finished("--model", "m1");
-  fs.writeFileSync(path.join(out, "results.json"), "{");
+  fs.writeFileSync(path.join(out, RESULTS), "{");
   const ran = await command("score", "--resume", out, "--model", "m2");
   expect(ran.status, ran.stderr).toBe(0);
   expect(ran.stderr).toContain("results.json does not tell what changed");
@@ -92,4 +98,44 @@ test("a resume that changes nothing, or only adds runs, says nothing of it", asy
   expect(more.status, more.stderr).toBe(0);
   expect(more.stderr).not.toContain("recorded run");
   expect(startsOf(box)).toBe(4);
+});
+
+test("a resume names the judge's API, the decision model and the history mode that changed", async () => {
+  const { box, out, command } = await finished();
+  const file = path.join(out, RESULTS);
+  const results = JSON.parse(fs.readFileSync(file, "utf8")) as {
+    meta: { judge: object; historyMode?: string; models: object };
+  };
+  results.meta.judge = { via: "api", harness: null, model: null };
+  results.meta.historyMode = "native";
+  fs.writeFileSync(file, JSON.stringify(results));
+  box.write(SKILL, "second\n");
+  const ran = await command(
+    "plan",
+    ...["--resume", out, JUDGE, "judge-two", "--decision-model", "decider"],
+  );
+  expect(ran.status, ran.stderr).toBe(0);
+  expect(ran.stderr).toContain("--history-mode (was native, now not set)");
+  expect(ran.stderr).toContain(
+    "the judge (was the default model at the API, now judge-two in the harness under test); the decision model (was not set, now decider)",
+  );
+});
+
+test("a subject that the earlier command did not have is no change of it", async () => {
+  const { box, out, command } = await finished();
+  box.write(PROMPT, ANOTHER);
+  const ran = await command(
+    "plan",
+    ...[
+      "--resume",
+      out,
+      "--subjects",
+      "subject=none,more=none",
+      "--allow-identical",
+    ],
+  );
+  expect(ran.status, ran.stderr).toBe(0);
+  expect(ran.stderr).toContain(
+    "Changed: the files of subject; the case suite/alpha.",
+  );
 });

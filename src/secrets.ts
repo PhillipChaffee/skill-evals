@@ -19,7 +19,6 @@ export const REDACTED = "[redacted]";
 
 // The least length of a part of a secret of several lines, such as a private key, that is a secret by itself.
 const MIN_PART = 32;
-const BESIDE_A_KEY = /^-----/;
 
 // A character that no encoding writes in another way.
 const PLAIN = /^[\w.~-]$/;
@@ -95,7 +94,7 @@ function note(given: string): void {
   secrets.add(value);
   // A tool that numbers or indents the lines of a key splits it, and each of its lines still gives it away.
   const parts = value.split(/\s+/).filter((part) => part.length >= MIN_PART);
-  for (const part of parts) if (!BESIDE_A_KEY.test(part)) secrets.add(part);
+  for (const part of parts) secrets.add(part);
   finder = null;
 }
 

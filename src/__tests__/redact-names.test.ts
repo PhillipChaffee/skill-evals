@@ -135,6 +135,16 @@ test("a secret is found however JSON, a page or a URL writes it, and in the line
   }
 });
 
+test("a secret with a backslash is found as it is, and as JSON writes it once and twice", () => {
+  const secret = String.raw`DOMAIN\ada:lovelace`;
+  noteSecretVariables({ SOME_PASSWORD: secret }, ["SOME_PASSWORD"]);
+  const once = JSON.stringify(secret);
+  for (const text of [secret, once, JSON.stringify(once)]) {
+    expect(redact(text)).toContain("[redacted]");
+    expect(redact(text)).not.toContain("lovelace");
+  }
+});
+
 test("a cut that an agent's text goes through leaves no half of a secret", async () => {
   const box = sandbox();
   const token = `tok-${"0".repeat(100)}-end`;
