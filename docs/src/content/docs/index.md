@@ -3,14 +3,14 @@ title: Overview
 description: Test what your skill does and catch regressions when you change it.
 ---
 
-Test your skill on the tasks you wrote it for. Check the agent’s answer, the files it changes, or the commands it runs. When you edit the skill, run the same cases again to see what improved and what broke.
+A skill is a folder with a `SKILL.md`: instructions that a coding agent loads when a task fits them. skill-evals runs your skills in a real coding agent, checks what the agent did, and tells you whether an edit helped or hurt.
 
-Put an `evals/` folder beside each `SKILL.md`, in `skills/`, `.claude/skills/`, `.cursor/skills/` or any other folder named `skills`. The CLI finds the cases automatically.
+You write cases. A case is a prompt and one or more checks: of the agent's answer, the files it changed, or the commands it ran. Put them in an `evals/` folder beside each `SKILL.md`, in `skills/`, `.claude/skills/`, `.cursor/skills/` or any other folder named `skills`. The CLI finds them there.
 
-[Test your first skill](quick-start.md) with Claude Code or the local Cursor SDK. Cursor needs the optional `@cursor/sdk@1.6.0` peer. See [Supported harnesses](agents/harnesses.md) for all five adapters and [What was verified](agents/verified.md) for the limits of their evidence.
+[Test your first skill](quick-start.md) with Claude Code. [Results](results.md) shows two real comparisons, and [What was verified](agents/verified.md) says how far each of the five agents was tested. Claude Code and Cursor ran with real models. Codex, OpenCode and Pi ran a few cases with a free model.
 
 > [!WARNING]
-> Each run is unattended and has full permissions in its harness. The agent can run commands and write files without asking, so only run prompts you wrote or read. Add `--sandbox` to run each agent in an OS sandbox. [Safety](safety.md)
+> Each run is unattended and has full permissions in its harness. The agent can run commands and write files without asking, so only run prompts you wrote or read. On Linux, `--sandbox` confines each agent with bubblewrap. On macOS it only blocks writes, and nobody has run it there yet. [Safety](safety.md)
 
 ## Next
 

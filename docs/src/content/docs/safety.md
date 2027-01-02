@@ -132,9 +132,13 @@ The filesystem is bound read-only, in this order, and then these parts are put b
 - **macOS hides nothing.** The `sandbox-exec` profile only denies writes outside the writable set and, for `off`, the network. Your home, the cases and the sockets stay readable. The profile allows `/dev/null`, `/dev/tty`, `/dev/ptmx` and the terminal devices; a harness that needs XPC or mach helpers to start may fail under it, and Apple deprecates `sandbox-exec`. Test your suite on the machine that runs it.
 - **What is bound back stays visible.** A harness installed in a hidden directory has its install and its `PATH` directories readable. For a layout the sandbox does not know, list absolute paths in `sandboxExpose` in the config file: each is bound back read-only, and none may be or hold your real home or the cases directory.
 
-### What was never run
+### What was tested
 
-The tests start the real `bwrap` where one can start, and check that a process inside writes only to the workspace, has no capabilities, and cannot unmount or remount. No test ran the real `sandbox-exec`. The other tests use a stand-in that logs the arguments it was given and runs the command unconfined, so the lists above say what the wrap asks of the backend. The brief's `todo` tool kind is not built (Task 29), and the excuse that lets a run stopped at its limits be scored, although its stream has no ending, is unconfirmed on real streams. [What was verified](agents/verified.md#not-verified) has the details.
+**Linux, with the real `bwrap`.** A test starts `bwrap` where one can start, and checks that a process inside writes only to the workspace, has no capabilities, and cannot unmount or remount. Before the release, a stand-in agent that runs commands was also confined by a real `score --sandbox`, as root. It could not read `~/.ssh`, and `umount`, a remount and a nested `unshare` all failed.
+
+**macOS.** Nobody has run the real `sandbox-exec` through this tool. The tests check the profile text only. Treat `--sandbox` on macOS as unproven.
+
+The other tests use a stand-in that logs the arguments it was given and runs the command unconfined, so the lists above say what the wrap asks of the backend. [What was verified](agents/verified.md#not-verified) lists what else is open.
 
 ### Network policy
 

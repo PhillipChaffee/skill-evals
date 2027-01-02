@@ -3,7 +3,7 @@ title: Migrate from 0.0.1
 description: What changes for a suite written for 0.0.1, and what stays unproven on real harnesses.
 ---
 
-A suite written for 0.0.1 still loads in 0.1.0, and most of its scores do not move. Eight changes can make a command fail or a score change. Read them first. Items 2, 3 and 7 change what a 0.0.1 suite scores; the others make a command fail or exit with a different code.
+A suite written for 0.0.1 still loads in 0.1.0, and most of its scores do not move. Eight changes can make a command fail or a score change. Read them first. The next version has more breaking changes, which the [changelog](../project/changelog.md) lists first. Items 2, 3 and 7 change what a 0.0.1 suite scores; the others make a command fail or exit with a different code.
 
 ## Cursor SDK changes
 

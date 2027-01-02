@@ -3,7 +3,7 @@ title: Decision checks
 description: How a decision check is scored, and how to set up the decision model.
 ---
 
-A `decision` check is **experimental**: it has not been run against the hosted endpoint, only against a stand-in server that speaks the documented shape. Treat its scores as unproven until you have compared them with a check you trust.
+A `decision` check is **experimental**. It was run against a self-hosted bison-1 and against a stand-in server that speaks the documented shape, and never against Baseten's hosted endpoint. [What was verified](../agents/verified.md) has the details. Treat its scores as unproven until you have compared them with a check you trust.
 
 A `decision` check asks a decision model a question about the final answer. A decision model writes no text. It returns a calibrated probability for each answer you allow, so you set what each answer is worth and the score is computed from the probabilities. Use it, like a `judge` check, for a quality that no pattern can find. The difference is that no model writes the score.
 
