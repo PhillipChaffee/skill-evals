@@ -2,6 +2,8 @@
 // site. In the repository a page links to another page by its file, as in
 // [Checks](../reference/checks.md), and warns with GitHub's alert syntax.
 // The site needs the page's address and Starlight's own aside instead.
+// A page also writes placeholders such as <glob> as plain text, which Markdown
+// reads as an HTML tag and a browser then hides.
 
 // GitHub's alert kinds, each with the Starlight aside that stands for it.
 const ASIDES = {
@@ -13,6 +15,29 @@ const ASIDES = {
 };
 const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/;
 const PAGE_LINK = /^(?!\/|#|[a-z][a-z+.-]*:)([^#]*?)(index)?\.md(#.*)?$/i;
+
+// The HTML elements that the pages use as HTML. Any other tag in a page is a
+// placeholder, and the reader has to see it.
+export const HTML_ELEMENTS = new Set([
+  "br",
+  "details",
+  "kbd",
+  "span",
+  "summary",
+]);
+
+/**
+ * Turns a tag that is a placeholder, such as <glob>, into the text it stands
+ * for.
+ * @param {any} node - A piece of raw HTML of the Markdown tree.
+ * @returns {any} The text, or nothing for HTML that is meant as HTML.
+ */
+function placeholderToText(node) {
+  const tags = [...node.value.matchAll(/<\/?([a-z][\w-]*)/gi)];
+  return tags.some(([, name]) => !HTML_ELEMENTS.has(name.toLowerCase()))
+    ? { type: "text", value: node.value }
+    : undefined;
+}
 
 /**
  * Turns a link to a page's file into a link to the page's address.
@@ -52,7 +77,7 @@ function alertToAside(node) {
 /**
  * The plugin, in the shape Astro's Markdown processor takes.
  * @param {{ fileURL: URL }} page - The Markdown file being rendered.
- * @returns {object} What to do with each link and block quote of the page.
+ * @returns {object} What to do with each link, block quote and tag of the page.
  */
 export function repoMarkdown({ fileURL }) {
   const fromIndex = /\/index\.md$/.test(fileURL.pathname);
@@ -62,5 +87,6 @@ export function repoMarkdown({ fileURL }) {
     link: relink,
     definition: relink,
     blockquote: alertToAside,
+    html: placeholderToText,
   };
 }
