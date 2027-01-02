@@ -12,3 +12,5 @@ coverage/
 #   too. Prettier would add trailing commas to it.
 .github/workflows/
 .markdownlint-cli2.jsonc
+# The landing page's sample is what a real run wrote, byte for byte.
+site/sample/

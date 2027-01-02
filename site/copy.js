@@ -13,9 +13,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   button.addEventListener("click", async () => {
     let label = "copied";
     try {
-      // The markup may break the command over lines; a shell wants one.
-      const command = source.textContent.trim().replace(/\s+/g, " ");
-      await navigator.clipboard.writeText(command);
+      await navigator.clipboard.writeText(source.textContent.trim());
     } catch {
       // No clipboard access (an insecure origin, or the permission is denied):
       // select the command so the keyboard shortcut copies it.
@@ -24,7 +22,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
     }
     button.textContent = label;
     status.textContent =
-      label === "copied" ? "Command copied." : "Command selected.";
+      label === "copied" ? "Commands copied." : "Commands selected.";
     setTimeout(() => {
       button.textContent = idleLabel;
       status.textContent = "";

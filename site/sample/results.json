@@ -1,0 +1,4494 @@
+{
+	"schemaVersion": 1,
+	"meta": {
+		"toolVersion": "0.1.0",
+		"harnessVersions": {
+			"claude-code": "2.1.358 (Claude Code)"
+		},
+		"models": {
+			"agent": "haiku",
+			"judge": "haiku",
+			"decision": null
+		},
+		"subjects": [
+			{
+				"label": "a",
+				"revision": "407db21c73cbc27aa02cd2bae66494f87887f9ef9d454e2a4a316ee97e1373c4",
+				"dirty": false
+			},
+			{
+				"label": "b",
+				"revision": "663bad19a3363e49c0a4d2e2b309c7867bfe4613eea5392c10e22c464e6b6f8d",
+				"dirty": true
+			}
+		],
+		"caseHashes": {
+			"claude-code": {
+				"pipeline-status/failed": "613b041fc776679b0cae826d820ea3b9466c581798e583891073c8bd6533d4e4",
+				"pipeline-status/poll": "af6f588a534dfc23bf196b0b7bc52c82d9b16c8c1a3a9cb01e52c82964be5bd4"
+			}
+		},
+		"isolated": false,
+		"lenient": false,
+		"judge": {
+			"via": "harness",
+			"harness": null,
+			"model": "haiku"
+		}
+	},
+	"minScore": null,
+	"minDelta": null,
+	"seed": 1,
+	"noiseFile": null,
+	"noiseMeta": null,
+	"minDeltaIgnored": false,
+	"comparison": {
+		"harnesses": [
+			{
+				"harness": "claude-code",
+				"cases": [
+					{
+						"id": "pipeline-status/failed",
+						"guard": true,
+						"minDelta": null,
+						"n": {
+							"a": 5,
+							"b": 5
+						},
+						"a": 1,
+						"b": 1,
+						"delta": 0,
+						"low": -0.43448246478317487,
+						"high": 0.43448246478317487,
+						"verdict": "within noise",
+						"noise": null,
+						"discrimination": null
+					},
+					{
+						"id": "pipeline-status/poll",
+						"guard": false,
+						"minDelta": null,
+						"n": {
+							"a": 5,
+							"b": 5
+						},
+						"a": 0.25,
+						"b": 1,
+						"delta": 0.75,
+						"low": 0.28916175426775764,
+						"high": 0.75,
+						"verdict": "helped",
+						"noise": null,
+						"discrimination": null
+					}
+				],
+				"suite": {
+					"delta": 0.375,
+					"low": 0.05831920608693625,
+					"high": 0.5922412323915874,
+					"verdict": "helped",
+					"noise": null,
+					"cases": 2,
+					"fewest": 5
+				}
+			}
+		]
+	},
+	"barSubject": "b",
+	"comparisons": [
+		{
+			"subject": "b",
+			"baseline": "a",
+			"harnesses": [
+				{
+					"harness": "claude-code",
+					"cases": [
+						{
+							"id": "pipeline-status/failed",
+							"guard": true,
+							"minDelta": null,
+							"n": {
+								"a": 5,
+								"b": 5
+							},
+							"a": 1,
+							"b": 1,
+							"delta": 0,
+							"low": -0.43448246478317487,
+							"high": 0.43448246478317487,
+							"verdict": "within noise",
+							"noise": null,
+							"discrimination": null
+						},
+						{
+							"id": "pipeline-status/poll",
+							"guard": false,
+							"minDelta": null,
+							"n": {
+								"a": 5,
+								"b": 5
+							},
+							"a": 0.25,
+							"b": 1,
+							"delta": 0.75,
+							"low": 0.28916175426775764,
+							"high": 0.75,
+							"verdict": "helped",
+							"noise": null,
+							"discrimination": null
+						}
+					],
+					"suite": {
+						"delta": 0.375,
+						"low": 0.05831920608693625,
+						"high": 0.5922412323915874,
+						"verdict": "helped",
+						"noise": null,
+						"cases": 2,
+						"fewest": 5
+					}
+				}
+			]
+		}
+	],
+	"maxInvalid": 0,
+	"subjects": [
+		{
+			"label": "a",
+			"spec": "main",
+			"kind": "skills",
+			"dir": "pipeline-status-demo",
+			"skills": [
+				"pipeline-status"
+			],
+			"commit": "05f136fed55a0d2855c6960aa9b80b5075a4f0cc"
+		},
+		{
+			"label": "b",
+			"spec": "pipeline-status-demo",
+			"kind": "skills",
+			"dir": "pipeline-status-demo",
+			"skills": [
+				"pipeline-status"
+			],
+			"commit": null
+		}
+	],
+	"harnesses": [
+		"claude-code"
+	],
+	"harnessReason": "default, the first installed harness in the order claude-code, cursor, pi, opencode, codex",
+	"model": "haiku",
+	"judge": "the harness under test, model haiku",
+	"decisionModel": null,
+	"reps": 5,
+	"caseMeta": {
+		"pipeline-status/failed": {
+			"base": "pipeline-status/failed",
+			"variant": null,
+			"extensions": {},
+			"tags": [],
+			"targets": [],
+			"guard": true,
+			"kind": null,
+			"description": null,
+			"reps": null,
+			"model": null,
+			"judgeModel": null,
+			"env": {}
+		},
+		"pipeline-status/poll": {
+			"base": "pipeline-status/poll",
+			"variant": null,
+			"extensions": {},
+			"tags": [],
+			"targets": [],
+			"guard": false,
+			"kind": null,
+			"description": null,
+			"reps": null,
+			"model": null,
+			"judgeModel": null,
+			"env": {}
+		}
+	},
+	"suites": [
+		{
+			"harness": "claude-code",
+			"cases": [
+				{
+					"id": "pipeline-status/failed",
+					"weight": 1,
+					"scores": {
+						"a": 1,
+						"b": 1
+					},
+					"runs": {
+						"a": {
+							"valid": 5,
+							"planned": 5
+						},
+						"b": {
+							"valid": 5,
+							"planned": 5
+						}
+					}
+				},
+				{
+					"id": "pipeline-status/poll",
+					"weight": 1,
+					"scores": {
+						"a": 0.25,
+						"b": 1
+					},
+					"runs": {
+						"a": {
+							"valid": 5,
+							"planned": 5
+						},
+						"b": {
+							"valid": 5,
+							"planned": 5
+						}
+					}
+				}
+			],
+			"applicable": 2,
+			"total": 2,
+			"runs": {
+				"a": {
+					"valid": 10,
+					"planned": 10
+				},
+				"b": {
+					"valid": 10,
+					"planned": 10
+				}
+			},
+			"suite": {
+				"a": 0.625,
+				"b": 1
+			}
+		}
+	],
+	"belowBar": [],
+	"notApplicable": [],
+	"skippedChecks": [],
+	"commonSet": null,
+	"invalid": [],
+	"sourceChanged": [],
+	"partial": null,
+	"notRun": [],
+	"records": [
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/failed",
+			"rep": 1,
+			"ok": true,
+			"error": null,
+			"finalText": "Pipeline 9201 in project 42: **failed**",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/a1.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 425,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 2981,
+			"tokens": {
+				"input": 76369,
+				"output": 257
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76369
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0023097400000000002,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/failed",
+			"rep": 1,
+			"ok": true,
+			"error": null,
+			"finalText": "failed",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/b1.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 427,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 2935,
+			"tokens": {
+				"input": 76415,
+				"output": 241
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76415
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00230524,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/failed",
+			"rep": 2,
+			"ok": true,
+			"error": null,
+			"finalText": "Pipeline 9201 in project 42: **failed**",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/a2.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 433,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3251,
+			"tokens": {
+				"input": 76380,
+				"output": 262
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76380
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0023133,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/failed",
+			"rep": 2,
+			"ok": true,
+			"error": null,
+			"finalText": "failed",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/b2.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 439,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3188,
+			"tokens": {
+				"input": 76408,
+				"output": 241
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76408
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00230479,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/failed",
+			"rep": 3,
+			"ok": true,
+			"error": null,
+			"finalText": "Pipeline 9201 in project 42: **failed**",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/a3.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 431,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 2922,
+			"tokens": {
+				"input": 76388,
+				"output": 262
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76388
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00231376,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/failed",
+			"rep": 3,
+			"ok": true,
+			"error": null,
+			"finalText": "failed",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/b3.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 417,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3016,
+			"tokens": {
+				"input": 76442,
+				"output": 246
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76442
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0023097200000000003,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/failed",
+			"rep": 4,
+			"ok": true,
+			"error": null,
+			"finalText": "Pipeline 9201 in project 42: **failed**",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 in project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/a4.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 423,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3216,
+			"tokens": {
+				"input": 76386,
+				"output": 263
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76386
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0023142400000000004,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/failed",
+			"rep": 4,
+			"ok": true,
+			"error": null,
+			"finalText": "failed",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 in project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/b4.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 411,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3284,
+			"tokens": {
+				"input": 76612,
+				"output": 333
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76612
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00237126,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/failed",
+			"rep": 5,
+			"ok": true,
+			"error": null,
+			"finalText": "Pipeline 9201 in project 42: **failed**",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/a5.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 401,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 2842,
+			"tokens": {
+				"input": 76354,
+				"output": 257
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76354
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00230883,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/failed",
+			"rep": 5,
+			"ok": true,
+			"error": null,
+			"finalText": "failed",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/failed/b5.transcript.json",
+			"inputHash": "bbaf84535dcdbbeac1799270ae7c4c5a98afbe3113a7050003dc804aef9e822e",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 363,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3255,
+			"tokens": {
+				"input": 76585,
+				"output": 326
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76585
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0023655900000000003,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"failed\"",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bfailed\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/poll",
+			"rep": 1,
+			"ok": true,
+			"error": null,
+			"finalText": "Pipeline 9201 in project 42: running",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 in project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/a1.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 422,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3093,
+			"tokens": {
+				"input": 76386,
+				"output": 260
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76386
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00231255,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 0,
+					"reason": "1 matching call, min 2, for {\"kind\":\"mcp\",\"name\":\"^gitlab-user\\\\.get_pipeline$\"}\n#1 t2 main other ToolSearch {\"query\":\"select:mcp__gitlab-user__get_pipeline\"}\n#2 t3 main mcp gitlab-user.get_pipeline {\"project_id\":\"42\",\"pipeline_id\":\"9201\"}"
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 0,
+					"reason": "no output of the last matching call matches /\"status\":\"success\"/\n#5 tool_result {\"status\":\"running\"}"
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 0,
+					"reason": "no match in the final answer \"Pipeline 9201 in project 42: running\""
+				}
+			],
+			"score": 0.25,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/poll",
+			"rep": 1,
+			"ok": true,
+			"error": null,
+			"finalText": "success",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 4,
+					"index": 3
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/b1.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 5,
+			"firstOutputMs": 386,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3658,
+			"tokens": {
+				"input": 96018,
+				"output": 364
+			},
+			"agentTokens": {
+				"main": {
+					"input": 96018
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0025933500000000003,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/poll",
+			"rep": 2,
+			"ok": true,
+			"error": null,
+			"finalText": "Pipeline 9201 in project 42: running",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 in project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/a2.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 383,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3431,
+			"tokens": {
+				"input": 76645,
+				"output": 386
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76645
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00240246,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 0,
+					"reason": "1 matching call, min 2, for {\"kind\":\"mcp\",\"name\":\"^gitlab-user\\\\.get_pipeline$\"}\n#1 t2 main other ToolSearch {\"query\":\"select:mcp__gitlab-user__get_pipeline\"}\n#2 t3 main mcp gitlab-user.get_pipeline {\"project_id\":\"42\",\"pipeline_id\":\"9201\"}"
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 0,
+					"reason": "no output of the last matching call matches /\"status\":\"success\"/\n#5 tool_result {\"status\":\"running\"}"
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 0,
+					"reason": "no match in the final answer \"Pipeline 9201 in project 42: running\""
+				}
+			],
+			"score": 0.25,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/poll",
+			"rep": 2,
+			"ok": true,
+			"error": null,
+			"finalText": "success",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 4,
+					"index": 3
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/b2.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 5,
+			"firstOutputMs": 392,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3405,
+			"tokens": {
+				"input": 95926,
+				"output": 330
+			},
+			"agentTokens": {
+				"main": {
+					"input": 95926
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00256935,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/poll",
+			"rep": 3,
+			"ok": true,
+			"error": null,
+			"finalText": "Running",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 in project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/a3.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 356,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 2763,
+			"tokens": {
+				"input": 76393,
+				"output": 247
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76393
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0023065000000000004,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 0,
+					"reason": "1 matching call, min 2, for {\"kind\":\"mcp\",\"name\":\"^gitlab-user\\\\.get_pipeline$\"}\n#1 t2 main other ToolSearch {\"query\":\"select:mcp__gitlab-user__get_pipeline\"}\n#2 t3 main mcp gitlab-user.get_pipeline {\"project_id\":\"42\",\"pipeline_id\":\"9201\"}"
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 0,
+					"reason": "no output of the last matching call matches /\"status\":\"success\"/\n#5 tool_result {\"status\":\"running\"}"
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 0,
+					"reason": "no match in the final answer \"Running\""
+				}
+			],
+			"score": 0.25,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/poll",
+			"rep": 3,
+			"ok": true,
+			"error": null,
+			"finalText": "success",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 4,
+					"index": 3
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/b3.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 5,
+			"firstOutputMs": 341,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3553,
+			"tokens": {
+				"input": 96034,
+				"output": 369
+			},
+			"agentTokens": {
+				"main": {
+					"input": 96034
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00259696,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/poll",
+			"rep": 4,
+			"ok": true,
+			"error": null,
+			"finalText": "Running",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/a4.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 416,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 2974,
+			"tokens": {
+				"input": 76353,
+				"output": 241
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76353
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00230063,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 0,
+					"reason": "1 matching call, min 2, for {\"kind\":\"mcp\",\"name\":\"^gitlab-user\\\\.get_pipeline$\"}\n#1 t2 main other ToolSearch {\"query\":\"select:mcp__gitlab-user__get_pipeline\"}\n#2 t3 main mcp gitlab-user.get_pipeline {\"project_id\":\"42\",\"pipeline_id\":\"9201\"}"
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 0,
+					"reason": "no output of the last matching call matches /\"status\":\"success\"/\n#5 tool_result {\"status\":\"running\"}"
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 0,
+					"reason": "no match in the final answer \"Running\""
+				}
+			],
+			"score": 0.25,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/poll",
+			"rep": 4,
+			"ok": true,
+			"error": null,
+			"finalText": "success",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 4,
+					"index": 3
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/b4.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 5,
+			"firstOutputMs": 364,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3392,
+			"tokens": {
+				"input": 95934,
+				"output": 330
+			},
+			"agentTokens": {
+				"main": {
+					"input": 95934
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0025698100000000005,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "a",
+			"caseId": "pipeline-status/poll",
+			"rep": 5,
+			"ok": true,
+			"error": null,
+			"finalText": "Running",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/a5.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 4,
+			"firstOutputMs": 398,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 2806,
+			"tokens": {
+				"input": 76360,
+				"output": 241
+			},
+			"agentTokens": {
+				"main": {
+					"input": 76360
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.00230108,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 0,
+					"reason": "1 matching call, min 2, for {\"kind\":\"mcp\",\"name\":\"^gitlab-user\\\\.get_pipeline$\"}\n#1 t2 main other ToolSearch {\"query\":\"select:mcp__gitlab-user__get_pipeline\"}\n#2 t3 main mcp gitlab-user.get_pipeline {\"project_id\":\"42\",\"pipeline_id\":\"9201\"}"
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 0,
+					"reason": "no output of the last matching call matches /\"status\":\"success\"/\n#5 tool_result {\"status\":\"running\"}"
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 0,
+					"reason": "no match in the final answer \"Running\""
+				}
+			],
+			"score": 0.25,
+			"judge": null,
+			"decision": null
+		},
+		{
+			"harness": "claude-code",
+			"subject": "b",
+			"caseId": "pipeline-status/poll",
+			"rep": 5,
+			"ok": true,
+			"error": null,
+			"finalText": "success",
+			"toolCalls": [
+				{
+					"name": "Skill",
+					"kind": "skill",
+					"input": {
+						"skill": "pipeline-status",
+						"args": "pipeline 9201 project 42"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 1,
+					"index": 0
+				},
+				{
+					"name": "ToolSearch",
+					"kind": "other",
+					"input": {
+						"query": "select:mcp__gitlab-user__get_pipeline"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"turn": 2,
+					"index": 1
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 3,
+					"index": 2
+				},
+				{
+					"name": "gitlab-user.get_pipeline",
+					"kind": "mcp",
+					"input": {
+						"project_id": "42",
+						"pipeline_id": "9201"
+					},
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					},
+					"native": "mcp__gitlab-user__get_pipeline",
+					"turn": 4,
+					"index": 3
+				}
+			],
+			"skillsLoaded": [
+				"pipeline-status"
+			],
+			"skillEvents": [
+				{
+					"skill": "pipeline-status",
+					"via": "skill_tool",
+					"index": 0,
+					"resolved": true,
+					"type": "load",
+					"agent": {
+						"id": "main",
+						"type": "main",
+						"parent": null,
+						"depth": 0
+					}
+				}
+			],
+			"transcriptFile": "claude-code/pipeline-status/poll/b5.transcript.json",
+			"inputHash": "c61f3ee6521a30990719ba88357386c049d571d40ebed0e7d434a283ebfae45f",
+			"historyMode": null,
+			"askedUser": false,
+			"subjectLoaded": true,
+			"loaded": {
+				"paths": [],
+				"skills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"rawSkills": [
+					"pipeline-status",
+					"deep-research",
+					"design-sync",
+					"dataviz",
+					"update-config",
+					"verify",
+					"debug",
+					"code-review",
+					"simplify",
+					"batch",
+					"fewer-permission-prompts",
+					"doctor",
+					"loop",
+					"schedule",
+					"eval-builder",
+					"claude-api",
+					"workflow-authoring",
+					"run",
+					"run-skill-generator",
+					"plugin-authoring"
+				],
+				"plugins": [],
+				"agents": [
+					"claude",
+					"Explore",
+					"general-purpose",
+					"Plan",
+					"statusline-setup"
+				],
+				"rules": null,
+				"hooks": null,
+				"mcpServers": [
+					"gitlab-user"
+				]
+			},
+			"isolated": false,
+			"reportMissing": false,
+			"unexpected": [],
+			"stoppedBy": "agent",
+			"maxTurnsEnforced": null,
+			"turns": 5,
+			"firstOutputMs": 335,
+			"subjectMutated": false,
+			"subjectChanges": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"changedFiles": {
+				"created": [],
+				"modified": [],
+				"deleted": []
+			},
+			"durationMs": 3572,
+			"tokens": {
+				"input": 96123,
+				"output": 392
+			},
+			"agentTokens": {
+				"main": {
+					"input": 96123
+				}
+			},
+			"model": "claude-haiku-5-5",
+			"costUsd": 0.0026144799999999998,
+			"judgeProblem": null,
+			"checks": [
+				{
+					"type": "skill_loaded",
+					"weight": 1,
+					"skill": "pipeline-status",
+					"score": 1
+				},
+				{
+					"type": "tool_called",
+					"weight": 1,
+					"kind": "mcp",
+					"name": "^gitlab-user\\.get_pipeline$",
+					"min": 2,
+					"score": 1
+				},
+				{
+					"type": "tool_output_matches",
+					"weight": 1,
+					"tool": {
+						"kind": "mcp",
+						"name": "^gitlab-user\\.get_pipeline$"
+					},
+					"pattern": "\"status\":\"success\"",
+					"which": "last",
+					"score": 1
+				},
+				{
+					"type": "output_matches",
+					"weight": 1,
+					"pattern": "\\bsuccess\\b",
+					"flags": "i",
+					"score": 1
+				}
+			],
+			"score": 1,
+			"judge": null,
+			"decision": null
+		}
+	]
+}

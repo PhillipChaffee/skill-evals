@@ -6,19 +6,51 @@
     <title>skill-evals: know what your agent skills actually do</title>
     <meta
       name="description"
-      content="An agent does not do the same thing twice. skill-evals runs your skills across the scenarios you care about, in a real coding agent, and scores each run against what you defined as success. Works with Claude Code, Codex, Cursor, OpenCode, and Pi."
+      content="Run Claude Code, Cursor, Codex, OpenCode or Pi on your own tasks, with and without a skill, and score what the agent did. Free and open source."
+    />
+    <link
+      rel="canonical"
+      href="https://phillipchaffee.github.io/skill-evals/"
     />
     <meta name="theme-color" content="#0d0f0c" />
     <meta name="color-scheme" content="dark" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="skill-evals" />
-    <meta property="og:title" content="Know what your skills actually do." />
+    <meta
+      property="og:url"
+      content="https://phillipchaffee.github.io/skill-evals/"
+    />
+    <meta
+      property="og:title"
+      content="skill-evals: know what your agent skills actually do"
+    />
     <meta
       property="og:description"
-      content="Run your skills across the scenarios you care about, in a real coding agent. Define success, get a score, and see what each change does."
+      content="Run a real coding agent on your own tasks, with and without a skill, and score what it did."
     />
-    <meta name="twitter:card" content="summary" />
+    <meta
+      property="og:image"
+      content="https://phillipchaffee.github.io/skill-evals/og.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The words: Know what your agent skills actually do. Below, a result: score on main 0.25, with the edit 1.00, verdict helped."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image"
+      content="https://phillipchaffee.github.io/skill-evals/og.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="The words: Know what your agent skills actually do. Below, a result: score on main 0.25, with the edit 1.00, verdict helped."
+    />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,6 +59,7 @@
     />
     <link rel="stylesheet" href="styles.css" />
     <script src="copy.js" defer></script>
+    <script src="replay.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -38,7 +71,7 @@
       <nav class="site-nav" aria-label="Main">
         <a href="#how">how it works</a>
         <a href="#checks">checks</a>
-        <a href="#harnesses">harnesses</a>
+        <a href="#agents">agents</a>
         <a href="docs/">docs</a>
         <a class="accent" href="https://github.com/PhillipChaffee/skill-evals"
           >github</a
@@ -49,109 +82,206 @@
     <main id="main" class="container">
       <section id="top" class="hero">
         <p class="eyebrow">evals for agent skills</p>
-        <h1>Know what your skills actually do.</h1>
+        <h1>Know what your agent skills actually do.</h1>
         <p class="lede">
-          Test your skill on real tasks. Check the agent’s answer, the files it
-          changes, or the commands it runs. After each edit, run the same cases
-          to see what improved and what broke.
+          A skill is a folder with a <code>SKILL.md</code> file that tells a
+          coding agent how to do one kind of task. skill-evals runs the real
+          agent on your tasks, several times with the skill and several times
+          without it, and scores what it did.
         </p>
-        <div class="hero-actions">
-          <div class="command">
-            <span class="prompt" aria-hidden="true">$</span>
-            <code id="install-command">npx skill-evals score</code>
+        <p class="agents-line">
+          For <strong>Claude Code</strong> and <strong>Cursor</strong>.
+          <strong>Codex</strong>, <strong>OpenCode</strong> and
+          <strong>Pi</strong> are supported too, and
+          <a href="#agents">much less tested</a>.
+        </p>
+
+        <div class="try">
+          <p class="try-title" id="try-title">
+            Try it with Claude Code. Paste this in an empty folder.
+          </p>
+          <div class="command" role="group" aria-labelledby="try-title">
+            <pre><code id="install-command"><span class="line">npm install --prefix . skill-evals</span>
+<span class="line">mkdir -p skills &amp;&amp; cp -R node_modules/skill-evals/examples/skills/greet skills/</span>
+<span class="line">npx skill-evals run --a none --model haiku</span></code></pre>
             <button
               class="copy-button"
               type="button"
               data-copy="install-command"
-              aria-label="Copy the command"
+              aria-label="Copy the commands"
               hidden
             >
               copy
             </button>
             <span class="visually-hidden" role="status" data-copy-status></span>
           </div>
+          <p class="hero-note">
+            It asks before it starts. Then it makes 10 short runs of a greeting
+            task, 5 without the example skill and 5 with it. Ours took 26
+            seconds and cost $0.02. Runs are unattended and use your
+            permissions, so
+            <a href="#safety">read what a run can touch</a> before you run cases
+            that you did not write. You need Node 22 or later, on macOS or
+            Linux.
+          </p>
+          <p class="hero-note">
+            <strong>On a Mac,</strong> first run
+            <code>claude setup-token</code> and export the token as
+            <code>CLAUDE_CODE_OAUTH_TOKEN</code>, or export an
+            <code>ANTHROPIC_API_KEY</code>. A run cannot read a login from the
+            Keychain.
+            <a href="docs/agents/how-they-run/#how-a-run-signs-in"
+              >How a run signs in</a
+            >
+          </p>
+        </div>
+        <div class="hero-actions">
           <a class="button button-primary" href="docs/quick-start/"
-            >Get started</a
+            >Test your own skill</a
+          >
+          <a
+            class="button button-secondary"
+            href="https://github.com/PhillipChaffee/skill-evals"
+            >View on GitHub</a
           >
         </div>
-        <p class="hero-note">
-          Runs are unattended and have full permissions in the agent. Only run
-          prompts you wrote or read.
-        </p>
       </section>
 
-      <section class="report" aria-label="Sample report">
+      <section class="report" id="demo" aria-labelledby="demo-title">
         <div class="report-bar">
           <span class="dot" aria-hidden="true"></span>
           <span class="dot" aria-hidden="true"></span>
           <span class="dot" aria-hidden="true"></span>
-          <span class="report-title"
-            >skill comparison · claude-code · 3 runs each</span
+          <h2 class="report-title" id="demo-title">
+            What those commands print
+          </h2>
+          <button
+            class="copy-button replay-button"
+            type="button"
+            data-replay="demo-output"
+            hidden
           >
+            replay
+          </button>
         </div>
-        <div
-          class="table-scroll"
-          role="region"
-          aria-label="Sample report table"
-          tabindex="0"
-        >
-          <table>
-            <caption class="visually-hidden">
-              Scores of three cases without and with a commit-message skill
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">case</th>
-                <th scope="col">without skill</th>
-                <th scope="col">with skill</th>
-                <th scope="col">change</th>
-                <th scope="col">what moved</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">staged-diff</th>
-                <td>0.33</td>
-                <td class="good">1.00</td>
-                <td class="good">+0.67</td>
-                <td class="detail">typed subject line 0/3 → 3/3</td>
-              </tr>
-              <tr>
-                <th scope="row">described-change</th>
-                <td>0.26</td>
-                <td class="warn">0.11</td>
-                <td class="warn">-0.15</td>
-                <td class="detail">skill loaded in 0 of 3 runs</td>
-              </tr>
-              <tr>
-                <th scope="row">git-question</th>
-                <td>1.00</td>
-                <td>1.00</td>
-                <td class="flat">0.00</td>
-                <td class="detail">skill stayed out, as it should</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="report-summary">
-          <span class="label">suite score</span>
-          <span class="value"
-            >0.37 <span class="prompt" aria-hidden="true">→</span
-            ><span class="visually-hidden">to</span>
-            <span class="good">0.60</span></span
-          >
-          <span class="label"
-            >pass bar 1.00 on git-question ·
-            <span class="good">passed</span></span
-          >
-        </div>
+        <pre
+          class="terminal"
+        ><code id="demo-output"><span class="row cmd">npx skill-evals run --a none --model haiku</span>
+<span class="row" data-at="0.52">skill-evals: 10 agent runs on claude-code with the model haiku</span>
+<span class="row cut" data-at="0.52">…</span>
+<span class="row ask" data-at="0.53">/mnt/evals-demo/skills/greet/evals has not been approved (see them with "skill-evals list --show-prompts"). Run this case? [y/N] y</span>
+<span class="row" data-at="4.55">claude-code greet/morning a1: score 0.00 [1/10] $0.0017 ETA 00:27</span>
+<span class="row good" data-at="6.1">claude-code greet/morning b1: score 1.00 [2/10] $0.0034 ETA 00:18</span>
+<span class="row" data-at="8.87">claude-code greet/morning a2: score 0.00 [3/10] $0.0051 ETA 00:19</span>
+<span class="row good" data-at="10.66">claude-code greet/morning b2: score 1.00 [4/10] $0.0068 ETA 00:14</span>
+<span class="row" data-at="13.1">claude-code greet/morning a3: score 0.00 [5/10] $0.0085 ETA 00:12</span>
+<span class="row good" data-at="14.53">claude-code greet/morning b3: score 1.00 [6/10] $0.0102 ETA 00:08</span>
+<span class="row" data-at="17.35">claude-code greet/morning a4: score 0.00 [7/10] $0.0119 ETA 00:07</span>
+<span class="row good" data-at="18.82">claude-code greet/morning b4: score 1.00 [8/10] $0.0137 ETA 00:04</span>
+<span class="row" data-at="24.21">claude-code greet/morning a5: score 0.00 [9/10] $0.0159 ETA 00:02</span>
+<span class="row good" data-at="25.86">claude-code greet/morning b5: score 1.00 [10/10] $0.0177 ETA 00:00</span>
+<span class="row cut" data-at="25.87">…</span>
+<span class="row bright" data-at="25.87">Suite score: 0.00 / 1.00 (+1.00) (1 of 1 cases, A 5 of 5 runs, B 5 of 5 runs)</span>
+<span class="row bright" data-at="25.87">Suite delta: helped (+1.00, 95% +0.39..+1.00) over 1 case</span></code></pre>
       </section>
       <p class="report-caption">
-        A real report from a commit-message skill, condensed. It asks whether
-        the skill loads: no prompt names it. The second row is the finding: the
-        skill works, and it does not trigger when a change is only described.
+        A real run with Claude Code 2.1.358 and Claude Haiku 5.5 on 2027-01-02.
+        The example skill asks for one exact sentence. Runs a1 to a5 had no
+        skill, and no answer matched. Runs b1 to b5 had it, and all five did.
+        Lines are left out where you see “…”.
+        <a href="sample/first-run.txt">Read the whole output</a>.
       </p>
 
+      <section id="sample" class="section">
+        <h2>Did that edit help?</h2>
+        <p class="section-note">
+          A skill that looks up a build pipeline was told to look a second time.
+          Here is the comparison of <code>main</code> with that edit, 5 runs on
+          each side.
+        </p>
+        <pre
+          class="diff"
+        ><code>  Call get_pipeline with the project ID and pipeline ID.
+<span class="removed">- Reply with only the status.</span>
+<span class="added">+ If the status is running, call get_pipeline once more.</span>
+<span class="added">+ Reply with only the last status.</span></code></pre>
+        <div>
+          <div class="report">
+            <div class="report-bar">
+              <span class="dot" aria-hidden="true"></span>
+              <span class="dot" aria-hidden="true"></span>
+              <span class="dot" aria-hidden="true"></span>
+              <span class="report-title"
+                >npx skill-evals run · claude-code · claude-haiku-5-5 · 20
+                runs</span
+              >
+            </div>
+            <div
+              class="table-scroll"
+              role="region"
+              aria-label="Sample report table"
+              tabindex="0"
+            >
+              <table id="sample-table">
+                <caption class="visually-hidden">
+                  Scores of two cases with the skill on main and with the edit
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">case</th>
+                    <th scope="col">main</th>
+                    <th scope="col">edit</th>
+                    <th scope="col">verdict</th>
+                    <th scope="col" class="detail">what happened</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">pipeline-status/<wbr />poll</th>
+                    <td>0.25</td>
+                    <td class="good">1.00</td>
+                    <td class="good">helped (+0.75, 95% +0.29..+0.75)</td>
+                    <td class="detail">second lookup made in 0/5 → 5/5 runs</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">pipeline-status/<wbr />failed</th>
+                    <td>1.00</td>
+                    <td>1.00</td>
+                    <td class="flat">within noise (+0.00, 95% −0.43..+0.43)</td>
+                    <td class="detail">said “failed” in 5/5 → 5/5 runs</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">suite, the mean of both</th>
+                    <td>0.63</td>
+                    <td class="good">1.00</td>
+                    <td class="good">helped (+0.38, 95% +0.06..+0.59)</td>
+                    <td class="detail">0.625 is shown as 0.63</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+          <p class="report-caption">
+            Real runs on 2027-01-02, with Claude Code 2.1.358. “Helped” means
+            that the 95% interval of the difference leaves out zero. Below 5
+            valid runs on a side there is no verdict, only “too few runs”. This
+            is a small example skill with a mock pipeline server. The table
+            leaves columns out.
+          </p>
+          <p class="sample-links">
+            <a class="button button-secondary" href="sample/report.html"
+              >Open the full report</a
+            >
+            <a href="sample/results.json">Raw results</a>
+            <a
+              href="https://github.com/PhillipChaffee/skill-evals/tree/main/examples/results/pipeline-status"
+              >The skill and its cases</a
+            >
+          </p>
+        </div>
+      </section>
       <section id="why" class="section">
         <h2>Reading a skill is not running it</h2>
         <div class="steps">
@@ -297,19 +427,124 @@
         </div>
       </section>
 
-      <section id="harnesses" class="section section-tight">
+      <section id="agents" class="section">
         <h2>Runs in the agent you use</h2>
-        <ul class="harnesses">
-          <li>Claude Code</li>
-          <li>Codex</li>
-          <li>Cursor</li>
-          <li>OpenCode</li>
-          <li>Pi</li>
-        </ul>
+        <div class="steps">
+          <article class="card">
+            <p class="step">run with real models</p>
+            <h3>Claude Code · Cursor</h3>
+            <p>
+              Claude Code runs through its command line, and most of our real
+              runs used it. Cursor was tested with one model. It runs through
+              the local <code>@cursor/sdk@1.6.0</code>, not through its own
+              command line, and needs Node 22.13 or later, a
+              <code>CURSOR_API_KEY</code> and a model ID.
+            </p>
+          </article>
+          <article class="card">
+            <p class="step limited">limited testing</p>
+            <h3>Codex · OpenCode · Pi</h3>
+            <p>
+              Each ran only a few cases, with a free model. The rest was tested
+              against a scripted model. Multi-turn cases, mock MCP tools, rules
+              and hooks do not work in these three.
+            </p>
+          </article>
+        </div>
         <p class="section-note">
-          One case format for all five. Score a folder of skills or compare it
-          with no skills. Some harnesses also support plugins.
-          <a href="docs/agents/verified/">See what ran with a real model.</a>
+          One case format for all five.
+          <a href="docs/agents/verified/"
+            >See what was tested, and what was not.</a
+          >
+        </p>
+      </section>
+
+      <section id="cost" class="section">
+        <h2>What a comparison costs</h2>
+        <p class="section-note">
+          Every run is a real agent run on your own login. By default each case
+          runs 5 times on each side, the fewest that get a verdict. So one case
+          makes 10 runs. We ran these four comparisons on 2027-01-02. The last
+          one is the closest to real work. Its verdict was “within noise”: 5
+          runs a side did not show that the skill changed the score.
+          <a
+            href="https://github.com/PhillipChaffee/skill-evals/tree/main/examples/results/ai-sdk"
+            >Its tasks and results</a
+          >
+        </p>
+        <div class="report">
+          <div
+            class="table-scroll"
+            role="region"
+            aria-label="Cost table"
+            tabindex="0"
+          >
+            <table id="cost-table">
+              <caption class="visually-hidden">
+                Runs, time and cost of four comparisons
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">comparison</th>
+                  <th scope="col">runs</th>
+                  <th scope="col">model</th>
+                  <th scope="col" class="detail">time per run</th>
+                  <th scope="col">cost, as Claude Code reports it</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">the greeting at the top</th>
+                  <td>10</td>
+                  <td>Claude Haiku 5.5</td>
+                  <td class="detail">2 to 3 s</td>
+                  <td>$0.02</td>
+                </tr>
+                <tr>
+                  <th scope="row">the same greeting</th>
+                  <td>10</td>
+                  <td>Claude Sonnet 5.6</td>
+                  <td class="detail">2 to 3 s</td>
+                  <td>$0.32</td>
+                </tr>
+                <tr>
+                  <th scope="row">the pipeline skill</th>
+                  <td>20</td>
+                  <td>Claude Haiku 5.5</td>
+                  <td class="detail">3 to 4 s</td>
+                  <td>$0.05</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    three coding tasks, with and without a published skill
+                  </th>
+                  <td>30</td>
+                  <td>Claude Haiku 5.5</td>
+                  <td class="detail">21 to 42 s</td>
+                  <td>$0.47</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="section-note">
+          <code>npx skill-evals plan</code> shows how many runs a command would
+          make and starts none. <code>--max-cost 2</code> starts no more runs
+          once two dollars are spent.
+        </p>
+      </section>
+
+      <section id="safety" class="section">
+        <h2>What a run can touch</h2>
+        <p class="section-note">
+          Nobody approves each step: the agent runs commands and writes files
+          with your permissions. Only run cases you wrote or read.
+          <code>--sandbox</code> limits that with <code>bwrap</code> on Linux or
+          <code>sandbox-exec</code> on macOS, which we have not tested on a Mac.
+          It is off by default. It does not cover the commands that a case runs
+          as checks, and on macOS it blocks writes but hides none of your files.
+          It does not make an untrusted case safe.
+          <a href="docs/safety/">Read what it covers.</a>
         </p>
       </section>
 
@@ -317,10 +552,8 @@
         <div class="cta-text">
           <h2>Change a skill. Know what changed.</h2>
           <p>
-            Open source under MIT. Runs on macOS or Linux with Node 22 or later
-            and a supported harness. Cursor uses the optional
-            <code>@cursor/sdk@1.6.0</code> peer and needs Node 22.13 or later,
-            <code>CURSOR_API_KEY</code>, and a model ID.
+            Free and open source under MIT. Runs on macOS or Linux with Node 22
+            or later.
           </p>
         </div>
         <div class="cta-actions">
