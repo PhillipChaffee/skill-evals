@@ -16,6 +16,8 @@ A case ID starts with the skill name, followed by the path under `evals/`. For e
 | `grader/`    | Files that command checks can read after the agent exits.                                          |
 | `home/`      | Files for the agent's temporary home when `case.json` sets `"home": "home"`.                       |
 
+`prompt.md`, `case.json` and the folders of a case may be links to another place in the same `evals/` folder. A link that leads out of `evals/` is an error, because [your approval](../safety.md) covers only what is in it.
+
 `fixtures` lists shared folders in copy order. Later folders replace earlier files at the same path. The case's own `workspace/` comes last. [Shared fixture example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/shared-fixture)
 
 `setup` then runs its steps in order. A failed step makes the run invalid before the agent starts. File checks compare the final workspace with the state after setup. [Git setup example](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/skills/demo/evals/setup-git)

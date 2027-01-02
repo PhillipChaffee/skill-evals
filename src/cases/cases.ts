@@ -9,7 +9,7 @@ import { readCheck } from "../checks/index.js";
 import type { Found } from "../discover.js";
 import { declaresVariants, discover } from "../discover.js";
 import { baseGlobOf, globToRegExp, mayReachVariantOf } from "../glob.js";
-import { graderOf, workspaceOf } from "./case-dirs.js";
+import { graderOf, requireOwnEntries, workspaceOf } from "./case-dirs.js";
 import type { History, PriorSession } from "../history/history-types.js";
 import type { McpCatalog } from "../mcp/types.js";
 import { readUnblinded } from "../blinding/blinding.js";
@@ -144,13 +144,15 @@ const settingsOf = (read: Read) => ({
 /**
  * Reads the files of a case directory.
  * @param found - The case's id and its directory.
+ * @param root - The cases directory.
  * @returns What `prompt.md` holds, or null when the case has no such file, and the parsed case file.
- * @throws {UsageError} When a file cannot be read, is not JSON, or `prompt.md` is empty; when no prompt source exists.
+ * @throws {UsageError} When a file cannot be read or is not JSON, or an entry of the directory is a link out of the cases directory.
  */
-function readFiles(found: Found) {
+function readFiles(found: Found, root: string) {
   const { id, dir } = found;
   const promptFile = path.join(dir, "prompt.md");
   try {
+    requireOwnEntries(dir, root);
     const prompt = fs.existsSync(promptFile)
       ? fs.readFileSync(promptFile, "utf8").trim()
       : null;
@@ -299,7 +301,7 @@ function caseExtensions(at: FieldAt, mode: Mode): Record<string, unknown> {
 function loadCase(found: Found, mode: Mode, root: string): Case[] {
   const { id, dir } = found;
   const file = path.join(dir, "case.json");
-  const { prompt, raw } = readFiles(found);
+  const { prompt, raw } = readFiles(found, root);
   const hasTurns = raw?.["turns"] !== undefined;
   requirePromptSource(id, {
     prompt,
