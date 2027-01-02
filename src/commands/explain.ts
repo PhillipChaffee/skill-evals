@@ -4,7 +4,7 @@ import {
   askedBy,
   hostCapabilities,
 } from "../applicability.js";
-import { requireHistoryMode } from "../evaluate-setup.js";
+import { historyModeOf } from "../evaluate-setup.js";
 import type { HistoryMode } from "../history/history-types.js";
 import type { Applicability } from "../applicability.js";
 import type { Case } from "../cases/cases.js";
@@ -204,7 +204,7 @@ export function explain(
     casesDirs: dirsOf(roots),
     harnesses: installedOf(),
     host: hostCapabilities(cases),
-    forced: requireHistoryMode(merged),
+    forced: historyModeOf(merged),
   };
   console.log(
     [

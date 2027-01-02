@@ -1,10 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { requireBlindingWords } from "./blinding/blinding.js";
-import { requireEnvNames } from "./env.js";
-import { reportFormats } from "./report/formats.js";
-import { globToRegExp } from "./glob.js";
+import { requireOption } from "./option-rules.js";
 import { SCHEMA_KEY, checkSchemaKey } from "./schema-key.js";
 import type { CaseLocations } from "./skill-cases.js";
 import { discoverCases, skillCases } from "./skill-cases.js";
@@ -35,17 +32,6 @@ export function findProject(cwd: string): Project {
     return { root: fs.realpathSync.native(cwd), isGitRepo: false, cwd };
   }
 }
-
-/** The largest seed: the generator takes 32 bits. */
-export const MAX_SEED = 4294967295;
-
-/**
- * Tells whether a value is usable as the seed of the bootstrap.
- * @param value - A number from a flag or the config file.
- * @returns True for an integer from 1 to `MAX_SEED`.
- */
-export const isSeed = (value: number): boolean =>
-  Number.isInteger(value) && value >= 1 && value <= MAX_SEED;
 
 export const CONFIG_FILE = "skill-evals.config.json";
 /** The type of a config key that takes one text or a list of texts. */
@@ -160,113 +146,36 @@ export interface Config {
 }
 
 /**
- * Checks the range of the numeric keys that have one beyond their type.
- * @param file - The config file, for the message.
- * @param key - A numeric key.
- * @param value - What the file holds.
- * @throws {UsageError} When `minDelta` is not from -1 to 1, or `seed` is not a positive integer up to `MAX_SEED`.
- */
-function checkRange(file: string, key: string, value: number): void {
-  if (key === "minDelta" && !(value >= -1 && value <= 1)) {
-    throw new UsageError(`${file}: "minDelta" must be a number from -1 to 1`);
-  }
-  if (key === "seed" && !isSeed(value)) {
-    throw new UsageError(
-      `${file}: "seed" must be a positive integer up to ${String(MAX_SEED)}`,
-    );
-  }
-}
-
-/**
- * Checks a list of globs or of paths.
- * @param file - The config file, for the message.
- * @param key - `subjectExclude`, whose entries are globs, or `sandboxExpose`, whose entries are absolute paths.
- * @param list - The entries.
- * @throws {UsageError} For an empty or invalid glob, or a path that is not absolute.
- */
-function checkPaths(file: string, key: string, list: string[]): void {
-  for (const one of list) {
-    if (key === "subjectExclude") {
-      if (one === "")
-        throw new UsageError(`${file}: "${key}" has an empty glob`);
-      globToRegExp(one);
-    } else if (!path.isAbsolute(one)) {
-      throw new UsageError(
-        `${file}: "${key}" needs absolute paths, not "${one}"`,
-      );
-    }
-  }
-}
-
-/**
- * Checks the value of a key that takes a single text, a number or a boolean.
- * @param file - The config file, for the message.
- * @param key - A known key.
- * @param value - What the file holds.
- * @throws {UsageError} When the value has the wrong type or is out of its range.
- */
-function checkScalar(file: string, key: string, value: unknown): void {
-  if (typeof value !== CONFIG_KEYS[key]) {
-    throw new UsageError(
-      `${file}: "${key}" must be a ${String(CONFIG_KEYS[key])}`,
-    );
-  }
-  checkRange(file, key, value as number);
-  if (
-    (key === "maxJudgedWeightShare" || key === "maxInvalid") &&
-    !((value as number) >= 0 && (value as number) <= 1)
-  ) {
-    throw new UsageError(`${file}: "${key}" must be a number from 0 to 1`);
-  }
-}
-
-/**
- * Checks the entries of a list that the key's meaning gives rules to.
- * @param file - The config file, for the message.
- * @param key - A list key.
- * @param list - The entries, which are all texts.
- * @throws {UsageError} When an entry breaks the key's rule.
- */
-function checkEntries(file: string, key: string, list: string[]): void {
-  const at = `${file}: "${key}"`;
-  if (key === "subjectExclude" || key === "sandboxExpose") {
-    checkPaths(file, key, list);
-  } else if (key === "report") {
-    reportFormats({ report: list }, at);
-  } else if (key === "blindingWords") {
-    requireBlindingWords(list, at);
-  } else if (key !== "cases") {
-    requireEnvNames(list, at);
-  }
-}
-
-/**
  * Checks the value of one config key.
  * @param file - The config file, for the message.
  * @param key - A known key.
  * @param value - What the file holds.
- * @throws {UsageError} When the value has the wrong type, or lists a name that names this tool.
+ * @throws {UsageError} When the value has the wrong type, or no run could use it.
  */
 function checkValue(file: string, key: string, value: unknown): void {
   const type = CONFIG_KEYS[key] ?? "string";
-  if (type === TEXT_OR_LIST && typeof value === "string") return;
-  if (type !== "string[]" && type !== TEXT_OR_LIST) {
-    checkScalar(file, key, value);
-    return;
+  const isText = (one: unknown): boolean => typeof one === "string";
+  const where = `${file}: "${key}"`;
+  if (type === "string[]" || type === TEXT_OR_LIST) {
+    const fits =
+      (Array.isArray(value) && value.every(isText)) ||
+      (type === TEXT_OR_LIST && isText(value));
+    if (!fits) {
+      throw new UsageError(
+        `${where} must be ${type === "string[]" ? "a list of strings" : "a string or a list of strings"}`,
+      );
+    }
+  } else if (typeof value !== type) {
+    throw new UsageError(`${where} must be a ${type}`);
   }
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
-    throw new UsageError(
-      `${file}: "${key}" must be ${type === "string[]" ? "a list of strings" : "a string or a list of strings"}`,
-    );
-  }
-  checkEntries(file, key, value as string[]);
+  requireOption(key, value, where);
 }
 
 /**
  * Reads `skill-evals.config.json` from the project root.
  * @param root - The project root.
  * @returns The config, with `cases` as an absolute path resolved against the root. Empty when the project has no config file.
- * @throws {UsageError} When the file is not one JSON object, or has an unknown key or a value of the wrong type.
+ * @throws {UsageError} When the file is not one JSON object, or has an unknown key or a value of the wrong type or that no run could use.
  */
 function loadConfig(root: string): Config {
   const file = path.join(root, CONFIG_FILE);
@@ -313,7 +222,7 @@ function loadConfig(root: string): Config {
  * @param options - What the caller set; a property that is undefined counts as not set.
  * @returns The config file, then every option that is set. `cases` is a list of absolute paths: the given ones, else
  *   the config's, else the evals folders the search for skills finds.
- * @throws {UsageError} When the config file is invalid, or a given or configured case directory is not a skill's evals
+ * @throws {UsageError} When an option or the config file is invalid, or a given or configured case directory is not a skill's evals
  *   folder.
  */
 export function withConfig<Options extends object>(
@@ -326,6 +235,7 @@ export function withConfig<Options extends object>(
   const set = Object.fromEntries(
     Object.entries(options).filter(([, value]) => value !== undefined),
   ) as typeof options;
+  for (const [name, value] of Object.entries(set)) requireOption(name, value);
   const config = loadConfig(project.root);
   const absolute = (dirs: string | string[] | undefined, base: string) =>
     listOf(dirs).map((dir) => path.resolve(base, dir));

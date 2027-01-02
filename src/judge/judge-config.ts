@@ -7,7 +7,7 @@ import { judgeModelOf } from "./judge-warning.js";
 import { isJudged } from "../checks/index.js";
 import type { JudgeApi } from "./judge-api.js";
 import type { Config } from "../project.js";
-import { MS_PER_SECOND, requireSeconds } from "../seconds.js";
+import { MS_PER_SECOND } from "../seconds.js";
 import { UsageError } from "../scope.js";
 
 const DEFAULT_URL = "https://api.anthropic.com";
@@ -20,8 +20,7 @@ const DEFAULT_TIMEOUT_SECONDS = 120;
  * @param options - The options after the config file was applied.
  * @param model - The judge's model, which `judgeModel` or the API's default gave.
  * @returns The API, or null when `judgeApi` is not set or no case has a judge check.
- * @throws {UsageError} When `judgeApi` is not "anthropic", `judgeTimeout` is not a positive integer of seconds, or a
- *   case has a judge check and the key variable is not set.
+ * @throws {UsageError} When a case has a judge check and the key variable is not set.
  */
 function judgeApiFor(
   cases: Case[],
@@ -34,10 +33,6 @@ function judgeApiFor(
     judgeKeyVar: keyVar = DEFAULT_KEY_VAR,
   } = options;
   if (kind === undefined) return null;
-  if (kind !== "anthropic") {
-    throw new UsageError(`judgeApi must be "anthropic", got "${kind}"`);
-  }
-  requireSeconds("judgeTimeout", seconds);
   if (options.judgeHarness) {
     console.error(
       "skill-evals: warning: --judge-harness is ignored, because judgeApi is set",
@@ -49,13 +44,9 @@ function judgeApiFor(
       `a case has a judge check, but the judge API key is not set: set ${keyVar}`,
     );
   }
-  const url = options.judgeUrl ?? DEFAULT_URL;
-  if (!URL.canParse(url)) {
-    throw new UsageError(`the judge URL is not a URL: ${url}`);
-  }
   return {
-    kind,
-    url,
+    kind: "anthropic",
+    url: options.judgeUrl ?? DEFAULT_URL,
     model,
     keyVar,
     timeoutMs: seconds * MS_PER_SECOND,

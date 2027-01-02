@@ -15,11 +15,8 @@ import {
   casesOf,
   decisionFor,
   labelled,
-  requireJobs,
+  historyModeOf,
   requireDeltaSetup,
-  requireHistoryMode,
-  requireMaxInvalid,
-  requireUsable,
 } from "./evaluate-setup.js";
 import type { DeltaSetup } from "./evaluate-setup.js";
 import { exclusionsOf } from "./exclusions.js";
@@ -42,7 +39,6 @@ import {
 import type { Config, Project } from "./project.js";
 import { findProject, withConfig } from "./project.js";
 import { requireUnlocked } from "./lock.js";
-import { reportFormats } from "./report/formats.js";
 import { resumeDir } from "./resume.js";
 import { requireFresh } from "./store.js";
 import { modesOf } from "./run/run.js";
@@ -53,6 +49,8 @@ import type { Label, Subject } from "./subject/subject.js";
 import { barSubjectOf, requireSubjectsFit } from "./subject/subject-labels.js";
 import { resolveSubject } from "./subject/subject.js";
 import { requireNoRulesClash } from "./rules-clash.js";
+
+const DEFAULT_REPS = 5;
 
 /** What a command settles before it resolves any subject. */
 export interface Context {
@@ -132,15 +130,11 @@ function subjectsNamed(given: {
  * @param options - The options after the config file was applied.
  * @returns The reps, the jobs, the share of runs that may be invalid, the history mode, and what the sandbox can
  *   enforce (null without `--sandbox`).
- * @throws {UsageError} For a value that no run could use, a report format that does not exist, `--keep-workspaces`
- *   without `tar`, or `--sandbox` on a machine with no sandbox backend.
+ * @throws {UsageError} For `--keep-workspaces` without `tar`, or `--sandbox` on a machine with no sandbox backend.
  */
 function settingsOf(options: Context["options"]) {
-  const reps = requireUsable(options);
-  const jobs = requireJobs(options);
-  const maxInvalid = requireMaxInvalid(options);
-  const historyMode = requireHistoryMode(options);
-  reportFormats(options);
+  const { reps = DEFAULT_REPS, jobs = 1, maxInvalid = 0 } = options;
+  const historyMode = historyModeOf(options);
   if (options.keepWorkspaces) requireTar();
   const sandbox = options.sandbox ? requireSandbox() : null;
   if (sandbox)

@@ -56,40 +56,14 @@ function requireCosts(spending: Spending): void {
 }
 
 /**
- * Reads a positive number.
- * @param name - The option, for the message.
- * @param value - What the option holds; undefined when it is not set.
- * @param unit - What the number counts, for the message.
- * @returns The number; undefined when the option is not set.
- * @throws {UsageError} When it is set and is not a finite number above 0.
- */
-function positive(
-  name: string,
-  value: number | undefined,
-  unit: string,
-): number | undefined {
-  if (value === undefined) return undefined;
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new UsageError(`${name} must be a positive number of ${unit}`);
-  }
-  return value;
-}
-
-/**
  * Reads the retries and the cost and time limits of a command.
  * @param options - The options after the config file was applied.
  * @param spending - The harnesses, the judge path and the cases, which `maxCost` needs to count.
  * @returns The limits; `retries` is 0 when it is not set, and a limit that is not set is undefined.
- * @throws {UsageError} When `retries` is not a non-negative integer, `maxCost` or `maxDuration` is not a positive number,
- *   or `maxCost` is set and part of the command reports no cost.
+ * @throws {UsageError} When `maxCost` is set and part of the command reports no cost.
  */
 export function requireLimits(options: Config, spending: Spending): Limits {
-  const { retries = 0 } = options;
-  if (!Number.isInteger(retries) || retries < 0) {
-    throw new UsageError("retries must be a non-negative integer");
-  }
-  const maxCost = positive("maxCost", options.maxCost, "US dollars");
-  const minutes = positive("maxDuration", options.maxDuration, "minutes");
+  const { retries = 0, maxCost, maxDuration: minutes } = options;
   if (maxCost !== undefined) requireCosts(spending);
   return {
     retries,

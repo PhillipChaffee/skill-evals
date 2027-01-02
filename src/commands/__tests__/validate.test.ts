@@ -7,8 +7,8 @@ import { sandbox } from "../../testing/sandbox.js";
 import type { Sandbox } from "../../testing/sandbox.js";
 import type { Case } from "../../cases/cases.js";
 import type { Lint } from "../../lint.js";
-import type { LintContext } from "../validate.js";
-import { LINTS } from "../validate.js";
+import type { LintContext } from "../validate-lints.js";
+import { LINTS } from "../validate-lints.js";
 
 const USAGE_ERROR = 2;
 const fine = { type: "file_exists", path: "notes.txt" };

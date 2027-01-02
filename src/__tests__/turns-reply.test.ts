@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { loadCases } from "../cases/cases.js";
-import { LINTS } from "../commands/validate.js";
+import { LINTS } from "../commands/validate-lints.js";
 import { diffResults } from "../diff/diff.js";
 import { EXIT } from "../exit-codes.js";
 import { invalidReason } from "../run/run.js";

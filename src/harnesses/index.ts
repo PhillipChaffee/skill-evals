@@ -59,14 +59,15 @@ export function findBin(
 /**
  * Looks a harness up by its id.
  * @param id - What the user typed.
+ * @param where - Names the option, to start the message with; undefined for none.
  * @returns The harness.
  * @throws {UsageError} When no harness has the id.
  */
-function byId(id: string): Harness {
+function byId(id: string, where: string | undefined): Harness {
   const harness = HARNESSES.find((h) => h.id === id);
   if (!harness) {
     throw new UsageError(
-      `unknown harness "${id}"; known: ${HARNESSES.map((h) => h.id).join(", ")}`,
+      `${where === undefined ? "" : `${where}: `}unknown harness "${id}"; known: ${HARNESSES.map((h) => h.id).join(", ")}`,
     );
   }
   return harness;
@@ -75,13 +76,17 @@ function byId(id: string): Harness {
 /**
  * Reads a `--harness` value.
  * @param spec - A comma-separated list of ids, or "all".
+ * @param where - Names the option, to start the message with; undefined for none.
  * @returns The harnesses the list names; every known harness when the list is absent or "all".
  * @throws {UsageError} When the list names an unknown harness.
  */
-export function namedHarnesses(spec: string | undefined): Harness[] {
+export function namedHarnesses(
+  spec: string | undefined,
+  where?: string,
+): Harness[] {
   return !spec || spec === "all"
     ? HARNESSES
-    : spec.split(",").map((id) => byId(id.trim()));
+    : spec.split(",").map((id) => byId(id.trim(), where));
 }
 
 /**

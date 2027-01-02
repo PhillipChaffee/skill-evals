@@ -166,5 +166,7 @@ test("the config keys retries, maxCost and maxDuration are the defaults of the f
   box.write("skill-evals.config.json", { maxDuration: 0 });
   const bad = await box.cli(scoreArgs(box, "third"));
   expect(bad.status).toBe(USAGE);
-  expect(bad.stderr).toContain(DURATION_MESSAGE);
+  expect(bad.stderr).toContain(
+    `skill-evals.config.json: "maxDuration" must be a positive number of minutes`,
+  );
 });
