@@ -1,0 +1,31 @@
+---
+// The page for an address that does not exist. GitHub Pages serves it for the
+// landing page's part of the site too, so its links are not relative.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+
+const docs = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/`;
+const landingPage = docs.replace(/docs\/$/, "");
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Page not found",
+    description: "This address has no page.",
+    pagefind: false,
+    editUrl: false,
+    tableOfContents: false,
+  }}
+>
+  <p>No page has this address. It may have moved, or the link has a typo.</p>
+  <ul>
+    <li><a href={`${docs}quick-start/`}>Quick start</a>: test your first skill.</li>
+    <li><a href={`${docs}reference/commands/`}>Commands and flags</a></li>
+    <li><a href={docs}>Docs home</a>, or use the search at the top.</li>
+    <li><a href={landingPage}>What skill-evals is</a></li>
+  </ul>
+  <p>
+    Did a link on this site bring you here? Please <a
+      href="https://github.com/PhillipChaffee/skill-evals/issues">open an issue</a
+    >.
+  </p>
+</StarlightPage>
