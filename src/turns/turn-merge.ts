@@ -150,6 +150,7 @@ export function mergeTurns(parts: Parsed[], ran: boolean[]): Parsed {
     toolCalls,
     transcript,
     sessionId: last?.sessionId ?? null,
+    model: last?.model ?? null,
     tokens: sumTokens(processes.flatMap((part) => part.tokens ?? [])),
     agentTokens: sumAgents(processes.map((part) => part.agentTokens)),
     costUsd: sumCosts(processes.map((part) => part.costUsd)),

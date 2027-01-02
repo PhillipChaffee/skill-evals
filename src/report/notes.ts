@@ -260,3 +260,16 @@ export const noteSections = (evaluation: Evaluation): string[] => [
   ...unblindedSection(evaluation),
   ...deltaBarsSection(evaluation),
 ];
+
+/**
+ * Names the model of an evaluation that set none.
+ * @param records - Its runs.
+ * @returns That it was the harness's default, and which one answered, where the runs say so.
+ */
+export function defaultModel(records: RunRecord[]): string {
+  const ran = new Set(records.flatMap((record) => record.model ?? []));
+  return [
+    "the harness default",
+    ...(ran.size ? [`(${[...ran].join(", ")})`] : []),
+  ].join(" ");
+}

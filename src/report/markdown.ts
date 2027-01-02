@@ -15,7 +15,7 @@ import {
   verdictCell,
 } from "./delta.js";
 import { discriminationLines } from "./discrimination-table.js";
-import { noteSections } from "./notes.js";
+import { defaultModel, noteSections } from "./notes.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
@@ -361,7 +361,7 @@ export function renderReport(evaluation: Evaluation): string {
         `- ${subject.label.toUpperCase()}: ${describeSubject(subject)}`,
     ),
     `- Harness: ${evaluation.harnesses.join(", ")} (${evaluation.harnessReason})`,
-    `- Model: ${evaluation.model ?? "the harness default"}`,
+    `- Model: ${evaluation.model ?? defaultModel(records)}`,
     ...(judged ? [`- Judge: ${evaluation.judge}`] : []),
     ...(evaluation.decisionModel === null
       ? []

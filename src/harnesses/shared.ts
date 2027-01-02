@@ -133,6 +133,8 @@ export interface Parsed {
   transcript: TranscriptEvent[];
   /** The harness's own id of the session, for a stream that carries one; null otherwise. */
   sessionId: string | null;
+  /** The model that answered, as the stream names it; null or absent for a harness whose adapter reads none. */
+  model?: string | null;
   tokens: Tokens | null;
   /** Tokens by agent id, summed from the usage of each assistant message; null where the stream states none. Absent: null. */
   agentTokens?: Record<string, Tokens> | null;
