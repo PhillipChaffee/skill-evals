@@ -126,7 +126,7 @@ test.each([
   ["an answer", ANSWER],
   ["a file", { type: "file_exists", path: "out.txt" }],
   ["an edit", { type: "tool_called", kind: "edit" }],
-  ["a skill no side has", { type: "skill_loaded", skill: "gret" }],
+  ["a skill no side has", { type: "skill_loaded", skill: "wave" }],
   [
     "a skill call that is ignored",
     {

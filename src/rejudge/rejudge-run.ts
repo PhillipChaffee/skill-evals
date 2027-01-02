@@ -3,7 +3,6 @@ import type { Cache } from "../cache.js";
 import type { CaseLocations } from "../skill-cases.js";
 import type { Case } from "../cases/cases.js";
 import { skillsLacking } from "../fair/opened.js";
-import type { Results } from "../evaluate.js";
 import { describeCheck, isJudged } from "../checks/index.js";
 import type { DecisionService } from "../decision.js";
 import { decisionFor } from "../evaluate-setup.js";
@@ -184,18 +183,6 @@ const lenientOf = (source: Source, options: Merged): boolean =>
   options.lenient ?? source.results.meta.lenient ?? false;
 
 /**
- * Lists the skills that only other subjects of the earlier command had.
- * @param record - The stored run.
- * @param results - The results it is from.
- * @returns What `skillsLacking` returns for the run's subject.
- */
-function lacksOf(record: RunRecord, results: Results): string[] {
-  const { subjects } = results;
-  const own = subjects.find(({ label }) => label === record.subject);
-  return own === undefined ? [] : skillsLacking(own, subjects);
-}
-
-/**
  * Scores one stored run again.
  * @param run - The run, its case now, and the judge cache slot of the run.
  * @param run.record - The stored run.
@@ -228,7 +215,7 @@ function rescoreOne(
   return rescore(run.record, run.caseDef, {
     outDir: how.source.dir,
     lenient: lenientOf(how.source, how.options),
-    lacks: lacksOf(run.record, how.source.results),
+    lacks: skillsLacking(run.record.subject, how.source.results.subjects),
     scoring: {
       harness,
       judge,

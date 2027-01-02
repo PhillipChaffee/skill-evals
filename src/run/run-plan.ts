@@ -185,9 +185,10 @@ export interface RunRecord extends Usage, LimitFields {
   model?: string | null;
   skillsLoaded: string[];
   /**
-   * The skills that the agent read although the run's subject does not have them, such as from the project that holds
-   * the skill under test, which the agent can search without `--sandbox`. The run stays valid, and the report counts
-   * it. Absent when there are none, and from earlier records.
+   * The names of the skills that the agent read although the run's subject has none of that name, such as from the
+   * project that holds the skill under test, which the agent can search without `--sandbox`. What it read can also be
+   * another skill of that name. The run stays valid, and the report counts it. Absent when there are none, and from
+   * earlier records.
    */
   openedSkills?: string[];
   /** Every call that gave the agent a skill or a file of one, with how and where. `skillsLoaded` is the names of its resolved loads. */

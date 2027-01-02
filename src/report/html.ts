@@ -119,7 +119,7 @@ export function renderHtml(evaluation: Evaluation): string {
   const weaker =
     opened === ""
       ? ""
-      : `<h2>Runs without the skill that read it</h2><p>${escaped(openedNote(evaluation))}</p><ul>${opened}</ul>`;
+      : `<h2>Runs without the skill that found one of its name</h2><p>${escaped(openedNote(evaluation))}</p><ul>${opened}</ul>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skill scores</title><style>${STYLE}</style></head>
 <body><main><h1>Skill scores</h1>

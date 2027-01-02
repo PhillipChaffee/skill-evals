@@ -63,6 +63,10 @@ export function plannedSpend(
     findable:
       context.sandbox?.backend === "bwrap"
         ? []
-        : [...new Set(subjects.flatMap((one) => skillsLacking(one, subjects)))],
+        : [
+            ...new Set(
+              subjects.flatMap((one) => skillsLacking(one.label, subjects)),
+            ),
+          ],
   };
 }

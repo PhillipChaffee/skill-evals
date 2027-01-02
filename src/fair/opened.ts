@@ -9,14 +9,18 @@ const escaped = (name: string): string =>
 
 /**
  * Lists the skills that other compared subjects have and this one lacks. A run of this one should not see them.
- * @param own - The subject of a run.
+ * @param label - The subject of a run.
  * @param sides - Every subject of the command.
  * @returns The names, sorted; none for one subject.
  */
-export const skillsLacking = (own: Side, sides: readonly Side[]): string[] =>
-  [...new Set(sides.flatMap(({ skills }) => skills))]
-    .filter((name) => !own.skills.includes(name))
-    .sort();
+export function skillsLacking(label: string, sides: readonly Side[]): string[] {
+  const held = (own: boolean): string[] =>
+    sides
+      .filter((side) => (side.label === label) === own)
+      .flatMap(({ skills }) => skills);
+  const has = new Set(held(true));
+  return [...new Set(held(false))].filter((name) => !has.has(name)).sort();
+}
 
 /**
  * Tells whether one call gave the agent the text of a skill that the harness did not give it.

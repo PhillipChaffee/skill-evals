@@ -100,7 +100,7 @@ export const runsOf = (plan: PlanBase): Planned[] =>
       subject,
       caseDef,
       rep,
-      lacks: skillsLacking(subject, plan.subjects),
+      lacks: skillsLacking(subject.label, plan.subjects),
       judge: plan.judgeOf(located),
     };
     const key = runKey(run);

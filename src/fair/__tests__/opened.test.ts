@@ -13,7 +13,7 @@ const ANSWERED = { type: "output_contains", text: "hello" };
 const TEXT = "---\nname: bro\ndescription: Talk like a bro.\n---\nSay bro.\n";
 const FILE = "/tmp/home-Ab12cD/.claude/skills/bro/SKILL.md";
 const CAT = `cat ${FILE}`;
-const SECTION = "## Runs without the skill that read it";
+const SECTION = "## Runs without the skill that found one of its name";
 
 /** A tool call of a run without the skill, and what it returned. */
 interface Seen {
@@ -91,9 +91,10 @@ test("a subject lacks the skills that only others have", () => {
     kind: "skills" as const,
     skills,
   });
-  const [none, kit] = [side("a", []), side("b", ["wave", "bro"])];
-  expect(skillsLacking(none, [none, kit])).toEqual(["bro", "wave"]);
-  expect(skillsLacking(kit, [none, kit])).toEqual([]);
+  const none = side("a", []);
+  const kit = side("b", ["wave", "bro"]);
+  expect(skillsLacking("a", [none, kit])).toEqual(["bro", "wave"]);
+  expect(skillsLacking("b", [none, kit])).toEqual([]);
 });
 
 /**
@@ -130,11 +131,11 @@ test("the report counts the runs without the skill that read it, and they stay v
   expect(ran.status, ran.stderr).toBe(0);
   expect(ran.stdout).toContain(SECTION);
   expect(ran.stdout).toContain(
-    "- claude-code cases/restate: the agent of A read bro in 2 of 5 runs",
+    "- claude-code cases/restate: the agent of A read a skill named bro in 2 of 5 runs",
   );
   expect(ran.stdout).toContain("--sandbox hides the project, your home");
   expect(fs.readFileSync(path.join(out, "report.html"), "utf8")).toContain(
-    "the agent of A read bro in 2 of 5 runs",
+    "the agent of A read a skill named bro in 2 of 5 runs",
   );
   expect(
     results?.records
@@ -162,7 +163,9 @@ test("rejudge finds them in the transcripts of an earlier directory", async () =
   expect(counted(readResults(out))).toBe(0);
   const cases = path.join(box.root, "cases", "evals");
   const again = await box.cli(["rejudge", out, "--cases", cases]);
-  expect(again.stdout).toContain("the agent of A read bro in 2 of 5 runs");
+  expect(again.stdout).toContain(
+    "the agent of A read a skill named bro in 2 of 5 runs",
+  );
   expect(
     counted(
       readJson(out, "results.rejudged.json") as ReturnType<typeof readResults>,
