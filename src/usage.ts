@@ -113,7 +113,7 @@ export function usageText(commands: Record<string, CommandDoc>): string {
 Runs a coding agent on your cases, with and without your skill, and scores what it did.
 
 Get started, in a project that has a skill:
-  1. skill-evals init <skill>/<case> --kind outcome   write a case, then edit its prompt and checks
+  1. skill-evals init <skill>/<case> --kind answer    write a case, then edit its prompt and checks
   2. skill-evals score --case <skill>/<case>          run it with the skill and see its score
   3. skill-evals run --a none                         compare the scores without and with the skill
 

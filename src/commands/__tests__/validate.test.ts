@@ -65,7 +65,7 @@ test("validate spends nothing: no harness is started", async () => {
   expect(fs.existsSync(clean.started)).toBe(false);
 });
 
-test("validate warns when targets or a check names a skill the subject lacks, except skill_not_loaded", async () => {
+test("validate warns when targets or a check names a skill the subject lacks, except skill_not_available", async () => {
   const box = sandbox();
   plant(box, "route", {
     targets: ["alpha", "ghost"],
@@ -73,15 +73,19 @@ test("validate warns when targets or a check names a skill the subject lacks, ex
       { type: "skill_loaded", skill: "phantom" },
       { type: "skill_loaded", skill: "alpha" },
       { type: "skill_not_loaded", skill: "absent" },
+      { type: "skill_not_available", skill: "absent" },
     ],
   });
   const result = await box.cli(["validate", ...flags(box)]);
   expect(result.status).toBe(0);
   const lines = result.stdout.trim().split("\n");
-  expect(lines).toHaveLength(3);
+  expect(lines).toHaveLength(4);
   expect(lines[0]).toMatch(/^warning cases\/route: targets names "ghost"/);
   expect(lines[1]).toMatch(/^warning cases\/route: .*skill_loaded.*"phantom"/);
-  expect(lines[2]).toBe("1 cases, 0 problems, 2 warnings");
+  expect(lines[2]).toMatch(
+    /^warning cases\/route: .*skill_not_loaded.*"absent".*it can only pass/,
+  );
+  expect(lines[3]).toBe("1 cases, 0 problems, 3 warnings");
 });
 
 test("validate warns about the cases an installed harness would not run, with what is missing", async () => {

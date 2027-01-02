@@ -39,7 +39,8 @@ interface Command extends CommandDoc {
 // Every command. The help text and the docs are written from this table and from FLAGS.
 export const COMMANDS: Record<string, Command> = {
   run: {
-    summary: "Compare two versions on every case: main and what you have now, or any two",
+    summary:
+      "Compare two versions on every case: main and what you have now, or any two",
     description:
       "Run every case against subject A and subject B, score both, and print a comparison.",
     handler: ({ a, b, subjects, ...options }, project) =>
