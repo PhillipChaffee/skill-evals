@@ -153,6 +153,26 @@ test("with many cases, prompts are cut with a count and a long command that repe
   expect(shown).toContain("Not shown: 25,500 characters of 30 prompts.");
 });
 
+test("the question counts the cases that were approved before, and a path in the project is short", async () => {
+  const box = sandbox();
+  const file = { checks: [RULE] };
+  box.write("skills/greet/evals/one/workspace/a.txt", "1");
+  for (const id of ["one", "two", "three"]) {
+    box.write(`skills/greet/evals/${id}/prompt.md`, "hi");
+    box.write(`skills/greet/evals/${id}/case.json`, file);
+  }
+  const listed = await box.cli(["list", "--show-prompts"]);
+  expect(listed.stdout).toContain(
+    "    files: skills/greet/evals/one/workspace/ (a.txt)\n",
+  );
+  const cases = loadCases(path.join(box.root, "skills/greet/evals"));
+  box.write("evals/SKILL.md", "");
+  await askedOf(box, { cases: cases.slice(0, 1) });
+  expect(await askedOf(box, { cases })).toContain(
+    "for these 2 cases; you approved 1 more before.\nRun these 3 cases?",
+  );
+});
+
 test("a yes covers what was shown: not another case, and not the prompts when only commands were", async () => {
   const box = sandbox();
   const file = { checks: [{ type: "command", run: "true" }] };

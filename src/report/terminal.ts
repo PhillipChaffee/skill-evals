@@ -121,7 +121,7 @@ function invalidLines(records: RunRecord[]): string[] {
   const more = sorted.length - REASONS_SHOWN;
   return [
     "",
-    `${String(total)} of ${String(records.length)} runs are invalid and do not count:`,
+    `Invalid runs, which do not count: ${String(total)} of ${String(records.length)}.`,
     ...sorted
       .slice(0, REASONS_SHOWN)
       .map(([reason, count]) => `${INDENT}${String(count)}x ${reason}`),
@@ -272,7 +272,7 @@ export function renderTerminal(
     }
     const from = { evaluation, suite, runsOf, screen };
     return comparisons.length === 0
-      ? ["", ...scoreTable(subjects[0]?.label ?? "", from)]
+      ? subjects.flatMap(({ label }) => ["", ...scoreTable(label, from)])
       : comparisons.flatMap((one) => ["", ...comparisonTable(one, from)]);
   });
   return [

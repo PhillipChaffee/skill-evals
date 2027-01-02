@@ -114,7 +114,7 @@ test("with two harnesses the short report has a table for each, and says which r
   expect(ran.stdout).toMatch(/\nclaude-code {6}Score {2}Valid runs\n/);
   expect(ran.stdout).toMatch(/\npi {15}Score {2}Valid runs\n.* n\/a +0 of 2\n/);
   expect(ran.stdout).toMatch(
-    /\n2 of 4 runs are invalid and do not count:\n {2}2x run failed: .*\n/,
+    /\nInvalid runs, which do not count: 2 of 4\.\n {2}2x run failed: .*\n/,
   );
   expect(ran.stdout).toMatch(
     /\nTo compare harnesses, use only the one case .*:\n {2}claude-code: 1\.00\n {2}pi: n\/a\n/,

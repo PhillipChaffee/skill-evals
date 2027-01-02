@@ -7,11 +7,11 @@ import { sandbox } from "../testing/sandbox.js";
 test("a misspelled key of a case file is named, also when it is the one for the checks", async () => {
   const box = sandbox();
   box.write("cases/evals/one/prompt.md", "say hi\n");
-  box.write("cases/evals/one/case.json", { cheks: [] });
+  box.write("cases/evals/one/case.json", { check: [] });
   const ran = await box.cli(["list"]);
   expect(ran.status).toBe(EXIT.usage);
   expect(ran.stderr).toMatch(
-    /unknown key "cheks" for a case; allowed: .*checks/,
+    /unknown key "check" for a case; allowed: .*checks/,
   );
 });
 
@@ -61,4 +61,7 @@ test("the line of a reused run has no cost and no time while there is none to te
   const reused = { done: 1, total: 4, spentUsd: null, unreported: 0 };
   expect(progressText({ ...reused, etaMs: null })).toBe("[1/4]");
   expect(progressText({ ...reused, etaMs: 2000 })).toBe("[1/4] $? ETA 00:02");
+  expect(progressText({ ...reused, etaMs: null, spentUsd: 0.5 })).toBe(
+    "[1/4] $0.5000 ETA --:--",
+  );
 });

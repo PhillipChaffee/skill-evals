@@ -249,4 +249,53 @@ test("show prints both subjects of a comparison, and one of them with --subject"
   expect(one.stdout).not.toContain("restate a, rep 1");
   const none = await box.cli(["show", out, RESTATE, "--rep", "7"]);
   expect(none.stderr).toContain("no rep 7 of cases/restate; reps: 1");
+  const side = await box.cli([
+    ...["show", out, RESTATE, "--rep", "7", "--subject", "b"],
+  ]);
+  expect(side.stderr).toContain("no rep 7 of cases/restate for b; reps: 1");
+});
+
+test("show tells a check that was not scored from one that has no score", async () => {
+  const { box, out } = await scored();
+  rewrite(out, ({ records }) => {
+    const [first, second] = records[0]?.checks ?? [];
+    Object.assign(first ?? {}, { score: null, notScored: true });
+    Object.assign(second ?? {}, { score: null });
+  });
+  const { stdout } = await box.cli(["show", out, RESTATE]);
+  expect(stdout).toMatch(/^1\. tool_called .*: not scored$/m);
+  expect(stdout).toMatch(/^2\. output_matches .*: no score$/m);
+});
+
+test("show writes what a hook did and leaves an event with no text empty", async () => {
+  const { box, out } = await scored();
+  const file = path.join(
+    out,
+    "claude-code",
+    RESTATE,
+    "subject1.transcript.json",
+  );
+  const base = { index: 0, turn: 0, agent: { id: "main" } };
+  fs.writeFileSync(
+    file,
+    JSON.stringify([
+      {
+        ...base,
+        kind: "lifecycle",
+        tool: null,
+        hook: { event: "Stop", name: "Stop", exit: 2, context: null },
+      },
+      { ...base, index: 1, kind: "lifecycle", tool: null },
+    ]),
+  );
+  const { stdout, stderr } = await box.cli(["show", out, RESTATE]);
+  expect(stderr).toBe("");
+  expect(stdout).toMatch(
+    /^0: "main" .* hook \{"event":"Stop","exit":2,"context":null\}$/m,
+  );
+  expect(stdout).toMatch(/^1: "main" "lifecycle" -$/m);
+  const other = await box.cli(["show", out, "cases/nope"]);
+  expect(other.stderr).toContain(
+    `no case "cases/nope" in the results; cases: ${RESTATE}`,
+  );
 });

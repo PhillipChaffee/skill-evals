@@ -79,7 +79,9 @@ function shortened(text: string, prompts: number, left: Left): string {
  * @returns The start, how long the command is, and where it is in full.
  */
 const reference = (text: string, first: string): string =>
-  `${Array.from(text.split("\n")[0] ?? "")
+  `${text
+    .split("\n", 1)
+    .flatMap((line) => Array.from(line))
     .slice(0, REPEATED_SHOWN)
     .join("")} [the same ${counted(text.length, "character")} as in ${first}]`;
 

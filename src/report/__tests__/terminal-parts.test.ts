@@ -95,7 +95,7 @@ test("the top says who judged and what it cost, and invalid runs are counted by 
   });
   expect(text).toMatch(/judge: claude-code, model opus,\s+6 runs, \$0\.02/);
   expect(text).toMatch(
-    /6 of 6 runs are invalid and do not count:\n {2}2x run failed: two\n/,
+    /Invalid runs, which do not count: 6 of 6\.\n {2}2x run failed: two\n/,
   );
   expect(text).toContain("  and 2 more reasons, in the full report");
   expect(text).toMatch(/stopped early: 1 run did not run/);
@@ -147,4 +147,38 @@ test("the advice names only what would help, and the next step names the rep tha
   );
   expect(text).toMatch(/needs 5 valid runs on each side\.\n/);
   expect(text).toMatch(/ cases\/restate --rep 3$/);
+});
+
+test("the next step is a run of the case that got worse, and a check that was not asked counts against none", async () => {
+  const text = (await reported())((evaluation) => {
+    const [first] = evaluation.records;
+    if (!first) return;
+    const run = { ...first, subject: "b" };
+    evaluation.records = [
+      { ...run, rep: 1, score: 1 },
+      { ...run, rep: 2, score: null, ok: false, error: "gone" },
+      {
+        ...run,
+        rep: 3,
+        score: 1,
+        checks: first.checks.map((check) => ({ ...check, score: null })),
+      },
+    ];
+    for (const { harnesses } of evaluation.comparisons)
+      for (const { cases } of harnesses)
+        for (const one of cases) one.verdict = "hurt";
+  });
+  expect(text).toMatch(/\nSee why: .* cases\/restate --rep 2$/);
+  const asked = (await reported())((evaluation) => {
+    const [first] = evaluation.records;
+    if (!first) return;
+    const checks = first.checks.map((check) => ({
+      ...check,
+      score: null,
+      notScored: true as const,
+    }));
+    evaluation.records = [{ ...first, subject: "b", score: 1, checks }];
+  });
+  expect(asked).not.toContain("file_exists");
+  expect(asked).toMatch(/\nSee what the agent did: .*$/);
 });

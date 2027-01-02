@@ -76,8 +76,11 @@ function colored(verdict: string, screen: Screen): string {
  */
 function laidOut(titles: string[], rows: Row[], screen: Screen): string[] {
   const [title = "", ...heads] = titles;
-  const widths = heads.map((head, at) =>
-    Math.max(head.length, ...rows.map((row) => (row.cells[at] ?? "").length)),
+  const columns = [heads, ...rows.map(({ cells }) => cells)];
+  const widths = heads.map((_, at) =>
+    Math.max(
+      ...columns.flatMap((cells) => cells.slice(at, at + 1)).map(lengthOf),
+    ),
   );
   const verdicts = rows.some((row) => row.verdict !== "");
   const taken =
@@ -108,6 +111,8 @@ function laidOut(titles: string[], rows: Row[], screen: Screen): string[] {
     }),
   ];
 }
+
+const lengthOf = (text: string): number => text.length;
 
 const scoreIn = (scores: SuiteScore["suite"], label: string): string =>
   formatScore(scores[label] ?? null);
