@@ -13,8 +13,8 @@
 ### Breaking changes
 
 - **`skill_loaded` and `skill_not_loaded` count only loads that worked.** The agent must have been given the skill under test. Set `"resolved": false` on the check to count refused calls too. `skillsLoaded` in `results.json` follows the same rule.
-- **`rejudge` and `validate --deep` ask before they run the scripts of a case.** In CI, add `--yes`.
-- **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases.
+- **`rejudge` and `validate --deep` ask before they run the scripts of a case.** In CI, add `--yes`. `rejudge` asks nothing when no command would run and none of your keys would be sent.
+- **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases that you were shown. A case that `--case` left out is asked about when you first run it.
 - **The skill under test is what Git would ship.** In a Git repository that is the tracked files, and new files that are not ignored. Ignored files are left out with a warning. To bring one back, list it under `subjectInclude` in the config file. Outside Git, dependency folders and `.env` files are left out. The stored hashes changed, so `--resume` runs older results again.
 - **`run` exits 2 when both sides hold the same skills.** It used to pay for a comparison of a skill with itself. In CI, run it only when a skill changed, or pass `--allow-identical`.
 - **The default agent changed when several are installed.** The order is now Claude Code, Cursor, Pi, OpenCode, Codex. If you have Pi and Claude Code and want Pi, pass `--harness pi`.
@@ -36,7 +36,7 @@
 
 - As root, an agent could leave `--sandbox` with `umount`. Every capability is now dropped.
 - With Node installed in `~/.local` or `~/bin`, `--sandbox` left logins and keyrings in the home readable. It no longer does.
-- The approval question shows every command and prompt as it will run, with control characters written out, and names each URL that gets one of your keys.
+- The approval question shows every setup step and command check in full, the prompts, and the folders of files that they can run. Control characters are written out. It names each URL that gets one of your keys. Long prompts are shortened when there are many, with a count of what is left out.
 - A run gets a copy of your login without the refresh token and without the logins of MCP servers. A run can no longer sign you out of your own agent.
 - Logins that the tool gave the agent are replaced by `[redacted]` in result files, reports and output.
 - The judge's key can be set apart as `SKILL_EVALS_JUDGE_API_KEY`. The agent never gets it.

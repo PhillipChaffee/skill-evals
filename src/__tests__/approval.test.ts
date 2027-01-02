@@ -10,6 +10,8 @@ import {
   stateDir,
 } from "../approval.js";
 import type { Terminal } from "../approval.js";
+import type { Case } from "../cases/cases.js";
+import { loadCases } from "../cases/cases.js";
 import { UsageError } from "../scope.js";
 import { sandbox } from "../testing/sandbox.js";
 import { plantSuite, startsOf } from "../testing/suite.js";
@@ -45,9 +47,14 @@ const answering = (...answers: string[]): Terminal & { asked: string[] } => {
 
 /**
  * Makes a cases directory and a state directory of its own.
- * @returns Where they are.
+ * @param ids - The cases in it.
+ * @returns Where they are, and how to read the cases.
  */
-function dirs(): { cases: string; env: Record<string, string> } {
+function dirs(ids = ["one"]): {
+  cases: string;
+  load: () => Case[];
+  env: Record<string, string>;
+} {
   const root = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "approval-")),
   );
@@ -55,9 +62,19 @@ function dirs(): { cases: string; env: Record<string, string> } {
     fs.rmSync(root, { recursive: true, force: true });
   });
   const cases = path.join(root, "cases", "evals");
-  fs.mkdirSync(path.join(cases, "one"), { recursive: true });
-  fs.writeFileSync(path.join(cases, "one", "prompt.md"), "first\n");
-  return { cases, env: { [STATE]: path.join(root, "state") } };
+  for (const id of ids) {
+    fs.mkdirSync(path.join(cases, id), { recursive: true });
+    fs.writeFileSync(path.join(cases, id, "prompt.md"), "first\n");
+    fs.writeFileSync(
+      path.join(cases, id, "case.json"),
+      '{ "checks": [{ "type": "output_contains", "text": "x" }] }',
+    );
+  }
+  return {
+    cases,
+    load: () => loadCases(cases),
+    env: { [STATE]: path.join(root, "state") },
+  };
 }
 
 test("an unfamiliar cases directory needs --yes when stdin is not a TTY", async () => {
@@ -88,20 +105,27 @@ test("--yes approves without writing a prompt, and remembers nothing", async () 
 });
 
 test("a terminal is asked once, the answer is remembered, and a change to the content asks again", async () => {
-  const { cases, env } = dirs();
+  const { cases, load, env } = dirs(["one", "three", "two"]);
   const first = answering("y");
   await requireApproved(
-    { casesDirs: [cases], count: 3 },
+    { casesDirs: [cases], cases: load() },
     { terminal: first, env },
   );
-  expect(first.asked).toEqual([
-    `${cases} has not been approved (see them with "skill-evals list --cases ${cases} --show-prompts"). Run these 3 cases? [y/N] `,
-  ]);
+  expect(first.asked).toHaveLength(1);
+  expect(first.asked[0]).toMatch(
+    new RegExp(
+      `${cases} has not been approved\\.\nRun these 3 cases\\? \\[y/N\\] $`,
+    ),
+  );
   const stored = remembered(env);
-  expect(stored).toEqual({ [digestOf(cases)]: cases });
+  expect(stored).toEqual(
+    Object.fromEntries(
+      ["one", "three", "two"].map((id) => [`${digestOf(cases)} ${id}`, cases]),
+    ),
+  );
   const again = answering();
   await requireApproved(
-    { casesDirs: [cases], count: 3 },
+    { casesDirs: [cases], cases: load() },
     { terminal: again, env },
   );
   expect(again.asked).toEqual([]);
@@ -112,19 +136,19 @@ test("a terminal is asked once, the answer is remembered, and a change to the co
   );
   const changed = answering("yes");
   await requireApproved(
-    { casesDirs: [cases], count: 3 },
+    { casesDirs: [cases], cases: load() },
     { terminal: changed, env },
   );
   expect(changed.asked).toHaveLength(1);
-  expect(Object.keys(remembered(env))).toHaveLength(2);
+  expect(Object.keys(remembered(env))).toHaveLength(6);
 });
 
 test("an answer that is not yes stops the command, and an unreadable memory is no memory", async () => {
-  const { cases, env } = dirs();
+  const { cases, load, env } = dirs();
   for (const answer of ["", "n", "yeah no"]) {
     await expect(
       requireApproved(
-        { casesDirs: [cases], count: 1 },
+        { casesDirs: [cases], cases: load() },
         { terminal: answering(answer), env },
       ),
     ).rejects.toThrow(new UsageError("not approved; nothing was run"));
@@ -135,7 +159,10 @@ test("an answer that is not yes stops the command, and an unreadable memory is n
   for (const memory of ["not json", "[1]", "null"]) {
     fs.writeFileSync(file, memory);
     const terminal = answering("y");
-    await requireApproved({ casesDirs: [cases], count: 1 }, { terminal, env });
+    await requireApproved(
+      { casesDirs: [cases], cases: load() },
+      { terminal, env },
+    );
     expect(terminal.asked).toHaveLength(1);
   }
 });
@@ -174,18 +201,18 @@ test("the process's own terminal asks on standard error and reads a line", async
 });
 
 test("a single case is asked about as a case, and the project's config file is part of what is approved", async () => {
-  const { cases, env } = dirs();
+  const { cases, load, env } = dirs();
   const config = path.join(path.dirname(cases), "skill-evals.config.json");
   fs.writeFileSync(config, '{ "reps": 1 }');
   const once = answering("y");
   await requireApproved(
-    { casesDirs: [cases], count: 1, configFile: config },
+    { casesDirs: [cases], cases: load(), configFile: config },
     { terminal: once, env },
   );
   expect(once.asked[0]).toMatch(/Run this case\? \[y\/N\] $/);
   const same = answering();
   await requireApproved(
-    { casesDirs: [cases], count: 1, configFile: config },
+    { casesDirs: [cases], cases: load(), configFile: config },
     { terminal: same, env },
   );
   expect(same.asked).toEqual([]);
@@ -193,7 +220,7 @@ test("a single case is asked about as a case, and the project's config file is p
   fs.writeFileSync(config, '{ "judgeUrl": "https://elsewhere.example" }');
   const changed = answering("y");
   await requireApproved(
-    { casesDirs: [cases], count: 1, configFile: config },
+    { casesDirs: [cases], cases: load(), configFile: config },
     { terminal: changed, env },
   );
   expect(changed.asked).toHaveLength(1);
@@ -204,12 +231,12 @@ test("a single case is asked about as a case, and the project's config file is p
 });
 
 test("a state directory that cannot be written is a warning, and the run goes on", async () => {
-  const { cases, env } = dirs();
+  const { cases, load, env } = dirs();
   const blocked = path.join(path.dirname(cases), "blocked");
   fs.writeFileSync(blocked, "a file where the directory should be");
   const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
   await requireApproved(
-    { casesDirs: [cases], count: 2 },
+    { casesDirs: [cases], cases: load() },
     { terminal: answering("y"), env: { [STATE]: path.join(blocked, "state") } },
   );
   expect(String(warn.mock.calls[0]?.[0])).toMatch(
@@ -220,14 +247,19 @@ test("a state directory that cannot be written is a warning, and the run goes on
 });
 
 test("the question comes after what the options give away", async () => {
-  const { cases, env } = dirs();
+  const { cases, load, env } = dirs();
   const terminal = answering("y");
   const sends = "the judge sends the secret in $TOKEN to https://a.example";
   await requireApproved(
-    { casesDirs: [cases], count: 2, runs: "setup steps", exposes: [sends] },
+    {
+      casesDirs: [cases],
+      cases: load(),
+      runs: "setup steps",
+      exposes: [sends],
+    },
     { terminal, env },
   );
-  expect(terminal.asked[0]).toBe(
-    `- ${sends}\n${cases} has not been approved (see its setup steps with "skill-evals list --cases ${cases} --show-prompts"). Run the setup steps of these 2 cases? [y/N] `,
+  expect(terminal.asked[0]).toContain(
+    `\n- ${sends}\n${cases} has not been approved.\nRun the setup steps of this case? [y/N] `,
   );
 });

@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test } from "vitest";
 import { requireApproved } from "../approval.js";
+import { loadCases } from "../cases/cases.js";
 import { rootsOf } from "../cases/case-roots.js";
 import { exclusionsOf } from "../exclusions.js";
 import { triggerTable } from "../report/trigger.js";
@@ -87,7 +88,10 @@ test("the approval prompt names every root", async () => {
   const env = { SKILL_EVALS_STATE_DIR: path.join(box.root, "state") };
   const terminal = { interactive: false, ask: () => Promise.resolve("") };
   const refused = requireApproved(
-    { casesDirs: [greet, write], count: 2 },
+    {
+      casesDirs: [greet, write],
+      cases: [greet, write].flatMap((dir) => loadCases(dir)),
+    },
     { terminal, env },
   );
   await expect(refused).rejects.toThrow(

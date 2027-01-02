@@ -3,8 +3,10 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { expect, onTestFinished, test } from "vitest";
 import { processTerminal, requireApproved } from "../approval.js";
+import { rootsOf } from "../cases/case-roots.js";
 import { EXIT } from "../exit-codes.js";
 import type { Image } from "../image.js";
+import { loadSelection } from "../select.js";
 import { codeOf, namesOf } from "../subject/subject-code.js";
 import { resolveSubject } from "../subject/subject.js";
 import { sandbox } from "../testing/sandbox.js";
@@ -39,7 +41,7 @@ function project() {
     await requireApproved(
       {
         casesDirs: [cases],
-        count: 1,
+        cases: loadSelection(rootsOf({ cases: [cases] }), {}, {}),
         configFile: path.join(box.root, "skill-evals.config.json"),
         code: codeOf([subject]),
       },

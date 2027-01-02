@@ -11,7 +11,7 @@ import { NO_CASES, coverageOf, loadSelection, selectionOf } from "../select.js";
 import type { Options } from "../usage.js";
 import { exposureLines } from "../exposure.js";
 import { clean } from "../show-text.js";
-import { promptLines } from "./prompts.js";
+import { promptLines } from "../case-parts.js";
 
 /**
  * Prints the harnesses in default-preference order, each with where it is installed, and the cases.

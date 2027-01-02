@@ -5,14 +5,13 @@ import type { Evaluation, Results } from "../evaluate.js";
 import type { Case } from "../cases/cases.js";
 import type { ExitCode } from "../exit-codes.js";
 import type { Format } from "../report/formats.js";
-import { requireApproved } from "../approval.js";
-import { exposureLines } from "../exposure.js";
 import { lockDir } from "../lock.js";
 import { leaves } from "../paths.js";
 import type { Project } from "../project.js";
 import { dirsOf, rootsOf } from "../cases/case-roots.js";
 import { CONFIG_FILE, withConfig } from "../project.js";
 import { planRejudge } from "../rejudge/rejudge-plan.js";
+import { approveScoring } from "../rejudge/rejudge-approval.js";
 import { rejudged } from "../rejudge/rejudge-results.js";
 import { harnessOf, rescoreAll } from "../rejudge/rejudge-run.js";
 import { readSource, requireSource } from "../rejudge/rejudge-source.js";
@@ -127,16 +126,11 @@ async function rejudgeIn(
       harness: harnessOf(id),
     })),
   });
-  await requireApproved(
-    {
-      casesDirs: dirsOf(rootsOf(options)),
-      count: plan.live.size,
-      configFile: path.join(given.root, CONFIG_FILE),
-      runs: "command checks",
-      exposes: exposureLines(options),
-    },
-    { yes: options.yes, automatic: options.casesFrom !== "flag" },
-  );
+  await approveScoring(source, plan, {
+    casesDirs: dirsOf(rootsOf(options)),
+    configFile: path.join(given.root, CONFIG_FILE),
+    options,
+  });
   const rescored = await rescoreAll(source, plan, options);
   const made = rejudged({
     source: source.results,
