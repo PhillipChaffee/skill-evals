@@ -52,7 +52,7 @@ Read a results directory before you publish it or attach it to an issue.
 
 In a comparison, the copies of one version of a skill are in the temp directory only while runs of that version are in flight, also with `--jobs` above 1. An agent that searches the temp directory finds no other version there, and with `--a none` it finds no skill.
 
-Without `--sandbox`, that is all it covers. The agent can still read your project folder, which holds the skill you are testing, and the output folder of this command. Pass `--sandbox` on Linux to hide both, above all with `--a none`. Two commands that run at the same time do not hide their copies from each other.
+Without `--sandbox`, that is all it covers. The agent can still read your project folder, which holds the skill you are testing, and the output folder of this command. Pass `--sandbox` on Linux to hide both, above all with `--a none`. The report says in how many runs without the skill the agent read one of that name. Two commands that run at the same time do not hide their copies from each other.
 
 ### The judge
 

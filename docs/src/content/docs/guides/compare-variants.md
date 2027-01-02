@@ -11,7 +11,7 @@ A subject is a directory, a git ref or `none`. After it, a colon and options mak
 
 ```sh
 skill-evals run --reps 5 --subjects \
-  "full=.,no-hook=.:hooks=off,one-skill=.:skills=only:bug-fix,none=none"
+  "full=.,no-hook=.:hooks=off,one-skill=.:skills=only:bug-fix"
 ```
 
 `--subjects name=spec,name=spec,...` takes 2 to 8 subjects, each with a label. A label is lowercase letters, digits and hyphens, and starts and ends with a letter, so that a label and a rep number never read as another label. Labels are unique. A label may not be the id of a variant of any case in the suite, and may not be `hooks`, `rules`, `agents` or `skills`. `--subjects` replaces `--a` and `--b`; using both is a usage error. `--a` and `--b` stay, and keep the labels `a` and `b`.
@@ -36,11 +36,11 @@ Options change the copy that every run loads, never your source. The command's c
 The first subject is the baseline. Every other subject has a delta, an interval and a verdict against it, under the rules in [Read the report](read-the-report.md): `helped`, `hurt`, `within noise`, or `too few runs` below five valid runs on a side. The table has one `Verdict <label>` column for each subject after the first, and the report one `Suite delta <label> against <baseline>` line for each. The discrimination table takes each subject against the subject whose spec is `none`, when there is one.
 
 ```text
-| Case | Score, FULL / NO-HOOK / ONE-SKILL / NONE | Verdict no-hook | Verdict one-skill | Verdict none |
-| bootstrap-ablation | 1.00 / 0.00 / 0.50 / 0.00 (...) | hurt (−1.00, 95% −1.00..−0.39) | hurt (−0.50, ...) | hurt (−1.00, ...) |
+| Case | Score, FULL / NO-HOOK / ONE-SKILL | Verdict no-hook | Verdict one-skill |
+| bootstrap-ablation | 1.00 / 0.00 / 1.00 (...) | hurt (−1.00, 95% −1.00..−0.39) | within noise (+0.00, ...) |
 ```
 
-Here the hook is worth the whole score, one skill is worth half of it, and the kit is worth more than nothing. A [noise file](pass-bars.md#measure-the-noise-first) from `calibrate` makes these verdicts stricter: a delta no larger than its bound reads `within noise`. It can hide a real change, and it does not prove that a delta is real.
+Here the hook is worth the whole score. The case asks for two skills, and `one-skill` has only one of them. The check for the other skill is not counted, on any side, because `one-skill` can never pass it. The report shows its counts and says so. A [noise file](pass-bars.md#measure-the-noise-first) from `calibrate` makes these verdicts stricter: a delta no larger than its bound reads `within noise`. It can hide a real change, and it does not prove that a delta is real.
 
 Every report format, `summary.json`, `diff` and `rejudge` handle any number of subjects. `results.json` keeps its shape for two subjects: `comparison` is B against A, and the new `comparisons` lists one entry for each subject after the baseline, with its `subject` and `baseline`.
 
@@ -49,13 +49,13 @@ Every report format, `summary.json`, `diff` and `rejudge` handle any number of s
 `--min-score`, `--min-delta` and a case's `minScore` and `minDelta` apply to the last subject. `--bar-subject <label>` moves them to another subject, and a label that does not exist is a usage error. A delta bar compares the bar subject with the baseline, so the baseline cannot be the bar subject when a delta bar is set.
 
 ```sh
-skill-evals run --subjects "kit=.,lean=.:hooks=off,none=none" \
+skill-evals run --subjects "kit=.,lean=.:hooks=off" \
   --bar-subject lean --min-score 0.8 --min-delta 0.3
 ```
 
 ## A case that suits an ablation
 
-A routing case grades whether the right skills loaded, which is what a hook or a skill change moves.
+A routing case grades whether the right skills loaded, which is what a hook or a change to a skill moves. Leave `none` out: it has no skills to load, so the case would have nothing to compare.
 
 ```json
 {
