@@ -69,11 +69,13 @@ The subject's label is not in the key. A stored run is matched by its key and th
 skill-evals plan --harness all --reps 3 --jobs 4
 ```
 
-It prints the matrix of harnesses, cases, subjects and repetitions, the number of runs, and the cases that are not applicable. `--dry-run` on `run` and `score` prints the same and exits 0:
+It prints the matrix of harnesses, cases, subjects and repetitions, the number of runs, the cases that are not applicable, and what is known of the cost. `--dry-run` on `run` and `score` prints the same and exits 0:
 
 ```text
 skill-evals score --reps 3 --dry-run
 ```
+
+skill-evals knows no prices. It estimates the cost from the newest 20 default output directories: the median cost of the earlier valid runs of the same case, unchanged since, on the same harness and model. Without such a run, or when a part of the command reports no cost, it says that the cost is unknown and how to limit it. `run`, `score` and `calibrate` print the same lines before they start.
 
 When `--resume` or `--out` names a directory that holds an earlier command's `results.jsonl` or `results.json`, `plan` also prints an estimate. With `results.jsonl` it counts how many runs a resume would reuse (`R of N runs would be reused`) and estimates the remaining ones. The estimate uses the median of the earlier valid runs of each harness and case, the last one of each run; invalid and replaced lines are left out. It says how many of the remaining runs it covers for the cost and for the duration (`estimate covers K of M runs`). The duration is divided by `--jobs`.
 

@@ -20,39 +20,54 @@ export interface Spending {
   cases: Case[];
 }
 
+/** A part of a command that spends money and does not say how much. */
+interface Uncounted {
+  /** What it is, in a few words. */
+  part: string;
+  /** Why `maxCost` cannot be used with it, and what to do. */
+  problem: string;
+}
+
 /**
- * Checks that every part of a command reports a cost, so that `maxCost` counts all of it.
+ * Finds a part of a command that reports no cost, so that `maxCost` cannot count all of it.
  * @param spending - The harnesses, the judge path and the cases.
- * @throws {UsageError} When a selected harness reports no cost, when the judge cannot report one (the judge API reports
- *   none, and neither does a judge harness that does not), or when a case has a decision check, which reports none.
+ * @returns A harness that reports none; the judge, when it is the API or such a harness; or the decision checks, which
+ *   report none. Null when every part reports its cost.
  */
-function requireCosts(spending: Spending): void {
+export function uncounted(spending: Spending): Uncounted | null {
   const { chosen, judgeHarness, judgeApi, cases } = spending;
   const blind = chosen.filter(({ harness }) => !harness.reportsCost);
   if (blind.length > 0) {
     const names = blind.map(({ harness }) => harness.id).join(", ");
-    throw new UsageError(
-      `maxCost needs every harness to report its cost, and ${names} does not: leave out --max-cost, or choose other harnesses`,
-    );
+    return {
+      part: names,
+      problem: `maxCost needs every harness to report its cost, and ${names} does not: leave out --max-cost, or choose other harnesses`,
+    };
   }
   const judging = cases.some((one) => one.checks.some(isJudged));
   const judges = judgeHarness ? [judgeHarness] : chosen;
   if (judgeApi !== null) {
-    throw new UsageError(
-      "maxCost cannot count the judge API, which reports no cost: leave out --max-cost, or judge with a harness",
-    );
+    return {
+      part: "the judge API",
+      problem:
+        "maxCost cannot count the judge API, which reports no cost: leave out --max-cost, or judge with a harness",
+    };
   }
   const unjudged = judges.find(({ harness }) => !harness.reportsCost);
   if (judging && unjudged) {
-    throw new UsageError(
-      `maxCost cannot count the judge: ${unjudged.harness.id} reports no cost`,
-    );
+    return {
+      part: `the judge (${unjudged.harness.id})`,
+      problem: `maxCost cannot count the judge: ${unjudged.harness.id} reports no cost`,
+    };
   }
   if (cases.some((one) => one.checks.some(isDecision))) {
-    throw new UsageError(
-      "maxCost cannot count decision checks, which report no cost: leave out --max-cost, or select no decision case",
-    );
+    return {
+      part: "the decision model",
+      problem:
+        "maxCost cannot count decision checks, which report no cost: leave out --max-cost, or select no decision case",
+    };
   }
+  return null;
 }
 
 /**
@@ -64,7 +79,8 @@ function requireCosts(spending: Spending): void {
  */
 export function requireLimits(options: Config, spending: Spending): Limits {
   const { retries = 0, maxCost, maxDuration: minutes } = options;
-  if (maxCost !== undefined) requireCosts(spending);
+  const blind = maxCost === undefined ? null : uncounted(spending);
+  if (blind !== null) throw new UsageError(blind.problem);
   return {
     retries,
     maxCost,

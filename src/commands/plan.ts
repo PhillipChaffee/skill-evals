@@ -5,13 +5,15 @@ import type { Context, Prepared } from "../prepare.js";
 import { basePlan, prepare, resolveAll } from "../prepare.js";
 import type { Project } from "../project.js";
 import type { RunRecord } from "../run/run.js";
-import { invalidReason } from "../run/run.js";
 import type { Planned } from "../run/run-loop.js";
 import { runsOf } from "../run/run-loop.js";
 import { UsageError, messageOf } from "../scope.js";
 import type { StoredRun } from "../store.js";
 import { RUNS_FILE, readRuns, recordOf, reusable, slotName } from "../store.js";
 import type { Subject } from "../subject/subject.js";
+import { plannedSpend } from "../planned-spend.js";
+import { validOnes } from "./earlier-runs.js";
+import { runsLine, spendLines } from "./spend.js";
 import { subjectsOf } from "./subjects.js";
 import type { Options } from "../usage.js";
 import { estimateOf, renderEstimate } from "./plan-estimate.js";
@@ -25,25 +27,6 @@ interface Prior {
   records: RunRecord[];
   /** What a resume would reuse; null when there is no `results.jsonl`, so no key can be compared. */
   reusable: Map<string, RunRecord> | null;
-}
-
-/**
- * Keeps the valid records of a list, the last of each run.
- * @param all - Records in the order they were made.
- * @returns The records that count as valid runs. The last record of each run is taken first, so that a valid record
- *   that a later invalid one replaced does not count.
- */
-function validOnes(all: RunRecord[]): RunRecord[] {
-  const last = new Map<string, RunRecord>();
-  for (const record of all) {
-    last.set(
-      `${record.harness}\n${record.caseId}\n${record.subject}\n${String(record.rep)}`,
-      record,
-    );
-  }
-  return [...last.values()].filter(
-    (record) => Array.isArray(record.checks) && invalidReason(record) === null,
-  );
 }
 
 /**
@@ -153,6 +136,7 @@ function planText(given: PlanOptions, inspect: boolean): string {
     );
     const harnesses = context.selection.chosen.map(({ harness }) => harness.id);
     const { notApplicable } = context.parts;
+    const spend = plannedSpend(prepared);
     return [
       `Harnesses (${String(harnesses.length)}): ${harnesses.join(", ")} (${context.selection.reason})`,
       `Subjects (${String(pairs.length)}): ${pairs.map(({ label, spec }) => `${label} = ${spec}`).join(", ")}`,
@@ -162,6 +146,9 @@ function planText(given: PlanOptions, inspect: boolean): string {
       ...harnesses.map((id) => matrixLine(prepared, id, pairs.length)),
       "",
       `Runs: ${String(planned.length)}`,
+      ...(earlier === null ? spendLines(spend) : [runsLine(spend)]).map(
+        (line) => `- ${line}`,
+      ),
       ...(notApplicable.length === 0
         ? []
         : [

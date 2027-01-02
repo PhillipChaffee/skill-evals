@@ -16,6 +16,8 @@ import {
   writeLast,
 } from "./finish.js";
 import type { RunMeta } from "./meta.js";
+import type { PlannedSpend } from "./planned-spend.js";
+import { plannedSpend } from "./planned-spend.js";
 import { basePlan, prepare, resolveAll } from "./prepare.js";
 import type { Prepared } from "./prepare.js";
 import { lockDir } from "./lock.js";
@@ -95,6 +97,8 @@ export interface EvaluateOptions extends SelectionOptions {
         casesDirs: string[];
         count: number;
         configFile: string;
+        /** What the command is about to spend money on. */
+        spend: PlannedSpend;
       }) => Promise<void>)
     | undefined;
   /** How a case's `history.json` reaches the agent: "native" or "preamble". A usage error for any other word. Default: each harness's own, which is "preamble". */
@@ -376,6 +380,7 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
     casesDirs: dirsOf(roots),
     count: prepared.context.cases.length,
     configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
+    spend: plannedSpend(prepared),
   });
   const subjects: Subject[] = [];
   try {

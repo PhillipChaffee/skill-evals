@@ -123,7 +123,7 @@ test("exit 5: an internal failure prints a stack trace, and is not a usage error
   });
   const ran = await box.cli(scoreArgs(box, RESULTS));
   expect(ran.status).toBe(EXIT.error);
-  expect(ran.stderr).toMatch(/^skill-evals: internal error: .*\n\s+at /s);
+  expect(ran.stderr).toMatch(/^skill-evals: internal error: .*\n\s+at /ms);
   // The failure came before the first run, and the summary says so, with no suites.
   expect(summaryOf(path.join(box.root, RESULTS))).toMatchObject({
     exit: 5,

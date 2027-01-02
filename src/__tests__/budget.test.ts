@@ -201,9 +201,10 @@ test("the progress line ends with [n/N], the spend and the time left", async () 
   priced(box, CASES.slice(0, 3), 0.25);
   const ran = await box.cli(scoreArgs(box, RESULTS));
   expect(ran.status, ran.stderr).toBe(0);
-  // The last line names the summary that was written; the rest are one line for each run.
-  const [wrote, ...lines] = ran.stderr.trim().split("\n").reverse();
-  lines.reverse();
+  // First the plan and its cost, then one line for each run, and last the summary that was written.
+  const all = ran.stderr.trim().split("\n");
+  const wrote = all.at(-1);
+  const lines = all.slice(2, -1);
   expect(wrote).toMatch(/^skill-evals: wrote .*summary\.json$/);
   expect(lines).toHaveLength(3);
   expect(

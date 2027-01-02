@@ -63,7 +63,7 @@ test(
     const lines = ran.stderr
       .trim()
       .split("\n")
-      .filter((line) => !line.startsWith("skill-evals: wrote "));
+      .filter((line) => !line.startsWith("skill-evals: "));
     expect(lines).toHaveLength(20);
     expect(lines).not.toEqual([...lines].sort());
     expect(linesIn(out)).toHaveLength(20);

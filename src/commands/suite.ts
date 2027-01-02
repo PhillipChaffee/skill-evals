@@ -14,6 +14,7 @@ import { formatScore } from "../score/score.js";
 import { sourceChangedMessage } from "../subject/subject.js";
 import { exposureLines } from "../exposure.js";
 import { printPlan } from "./plan.js";
+import { spendLines } from "./spend.js";
 
 // What the progress line of a scored run says when the runner ended it.
 const STOPS = {
@@ -63,11 +64,15 @@ export async function execute(
     ...given,
     onRun,
     // Before any harness starts: the prompts of a directory this machine has not seen run with full permissions.
-    approve: (what) =>
-      requireApproved(
+    approve: ({ spend, ...what }) => {
+      for (const line of spendLines(spend)) {
+        console.error(`skill-evals: ${line}`);
+      }
+      return requireApproved(
         { ...what, exposes: exposureLines(configured) },
         { yes: given.yes, automatic: configured.casesFrom !== "flag" },
-      ),
+      );
+    },
     // Before summary.json, so that a report that cannot be written is an error that the summary says.
     onFinal: (done) => emitReports(done, formats),
   });
