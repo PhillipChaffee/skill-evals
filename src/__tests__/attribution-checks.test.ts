@@ -106,7 +106,7 @@ test("skill events carry the agent, so skill_loaded takes by", () => {
   ];
   const events = skillEvents(
     calls,
-    { skillDirs: {} },
+    { skillDirs: { [MODE]: "/m", workflow: "/w" } },
     {
       home: "",
       workspace: "",

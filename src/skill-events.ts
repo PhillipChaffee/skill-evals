@@ -25,7 +25,10 @@ export interface SkillEvent {
   via: SkillVia;
   /** The call's position in the run's list. */
   index: number;
-  /** True when the skill is a skill of the loaded subject. */
+  /**
+   * True when the call gave the agent a skill of the loaded subject. False when the call failed, or named a skill that
+   * is not the subject's, such as one the harness ships under the same name.
+   */
   resolved: boolean;
   /** `load` is the skill itself; `file_read` is another file under its directory, named by `file`. */
   type: "load" | "file_read";
@@ -57,6 +60,8 @@ export interface SkillPaths {
   skillOf?: ((call: ToolCall) => string | null) | undefined;
   /** The indices of calls reported as errors. Failed reads are skipped and failed skill-tool calls are unresolved. */
   failed?: ReadonlySet<number> | undefined;
+  /** The skills the harness listed at startup, prefix included; null or absent when it lists none. */
+  listed?: readonly string[] | null | undefined;
 }
 
 /** One call of the 0.0.1 rule. */
@@ -287,13 +292,29 @@ function readsOf(call: ToolCall, paths: SkillPaths, roots: Root[]): Read[] {
 }
 
 /**
+ * Tells whether a harness ships a skill under the same name as one of a plugin subject's. It then lists the plugin's as
+ * `plugin:name` and its own as `name`, so a call of the bare name loads the harness's.
+ * @param skill - A skill of the subject.
+ * @param pluginName - The subject's plugin name.
+ * @param listed - The skills the harness listed at startup.
+ * @returns True when both names are listed.
+ */
+const shadowed = (
+  skill: string,
+  pluginName: string | null | undefined,
+  listed: readonly string[],
+): boolean =>
+  listed.includes(skill) && listed.includes(`${String(pluginName)}:${skill}`);
+
+/**
  * Finds every call that gave the agent a skill, or a file of one.
  * @param calls - Every tool call of a run.
  * @param subject - What the run loaded.
  * @param paths - The run's directories, and the adapter's way to read a path and a skill name from a call.
  * @returns The events in the order of the calls, each with the agent of its call. A skill-kind call that names a skill is a `skill_tool` load, with
  *   any `plugin:` prefix dropped from `skill`; it is resolved when the skill is the subject's, the name has no
- *   prefix or the subject's own plugin name as the prefix, and its tool result was not an error.
+ *   prefix or the subject's own plugin name as the prefix, a bare name is not one the harness ships too, and its tool
+ *   result was not an error.
  *   A read-kind call or shell read command (`cat`, `head`, `tail`, `less`, `bat`, `nl`, `sed -n`) not reported as an error
  *   produces a `file_read` or `shell_read` event for an existing file in a skill directory of the subject: a `load` for the skill's `SKILL.md`,
  *   a `file_read` for any other file. A search, a listing, a `grep`, a redirection target, and a path in the workspace are none.
@@ -318,7 +339,9 @@ export function skillEvents(
       const resolved =
         !paths.failed?.has(index) &&
         own.has(skill) &&
-        (prefix === null || prefix === (subject.pluginName ?? undefined));
+        (prefix === null
+          ? !shadowed(skill, subject.pluginName, paths.listed ?? [])
+          : prefix === subject.pluginName);
       return [
         { skill, via: "skill_tool", index, resolved, type: "load", ...agent },
       ];
@@ -342,14 +365,16 @@ export function skillEvents(
 }
 
 /**
- * Lists the skills the agent loaded.
+ * Lists the skills of the subject that the agent loaded.
  * @param events - The run's skill events.
- * @returns The sorted, distinct names of the skills of the `load` events.
+ * @returns The sorted, distinct names of the skills of the resolved `load` events.
  */
 export const skillsLoaded = (events: SkillEvent[]): string[] =>
   [
     ...new Set(
-      events.filter(({ type }) => type === "load").map(({ skill }) => skill),
+      events
+        .filter(({ type, resolved }) => type === "load" && resolved)
+        .map(({ skill }) => skill),
     ),
   ].sort();
 

@@ -256,6 +256,15 @@ test("a prefixed skill-tool name resolves only under the subject plugin's own na
     { home: "/h", workspace: "/w", pathOf: () => null },
   );
   expect(folder.map(({ resolved }) => resolved)).toEqual([false, true]);
+  const listing = (listed: string[]) =>
+    skillEvents(
+      [named("kit:foo"), named("foo")],
+      { skillDirs: { foo: "/x" }, pluginName: "kit" },
+      { home: "/h", workspace: "/w", pathOf: () => null, listed },
+    ).map(({ resolved }) => resolved);
+  // The harness ships a `foo` too, and lists it beside the plugin's.
+  expect(listing(["kit:foo", "foo"])).toEqual([true, false]);
+  expect(listing(["kit:foo", "other"])).toEqual([true, true]);
 });
 
 test("redirect targets and here-document bodies are not reads", () => {

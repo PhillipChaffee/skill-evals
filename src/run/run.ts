@@ -184,6 +184,7 @@ const skillEventsOf = (
     },
     {
       failed: failedCalls(ran.parsed.transcript),
+      listed: ran.parsed.loaded.rawSkills,
       home: ran.home,
       workspace: ran.workspace,
       pathOf: harness.pathOf,

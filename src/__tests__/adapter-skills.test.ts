@@ -69,7 +69,7 @@ function skillsLoadedBy(id: string, name: string): string[] {
   return skillsLoaded(
     skillEvents(
       parseText(id, text).toolCalls,
-      { skillDirs, placed },
+      { skillDirs, placed, pluginName: "magic" },
       {
         home,
         workspace: base,

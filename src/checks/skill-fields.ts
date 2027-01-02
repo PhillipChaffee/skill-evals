@@ -45,6 +45,7 @@ export const SKILL_FIELDS: Record<string, FieldDef> = {
   resolved: {
     type: "bool",
     meaning:
-      "For `skill_loaded` and `skill_not_loaded`: true counts only a load of a skill of the loaded subject, so a run with no subject that calls the skill tool with a name does not count; false counts only the loads that are not. Default: both count.",
+      "For `skill_loaded` and `skill_not_loaded`: true counts only the calls that gave the agent a skill of the loaded subject. False counts only the calls of the skill tool that named a skill and did not: the call failed, or the skill was not the subject's, such as one the harness ships. On a harness without `toolOutputs`, a failed call of a skill that the subject has cannot be told from a load.",
+    default: { value: { "*": true } },
   },
 };

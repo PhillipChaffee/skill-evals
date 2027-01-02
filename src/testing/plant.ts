@@ -26,6 +26,8 @@ export interface Behavior {
 export function plugin(box: Sandbox, name: string, behavior: Behavior): string {
   box.write(`${name}/.claude-plugin/plugin.json`, { name });
   box.write(`${name}/behavior.json`, { name, ...behavior });
+  if (behavior.skill)
+    plantSkill(path.join(box.root, name, "skills", behavior.skill));
   return path.join(box.root, name);
 }
 
