@@ -104,6 +104,26 @@ function requireEffect(
 }
 
 /**
+ * Warns of a Claude Code plugin whose `rules/` folder nothing installs. Claude Code reads rules from a home or a
+ * project and not from a plugin, so such a plugin would be scored without them.
+ * @param root - The export.
+ * @param flag - How the user named the subject.
+ */
+function warnRulesLeft(root: string, flag: string): void {
+  const dir = path.join(root, "rules");
+  if (
+    !fs.existsSync(path.join(root, ".claude-plugin/plugin.json")) ||
+    !fs.existsSync(dir) ||
+    !fs.readdirSync(dir).some((name) => name.endsWith(".md"))
+  ) {
+    return;
+  }
+  console.error(
+    `skill-evals: warning: ${flag}: its rules/ folder is not installed, and Claude Code does not load a plugin's rules by itself. Set "rules": "rules" in the config to install them, or add :rules=off to the subject if this is meant`,
+  );
+}
+
+/**
  * Settles the rules of a subject under its `rules` option.
  * @param rules - The `rules` option; absent for the configured behaviour.
  * @param where - The config's rules, the export and the flag.
@@ -122,6 +142,9 @@ export function rulesUnder(
   const { config, root, flag } = where;
   if (rules === "off") return null;
   const named = resolveRules(config, root, flag);
+  if (rules === undefined && config.rules === undefined) {
+    warnRulesLeft(root, flag);
+  }
   if (rules !== "on" || named !== null) return named;
   if (!fs.existsSync(path.join(root, "rules"))) {
     throw new UsageError(

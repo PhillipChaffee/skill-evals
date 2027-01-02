@@ -177,3 +177,24 @@ test("a nested agent of the plugin is the plugin's own under --isolated", async 
     "agent other:plugin:critic",
   ]);
 });
+
+test("a plugin's rules folder that nothing installs is warned about, unless the user has said what to do with it", async () => {
+  const box = sandbox();
+  const kit = kitOf(box);
+  box.write("kit/rules/signoff.md", "Sign off.\n");
+  plantCase(box, [SPEAKS]);
+  box.write(SCRIPT, { turns: PASSING });
+  const warned = async (subject: string): Promise<boolean> => {
+    const ran = await box.cli([
+      ...["score", "--subject", subject, "--reps", "1"],
+      ...["--cases", path.join(box.root, "cases", "evals")],
+    ]);
+    expect(ran.status, ran.stderr).toBe(EXIT.ok);
+    return ran.stderr.includes("its rules/ folder is not installed");
+  };
+  expect(await warned(kit)).toBe(true);
+  expect(await warned(`${kit}:rules=off`)).toBe(false);
+  expect(await warned(`${kit}:rules=on`)).toBe(false);
+  box.write("skill-evals.config.json", { rules: "rules" });
+  expect(await warned(kit)).toBe(false);
+});
