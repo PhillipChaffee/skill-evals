@@ -99,9 +99,17 @@ if (process.env.FAKE_START_LOG) {
 }
 
 const piMode = flag("--mode") === "json";
-const prompt = piMode
-  ? fs.readFileSync(0, "utf8")
-  : process.argv[process.argv.indexOf("--") + 1];
+// As the real CLIs do, the prompt is read from standard input when no argument holds it. A long one comes in pieces.
+const fromInput = async () => {
+  let text = "";
+  process.stdin.setEncoding("utf8");
+  for await (const chunk of process.stdin) text += chunk;
+  return text;
+};
+const prompt =
+  piMode || !process.argv.includes("--")
+    ? await fromInput()
+    : process.argv[process.argv.indexOf("--") + 1];
 const pluginDir = piMode ? flag("-e") : flag("--plugin-dir");
 const mcpFile = piMode ? null : flag("--mcp-config");
 const mcpText = mcpFile ? fs.readFileSync(mcpFile, "utf8") : null;

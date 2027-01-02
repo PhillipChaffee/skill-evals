@@ -89,9 +89,10 @@ export function endOf(run: Ended): RunEnd {
     };
   }
   if (stoppedBy === "agent") {
-    // The harness's own message is the most specific one, but only when it produced a stream at all.
-    const error =
-      (run.stdout.trim() && parsed.error) || failure || parsed.error || null;
+    // The harness's own message is the most specific one, but only when it produced a stream at all, and the whole of it:
+    // a failure after exit code 0 means that the end of the output was dropped.
+    const whole = run.stdout.trim() !== "" && run.exec.exit !== 0;
+    const error = (whole && parsed.error) || failure || parsed.error || null;
     return { stoppedBy, error, parsed };
   }
   const error = stoppedError(run, stoppedBy);

@@ -19,7 +19,7 @@ export interface ExecOptions {
    * background process that keeps a pipe open holds the result back until the timeout. Default: false.
    */
   reapOnExit?: boolean | undefined;
-  /** The most bytes kept of each of standard output and standard error; the rest is read and dropped. Default: all. */
+  /** The most bytes kept of each of standard output and standard error; the rest is read and dropped. Default: 128 MB, and a command that writes more has a `failure`. */
   maxBytes?: number | undefined;
   /**
    * Called with each chunk of standard output as it arrives. Returning "stop" kills the whole process group, as a
@@ -48,6 +48,12 @@ export interface ExecResult {
   firstOutputMs: number | null;
 }
 
+// Node cannot hold a text longer than about 512 MB, and a transcript is made from what is kept.
+const MAX_OUTPUT_MB = 128;
+const BYTES_PER_MB = 1_048_576;
+const MAX_OUTPUT_BYTES = MAX_OUTPUT_MB * BYTES_PER_MB;
+const TOO_MUCH_OUTPUT = `it wrote more than ${String(MAX_OUTPUT_MB)} MB of output, and the rest was dropped`;
+
 // After the process group is killed, a process outside it may still hold the pipes open. The output that is already
 // buffered gets this long to arrive, then the pipes are let go.
 const DRAIN_MS = 250;
@@ -56,7 +62,7 @@ const DRAIN_MS = 250;
  * Keeps the start of a stream, up to a limit of bytes, and reads and drops the rest.
  * @param stream - A readable stream of the child process.
  * @param limit - The most bytes to keep.
- * @param seen - Called with every chunk, before it is kept or dropped.
+ * @param seen - Called with each chunk until one is dropped, and with that one.
  * @returns What is kept so far: its `text`, its size in `bytes`, and whether anything was dropped (`cut`).
  */
 function keeper(
@@ -67,7 +73,8 @@ function keeper(
   const kept = { text: "", bytes: 0, cut: false };
   stream.setEncoding("utf8");
   stream.on("data", (chunk: string) => {
-    seen?.(chunk);
+    // What is dropped is not shown either: a reader may keep what it sees.
+    if (!kept.cut) seen?.(chunk);
     const size = Buffer.byteLength(chunk);
     if (kept.bytes + size <= limit) {
       kept.text += chunk;
@@ -140,7 +147,9 @@ function concluded(
   const { code, signal } = how;
   const base = { ...kept, exit: code, signal, stopped: how.stopped };
   if (how.spawnError !== undefined) {
-    const failure = how.spawnError;
+    const failure = how.spawnError.includes("E2BIG")
+      ? `${how.spawnError}: the prompt is longer than the system allows in one argument of a command (128 KB on Linux), and this command takes it nowhere else`
+      : how.spawnError;
     return { ...base, exit: null, signal: null, failure, kind: "spawn" };
   }
   // A timeout comes first: a command that was overdue was not stopped for anything else.
@@ -264,7 +273,7 @@ function readers(
   options: ExecOptions,
   stop: () => boolean,
 ) {
-  const { maxBytes = Infinity, onStdout } = options;
+  const { maxBytes = MAX_OUTPUT_BYTES, onStdout } = options;
   const began = Date.now();
   let first: number | null = null;
   let asked = false;
@@ -281,15 +290,19 @@ function readers(
     firstOutputMs: first,
   });
   return {
-    concluded: (how: Omit<Ending, "stopped">): ExecResult =>
+    concluded: (how: Omit<Ending, "stopped">): ExecResult => {
       // A stop counts only when the runner's kill ended the command: it died of SIGKILL, the signal that kill sends.
       // An exit with a code, or another signal such as a crash's SIGSEGV, means it ended by itself, first. An external
       // SIGKILL in the same window is the accepted residual.
-      concluded(kept(), {
+      const result = concluded(kept(), {
         ...how,
         stopped:
           asked && how.signal === "SIGKILL" && how.spawnError === undefined,
-      }),
+      });
+      return options.maxBytes === undefined && result.truncated
+        ? { ...result, failure: result.failure ?? TOO_MUCH_OUTPUT }
+        : result;
+    },
   };
 }
 

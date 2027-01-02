@@ -215,6 +215,22 @@ export interface RunInput {
   rulesInstalled?: readonly string[] | undefined;
 }
 
+// Linux takes no single argument of 128 KiB or more. The prompt stays well below it, for a sandbox that wraps the command.
+const MAX_PROMPT_ARGUMENT = 100_000;
+
+/**
+ * Hands a prompt to a CLI that reads it from standard input when no argument holds it.
+ * @param prompt - What the agent is asked.
+ * @returns The last arguments of the command line, and what goes to standard input: the prompt when it is too long for
+ *   an argument.
+ */
+export const promptInput = (
+  prompt: string,
+): { args: string[]; stdin?: string } =>
+  Buffer.byteLength(prompt) > MAX_PROMPT_ARGUMENT
+    ? { args: [], stdin: prompt }
+    : { args: ["--", prompt] };
+
 /** The variables that log in to Anthropic's API, to Bedrock and to Vertex. Names are exact, never a prefix. */
 export const ANTHROPIC_ENV = [
   "ANTHROPIC_API_KEY",

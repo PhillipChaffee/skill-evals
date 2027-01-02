@@ -11,6 +11,7 @@ import {
   opt,
   placeSkills,
   pluginDir,
+  promptInput,
   stringArg,
 } from "../shared.js";
 import { mcpArgs, mcpToolName, mcpEnv, statusOfServers } from "./mcp.js";
@@ -222,8 +223,13 @@ const claudeCode: Harness = {
   }) {
     const configDir = path.join(home, ".claude");
     const placed = placeSkills(subject, path.join(configDir, "skills"));
+    // A compact turn is the `/compact` command, which a resumed `-p` session answers with a `compact_boundary` event.
+    const { args: prompted, ...typed } = promptInput(
+      turn.event === "compact" ? "/compact" : prompt,
+    );
     return {
       placed,
+      ...typed,
       args: [
         "-p",
         ...opt("--plugin-dir", pluginDir(subject)),
@@ -241,9 +247,7 @@ const claudeCode: Harness = {
         ...opt("--resume", session),
         // `--mcp-config` takes a list, so it comes before another flag and never last before `--`.
         ...mcpArgs(mcpDir),
-        "--",
-        // A compact turn is the `/compact` command, which a resumed `-p` session answers with a `compact_boundary` event.
-        turn.event === "compact" ? "/compact" : prompt,
+        ...prompted,
       ],
       env: {
         CLAUDE_CONFIG_DIR: configDir,

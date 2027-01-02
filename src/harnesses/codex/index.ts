@@ -16,6 +16,7 @@ import {
   opt,
   placeSkills,
   pluginDir,
+  promptInput,
   sumTokens,
 } from "../shared.js";
 import { looksRateLimited } from "../rate-limit.js";
@@ -218,8 +219,10 @@ const codex: Harness = {
     fs.mkdirSync(codexHome, { recursive: true });
     const placed = placeSkills(subject, path.join(home, ".agents", "skills"));
     const plugin = pluginDir(subject);
+    const { args: prompted, ...typed } = promptInput(prompt);
     return {
       placed,
+      ...typed,
       setup: plugin ? installPlugin(plugin) : [],
       args: [
         "exec",
@@ -229,8 +232,7 @@ const codex: Harness = {
         "-C",
         workspace,
         ...opt("-m", model),
-        "--",
-        prompt,
+        ...prompted,
       ],
       env: { CODEX_HOME: codexHome },
     };
