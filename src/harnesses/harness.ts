@@ -116,6 +116,14 @@ export interface Harness extends HistoryAdapter {
    * gets as its `native` name, as the stream would have named it. Absent: such a call has no native name.
    */
   mcpToolName?: (server: string, tool: string) => string;
+  /**
+   * Reads what the harness kept in the run's home and left out of its stream, such as what its subagents did, for a
+   * harness whose stream is not the whole run. Called after each process ends and before its stream is read. Absent:
+   * the stream is whole.
+   * @returns Values that the run adds to the end of the stream, one JSON line for each, where `parse` reads them. For a
+   *   part that cannot be read, a value that `parse` reports as the run's error: an incomplete record is never scored.
+   */
+  completeStream?: (run: EndedProcess) => unknown[] | Promise<unknown[]>;
   /** May throw on a stream it does not understand; the caller reports that as a failed run. */
   parse: (stdout: string) => Parsed;
   /**
@@ -177,6 +185,23 @@ export interface Harness extends HistoryAdapter {
     home: string;
     placed: Record<string, string> | undefined;
   }) => string[];
+}
+
+/** A harness process that ended, for `completeStream`. */
+export interface EndedProcess {
+  /** What it wrote. */
+  stdout: string;
+  /** The run's home, which still exists. */
+  home: string;
+  /** True when it did not end by itself with exit code 0: the stream may then lack what was still going on. */
+  cut: boolean;
+  /**
+   * Runs the harness again, in the same home and under the same sandbox, to print what it kept. It asks no model.
+   * @param args - The arguments.
+   * @returns What it wrote to standard output.
+   * @throws {Error} Why it failed.
+   */
+  ask: (args: string[]) => Promise<string>;
 }
 
 /** The switches that make a harness load nothing but the subject, and what the run record proves of that. */

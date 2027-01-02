@@ -61,8 +61,8 @@ Each harness's suite score is over its own applicable cases, and it is printed a
 | `toolOutputs`   | The stream carries what each tool returned, so a check can read a tool's output.                                                                                                         |
 | `assistantText` | The stream carries the agent's text between its tool calls, not only its final answer.                                                                                                   |
 | `turnGrouping`  | The stream says which tool calls belong to one assistant turn, so a check can ask for calls in the same turn.                                                                            |
-| `childCalls`    | The stream attributes each tool call to the agent that made it, so a check can tell a subagent's calls from the parent's.                                                                |
-| `childText`     | The stream carries the text that a subagent wrote, apart from the parent's.                                                                                                              |
+| `childCalls`    | The record has each subagent's tool calls and says which agent made each call, so a check can tell a subagent's calls from the parent's.                                                 |
+| `childText`     | The record has the text that a subagent wrote, apart from the parent's.                                                                                                                  |
 | `rules`         | The adapter installs the subject's rules and instruction file (the config's `rules` and `instructionFile`) the way the harness reads them, so a case can plant a rule and see it obeyed. |
 | `rulesReport`   | Not supported yet: no shipped harness declares it. The harness reports the rule and instruction texts it loaded, so a check can show that a rule reached the model.                      |
 | `hooks`         | The stream shows each hook that ran, with its event, exit code and the context it added, so a check can read a hook's result.                                                            |
@@ -92,8 +92,8 @@ An adapter declares a capability only when a parser test proves it on a stream. 
 | `toolOutputs`   | yes  | yes           | no       | yes        | yes     |
 | `assistantText` | yes  | yes           | yes      | yes        | yes     |
 | `turnGrouping`  | yes  | yes           | yes      | yes        | no      |
-| `childCalls`    | no   | yes           | no       | no         | no      |
-| `childText`     | no   | yes           | no       | no         | no      |
+| `childCalls`    | no   | yes           | no       | yes        | yes     |
+| `childText`     | no   | yes           | no       | yes        | yes     |
 | `rules`         | no   | yes           | yes      | no         | no      |
 | `rulesReport`   | no   | no            | no       | no         | no      |
 | `hooks`         | no   | yes           | no       | no         | no      |

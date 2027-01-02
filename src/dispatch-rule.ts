@@ -2,6 +2,8 @@ import { GENERIC_AGENT, normalizeAgent } from "./agents.js";
 import type { ToolCall } from "./harnesses/shared.js";
 
 export const DEFAULT_WINDOW = 400;
+// The types that say nothing of what the agent is: Claude Code's general agent, and OpenCode's.
+const GENERIC_TYPES = new Set(["", GENERIC_AGENT, "general"]);
 const NAME_LINE = /^\s*name:\s*["']?([^\s"']+)["']?\s*$/m;
 const SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
@@ -44,7 +46,7 @@ export function ruleOf(
 ): Rule | null {
   const type = typeOf(call);
   if (type === agent) return "type";
-  if (type !== "" && type !== GENERIC_AGENT) return null;
+  if (!GENERIC_TYPES.has(type)) return null;
   const brief = briefOf(call);
   const named = NAME_LINE.exec(brief)?.[1];
   // A `name:` line settles it: the first one decides, and the bare name is not looked for.

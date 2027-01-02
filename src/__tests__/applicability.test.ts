@@ -127,6 +127,7 @@ test("every capability has a one-sentence meaning, and the names are the fixed l
   expect(() => readNeeds(["bin:a b"], "f")).toThrow(UsageError);
 });
 
+const CHILD_CAPABILITIES = ["childCalls", "childText"];
 const CURSOR_CAPABILITIES = [
   "subagents",
   "history",
@@ -154,8 +155,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       [
         "subagents",
         "turnGrouping",
-        "childCalls",
-        "childText",
+        ...CHILD_CAPABILITIES,
         "loadedReport",
         "skillListing",
         "isolated",
@@ -183,12 +183,19 @@ test("the adapters declare what their parsers and fixtures show today", () => {
         "assistantText",
         "toolDurations",
         "turnGrouping",
+        ...CHILD_CAPABILITIES,
         "history",
       ],
     ],
     codex: [
       "scripted",
-      ["subagents", "toolOutputs", "assistantText", "history"],
+      [
+        "subagents",
+        "toolOutputs",
+        "assistantText",
+        ...CHILD_CAPABILITIES,
+        "history",
+      ],
     ],
   });
 });
