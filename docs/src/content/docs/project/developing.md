@@ -36,7 +36,7 @@ The tests run this package's code in the test process and start a stand-in harne
 
 The website has two parts. The `Pages` workflow builds them into one folder and deploys it to GitHub Pages.
 
-- **The landing page** is static files in `site/`: `index.html`, `styles.css`, `copy.js`, and the icon. It has no build step and no dependencies. Open `site/index.html` in a browser to see a change. It links to the docs with relative addresses (`docs/`), which work once the built docs are beside it.
+- **The landing page** is static files in `site/`: `index.html`, `styles.css`, `copy.js`, `replay.js`, the icons, and the recorded run and report in `sample/`. It has no build step and no dependencies. Open `site/index.html` in a browser to see a change. It links to the docs with relative addresses (`docs/`), which work once the built docs are beside it.
 - **The docs** are a [Starlight](https://starlight.astro.build/) project in `docs/`. It has its own `package.json` and lockfile, so Astro is not in the dependency tree of the package you install from npm. The pages are Markdown files in `docs/src/content/docs/`, and they read as plain Markdown on GitHub too.
 
 ```sh
@@ -49,7 +49,9 @@ npm run preview       # serves docs/dist/ under the site's base path, as GitHub 
 
 Prettier and ESLint check both folders with the rest of the repository, the lockfile and advisory gates read `docs/package-lock.json` too, and the npm package holds the Markdown pages in `docs/src/content/docs/` and nothing else of the two folders.
 
-The landing page repeats facts from the README and the docs: the check types, the command, the requirements, and the sample report. When one of them changes, change the page too.
+The landing page repeats facts from the README and the docs: the check types, the command, the requirements, and the sample report. When one of them changes, change the page too. The docs build fails when the page and the recorded runs in `site/sample/` disagree.
+
+`node docs/images/make.mjs` makes the preview image and the icons again from `docs/images/cards.html`. Its first lines say what it needs.
 
 ### Generated pages
 

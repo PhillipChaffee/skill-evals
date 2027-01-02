@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skill scores</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:70rem;padding:0 1rem;color:#1b1b1b;background:#fff;overflow-wrap:anywhere}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skill scores</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:70rem;padding:0 1rem;color:#1b1b1b;background:#fff;overflow-wrap:break-word}
 table{border-collapse:collapse;margin:1rem 0;width:100%}
 th,td{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}
-th{background:#eee;overflow-wrap:normal}
+th{background:#eee}
+td[data-label="Check"],td[data-label^="Why"]{overflow-wrap:anywhere}
+td[data-label="Flake"]{white-space:nowrap}
 .below,.invalid{color:#a40000}
 .partial,.not-run,.not-applicable{color:#6b5a00}
 @media (max-width:45rem){body{margin:1rem auto}thead{display:none}tr{display:block;border:1px solid #bbb;margin:0 0 .8rem;padding:.3rem 0}td{display:block;border:0;padding:.1rem .6rem}td:empty{display:none}td::before{content:attr(data-label) ": ";font-weight:600}}
 @media (prefers-color-scheme:dark){body{color:#e6e6e6;background:#161616}th{background:#2a2a2a}td,th,tr{border-color:#555}.below,.invalid{color:#ff8080}.partial,.not-run,.not-applicable{color:#e6c84d}}</style></head>
-<body><h1>Skill scores</h1>
+<body><main><h1>Skill scores</h1>
 <ul><li>a: skills folder, `main` at 05f136f</li><li>b: skills folder, directory `pipeline-status-demo` as it is on disk</li></ul>
 <p>Exit code 0. Output: out</p>
 <h2>Suite scores</h2>
@@ -20,4 +22,4 @@ th{background:#eee;overflow-wrap:normal}
 
 <p>Verdicts: percentile bootstrap over run scores (valid runs only), 95% interval, 2000 resamples, seed 1, resampled within each case (stratified); the suite delta is the mean of the case deltas by weight over the cases scored on both subjects. A case needs at least 5 valid runs on each side (MIN_RUNS_FOR_VERDICT) and the suite the same in every case it covers; below that the verdict is &quot;too few runs&quot;. Where every run of a side has the same score, resampling shows no spread, so the interval is widened by the Wilson interval of that side. Percentile intervals under-cover at small n, so an interval from few runs that differ can be narrower than its 95% says. A delta reads &quot;within noise&quot; when its interval holds 0 or it is no larger than the noise bound. No noise file was given, so the interval alone decides.</p>
 
-</body></html>
+</main></body></html>

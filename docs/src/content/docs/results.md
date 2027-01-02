@@ -16,7 +16,7 @@ Call get_pipeline with the project ID and pipeline ID.
 Reply with only the status.
 ```
 
-The edit adds one line: `If the status is running, call get_pipeline once more.`
+The edit adds `If the status is running, call get_pipeline once more.`, and asks for the last status.
 
 ```sh
 npx skill-evals run --model haiku --jobs 4 --max-cost 2
@@ -60,7 +60,7 @@ npx skill-evals run --a none --sandbox --isolated --model haiku
 
 What this does not show: how a larger model does, which may load the skill more often, or the parts of the skill that these three tasks do not touch.
 
-The cases, the limits and the commands to repeat it are in `examples/results/ai-sdk/` in the repository.
+The cases, the limits and the commands to repeat it are in [`examples/results/ai-sdk`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/results/ai-sdk).
 
 ## Make your own
 

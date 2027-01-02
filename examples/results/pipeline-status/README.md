@@ -1,6 +1,6 @@
 # A first draft against the current skill
 
-The [pipeline-status skill](../../skills/pipeline-status/SKILL.md) asks a mock GitLab server for the status of a pipeline. The first draft, on `main`, asked once and replied. The working tree adds one line: `If the status is running, call get_pipeline once more.`
+The [pipeline-status skill](../../skills/pipeline-status/SKILL.md) asks a mock GitLab server for the status of a pipeline. The first draft, on `main`, asked once and replied. The working tree adds `If the status is running, call get_pipeline once more.`, and asks for the last status.
 
 | Case                     | First draft | Current skill | Verdict                                |
 | ------------------------ | ----------- | ------------- | -------------------------------------- |

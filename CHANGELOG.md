@@ -73,6 +73,11 @@
 - A slow pattern stops after ten seconds, and only that run is lost.
 - A prompt of more than 100,000 bytes reaches Claude Code and Codex.
 - A plugin that Codex or OpenCode cannot load stops the command before the first run.
+- A case whose `grader/` folder is a link is scored. Every run of it used to be paid for and lost.
+- `--max-cost` counts the cost of a run that could not be scored.
+- A used-up allowance of the provider ends the run at once with the provider's message. OpenCode used to wait in silence until the time limit.
+- When Git ignores a project's only `SKILL.md`, the error names the file.
+- Names inside `node_modules` no longer set off the warning that a case may tell the agent that it is being evaluated.
 - A full disk, an unreadable `results.json` and a repository that Git refuses each give one clear line.
 - TypeScript projects can use the package without `@types/node`.
 
