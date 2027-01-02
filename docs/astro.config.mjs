@@ -79,7 +79,7 @@ export default defineConfig({
       sidebar: [
         {
           label: "Getting started",
-          items: ["index", "quick-start", "safety"],
+          items: ["index", "quick-start", "results", "safety"],
         },
         {
           label: "Guides",
