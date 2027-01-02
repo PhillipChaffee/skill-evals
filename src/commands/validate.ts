@@ -1,3 +1,5 @@
+import path from "node:path";
+import { requireApproved } from "../approval.js";
 import { caseSkillDirs } from "../skill-cases.js";
 import { deepLints } from "../blinding/blinding-deep.js";
 import { DEFAULT_BLINDING_WORDS } from "../blinding/blinding.js";
@@ -59,6 +61,31 @@ async function lintsOf(
 }
 
 /**
+ * Makes sure that someone has agreed to run the setup steps of the cases.
+ * @param cases - The loaded cases.
+ * @param options - The options after the config file was applied.
+ * @param project - Where the config file is.
+ * @throws {UsageError} When a case has setup steps and the cases are not approved.
+ */
+async function approveSteps(
+  cases: Case[],
+  options: ReturnType<typeof withConfig<Options>>,
+  project: Project,
+): Promise<void> {
+  const { length } = cases.filter(({ setup }) => setup.length > 0);
+  if (length === 0) return;
+  await requireApproved(
+    {
+      casesDirs: dirsOf(rootsOf(options)),
+      count: length,
+      configFile: path.join(project.root, CONFIG_FILE),
+      runs: "setup steps",
+    },
+    { yes: options.yes, automatic: options.casesFrom !== "flag" },
+  );
+}
+
+/**
  * Checks a suite without running it, and prints every problem and warning at once. No harness is started and no model
  * is called.
  * @param given - The options of the command line: `subject`, `cases`, `lenient`, `deep` and the selection.
@@ -83,6 +110,7 @@ export async function validate(
       found.push({ level: "warning", caseId, text });
     },
   });
+  if (options.deep) await approveSteps(cases, options, project);
   const spec = options.subject ?? project.root;
   const attempt = <Made>(at: string, make: () => Made): Made | null => {
     try {

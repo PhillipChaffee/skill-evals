@@ -4,25 +4,32 @@ const HEX = 16;
 const HEX_DIGITS = 2;
 const HEX_UNIT = 4;
 const MAX_BYTE = 0xff;
+const MAX_UNIT = 0xffff;
 
 // One unit that a cut keeps whole: an escape that `clean` or JSON wrote, or one code point (a surrogate pair is one).
-const UNIT = /\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|\\[\s\S]|[\s\S]/gu;
+const UNIT =
+  /\\u[0-9a-fA-F]{4}|\\u\{[0-9a-f]+\}|\\x[0-9a-fA-F]{2}|\\[\s\S]|[\s\S]/gu;
 
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g;
+// Every character that a terminal acts on or does not draw. The two selectors that pick an emoji's or a text's look are
+// left alone: they are common, and they hide nothing.
+const HIDDEN = /(?![\ufe0e\ufe0f])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{DI}]/gu;
 
 /**
  * Makes text safe to print on one terminal line.
  * @param text - Any string that came from a file, the command line or an agent.
- * @returns The text with each control character (`\x00` to `\x1f`, `\x7f` to `\x9f`, newline included) written as `\xNN`, and each bidirectional control (U+202A to U+202E, U+2066 to U+2069) as `\uNNNN`, so
- *   that nothing in it can move the cursor, start an escape sequence or begin another line.
+ * @returns The text with each control character (`\x00` to `\x1f`, `\x7f` to `\x9f`, newline included) written as `\xNN`,
+ *   and each character that draws nothing or changes the order of the others, such as a zero-width space or a
+ *   bidirectional override, as `\uNNNN` or `\u{NNNNN}`. Nothing in it can move the cursor, start an escape sequence, begin
+ *   another line or hide from the reader.
  */
 export const clean = (text: string): string =>
-  text.replace(CONTROL, (char) => {
+  text.replace(HIDDEN, (char) => {
     const code = char.codePointAt(0) ?? 0;
-    return code <= MAX_BYTE
-      ? `\\x${code.toString(HEX).padStart(HEX_DIGITS, "0")}`
-      : `\\u${code.toString(HEX).padStart(HEX_UNIT, "0")}`;
+    const hex = code.toString(HEX);
+    if (code <= MAX_BYTE) return `\\x${hex.padStart(HEX_DIGITS, "0")}`;
+    return code <= MAX_UNIT
+      ? `\\u${hex.padStart(HEX_UNIT, "0")}`
+      : `\\u{${hex}}`;
   });
 
 /**

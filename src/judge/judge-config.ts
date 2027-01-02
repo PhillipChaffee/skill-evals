@@ -10,8 +10,10 @@ import type { Config } from "../project.js";
 import { MS_PER_SECOND } from "../seconds.js";
 import { UsageError } from "../scope.js";
 
-const DEFAULT_URL = "https://api.anthropic.com";
-const DEFAULT_KEY_VAR = "ANTHROPIC_API_KEY";
+/** The judge API when `judgeUrl` is not set. */
+export const DEFAULT_URL = "https://api.anthropic.com";
+/** The variable that holds its key when `judgeKeyVar` is not set. */
+export const DEFAULT_KEY_VAR = "ANTHROPIC_API_KEY";
 const DEFAULT_TIMEOUT_SECONDS = 120;
 
 /**

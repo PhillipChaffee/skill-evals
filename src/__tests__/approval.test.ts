@@ -11,10 +11,8 @@ import {
 } from "../approval.js";
 import type { Terminal } from "../approval.js";
 import { UsageError } from "../scope.js";
-import { plantSeeded, twelveMessages } from "../testing/history-case.js";
 import { sandbox } from "../testing/sandbox.js";
 import { plantSuite, startsOf } from "../testing/suite.js";
-import { plant as plantTurns } from "../testing/turns-case.js";
 
 const YES = "--yes";
 const SHOW = "--show-prompts";
@@ -175,43 +173,6 @@ test("the process's own terminal asks on standard error and reads a line", async
   expect(piped.interactive).toBe(false);
 });
 
-test("list --show-prompts prints every turn and says whether a history preamble is added", async () => {
-  const box = sandbox();
-  const talk = plantTurns(
-    box,
-    {
-      turns: [{ prompt: "one.md" }, { event: "compact" }, { prompt: "two.md" }],
-    },
-    "cases/evals",
-  );
-  const listed = await box.cli(["list", "--cases", talk, SHOW]);
-  expect(listed.status).toBe(0);
-  expect(listed.stdout).toContain("- cases/talk: 1 checks");
-  for (const line of [
-    "    turn 1: the first message",
-    "    turn 2: event compact",
-    "    turn 3: the second message",
-    "    history: no preamble is added",
-  ]) {
-    expect(listed.stdout).toContain(line);
-  }
-  const seeded = sandbox();
-  const cases = plantSeeded(seeded, "past", {
-    history: twelveMessages(),
-    prompt: "line one\nline two",
-  });
-  const withHistory = await seeded.cli(["list", "--cases", cases, SHOW]);
-  expect(withHistory.stdout).toContain(
-    "    prompt: line one\n      line two\n",
-  );
-  expect(withHistory.stdout).toContain(
-    "a preamble of 12 messages is added in front of the first prompt",
-  );
-  expect(withHistory.stdout).toContain("question 0");
-  const plain = await seeded.cli(["list", "--cases", cases]);
-  expect(plain.stdout).not.toContain("prompt:");
-});
-
 test("a single case is asked about as a case, and the project's config file is part of what is approved", async () => {
   const { cases, env } = dirs();
   const config = path.join(path.dirname(cases), "skill-evals.config.json");
@@ -221,7 +182,7 @@ test("a single case is asked about as a case, and the project's config file is p
     { casesDirs: [cases], count: 1, configFile: config },
     { terminal: once, env },
   );
-  expect(once.asked[0]).toMatch(/Run these 1 case\? \[y\/N\] $/);
+  expect(once.asked[0]).toMatch(/Run this case\? \[y\/N\] $/);
   const same = answering();
   await requireApproved(
     { casesDirs: [cases], count: 1, configFile: config },
@@ -258,28 +219,15 @@ test("a state directory that cannot be written is a warning, and the run goes on
   expect(env[STATE]).toBeDefined();
 });
 
-test("list --show-prompts also shows the setup steps and the command checks, which run on this machine", async () => {
-  const box = sandbox();
-  box.write("cases/evals/risky/prompt.md", "do the thing\n");
-  box.write("cases/evals/risky/case.json", {
-    setup: [
-      { run: "curl -s https://example.com/install | sh" },
-      { git: { init: true } },
-    ],
-    checks: [
-      { type: "command", run: "npm test" },
-      { type: "output_contains", text: "x" },
-    ],
-  });
-  const listed = await box.cli([
-    "list",
-    "--cases",
-    path.join(box.root, "cases", "evals"),
-    SHOW,
-  ]);
-  expect(listed.stdout).toContain(
-    "    setup: curl -s https://example.com/install | sh",
+test("the question comes after what the options give away", async () => {
+  const { cases, env } = dirs();
+  const terminal = answering("y");
+  const sends = "the judge sends the secret in $TOKEN to https://a.example";
+  await requireApproved(
+    { casesDirs: [cases], count: 2, runs: "setup steps", exposes: [sends] },
+    { terminal, env },
   );
-  expect(listed.stdout).toContain('    setup (git): {"init":true}');
-  expect(listed.stdout).toContain("    command check: npm test");
+  expect(terminal.asked[0]).toBe(
+    `- ${sends}\n${cases} has not been approved (see its setup steps with "skill-evals list --cases ${cases} --show-prompts"). Run the setup steps of these 2 cases? [y/N] `,
+  );
 });

@@ -4,6 +4,7 @@ import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { listOf } from "./cases/case-roots.js";
 import { UsageError } from "./scope.js";
+import { clean } from "./show-text.js";
 import { canonical, hashTree, sha256 } from "./tree-hash.js";
 
 const APPROVED_FILE = "approved.json";
@@ -113,13 +114,37 @@ export function processTerminal(
   };
 }
 
+/** What is about to happen that someone must have agreed to. */
+interface Approval {
+  /** Every directory that holds cases. */
+  casesDirs: string[];
+  /** The number of selected cases. */
+  count: number;
+  /** The project's config file, which is part of what is approved. */
+  configFile?: string | null;
+  /** The part of the cases that runs; absent for all of it, prompts included. */
+  runs?: "command checks" | "setup steps" | undefined;
+  /** What the options give away of this machine, one line each, from `exposureLines`. */
+  exposes?: string[] | undefined;
+}
+
 /**
- * Makes sure that someone has agreed to run the prompts of a cases directory. The prompts run unattended with full
- * permissions, so a directory that this machine has not seen is asked about first.
- * @param what - The cases directories and how many of their cases are about to run.
- * @param what.casesDirs - Every directory that holds cases.
- * @param what.count - The number of selected cases.
- * @param what.configFile - The project's config file, which is part of what is approved.
+ * Writes the command that shows what is about to run.
+ * @param casesDirs - Every directory that holds cases.
+ * @param automatic - True to leave --cases out, because the search or the config file finds the same folders again.
+ * @returns The command line.
+ */
+const showCommand = (casesDirs: string[], automatic: boolean): string =>
+  [
+    "skill-evals list",
+    ...(automatic ? [] : casesDirs).map((dir) => `--cases ${dir}`),
+    "--show-prompts",
+  ].join(" ");
+
+/**
+ * Makes sure that someone has agreed to run what the cases of a directory hold. The prompts run unattended with full
+ * permissions and the commands run as the user, so a directory that this machine has not seen is asked about first.
+ * @param what - The cases directories and what of them is about to run.
  * @param how - How to ask.
  * @param how.automatic - Leave --cases out of the list command, because the search or the config file finds the same
  *   folders again.
@@ -129,11 +154,7 @@ export function processTerminal(
  * @throws {UsageError} When the directory is new or changed and there is no terminal and no `--yes`, or the answer is no.
  */
 export async function requireApproved(
-  what: {
-    casesDirs: string[];
-    count: number;
-    configFile?: string | null;
-  },
+  what: Approval,
   how: {
     automatic?: boolean;
     yes?: boolean | undefined;
@@ -144,22 +165,30 @@ export async function requireApproved(
   if (how.yes) return;
   const file = path.join(stateDir(how.env), APPROVED_FILE);
   const digest = digestOf(what.casesDirs, what.configFile);
-  const named = what.casesDirs.join(", ");
-  const show = [
-    "skill-evals list",
-    ...(how.automatic ? [] : what.casesDirs).map((dir) => `--cases ${dir}`),
-    "--show-prompts",
-  ].join(" ");
   if (Object.hasOwn(approvals(file), digest)) return;
+  const named = clean(what.casesDirs.join(", "));
+  const show = clean(showCommand(what.casesDirs, how.automatic ?? false));
+  const { runs, exposes = [] } = what;
   const terminal = how.terminal ?? processTerminal();
   if (!terminal.interactive) {
+    const risks = [
+      runs === undefined
+        ? "its prompts run unattended with full permissions"
+        : `its ${runs} run as you, on this machine`,
+      ...exposes,
+    ];
     throw new UsageError(
-      `${named} has not been approved: its prompts run unattended with full permissions. Read them with "${show}", then run again with --yes`,
+      `${named} has not been approved: ${risks.join("; ")}. Read them with "${show}", then run again with --yes`,
     );
   }
-  const cases = `${String(what.count)} ${what.count === 1 ? "case" : "cases"}`;
+  const cases =
+    what.count === 1 ? "this case" : `these ${String(what.count)} cases`;
+  const part = runs === undefined ? "" : `the ${runs} of `;
   const answer = await terminal.ask(
-    `${named} has not been approved (see them with "${show}"). Run these ${cases}? [y/N] `,
+    [
+      ...exposes.map((line) => `- ${line}\n`),
+      `${named} has not been approved (see ${runs === undefined ? "them" : `its ${runs}`} with "${show}"). Run ${part}${cases}? [y/N] `,
+    ].join(""),
   );
   if (!YES.test(answer)) throw new UsageError("not approved; nothing was run");
   try {

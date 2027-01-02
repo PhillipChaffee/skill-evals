@@ -12,7 +12,7 @@ import { UsageError } from "./scope.js";
 
 const DEFAULT_URL = "https://inference.baseten.co";
 const ENDPOINT = "/v1/systemone";
-const KEY_VARIABLE = "BASETEN_API_KEY";
+export const KEY_VARIABLE = "BASETEN_API_KEY";
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 /** How to reach the decision model. */

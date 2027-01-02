@@ -122,10 +122,12 @@ export interface Sandbox {
  * does not stop at it. Set `NEEDS_APPROVAL` in the environment of the call to see the command ask instead.
  * @param args - The command line.
  * @param extra - The extra environment of the call.
- * @returns The command line, with `--yes` added to a command that runs the agent.
+ * @returns The command line, with `--yes` added to a command that runs the agent or the commands of a case.
  */
 function approved(args: string[], extra: Record<string, string>): string[] {
-  const runs = ["run", "score", "calibrate"].includes(args[0] ?? "");
+  const runs =
+    ["run", "score", "calibrate", "rejudge"].includes(args[0] ?? "") ||
+    args.includes("--deep");
   return runs &&
     extra["NEEDS_APPROVAL"] === undefined &&
     !args.includes("--yes")

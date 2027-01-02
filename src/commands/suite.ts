@@ -12,6 +12,7 @@ import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 import { formatScore } from "../score/score.js";
 import { sourceChangedMessage } from "../subject/subject.js";
+import { exposureLines } from "../exposure.js";
 import { printPlan } from "./plan.js";
 
 // What the progress line of a scored run says when the runner ended it.
@@ -63,10 +64,10 @@ export async function execute(
     onRun,
     // Before any harness starts: the prompts of a directory this machine has not seen run with full permissions.
     approve: (what) =>
-      requireApproved(what, {
-        yes: given.yes,
-        automatic: configured.casesFrom !== "flag",
-      }),
+      requireApproved(
+        { ...what, exposes: exposureLines(configured) },
+        { yes: given.yes, automatic: configured.casesFrom !== "flag" },
+      ),
     // Before summary.json, so that a report that cannot be written is an error that the summary says.
     onFinal: (done) => emitReports(done, formats),
   });

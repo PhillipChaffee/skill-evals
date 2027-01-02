@@ -5,11 +5,13 @@ import type { Evaluation, Results } from "../evaluate.js";
 import type { Case } from "../cases/cases.js";
 import type { ExitCode } from "../exit-codes.js";
 import type { Format } from "../report/formats.js";
+import { requireApproved } from "../approval.js";
+import { exposureLines } from "../exposure.js";
 import { lockDir } from "../lock.js";
 import { leaves } from "../paths.js";
 import type { Project } from "../project.js";
-import { rootsOf } from "../cases/case-roots.js";
-import { withConfig } from "../project.js";
+import { dirsOf, rootsOf } from "../cases/case-roots.js";
+import { CONFIG_FILE, withConfig } from "../project.js";
 import { planRejudge } from "../rejudge/rejudge-plan.js";
 import { rejudged } from "../rejudge/rejudge-results.js";
 import { harnessOf, rescoreAll } from "../rejudge/rejudge-run.js";
@@ -98,12 +100,17 @@ function write(
  * @param given - The options after the config file was applied, and the report formats.
  * @param given.options - The options after the config file was applied.
  * @param given.formats - The report formats.
+ * @param given.root - The project folder, which holds the config file.
  * @returns The exit code of the new results.
  */
 async function rejudgeIn(
   dir: string,
   out: string | null,
-  given: { options: ReturnType<typeof withConfig<Options>>; formats: Format[] },
+  given: {
+    options: ReturnType<typeof withConfig<Options>>;
+    formats: Format[];
+    root: string;
+  },
 ): Promise<number> {
   const { options } = given;
   const source = readSource(dir);
@@ -119,6 +126,16 @@ async function rejudgeIn(
       harness: harnessOf(id),
     })),
   });
+  await requireApproved(
+    {
+      casesDirs: dirsOf(rootsOf(options)),
+      count: plan.live.size,
+      configFile: path.join(given.root, CONFIG_FILE),
+      runs: "command checks",
+      exposes: exposureLines(options),
+    },
+    { yes: options.yes, automatic: options.casesFrom !== "flag" },
+  );
   const rescored = await rescoreAll(source, plan, options);
   const made = rejudged({
     source: source.results,
@@ -158,7 +175,7 @@ function requireEmpty(out: string): void {
  * @param project - Where the config file and the default cases directory are.
  * @param args - The earlier command's output directory.
  * @returns The exit code, from `exitCodeOf`, over the re-scored results.
- * @throws {UsageError} For a directory that is not an output directory, `--out` equal to it, or a judge or decision
+ * @throws {UsageError} For cases that were not approved, a directory that is not an output directory, `--out` equal to it, or a judge or decision
  *   model that is not set up.
  */
 export async function rejudge(
@@ -189,7 +206,11 @@ export async function rejudge(
       requireEmpty(out);
       releaseOut = lockDir(out);
     }
-    return await rejudgeIn(dir, out, { options: merged, formats });
+    return await rejudgeIn(dir, out, {
+      options: merged,
+      formats,
+      root: project.root,
+    });
   } finally {
     releaseOut();
     release();

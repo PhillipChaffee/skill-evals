@@ -98,15 +98,17 @@ A case that needs the network to be off never runs open. The report lists it und
 
 The prompts of a suite are code in all but name: they run with full permissions. Two things let you read them first.
 
-`list --show-prompts` prints every prompt of each selected case: each turn of a case with `turns`, the history preamble with every message in it, and the shell commands that run on your machine: the `run` of each setup step and of each `command` check.
+`list --show-prompts` prints what each selected case sends and runs: each prompt or turn, the history preamble with every message in it, each setup step and `command` check as the shell gets it, and each rubric. It also prints what the options give away: the address that the judge or the decision model gets a secret at, the variable that holds the secret, and the variables of `env`. A control character, a zero-width character or a character that changes the order of the text is written out, such as `\x1b` or `\u202e`, so a case cannot hide part of a command from you. It does not print the files of a case: read its `fixture/` and `grader/` folders too.
 
-`score`, `run` and `calibrate` check whether the cases directory is approved before any harness starts. The approval is the sha256 of the directory's real path and its content, and of the content of the project's config file, kept in `approved.json` in the state directory: `$SKILL_EVALS_STATE_DIR`, else `$XDG_STATE_HOME/skill-evals`, else `~/.local/state/skill-evals`.
+`score`, `run` and `calibrate` check whether the cases directory is approved before any harness starts. `rejudge` checks it before it runs a `command` check, and `validate --deep` before it runs a setup step. The approval is the sha256 of the directory's real path and its content, and of the content of the project's config file, kept in `approved.json` in the state directory: `$SKILL_EVALS_STATE_DIR`, else `$XDG_STATE_HOME/skill-evals`, else `~/.local/state/skill-evals`.
 
-- A directory that is not approved asks `<directory> has not been approved (see them with "skill-evals list --show-prompts"). Run these N cases? [y/N]` when standard input is a terminal, and remembers a yes. When the state directory cannot be written, it warns and approves for that run only.
+- A directory that is not approved asks `<directory> has not been approved (see them with "skill-evals list --show-prompts"). Run these N cases? [y/N]` when standard input is a terminal, and remembers a yes. What the options give away is listed above the question. When the state directory cannot be written, it warns and approves for that run only.
 - Without a terminal the command exits 2, unless you pass `--yes`. `--yes` runs without asking and without remembering, which is what a CI job wants.
 - A change to any file of the directory or of the config file, or moving the directory, asks again.
 
 `--dry-run` and `plan` start nothing, so they do not ask.
+
+Before the first run, `score`, `run` and `calibrate` also print the number of agent runs, the harness, the model, and what is known of the cost. [Plan a command](guides/jobs-resume-plan.md#see-what-a-command-would-do) says where the estimate comes from.
 
 ## Canaries
 
