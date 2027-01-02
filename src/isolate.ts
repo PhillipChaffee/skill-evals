@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { writeCommit } from "./commit-files.js";
 import type { Image } from "./image.js";
 import { writeImage } from "./image.js";
 import { leaves, present } from "./paths.js";
@@ -21,6 +21,7 @@ import {
   orBelow,
 } from "./subject/subject-files.js";
 import { keptPaths } from "./subject/subject-narrow.js";
+import { hasSkillFile } from "./subject/subject-skills.js";
 import { walkTree } from "./walk.js";
 
 /**
@@ -44,47 +45,34 @@ function leaveOut(
 }
 
 /**
- * Runs a program that the export needs.
- * @param program - `git` or `tar`.
- * @param args - Its arguments, passed as they are with no shell.
- * @param purpose - What the program does, for the message of a failure.
- * @throws {UsageError} When the program is not installed or exits with an error.
+ * Refuses a commit whose skills are in a submodule that this machine does not have, because the subject would lose them
+ * without a word. Any other such submodule is named in a warning.
+ * @param missing - The submodules whose files could not be written.
+ * @param dir - The repository.
+ * @param caseSkills - The skills with cases, relative to it.
+ * @throws {UsageError} Naming the submodule, when it is a folder of skills, or a skill, by its path or on disk.
  */
-function run(program: string, args: string[], purpose: string): void {
-  const ran = spawnSync(program, args, { encoding: "utf8" });
-  if (ran.error) {
-    const missing = (ran.error as NodeJS.ErrnoException).code === "ENOENT";
-    throw new UsageError(
-      missing
-        ? `${program} is needed to export a git ref and was not found on PATH; install it, or pass a directory`
-        : `${program} could not run: ${ran.error.message}`,
+function requireSkills(
+  missing: readonly string[],
+  dir: string,
+  caseSkills: readonly string[],
+): void {
+  const lost = missing.find(
+    (one) =>
+      one.split("/").includes("skills") ||
+      hasSkillFile(path.join(dir, one)) ||
+      fs.existsSync(path.join(dir, one, "skills")) ||
+      caseSkills.some((skill) => `${skill}/`.startsWith(`${one}/`)),
+  );
+  if (missing.length > 0 && lost === undefined) {
+    console.error(
+      `skill-evals: warning: no run gets the files of ${missing.join(", ")}: this machine does not have the submodule's commit that the ref names`,
     );
   }
-  if (ran.status !== 0) {
-    throw new UsageError(`${purpose} failed: ${ran.stderr.trim()}`);
-  }
-}
-
-/**
- * Writes the files of a commit into a directory, leaving out what `export-ignore` marks.
- * @param repoRoot - The repository.
- * @param commit - The full hash.
- * @param into - An empty directory.
- */
-function extractCommit(repoRoot: string, commit: string, into: string): void {
-  // The equivalent of `git archive | tar -x`. The archive passes through a file because the export is synchronous.
-  const scratch = tempDir("kit-");
-  try {
-    const archive = path.join(scratch.dir, "files.tar");
-    run(
-      "git",
-      ["-C", repoRoot, "archive", "--format=tar", "-o", archive, commit],
-      "git archive",
-    );
-    run("tar", ["-x", "-f", archive, "-C", into], "tar -x");
-  } finally {
-    scratch.dispose();
-  }
+  if (lost === undefined) return;
+  throw new UsageError(
+    `${lost} is a submodule, and this machine does not have the commit of it that the ref names, so its skills would be missing; fetch it with: git submodule update --init -- ${lost}, and when that is not enough: git -C ${lost} fetch origin`,
+  );
 }
 
 /**
@@ -234,11 +222,12 @@ function requireTargets(dir: string, source: string): void {
 /**
  * Exports a subject to a temp directory, so that nothing loads from the source in place.
  * From a directory it takes what git would ship: the tracked files, and the untracked ones that are not ignored. A
- * commit is written with `git archive` and `tar`, which honours `export-ignore`. Links are kept as links.
+ * commit gives every file it tracks, those of its submodules included. Links are kept as links.
  * @param source - What to export.
  * @param selection - What to take besides, and what to leave out.
  * @returns The export; its `dispose` also runs at process exit. Its links are checked by `settle`.
- * @throws {UsageError} When `git` or `tar` is missing, or an entry cannot be copied.
+ * @throws {UsageError} When `git` is missing, a submodule with skills is not on this machine, or an entry cannot be
+ *   copied.
  */
 export function exportSubject(source: Source, selection: Selection): Export {
   const out = tempDir("kit-");
@@ -249,7 +238,10 @@ export function exportSubject(source: Source, selection: Selection): Export {
   const list = (): string[] =>
     filesOf(source.dir, selection).files.filter((file) => !left(file));
   try {
-    if (source.commit) extractCommit(source.repoRoot, source.commit, from);
+    if (source.commit) {
+      const missing = writeCommit(source.repoRoot, source.commit, from);
+      requireSkills(missing, source.repoRoot, selection.caseSkills);
+    }
     const { files, leftOut } = source.commit
       ? { files: filesOfCommit(from, selection.include), leftOut: [] }
       : filesOf(from, selection);

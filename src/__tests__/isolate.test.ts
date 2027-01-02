@@ -88,31 +88,6 @@ test("copyForRun makes a fresh copy that reports what was changed in it", () => 
   exported.dispose();
 });
 
-test("a missing tar is a usage error that says so", () => {
-  const box = sandbox();
-  const repo = path.join(box.root, "repo");
-  fs.mkdirSync(repo);
-  box.write("repo/a.txt", "a");
-  const git = gitRepo(repo);
-  git("add", "-A");
-  git("commit", "-q", "-m", "files");
-  const commit = git("rev-parse", "HEAD");
-  const bare = path.join(box.root, "gitonly");
-  fs.mkdirSync(bare);
-  fs.symlinkSync(
-    path.join(box.env["PATH"] ?? "", "git"),
-    path.join(bare, "git"),
-  );
-  vi.stubEnv("PATH", bare);
-  try {
-    expect(() =>
-      exportSubject({ dir: repo, commit, repoRoot: repo }, NOTHING_PICKED),
-    ).toThrow(/tar is needed/);
-  } finally {
-    vi.unstubAllEnvs();
-  }
-});
-
 test("a commit that does not exist is a usage error from git", () => {
   const box = sandbox();
   const repo = path.join(box.root, "repo");
@@ -123,7 +98,7 @@ test("a commit that does not exist is a usage error from git", () => {
       { dir: repo, commit: "0".repeat(40), repoRoot: repo },
       NOTHING_PICKED,
     ),
-  ).toThrow(/git archive failed/);
+  ).toThrow(/git cannot export the commit: fatal: /);
 });
 
 test("a git program that cannot start is a usage error that names it", () => {

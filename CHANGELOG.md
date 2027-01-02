@@ -16,6 +16,7 @@
 - **`rejudge` and `validate --deep` ask before they run the scripts of a case.** In CI, add `--yes`.
 - **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases.
 - **The skill under test is what Git would ship.** In a Git repository that is the tracked files, and new files that are not ignored. Ignored files are left out with a warning. To bring one back, list it under `subjectInclude` in the config file. Outside Git, dependency folders and `.env` files are left out. The stored hashes changed, so `--resume` runs older results again.
+- **A git ref gives every file that the commit tracks.** That includes the files of its submodules and those that `.gitattributes` marks `export-ignore`, and `export-subst` changes nothing. In 0.1.0 such a skill was missing on side A only, so an unchanged skill read as a gain. A submodule with skills that was never fetched stops the command. `tar` is no longer needed for it.
 - **`run` exits 2 when both sides hold the same skills.** It used to pay for a comparison of a skill with itself. In CI, run it only when a skill changed, or pass `--allow-identical`.
 - **The default agent changed when several are installed.** The order is now Claude Code, Cursor, Pi, OpenCode, Codex. If you have Pi and Claude Code and want Pi, pass `--harness pi`.
 - **`--retries` is 2 by default.** It was 0. Only a rate limit, a crash of the agent or a start that stalled is tried again, never a low score. Each retry is paid for. Pass `--retries 0` for the old behavior.
