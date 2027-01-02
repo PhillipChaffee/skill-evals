@@ -160,7 +160,7 @@ test("a by check on a harness without child calls is not applicable", () => {
   const [loaded] = loadCases(dir, "by-agent");
   expect(loaded).toBeDefined();
   if (!loaded) return;
-  expect(applicability(harnessOf("codex"), loaded)).toMatchObject({
+  expect(applicability(harnessOf("cursor"), loaded)).toMatchObject({
     applicable: false,
     missing: ["childCalls", "childText"],
   });
@@ -171,12 +171,12 @@ test("a by check on a harness without child calls is not applicable", () => {
 });
 
 test("a by on a skill check or on a matcher needs childCalls, and on a transcript check childText", () => {
-  const codex = harnessOf("codex");
+  const cursor = harnessOf("cursor");
   const needs = (checks: unknown[]) => {
     const box = sandbox();
     plantCase(box, checks);
     const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
-    return loaded && applicability(codex, loaded);
+    return loaded && applicability(cursor, loaded);
   };
   expect(
     needs([{ type: "skill_loaded", skill: "a", by: "main" }]),
@@ -258,12 +258,12 @@ test("scripted nesting reaches the run record with depth 2", async () => {
 });
 
 test("a by inside a scope needs childCalls, and a lacks check by an agent that wrote nothing fails closed", () => {
-  const codex = harnessOf("codex");
+  const cursor = harnessOf("cursor");
   const needs = (scope: unknown) => {
     const box = sandbox();
     plantCase(box, [{ type: "transcript_matches", pattern: "x", scope }]);
     const [loaded] = loadCases(path.join(box.root, "cases", "evals"));
-    return loaded && applicability(codex, loaded);
+    return loaded && applicability(cursor, loaded);
   };
   for (const side of ["before", "after"]) {
     expect(needs({ [side]: { kind: "edit", by: "subagent" } })).toMatchObject({
