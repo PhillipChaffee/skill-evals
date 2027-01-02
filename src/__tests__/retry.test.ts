@@ -157,10 +157,8 @@ test("an adapter with no isRateLimit never retries for a rate limit", () => {
 test("provider-shaped rate limit and overload text matches", () => {
   for (const text of [
     "rate limit reached",
-    // What a real run of Pi on OpenRouter ended with, and a real run of OpenCode on its own free model.
+    // What a real run of Pi on OpenRouter ended with.
     '429: {"message":"Provider returned error","code":429,"metadata":{"raw":"z-ai/glm-5.3:free is temporarily rate-limited upstream. Please retry shortly","provider_error_code":"overloaded"}}',
-    "AI_APICallError: Free usage limit reached. Free models work in OpenCode",
-    "Free usage exceeded, subscribe to Go",
     "Rate limit exceeded, retry later",
     "rate_limit_error",
     "529 overloaded_error",
@@ -174,6 +172,17 @@ test("provider-shaped rate limit and overload text matches", () => {
     "request failed with HTTP status 429",
   ]) {
     expect(looksRateLimited(text), text).toBe(true);
+  }
+});
+
+test("a used-up allowance is not a rate limit, because no wait within a run brings it back", () => {
+  for (const error of [
+    "AI_APICallError: Free usage limit reached. Free models work in OpenCode",
+    "Free usage exceeded, subscribe to Go",
+    '429: {"message":"Rate limit exceeded: free-models-per-day","code":429}',
+    '429 Too Many Requests: {"error":{"code":"insufficient_quota"}}',
+  ]) {
+    expect(looksRateLimited(error), error).toBe(false);
   }
 });
 

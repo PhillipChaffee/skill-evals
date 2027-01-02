@@ -136,7 +136,7 @@ export interface Harness extends HistoryAdapter {
   reportsCost: boolean;
   /**
    * Tells whether the error of a finished run is a rate limit, so that the run may be tried again after a wait
-   * (`--retries`). Absent: never. Seen from real runs: Pi's error on OpenRouter and OpenCode's usage limit.
+   * (`--retries`). Absent: never. A used-up allowance is not one: no wait within a run brings it back.
    */
   isRateLimit?: (error: string) => boolean;
   /**
