@@ -49,6 +49,8 @@ export interface MessageEvent {
   exit_code?: number;
   outcome?: string;
   session_id?: string;
+  /** On a `result` event: the tool calls that a hook or a permission rule stopped. */
+  permission_denials?: { tool_name?: string; tool_use_id?: string }[];
   /** The id of the dispatching call, on an event that a subagent produced; null on the main thread's. */
   parent_tool_use_id?: string | null;
   message?: {
@@ -178,28 +180,63 @@ const persistedResult = (output: string | undefined): boolean =>
       output,
     ));
 
+/** A tool call that the stream showed: who made it, and the harness's name of an MCP tool. */
+interface Made {
+  agent: AgentRef;
+  mcp: string | null;
+}
+
+/**
+ * Reads what a tool answered. Claude Code puts a notice of its own in the place of an MCP reply that has no text.
+ * @param block - The `tool_result` block.
+ * @param made - The call that it answers.
+ * @returns The text; empty for such a notice, and undefined for a block that states no content.
+ */
+function outputOf(block: Block, made: Made | undefined): string | undefined {
+  if (block.content === undefined) return undefined;
+  const output = resultText(block.content);
+  const silent = block.is_error
+    ? "Command failed with no output"
+    : `(${String(made?.mcp)} completed with no output)`;
+  return made?.mcp && output === silent ? "" : output;
+}
+
 /**
  * Reads the tool results of a `user` event.
- * @param blocks - The event's content blocks.
- * @param whose - Finds the agent that made the call a result answers, from the call's id.
+ * @param one - The event.
+ * @param agent - The agent of the event, for a result whose call is not known.
+ * @param seen - What the stream shows besides.
+ * @param seen.made - The calls so far, by id.
+ * @param seen.refused - The ids of the calls that never reached their tool.
  * @returns One part for each `tool_result` block, with its text, its agent and whether the harness marked it failed.
  */
 function resultsOf(
-  blocks: Block[],
-  whose: (use: string | undefined) => AgentRef,
+  one: MessageEvent,
+  agent: AgentRef,
+  seen: { made: Map<string, Made>; refused: Set<string | undefined> },
 ): EventInput[] {
-  return blocks
+  return blocksOf(one)
     .filter((block) => block.type === "tool_result")
     .map((block) => {
-      const output =
-        block.content === undefined ? undefined : resultText(block.content);
+      const made = seen.made.get(block.tool_use_id ?? "");
+      const output = outputOf(block, made);
       return resultPart(block.tool_use_id, output, {
-        agent: whose(block.tool_use_id),
+        // A result with no parent id belongs to the agent that made its call, which is the main thread for a dispatch's.
+        agent: one.parent_tool_use_id ? agent : (made?.agent ?? agent),
         ...(block.is_error === undefined ? {} : { isError: block.is_error }),
+        ...(seen.refused.has(block.tool_use_id) && { refused: true }),
         ...(persistedResult(output) && { truncated: true }),
       });
     });
 }
+
+/**
+ * Lists the content blocks of an event.
+ * @param one - The event.
+ * @returns Its blocks; none for an event whose message is a plain text, or that has no message.
+ */
+const blocksOf = ({ message }: MessageEvent): Block[] =>
+  Array.isArray(message?.content) ? message.content : [];
 
 /**
  * Reads the text, tool calls and tool results of a stream, with the assistant turn of each.
@@ -218,17 +255,15 @@ export function transcriptParts(
 ): EventInput[] {
   const turns = new Map<string, number>();
   const agents = new Map<string, AgentRef>();
-  const callAgents = new Map<string, AgentRef>();
+  const made = new Map<string, Made>();
+  const refused = new Set(
+    events.flatMap((one) =>
+      (one.permission_denials ?? []).map(({ tool_use_id: id }) => id),
+    ),
+  );
   let turn = 0;
   return events.flatMap((one): EventInput[] => {
-    const parent = one.parent_tool_use_id;
-    const agent = ownerOf(parent, agents);
-    // A result with no parent id belongs to the agent that made its call, which is the main thread for a dispatch's.
-    const ofResult = (use: string | undefined): AgentRef =>
-      parent || use === undefined ? agent : (callAgents.get(use) ?? agent);
-    const blocks = Array.isArray(one.message?.content)
-      ? one.message.content
-      : [];
+    const agent = ownerOf(one.parent_tool_use_id, agents);
     // Claude Code writes `compact_boundary` where a compaction ended.
     if (one.type === "system" && one.subtype === "compact_boundary") {
       return [lifecyclePart("compact")];
@@ -237,20 +272,22 @@ export function transcriptParts(
     if (one.type === "system" && one.subtype === "hook_response") {
       return [hookPart(hookOfClaude(one))];
     }
-    if (one.type === "user") return resultsOf(blocks, ofResult);
+    if (one.type === "user") return resultsOf(one, agent, { made, refused });
     if (one.type !== "assistant") return [];
     const id = one.message?.id;
     const known = id === undefined ? undefined : turns.get(id);
     const current = known ?? ++turn;
     if (id !== undefined) turns.set(id, current);
-    return blocks.flatMap((block): EventInput[] => {
+    return blocksOf(one).flatMap((block): EventInput[] => {
       if (block.type === "tool_use") {
         const { id: callId, name = "", input } = block;
         const part = mcpPart(
           callPart(kinds, { name, input, callId }, { turn: current, agent }),
           name,
         );
-        if (callId !== undefined) callAgents.set(callId, agent);
+        if (callId !== undefined) {
+          made.set(callId, { agent, mcp: part.native ?? null });
+        }
         if (part.kind === "subagent" && callId !== undefined) {
           agents.set(callId, agentOf({ id: callId, input }, agent));
         }

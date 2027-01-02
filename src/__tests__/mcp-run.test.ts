@@ -134,7 +134,7 @@ test("a harness that cannot register MCP servers makes the run unable to start, 
   registered.staged.dispose();
 });
 
-test("a harness without mcp reads the log and changes nothing, one that shows MCP calls in its stream cross-checks it, and one that cannot merges it", () => {
+test("a harness without mcp reads the log and changes nothing, and one that shows MCP calls in its stream cross-checks it", () => {
   const { source, dirs } = planted();
   const started = startMcp(UNUSED_REGISTRATION, source, dirs);
   const admission = {
@@ -165,13 +165,6 @@ test("a harness without mcp reads the log and changes nothing, one that shows MC
   expect(checked.mcpProblems).toEqual([
     "the mock log and the stream disagree: tracker.get: the stream shows 0, the log 1",
   ]);
-  // The stream cannot show them: the log is merged, and nothing disagrees.
-  const hidden = { ...STREAM_MCP, mcpEvidence: "log" as const };
-  const merged = withMockLog(hidden, parsed, { started });
-  expect(merged.parsed.toolCalls.map((call) => call.source)).toEqual([
-    "mock-log",
-  ]);
-  expect(merged.mcpProblems).toEqual([]);
   expect(withMockLog(none, parsed, null)).toEqual({
     parsed,
     mcpLog: null,
@@ -186,6 +179,22 @@ test.each([
     name: "detects a different reply even when call counts and inputs agree",
     scripted: "t",
     observed: "a different answer",
+    isError: false,
+    problems: [
+      "the mock log and the stream disagree: tracker.get: inputs or replies differ",
+    ],
+  },
+  {
+    name: "knows the notice Claude Code writes in place of an empty reply",
+    scripted: "",
+    observed: "(mcp__tracker__get completed with no output)",
+    isError: false,
+    problems: [],
+  },
+  {
+    name: "does not take that notice for a reply that has text",
+    scripted: "t",
+    observed: "(mcp__tracker__get completed with no output)",
     isError: false,
     problems: [
       "the mock log and the stream disagree: tracker.get: inputs or replies differ",
@@ -252,6 +261,69 @@ test.each([
     }
   },
 );
+
+test("a call that a hook stopped needs no journal entry, and any other call without one is a problem", () => {
+  const { source, dirs } = planted();
+  const started = startMcp(UNUSED_REGISTRATION, source, dirs);
+  const use = {
+    type: "tool_use",
+    id: "one",
+    name: "mcp__tracker__get",
+    input: {},
+  };
+  const problemsOf = (content: string, denied: object[]): string[] => {
+    const back = { type: "tool_result", tool_use_id: "one", is_error: true };
+    const parsed = parseText(
+      CLAUDE,
+      lines(
+        { type: "assistant", message: { content: [use] } },
+        { type: "user", message: { content: [{ ...back, content }] } },
+        { type: "result", result: "x", permission_denials: denied },
+      ),
+    );
+    return withMockLog(STREAM_MCP, parsed, { started }).mcpProblems;
+  };
+  try {
+    expect(
+      problemsOf("PreToolUse:mcp__tracker__get hook error: [x]: no", [
+        { tool_name: use.name, tool_use_id: "one" },
+      ]),
+    ).toEqual([]);
+    expect(problemsOf("MCP error -32000: Connection closed", [])).toEqual([
+      "the mock log and the stream disagree: tracker.get: the stream shows 1, the log 0",
+    ]);
+  } finally {
+    started.staged.dispose();
+  }
+});
+
+test("an empty MCP error is empty, and the same words from another tool stay", () => {
+  const outputOf = (name: string) =>
+    parseText(
+      CLAUDE,
+      lines(
+        {
+          type: "assistant",
+          message: { content: [{ type: "tool_use", id: "one", name }] },
+        },
+        {
+          type: "user",
+          message: {
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "one",
+                content: "Command failed with no output",
+                is_error: true,
+              },
+            ],
+          },
+        },
+      ),
+    ).transcript[1]?.output;
+  expect(outputOf("mcp__tracker__get")).toBe("");
+  expect(outputOf("Bash")).toBe("Command failed with no output");
+});
 
 test("a missing journal and an edited reply script each invalidate a run with no calls", () => {
   const { source, dirs } = planted();

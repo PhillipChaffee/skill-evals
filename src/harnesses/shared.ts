@@ -98,6 +98,8 @@ export interface TranscriptEvent {
   truncated?: boolean;
   /** On a `tool_result`: whether the harness marked the call as failed. */
   isError?: boolean;
+  /** On a `tool_result`: true when the harness stopped the call, as a hook can, so that it never reached the tool. Absent otherwise. */
+  refused?: boolean;
   /** On a `tool_result`, where the stream says how long the call took. */
   durationMs?: number;
   /** On a `hook`: the hook that ran. A hook event is never a tool call, so no tool check counts it. */

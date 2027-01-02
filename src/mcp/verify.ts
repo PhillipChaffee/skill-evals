@@ -190,7 +190,8 @@ function compareCompleteStream(parsed: Parsed, calls: McpCall[]): string[] {
 }
 
 /**
- * Compares stream MCP calls targeting the staged servers against the journal as multisets.
+ * Compares stream MCP calls targeting the staged servers against the journal as multisets. A call that the harness says
+ * it refused is left out: the server never got it, so the journal must not have it.
  * @param parsed - What the adapter read from the stream.
  * @param calls - Verified calls from the journal.
  * @param servers - Staged server names whose calls the stream reports.
@@ -201,8 +202,11 @@ function compareReportedStream(
   calls: McpCall[],
   servers: readonly string[],
 ): string[] {
+  const results = resultsByCall(parsed.transcript);
   const observed = parsed.toolCalls.flatMap((call, index) =>
-    call.kind === "mcp" && servers.some((s) => call.name.startsWith(`${s}.`))
+    call.kind === "mcp" &&
+    servers.some((s) => call.name.startsWith(`${s}.`)) &&
+    !results.get(index)?.refused
       ? [{ ...call, index }]
       : [],
   );
