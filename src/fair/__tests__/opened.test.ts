@@ -7,6 +7,7 @@ import { compared, readJson } from "../../testing/delta.js";
 import { script } from "../../testing/plant.js";
 import { readResults, sandbox } from "../../testing/sandbox.js";
 import type { Sandbox } from "../../testing/sandbox.js";
+import { spendLines } from "../../commands/spend.js";
 import { openedField, skillsLacking } from "../opened.js";
 
 const ANSWERED = { type: "output_contains", text: "hello" };
@@ -82,6 +83,37 @@ test.each([
   ["a read that failed", { ...read(FILE, "No such file"), isError: true }],
 ] satisfies [string, Seen][])("%s is no read", (_what, seen) => {
   expect(after(seen)).toEqual({});
+});
+
+test("a call whose result the stream does not show is judged by its input, and a long output is read fast", () => {
+  const call = callPart(
+    { Read: "read" },
+    { callId: "c1", name: "Read", input: { file_path: FILE } },
+  );
+  expect(openedField(numbered([call]), ["bro"])).toEqual({
+    openedSkills: ["bro"],
+  });
+  const began = Date.now();
+  const digits = "1 2 3\n".repeat(200_000);
+  expect(after(shell("seq 9", `${digits}${"-".repeat(200_000)}`))).toEqual({});
+  expect(after(shell("seq 9", `${digits}${TEXT}`))).toEqual({
+    openedSkills: ["bro"],
+  });
+  expect(Date.now() - began).toBeLessThan(2000);
+});
+
+test("the line before the runs counts the skills when there are more", () => {
+  const lines = spendLines({
+    cases: [],
+    model: null,
+    uncounted: null,
+    maxCost: undefined,
+    resumed: null,
+    findable: ["bro", "wave"],
+  });
+  expect(lines.at(-1)).toContain(
+    "nothing hides the 2 skills from the agent that runs without them",
+  );
 });
 
 test("a subject lacks the skills that only others have", () => {
