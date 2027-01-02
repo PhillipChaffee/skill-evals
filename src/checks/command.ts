@@ -4,8 +4,8 @@ import type { CommandResult } from "../command.js";
 import { runCommand } from "../command.js";
 import { allChanged, diffSnapshots, snapshot } from "../snapshot.js";
 import type { Outcome, Verdict, With } from "./index.js";
-import { regex, ruled } from "./rules.js";
-import { budgeted } from "./big-match.js";
+import { ruled } from "./rules.js";
+import { budgeted, regex } from "./pattern.js";
 import { shown } from "./tree.js";
 
 const KEPT_BYTES = 2000;
@@ -162,7 +162,7 @@ const commandRule = async (
   const timeout =
     check.timeoutSeconds ?? (valueOf(check, "timeoutSeconds") as number);
   const result = await runCommand(check.run, outcome.command, timeout);
-  // The stdout patterns of a large output are tested in a worker thread, as the other checks' are.
+  // The budget of `ruled` ended at the await above.
   return budgeted(() => verdictOf(check, result, timeout));
 };
 

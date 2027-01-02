@@ -4,7 +4,8 @@ import { minOf } from "./defaults.js";
 import { checkBounds } from "./bounds.js";
 import { byNeeds, unseenAgent } from "./by-needs.js";
 import type { Spec } from "./index.js";
-import { PASS, regex } from "./rules.js";
+import { regex } from "./pattern.js";
+import { PASS } from "./rules.js";
 
 // The checks of what the agent asked the user.
 export const ASKED_CHECKS = {

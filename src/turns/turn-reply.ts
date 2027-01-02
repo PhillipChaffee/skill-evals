@@ -1,3 +1,4 @@
+import { regex } from "../checks/pattern.js";
 import { endsAwaiting, questionsIn } from "../question.js";
 import type { Sent } from "./turn-result.js";
 
@@ -21,7 +22,7 @@ export function unasked(
   if (!endsAwaiting(transcript, askedUser)) {
     return `${here} did not end by asking the user`;
   }
-  const pattern = new RegExp(reply.whenAsked);
+  const pattern = regex(reply.whenAsked);
   return questionsIn(transcript).some((question) => pattern.test(question))
     ? null
     : `no question of ${here} matches /${reply.whenAsked}/`;

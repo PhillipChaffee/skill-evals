@@ -1,4 +1,5 @@
 import type { RunInput } from "../harnesses/shared.js";
+import { budgeted } from "../checks/pattern.js";
 import { messageOf } from "../scope.js";
 import { MS_PER_SECOND } from "../seconds.js";
 import type { RunEnd } from "../session/session-end.js";
@@ -292,7 +293,7 @@ async function runTurn(run: SessionInput, place: Place): Promise<Step> {
   // A reply that is not asked needs no process, so a time limit does not stop it; a stopped run still does.
   const why =
     state.stop === null && "reply" in turn
-      ? unasked(turn.reply, state.sent)
+      ? await budgeted(() => unasked(turn.reply, state.sent))
       : null;
   if (why !== null) return unaskedStep(record, why);
   const stop = blocked(run, place, record);

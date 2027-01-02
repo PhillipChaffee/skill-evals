@@ -1,6 +1,6 @@
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { setMatchBudget } from "../checks/big-match.js";
+import { setMatchBudget } from "../checks/pattern.js";
 import { script } from "../testing/plant.js";
 import { readResults, sandbox } from "../testing/sandbox.js";
 
@@ -47,6 +47,9 @@ test("a slow pattern on a large answer leaves its own run invalid and its siblin
     { PATH: `${String(box.env["PATH"])}:${SHELL}` },
   );
   expect(ran.status, ran.stderr).toBe(INVALID_EXIT);
+  expect(ran.stdout).toContain(
+    "the output_matches check has no score: the pattern /.*X.*Y/ took longer than 0.3 s on 69 KB",
+  );
   const { records } = readResults(out);
   const of = (id: string) =>
     records.filter((record) => record.caseId === `cases/${id}`);
@@ -57,7 +60,7 @@ test("a slow pattern on a large answer leaves its own run invalid and its siblin
     expect(record.score).toBeNull();
     expect(record.checks[0]).toMatchObject({
       score: null,
-      reason: "the pattern took longer than 0.3 s on 69 KB",
+      reason: "the pattern /.*X.*Y/ took longer than 0.3 s on 69 KB",
     });
   }
 }, 60_000);

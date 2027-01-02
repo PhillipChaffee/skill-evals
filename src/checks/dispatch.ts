@@ -3,7 +3,9 @@ import { minOf, valueOf } from "./defaults.js";
 import type { ToolCall } from "../harnesses/shared.js";
 import { checkBounds } from "./bounds.js";
 import type { Spec, Verdict, With } from "./index.js";
-import { PASS, regex, ruled } from "./rules.js";
+import type { Pattern } from "./pattern.js";
+import { regex } from "./pattern.js";
+import { PASS, ruled } from "./rules.js";
 import type { Rule } from "../dispatch-rule.js";
 import { briefOf, ruleOf, typeOf } from "../dispatch-rule.js";
 
@@ -11,8 +13,8 @@ import { briefOf, ruleOf, typeOf } from "../dispatch-rule.js";
 interface Wants {
   agent: string;
   window: number;
-  brief: RegExp | null;
-  model: RegExp | null;
+  brief: Pattern | null;
+  model: Pattern | null;
 }
 
 /**

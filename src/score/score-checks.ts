@@ -8,7 +8,7 @@ import type {
 } from "../checks/index.js";
 import { checkScore, isDecision, isJudged } from "../checks/index.js";
 import { mockLogVerdict } from "../checks/mock-log.js";
-import { OverBudget, budgeted } from "../checks/big-match.js";
+import { OverBudget, budgeted } from "../checks/pattern.js";
 import { removeLogin } from "../command.js";
 import { judgeIdentityOf } from "../harnesses/runtime.js";
 import { loginPaths } from "../harnesses/harness.js";
@@ -38,8 +38,8 @@ const notRun = (because: string) => ({
 });
 /**
  * Scores a check by its rule. A rule that throws, such as a user's regular expression that overflows the stack, scores
- * its check 0 and leaves the run valid. A pattern's test of a text over 16 KB runs in a worker thread, so that it
- * cannot block the other runs; one that takes longer than its budget leaves the check unscored, and the run invalid.
+ * its check 0 and leaves the run valid. A pattern that takes longer than its budget leaves the check unscored, and the
+ * run invalid.
  * @param check - A check that a rule scores.
  * @param outcome - What the run left behind. A check of a turn reads that turn's slice of it.
  * @returns The rule's verdict, or 0 with the message that the rule threw, or 0 with the reason a turn did not run, or
