@@ -30,6 +30,7 @@ import { changedAtSource } from "./subject/subject.js";
 import type { Summary } from "./summary.js";
 import { summaryOf } from "./summary.js";
 import type { Partition } from "./applicability.js";
+import { writePrivate } from "./private-files.js";
 
 /** What a finished evaluation is summed up from. */
 export interface Finished {
@@ -330,7 +331,7 @@ export function noteFailure(outDir: string, error: unknown): void {
     durationMs: 0,
   };
   try {
-    fs.writeFileSync(file, JSON.stringify(summary, null, "\t"));
+    writePrivate(file, JSON.stringify(summary, null, "\t"));
   } catch {
     // The directory cannot be written: the error that is thrown says so.
   }

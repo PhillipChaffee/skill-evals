@@ -24,6 +24,7 @@ import { endingOf, runProcess } from "./session-process.js";
 import { runTurns, sentPromptIndices } from "../turns/turns.js";
 import type { PreparedRun } from "../workspace.js";
 import { prepareRun } from "../workspace.js";
+import { noteLogin } from "../secrets.js";
 
 export type { SessionInput, SessionResult } from "./session-attempt.js";
 
@@ -44,6 +45,7 @@ function copyAuthFiles(authFiles: string[], home: string): void {
     fs.copyFileSync(source, target);
     fs.chmodSync(target, OWNER_READ_WRITE);
   }
+  noteLogin(authFiles, home);
 }
 
 /** What `prepareOf` produced before the harness starts. */
@@ -317,6 +319,7 @@ export async function session<T>(
       ? await runTurns(run, { dirs, seed, failure, seeded })
       : await single(run, { dirs, failure, seeded });
     const canaryChanges = watched?.() ?? null;
+    noteLogin(harness.authFiles, home.dir);
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
     // run's own temp directory, never in the shared one that a sibling run's agent can list.
     const graderDir = prepared?.copies?.copyGrader(tmp.dir) ?? null;

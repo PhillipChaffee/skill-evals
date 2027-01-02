@@ -22,6 +22,7 @@ import { loadSelection, selectionOf } from "../select.js";
 import { summaryOf } from "../summary.js";
 import { writeAtomic } from "../store.js";
 import type { Options } from "../usage.js";
+import { privateDir } from "../private-files.js";
 
 /** Where a re-judged command writes its results when `--out` is not given. */
 const REJUDGED_FILE = "results.rejudged.json";
@@ -153,7 +154,7 @@ function requireEmpty(out: string): void {
       );
     }
   }
-  fs.mkdirSync(out, { recursive: true });
+  privateDir(out);
 }
 
 /**

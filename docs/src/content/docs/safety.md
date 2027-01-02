@@ -33,6 +33,21 @@ When a run ends, reaches its time limit, or is stopped by Ctrl-C, SIGTERM or a c
 - `kill -9` on `skill-evals` itself gives it no chance to clean up: the agents keep running, and the temp directories stay, with the copy of your login in `home-*/`.
 - A temp directory that cannot be removed, such as one with files of another user, is a warning that names it. The run keeps its result.
 
+### What the result files hold
+
+The output directory keeps what the agent printed: its stream, transcript and final answer, and the reasons of the checks. `skill-evals` makes the directory and these files readable by you only. A directory that already existed keeps its mode, and the reports (`report.html`, `report.json`, `report.xml`) get your usual mode, because they are made to be shared.
+
+The agent holds your login, so it can print it. `skill-evals` writes `[redacted]` in place of the values that it gave the agent itself: the harness's login variables, a variable in the config's `env` whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, `ACCESS` or `REFRESH`, the password in a proxy URL, and the tokens in a JSON login file. It does this in every file above, in the reports, and in what it prints. The checks still see the real text during the run; `rejudge` reads the redacted one.
+
+It does not redact:
+
+- a secret that the agent found by itself, such as one in a file of yours or in the workspace;
+- a login that the agent changed, for example by encoding it or printing half of it;
+- a value of fewer than 8 characters, or of digits only;
+- the files in an archive of `--keep-workspaces`, which leaves out the login files but keeps what the agent wrote.
+
+Read a results directory before you publish it or attach it to an issue.
+
 ### The judge
 
 A `judge` check can read instructions in the agent's answer, files, or transcript. Claude Code gets `--tools ""` and `--max-turns 1`. Cursor starts a fresh local SDK session with an empty tool allowlist, no settings, no subject, and no MCP servers. It runs at most one main model step. A tool event, extra step, step-limit stop, or unusable result cannot count as a vote.

@@ -7,6 +7,7 @@ import type { Attachment } from "./judge/judge-api.js";
 import type { Memo, Spot } from "./judge/judge.js";
 import type { Usage } from "./run/run-plan.js";
 import { messageOf } from "./scope.js";
+import { appendPrivate } from "./private-files.js";
 
 const CACHE_FILE = "judge-cache.jsonl";
 
@@ -106,7 +107,7 @@ export function openCache(outDir: string, read = false): Cache {
     set(key, value) {
       if (read) kept.set(key, value);
       try {
-        fs.appendFileSync(file, `${JSON.stringify({ key, ...value })}\n`);
+        appendPrivate(file, `${JSON.stringify({ key, ...value })}\n`);
       } catch (error) {
         // The cache is a saving, never a reason to lose a verdict. One warning for the command.
         if (!warned) {

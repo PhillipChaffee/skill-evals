@@ -13,6 +13,7 @@ import { invalidReason } from "../run/run.js";
 import { formatScore } from "../score/score.js";
 import { sourceChangedMessage } from "../subject/subject.js";
 import { printPlan } from "./plan.js";
+import { redact } from "../secrets.js";
 
 // What the progress line of a scored run says when the runner ended it.
 const STOPS = {
@@ -54,8 +55,11 @@ export async function execute(
     const outcome =
       invalidReason(record) ??
       `score ${formatScore(record.score)}${STOPS[record.stoppedBy ?? "agent"]}`;
+    const name = `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}`;
     console.error(
-      `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
+      redact(
+        `${name}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
+      ),
     );
   };
   const configured = withConfig(project, given);

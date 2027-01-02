@@ -1,9 +1,9 @@
-import fs from "node:fs";
 import path from "node:path";
 import { writeHistory } from "../history/history-file.js";
 import type { RunPlan } from "./run-plan.js";
 import type { SessionResult } from "../session/session.js";
 import { writeTranscript } from "../transcript.js";
+import { privateDir, writePrivate } from "../private-files.js";
 
 /**
  * Names the files of a run.
@@ -36,12 +36,11 @@ export function writeStreams(
   stem: string;
 } {
   const stem = stemOf(plan);
-  fs.mkdirSync(path.dirname(stem), { recursive: true });
-  fs.writeFileSync(`${stem}.stream.jsonl`, ran.stdout);
-  fs.writeFileSync(`${stem}.final.md`, ran.parsed.finalText);
+  privateDir(path.dirname(stem));
+  writePrivate(`${stem}.stream.jsonl`, ran.stdout);
+  writePrivate(`${stem}.final.md`, ran.parsed.finalText);
   // What the mock MCP servers logged is kept beside the transcript, as the servers wrote it.
-  if (ran.mcpLog !== null)
-    fs.writeFileSync(`${stem}.mock-log.jsonl`, ran.mcpLog);
+  if (ran.mcpLog !== null) writePrivate(`${stem}.mock-log.jsonl`, ran.mcpLog);
   const absolute = path.resolve(writeTranscript(stem, ran.parsed.transcript));
   // The seeded history is a file of its own, so that the transcript holds the agent's events only.
   const history = writeHistory(stem, ran.seeded);

@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import type {
   HookEvent,
   LifecycleEvent,
@@ -9,6 +8,7 @@ import type {
 import { NO_DISPATCH, joinText, toolCall } from "./harnesses/shared.js";
 import { shownHook } from "./harnesses/hook.js";
 import { MAIN_AGENT } from "./agents.js";
+import { writePrivate } from "./private-files.js";
 
 /** The default cut of `forRecord`: the most bytes that are kept of one `text` or `output`. */
 const RECORD_CAP_BYTES = 20_000;
@@ -180,7 +180,7 @@ export function writeTranscript(
   events: TranscriptEvent[],
 ): string {
   const file = `${stem}.transcript.json`;
-  fs.writeFileSync(file, JSON.stringify(events, null, INDENT));
+  writePrivate(file, JSON.stringify(events, null, INDENT));
   return file;
 }
 

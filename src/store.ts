@@ -6,6 +6,7 @@ import { invalidReason } from "./run/run.js";
 import { UsageError } from "./scope.js";
 import { isStoredRun } from "./store-shape.js";
 import type { Summary } from "./summary.js";
+import { appendPrivate, writePrivate } from "./private-files.js";
 
 /** The file with one line for each finished run. */
 export const RUNS_FILE = "results.jsonl";
@@ -164,7 +165,7 @@ export function requireFresh(outDir: string): void {
  * @param value - What it holds.
  */
 export function writeAtomic(target: string, value: unknown): void {
-  fs.writeFileSync(`${target}.tmp`, JSON.stringify(value, null, "\t"));
+  writePrivate(`${target}.tmp`, JSON.stringify(value, null, "\t"));
   fs.renameSync(`${target}.tmp`, target);
 }
 
@@ -176,10 +177,10 @@ export function writeAtomic(target: string, value: unknown): void {
  */
 export function openStore(outDir: string, resume: boolean): Store {
   const runs = path.join(outDir, RUNS_FILE);
-  if (!resume) fs.writeFileSync(runs, "");
+  if (!resume) writePrivate(runs, "");
   return {
     append: (line) => {
-      fs.appendFileSync(runs, `${JSON.stringify(line)}\n`);
+      appendPrivate(runs, `${JSON.stringify(line)}\n`);
     },
     flush: (results) => {
       writeAtomic(path.join(outDir, RESULTS_FILE), results);
@@ -199,7 +200,7 @@ export function openStore(outDir: string, resume: boolean): Store {
         );
       }
       if (fs.readFileSync(runs, "utf8") !== read.text) {
-        fs.writeFileSync(`${runs}.tmp`, read.text);
+        writePrivate(`${runs}.tmp`, read.text);
         fs.renameSync(`${runs}.tmp`, runs);
       }
       return reusable(read.lines);

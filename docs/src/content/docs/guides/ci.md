@@ -66,6 +66,6 @@ Run the workflow on your branch. If `poll` improves but `failed` drops from 1.00
 
 ## Resume in CI
 
-To continue an interrupted job, save the full output folder between jobs. Restore it and replace `--out results` with `--resume results`. Keep the same model and case. [Run in parallel, resume and plan](jobs-resume-plan.md)
+To continue an interrupted job, save the full output folder between jobs. It holds what the agent printed, and anyone can download the artifacts of a public repository, so use private storage there: [what the result files hold](../safety.md#what-the-result-files-hold) says what is redacted. Restore it and replace `--out results` with `--resume results`. Keep the same model and case. [Run in parallel, resume and plan](jobs-resume-plan.md)
 
 `--max-duration 15` stops new runs after 15 minutes. A budget stop returns exit code 4. A run that a rate limit, a crash of the harness or a stalled start ended is made again, up to twice by default (`--retries`). Each retry is paid for, and `--max-cost` counts it. A low score does not trigger a retry.

@@ -17,6 +17,7 @@ import { throttled } from "../throttle.js";
 import type { Store } from "../store.js";
 import { slotName } from "../store.js";
 import type { Subject } from "../subject/subject.js";
+import { redact } from "../secrets.js";
 
 /** What the runs of a plan are made from. */
 export interface PlanBase {
@@ -179,7 +180,9 @@ const jobsOf = (
                 onRetry: (failed) => {
                   const name = `${run.harness.id} ${run.caseDef.id} ${subject.label}${String(run.rep)}`;
                   console.error(
-                    `skill-evals: ${name}: ${retryText(failed)}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
+                    redact(
+                      `skill-evals: ${name}: ${retryText(failed)}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
+                    ),
                   );
                 },
               },

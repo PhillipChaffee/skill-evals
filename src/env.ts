@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { UsageError } from "./scope.js";
+import { noteSecretVariables } from "./secrets.js";
 
 // What a harness needs to run at all, to reach the network through a proxy, and to trust the same certificates as the
 // user's shell. Nothing else of this process's environment is inherited.
@@ -127,7 +128,7 @@ export interface ChildEnvInput {
 }
 
 /**
- * Builds the environment of a harness process.
+ * Builds the environment of a harness process, and notes the secrets in it, which are taken out of what is written.
  * @param input - Where the home is, what to take from the base, and what to withhold.
  * @returns The allowlisted variables of `base`, the adapter's login variables and the config's `env` names that `base`
  *   has, `HOME` and the XDG directories under the home, the adapter's own variables, and the case's `env` values,
@@ -158,6 +159,7 @@ export function childEnv(input: ChildEnvInput): Record<string, string> {
         !withhold.includes(name) && !(input.scrubEnv ?? []).includes(name),
     ),
   );
+  noteSecretVariables(kept, [...named]);
   const searched = kept["PATH"];
   return searched === undefined
     ? kept

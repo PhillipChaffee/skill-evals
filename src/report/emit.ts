@@ -7,6 +7,7 @@ import { renderHtml } from "./html.js";
 import { renderJson } from "./json.js";
 import { renderJunit } from "./junit.js";
 import { renderReport } from "./markdown.js";
+import { redact } from "../secrets.js";
 
 const RENDERERS: Record<Format, (evaluation: Evaluation) => string> = {
   md: renderReport,
@@ -28,13 +29,14 @@ export function emitReports(
 ): string[] {
   const written: string[] = [];
   for (const format of formats) {
-    const text = RENDERERS[format](evaluation);
+    const text = redact(RENDERERS[format](evaluation));
     const file = FORMATS[format];
     if (file === null) {
       console.log(text);
       continue;
     }
     const target = path.join(evaluation.outDir, file);
+    // A report is made to be shared, so it gets the usual mode.
     fs.writeFileSync(target, text);
     written.push(target);
     console.error(`skill-evals: wrote ${target}`);
