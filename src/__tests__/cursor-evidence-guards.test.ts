@@ -65,7 +65,7 @@ test.each([
     toolCall: { type: name, args: endArgs, result },
   });
   capture.finish({ status: "finished", result: "done" }, "a1");
-  expect(parseCursor(lines(...frames)).error).toBe(BAD);
+  expect(parseCursor(lines(...frames)).error).toContain(BAD);
 });
 
 test("mutating an SDK args object between start and completion is caught", () => {
@@ -94,7 +94,7 @@ test("mutating an SDK args object between start and completion is caught", () =>
     },
   });
   capture.finish({ status: "finished", result: "done" }, "a1");
-  expect(parseCursor(lines(...frames)).error).toBe(BAD);
+  expect(parseCursor(lines(...frames)).error).toContain(BAD);
 });
 
 test("forged task dispatch metadata contradicting input is rejected on the private wire", () => {
@@ -136,7 +136,7 @@ test("forged task dispatch metadata contradicting input is rejected on the priva
       hitMaxTurns: false,
     },
   );
-  expect(parseCursor(forged).error).toBe(BAD);
+  expect(parseCursor(forged).error).toContain(BAD);
 });
 
 test("failed shell read does not earn a skill load while a successful retry does", () => {

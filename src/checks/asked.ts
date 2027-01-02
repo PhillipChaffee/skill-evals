@@ -3,7 +3,7 @@ import { endsAwaiting, questionText } from "../question.js";
 import { minOf } from "./defaults.js";
 import { checkCount } from "./bounds.js";
 import { byNeeds, unseenAgent } from "./by-needs.js";
-import type { Spec } from "./index.js";
+import type { Field, Spec } from "./index.js";
 import { regex } from "./pattern.js";
 import { PASS } from "./rules.js";
 
@@ -18,7 +18,7 @@ export const ASKED_CHECKS = {
     needs: (check) => ["askUser", ...byNeeds(check)],
     validate: checkCount,
     rule: (check, outcome) => {
-      const min = check.min ?? minOf(check);
+      const min = minOf(check);
       const max = check.max ?? Infinity;
       const unseen = min === 0 ? unseenAgent(check, outcome) : undefined;
       if (unseen) return unseen;
@@ -62,4 +62,4 @@ export const ASKED_CHECKS = {
             reason: "the last event of the main agent is not a question call",
           },
   },
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

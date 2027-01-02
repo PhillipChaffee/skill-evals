@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import { valueOf } from "./defaults.js";
+import { minOf } from "./defaults.js";
 import { isGlob } from "../glob.js";
-import type { Outcome, Spec, Verdict, With } from "./index.js";
+import type { Field, Outcome, Spec, Verdict, With } from "./index.js";
 import { CHANGE_CHECKS } from "./file-changes.js";
 import { TEXT_CHECKS } from "./file-text.js";
 import { checkCount } from "./bounds.js";
@@ -105,7 +105,7 @@ const fileCount = (check: With<"path">, outcome: Outcome): Verdict => {
   if (found.capped !== null) return { score: 0, reason: found.capped };
   const files = pathsOf(found, "file");
   const { max = Infinity } = check;
-  const min = valueOf(check, "min") as number;
+  const min = minOf(check);
   if (files.length >= min && files.length <= max) {
     const unsure = found.unreadable.length > 0 && max !== Infinity;
     return unsure
@@ -143,7 +143,7 @@ const dirExists = (check: With<"path">, outcome: Outcome): Verdict => {
       );
 };
 
-const ROOT = ["root"];
+const ROOT: Field[] = ["root"];
 
 // The checks of the files the run left, in the workspace or in the home.
 export const FILE_CHECKS = {
@@ -178,4 +178,4 @@ export const FILE_CHECKS = {
       "A directory exists at `path`. A file or a link to one does not count.",
     rule: dirExists,
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

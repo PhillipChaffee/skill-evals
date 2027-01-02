@@ -1,13 +1,13 @@
 import path from "node:path";
+import type { ReadKey } from "./case-keys.js";
 import { fixtureOf, fixturesOf, homeOf } from "./case-dirs.js";
 import type { FieldDef } from "../checks/fields.js";
 import { seedsOf } from "../history/history-files.js";
 import type { Found } from "../discover.js";
 import { loadCatalog } from "../mcp/mocks.js";
-import type { SetupStep } from "../setup-steps.js";
 
 // The keys of a case file that say what a run starts with besides `workspace/`.
-export const LAYER_KEYS: Record<string, FieldDef> = {
+export const LAYER_KEYS = {
   setup: {
     type: "steps",
     meaning:
@@ -33,7 +33,7 @@ export const LAYER_KEYS: Record<string, FieldDef> = {
     meaning:
       "Ordered replies keyed by server.tool for the selected mock servers. Each reply has text and may have when (argument regexes) or isError. Omitted or exhausted replies return a tool error.",
   },
-};
+} satisfies Record<string, FieldDef>;
 
 /**
  * Reads the keys and folders that decide what a run starts with besides `workspace/`.
@@ -43,26 +43,19 @@ export const LAYER_KEYS: Record<string, FieldDef> = {
  * @returns The setup steps, the shared fixture directories, the case's `fixture/` and its home directory, and its history
  *   and prior sessions and mock servers when it has them.
  */
-export function layersOf(
-  found: Found,
-  read: (key: string) => unknown,
-  root: string,
-) {
+export function layersOf(found: Found, read: ReadKey, root: string) {
   const { dir } = found;
   const file = path.join(dir, "case.json");
   const mcp = loadCatalog(
     { dir, file, root },
-    read("mcp") as string[] | undefined,
+    read("mcp"),
     read("mcpResponses"),
   );
   return {
-    setup: (read("setup") as SetupStep[] | undefined) ?? [],
-    fixtureDirs: fixturesOf(
-      { dir, file, root },
-      read("fixtures") as string[] | undefined,
-    ),
+    setup: read("setup") ?? [],
+    fixtureDirs: fixturesOf({ dir, file, root }, read("fixtures")),
     fixtureDir: fixtureOf(dir, file),
-    homeDir: homeOf({ dir, file, root }, read("home") as string | undefined),
+    homeDir: homeOf({ dir, file, root }, read("home")),
     ...seedsOf(dir),
     ...(mcp && { mcp }),
   };

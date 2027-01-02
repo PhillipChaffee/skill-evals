@@ -1,7 +1,7 @@
-import type { FieldDef, Mode } from "./checks/fields.js";
+import type { FieldDef, Mode, Reader } from "./checks/fields.js";
 import { readUnblinded } from "./blinding/blinding.js";
 import { extensionsOf } from "./checks/extensions.js";
-import { readField } from "./checks/field-parsers.js";
+import { readerOf, readField } from "./checks/field-parsers.js";
 import { UsageError } from "./scope.js";
 import type { Turn } from "./turns/turn-spec.js";
 import { readTurns, taskOf } from "./turns/turn-spec.js";
@@ -19,7 +19,7 @@ export interface Variant {
 }
 
 // The keys of a variant. Any other key is a load error, unless it starts with `x-`.
-export const VARIANT_KEYS: Record<string, FieldDef> = {
+export const VARIANT_KEYS = {
   id: {
     type: "slug",
     meaning:
@@ -44,7 +44,7 @@ export const VARIANT_KEYS: Record<string, FieldDef> = {
     type: "tags",
     meaning: "Tags added to the case's tags for this variant.",
   },
-};
+} satisfies Record<string, FieldDef>;
 
 /** A variant as the case loader needs it: its prompt is whole. */
 export interface Resolved {
@@ -70,7 +70,7 @@ export interface Resolved {
  * @throws {UsageError} Unless exactly one of the two is set; for an append with no `prompt.md`; for a blank prompt.
  */
 function promptOf(
-  given: { prompt?: string; promptAppend?: string },
+  given: { prompt: string | undefined; promptAppend: string | undefined },
   base: string | null,
   where: string,
 ): string {
@@ -103,7 +103,7 @@ function promptOf(
  */
 function sourceOf(
   raw: Record<string, unknown>,
-  read: (key: string) => unknown,
+  read: Reader<typeof VARIANT_KEYS>,
   place: { base: string | null; where: string; at: VariantAt },
 ): { prompt: string; turns?: Turn[] } {
   const { base, where, at } = place;
@@ -120,8 +120,9 @@ function sourceOf(
       `${where}: the case has "turns", so a variant must give "turns" too; "${given[0] ?? ""}" would drop them and every check of a turn`,
     );
   }
-  if (raw["turns"] !== undefined) {
-    const turns = readTurns(read("turns") as Record<string, unknown>[], {
+  const listed = read("turns");
+  if (listed) {
+    const turns = readTurns(listed, {
       file: where,
       dir: at.dir,
       mode: at.mode,
@@ -130,14 +131,7 @@ function sourceOf(
   }
   return {
     prompt: promptOf(
-      {
-        ...(raw["prompt"] !== undefined && {
-          prompt: read("prompt") as string,
-        }),
-        ...(raw["promptAppend"] !== undefined && {
-          promptAppend: read("promptAppend") as string,
-        }),
-      },
+      { prompt: read("prompt"), promptAppend: read("promptAppend") },
       base,
       where,
     ),
@@ -173,11 +167,8 @@ export function readVariants(
     const here = { where, owner: "a variant", siblings: raw };
     const extensions = extensionsOf(Object.keys(VARIANT_KEYS), here, at.mode);
     readUnblinded(extensions, where);
-    const read = (key: string) =>
-      raw[key] === undefined || key === "id"
-        ? undefined
-        : readField(VARIANT_KEYS, key, here);
-    const id = readField(VARIANT_KEYS, "id", here) as string;
+    const read = readerOf(VARIANT_KEYS, here);
+    const id = readField(VARIANT_KEYS, "id", here);
     if (seen.has(id)) {
       throw new UsageError(`${where}: duplicate variant id "${id}"`);
     }
@@ -185,7 +176,7 @@ export function readVariants(
     return {
       id,
       ...sourceOf(raw, read, { base, where, at }),
-      tags: (read("tags") as string[] | undefined) ?? [],
+      tags: read("tags") ?? [],
       extensions,
     };
   });

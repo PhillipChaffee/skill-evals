@@ -1,8 +1,4 @@
-import type { Capability, Need } from "../capabilities.js";
-import type { ToolKind } from "../harnesses/shared.js";
-import type { By } from "../agents.js";
-import type { SkillVia } from "../skill-events.js";
-import type { EndMatcher, ToolMatcher } from "../matchers.js";
+import type { Capability } from "../capabilities.js";
 import { isUnitScore } from "../score/score.js";
 import { UsageError } from "../scope.js";
 import { ASKED_CHECKS } from "./asked.js";
@@ -10,8 +6,7 @@ import { COMMAND_CHECKS } from "./command.js";
 import { DISPATCH_CHECKS } from "./dispatch.js";
 import { FILE_CHECKS } from "./files.js";
 import { HOOK_CHECKS } from "./hooks.js";
-import type { Source } from "./hook-fields.js";
-import type { Mode } from "./fields.js";
+import type { CheckFields, Mode } from "./fields.js";
 import type { Outcome } from "./rules.js";
 import { FIELDS, REGEX_FIELDS } from "./fields.js";
 import { readField } from "./field-parsers.js";
@@ -24,7 +19,7 @@ import {
 } from "./describe.js";
 import { weightOf } from "./defaults.js";
 import { extensionsOf } from "./extensions.js";
-import type { Rubric, Scale, Sees } from "./judge-fields.js";
+import type { Rubric } from "./judge-fields.js";
 import { MODEL_CHECKS } from "./model-checks.js";
 import { OBSERVED_CHECKS } from "./observed.js";
 import { OUTPUT_CHECKS } from "./output.js";
@@ -32,100 +27,32 @@ import { ORDER_CHECKS } from "./order.js";
 import { SKILL_CHECKS } from "./skills.js";
 import { TOOL_CHECKS } from "./tools.js";
 import { TRANSCRIPT_CHECKS } from "./transcript.js";
-import type { Scope } from "./transcript-slice.js";
-import type { Where } from "./transcript-fields.js";
 
-/** The fields a check may carry beside its type and weight; which ones it takes depends on the type. */
-interface CheckFields {
-  skill?: string;
-  via?: SkillVia | SkillVia[];
-  resolved?: boolean;
-  anyOf?: string[];
-  min?: number;
-  max?: number;
-  sameTurn?: boolean;
-  first?: boolean;
-  before?: EndMatcher;
-  after?: EndMatcher;
-  sequence?: ToolMatcher[];
-  strict?: boolean;
-  matches?: ToolMatcher;
-  ignoring?: ToolMatcher[];
-  pattern?: string;
-  text?: string;
-  path?: string;
-  kind?: ToolKind;
-  name?: string;
-  inputMatches?: string;
-  flags?: string;
-  inputLinesMax?: number;
-  inputLinesMin?: number;
-  minDurationMs?: number;
-  maxDurationMs?: number;
-  by?: By;
-  agent?: string;
-  dispatches?: string;
-  briefMatches?: string;
-  briefWindow?: number;
-  modelMatches?: string;
-  where?: Where;
-  scope?: Scope;
-  which?: "first" | "last" | "any";
-  tool?: ToolMatcher;
-  maxBytes?: number;
-  quantifier?: "any" | "all";
-  root?: "workspace" | "home";
-  created?: boolean;
-  allow?: string[];
-  ignore?: string[];
-  run?: string;
-  expectExit?: number;
-  stdoutMatches?: string;
-  stdoutLacks?: string;
-  timeoutSeconds?: number;
-  scoreFrom?: "exit" | "stdout";
-  rubric?: Rubric;
-  sees?: Sees[];
-  files?: string[];
-  maxChars?: number;
-  question?: string;
-  expect?: "yes" | "no";
-  event?: string;
-  source?: Source;
-  /** What the harness must be able to do for the check to apply, besides what its type implies. */
-  requires?: Need[];
-  /** What a harness that lacks a need does: drop this check, or exclude the whole case. Default: the whole case. */
-  ifUnsupported?: "skip" | "not-applicable";
+/** What any check may hold besides its type and weight: the fields of `FIELDS`, and what loading adds. */
+type Given = CheckFields & {
   /** The turn, counted from 1, whose slice the check looks at; set by loading a case's `turns`, never written in a case file. */
   turn?: number;
   /** Keys that start with `x-` belong to the case author. Loading keeps them, and nothing reads them. */
   [extension: `x-${string}`]: unknown;
-}
-/** The name of a field a check may carry. */
-export type Field = Exclude<
-  keyof CheckFields,
-  `x-${string}` | "requires" | "ifUnsupported" | "turn"
->;
+};
+/** The name of a field that a check type may list. */
+export type Field = Exclude<keyof CheckFields, "requires" | "ifUnsupported">;
 
 export type { Outcome, TurnSlice } from "./rules.js";
 
 /** A check that a rule scores from what the run left behind. */
-export type RuledCheck = CheckFields & { type: RuledType; weight: number };
+export type RuledCheck = Given & { type: RuledType; weight: number };
 /** A check that a model scores against a rubric. */
-export type JudgedCheck = CheckFields & {
+export type JudgedCheck = Given & {
   type: "judge";
   weight: number;
   rubric: Rubric;
-  /** How the judge scores; "0-1" when absent. */
-  scale?: Scale;
-  /** How many judge calls; 1 when absent. */
-  votes?: number;
 };
 /**
  * A check that a decision model scores: it returns a probability for each allowed answer, and the score is the
  * expected value. Loading a case makes sure that exactly one of `expect` and `options` is set.
  */
-export type DecisionCheck = CheckFields & {
+export type DecisionCheck = Given & {
   type: "decision";
   weight: number;
   question: string;
@@ -156,24 +83,27 @@ export type Rule = (
   outcome: Outcome,
 ) => Verdict | Promise<Verdict>;
 
-/** A check type: the fields it requires, the fields it may take, and the rule that scores it from 0 to 1. */
-export interface Spec {
-  fields: string[];
-  optional?: string[];
+/**
+ * A check type: the fields it requires, the fields it may take, and the rule that scores it from 0 to 1. The tables of
+ * the check types are of `Spec<Field>`, so that a name that is not in the field table does not compile.
+ */
+export interface Spec<Name extends string = string> {
+  fields: Name[];
+  optional?: Name[];
   /** At least one of these must be set. */
-  oneOf?: string[];
+  oneOf?: Name[];
   /** What the check scores, in one sentence for the docs. A rule's sentence says when the score is 1. */
   scores: string;
   /** One more sentence about the fields, for what the lists above cannot say. */
   note?: string;
   rule?: Rule;
   /** Fields that may only be given with others: field to the fields it needs. The JSON Schema says so. */
-  together?: Record<string, string[]>;
+  together?: Partial<Record<Name, Name[]>>;
   /**
    * Sets of fields of which exactly one set is given, for a check with more than one form. The JSON Schema says so;
    * `validate` gives the loader's message.
    */
-  forms?: string[][];
+  forms?: Name[][];
   /** What a harness must be able to do for the check to apply, besides the check's own `requires`. */
   needs?: (check: Check) => Capability[];
   /**

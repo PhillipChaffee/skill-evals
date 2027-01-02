@@ -1,6 +1,5 @@
 import type { Answered } from "../attempts.js";
 import { valueOf } from "../checks/defaults.js";
-import type { Scale } from "../checks/judge-fields.js";
 import type { DecisionCheck, JudgedCheck, Outcome } from "../checks/index.js";
 import type {
   DecisionCall,
@@ -196,7 +195,7 @@ export async function judgedResult<
     run.images && check.sees?.includes("files")
       ? imagesOf(check.files ?? [], run.outcome.workspace)
       : [];
-  const scale = valueOf(check, "scale") as Scale;
+  const scale = valueOf(check, "scale");
   const memo = run.cache
     ? memoOf(run.cache, {
         model: run.model,

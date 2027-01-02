@@ -1,12 +1,25 @@
 import type { Spec } from "./index.js";
 import type { FieldDefault } from "./field-default.js";
-import type { FieldAt, FieldDef } from "./fields.js";
+import type {
+  CheckFieldDefs,
+  CheckFields,
+  FieldAt,
+  FieldDef,
+} from "./fields.js";
 import { FIELDS, WEIGHT } from "./fields.js";
 import { readField } from "./field-parsers.js";
 
 export { minOf } from "./min-of.js";
 
 type Fields = Record<string, unknown>;
+/** What a rule reads of a field: undefined too, unless the table has one default of the field for every check type. */
+type Held<Name extends keyof CheckFields> =
+  | NonNullable<CheckFields[Name]>
+  | (CheckFieldDefs[Name] extends { default: { value: { "*": infer Value } } }
+      ? Value extends (check: never) => unknown
+        ? undefined
+        : never
+      : undefined);
 
 /**
  * Reads one default of a field table.
@@ -35,9 +48,14 @@ function defaultIn(
  * @param field - The field's name in `FIELDS`.
  * @returns The value; undefined when the check leaves it out and the field has no default for the type.
  */
-export function valueOf(check: { type: string }, field: string): unknown {
+export function valueOf<Name extends keyof CheckFields>(
+  check: { type: string },
+  field: Name,
+): Held<Name> {
   const own = (check as Fields)[field];
-  return own === undefined ? defaultIn(FIELDS[field], check.type, check) : own;
+  const held =
+    own === undefined ? defaultIn(FIELDS[field], check.type, check) : own;
+  return held as Held<Name>;
 }
 
 /**

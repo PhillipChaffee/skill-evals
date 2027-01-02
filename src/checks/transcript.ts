@@ -19,14 +19,11 @@ import type { Piece } from "./transcript-slice.js";
 import { pieces, quotePieces } from "./transcript-slice.js";
 import { outputLacks, outputMatches, outputSize } from "./transcript-output.js";
 
-const FIELDS_OF_TEXT = { optional: ["flags", "where", "scope", "by"] };
+const FIELDS_OF_TEXT = {
+  optional: ["flags", "where", "scope", "by"] satisfies Field[],
+};
 const CAP_NOTE =
   'A pattern sees at most the first 1,000,000 characters of each event. `first_message` is the main agent\'s first non-empty text, which in a kit whose first action is a tool call is not the text before the first tool call. With `by`, only the events of those agents are tested, and `first_message` and `final_message` are those agents\' first and last non-empty text: `by: { "agent": "researcher" }` with `first_message` is the researcher\'s first line. With a `by` that no event of the chosen `where` fits, `transcript_lacks` scores 0 and not 1, as when the run has no such events at all. `by` needs `childText`.';
-
-const whereOf = (check: { type: string }): NonNullable<Check["where"]> =>
-  valueOf(check, "where") as NonNullable<Check["where"]>;
-const scopeOf = (check: { type: string }): NonNullable<Check["scope"]> =>
-  valueOf(check, "scope") as NonNullable<Check["scope"]>;
 
 /**
  * Lists what a check of text needs.
@@ -35,7 +32,7 @@ const scopeOf = (check: { type: string }): NonNullable<Check["scope"]> =>
  *   `tool_input`, which every adapter supplies.
  */
 function textNeeds(check: Check): Capability[] {
-  const where = whereOf(check);
+  const where = valueOf(check, "where");
   if (where === "assistant_text") return ["assistantText"];
   return where === "tool_input" ? [] : ["toolOutputs"];
 }
@@ -80,8 +77,8 @@ function tested(
   outcome: Outcome,
 ): { all: Piece[]; hits: Piece[] } | { problem: string } {
   const cut = pieces(outcome.transcript, {
-    scope: scopeOf(check),
-    where: whereOf(check),
+    scope: valueOf(check, "scope"),
+    where: valueOf(check, "where"),
     by: check.by,
     callBase: outcome.turn?.callBase ?? 0,
   });
@@ -102,7 +99,7 @@ function textMatches(check: With<"pattern">, outcome: Outcome): Verdict {
   if (found.hits.length > 0) return PASS;
   return {
     score: 0,
-    reason: `no ${whereOf(check)} text matches ${written(check)} in ${String(found.all.length)} tested ${found.all.length === 1 ? "event" : "events"}\n${quotePieces(found.all)}`,
+    reason: `no ${valueOf(check, "where")} text matches ${written(check)} in ${String(found.all.length)} tested ${found.all.length === 1 ? "event" : "events"}\n${quotePieces(found.all)}`,
   };
 }
 
@@ -114,7 +111,7 @@ function textMatches(check: With<"pattern">, outcome: Outcome): Verdict {
  */
 function silentCall(check: RuledCheck, outcome: Outcome): number {
   const cut = pieces(outcome.transcript, {
-    scope: scopeOf(check),
+    scope: valueOf(check, "scope"),
     where: "all",
     by: check.by,
     callBase: outcome.turn?.callBase ?? 0,
@@ -142,7 +139,7 @@ function textLacks(check: With<"pattern">, outcome: Outcome): Verdict {
   if (unseen) return unseen;
   const found = tested(check, outcome);
   if ("problem" in found) return { score: 0, reason: found.problem };
-  const where = whereOf(check);
+  const where = valueOf(check, "where");
   const anywhere = pieces(outcome.transcript, {
     scope: "any",
     where,
@@ -172,7 +169,7 @@ function textLacks(check: With<"pattern">, outcome: Outcome): Verdict {
   if (found.hits.length === 0) return PASS;
   return {
     score: 0,
-    reason: `${whereOf(check)} text matches ${written(check)} in ${String(found.hits.length)} of ${String(found.all.length)} tested events\n${quotePieces(found.hits)}`,
+    reason: `${valueOf(check, "where")} text matches ${written(check)} in ${String(found.hits.length)} of ${String(found.all.length)} tested events\n${quotePieces(found.hits)}`,
   };
 }
 
@@ -180,7 +177,7 @@ const OUTPUT_FIELDS = {
   fields: ["tool", "pattern"] satisfies Field[],
   optional: ["flags", "which"],
   needs: (check: Check): Capability[] => ["toolOutputs", ...callNeeds(check)],
-} satisfies Partial<Spec>;
+} satisfies Partial<Spec<Field>>;
 
 // The checks of what the agent said and what its tools returned.
 export const TRANSCRIPT_CHECKS = {
@@ -226,4 +223,4 @@ export const TRANSCRIPT_CHECKS = {
       "No tool output, or none of the calls that fit `tool`, is over `maxBytes` bytes. A call with no result is ignored.",
     rule: outputSize,
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

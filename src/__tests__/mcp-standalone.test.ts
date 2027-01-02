@@ -4,12 +4,8 @@ import path from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { finishJournal } from "../mcp/journal.js";
-import {
-  parseResponse,
-  readContracts,
-  readServer,
-  serve,
-} from "../mcp/mock-server.js";
+import { parseResponse, readContracts, readServer } from "../mcp/contracts.js";
+import { serve } from "../mcp/server.js";
 import { stageMcp } from "../mcp/stage.js";
 import type { McpCatalog, McpServerEntry } from "../mcp/types.js";
 import { sandbox } from "../testing/sandbox.js";

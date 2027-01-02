@@ -52,11 +52,19 @@ export function findProject(cwd: string): Project {
 export const CONFIG_FILE = "skill-evals.config.json";
 /** The type of a config key that takes one text or a list of texts. */
 export const TEXT_OR_LIST = "string | string[]";
-// Config key -> the type of its value. Each key is the default of the option with the same name.
-export const CONFIG_KEYS: Record<
-  string,
-  "string" | "number" | "boolean" | "string[]" | typeof TEXT_OR_LIST
-> = {
+
+/** What a config key holds, for each word that `CONFIG_KEYS` names its type with. */
+interface ConfigValues {
+  string: string;
+  number: number;
+  boolean: boolean;
+  "string[]": string[];
+  [TEXT_OR_LIST]: string | string[];
+}
+
+// Config key -> the type of its value. Each key is the default of the option with the same name, whose description in
+// `src/flags` or `src/docs/reference.ts` says what it does. What a value may be beyond its type is in `option-rules.ts`.
+export const CONFIG_KEYS = {
   cases: TEXT_OR_LIST,
   harness: "string",
   reps: "number",
@@ -94,75 +102,12 @@ export const CONFIG_KEYS: Record<
   rules: "string",
   instructionFile: "string",
   blindingWords: "string[]",
-};
+} satisfies Record<string, keyof ConfigValues>;
 
 /** The project's optional config file. */
-export interface Config {
-  /** Skills' evals/ folders to use in place of automatic discovery, one path or a list. Each must sit beside a SKILL.md. Default: the evals/ folder of every skill. */
-  cases?: string | string[];
-  harness?: string;
-  reps?: number;
-  /** How many runs may be in flight at once, a positive integer. Default: 1. */
-  jobs?: number;
-  /** Tries after the first for a run that failed for a reason that is not the agent's, a non-negative integer. Default: 0. */
-  retries?: number;
-  /** Stop starting runs once the command has spent this many US dollars, a positive number. Default: no limit. */
-  maxCost?: number;
-  /** Stop starting runs once the command has run this many minutes, a positive number. Default: no limit. */
-  maxDuration?: number;
-  model?: string;
-  judgeHarness?: string;
-  judgeModel?: string;
-  /** Ask the judge model over this API and start no harness for it. Only "anthropic". Default: a harness session. */
-  judgeApi?: string;
-  /** The base URL of the judge API. Default: the provider's own. */
-  judgeUrl?: string;
-  /** The variable that holds the judge API's key. Default: SKILL_EVALS_JUDGE_API_KEY when it is set, else ANTHROPIC_API_KEY. */
-  judgeKeyVar?: string;
-  /** The seconds one judge request may take, a positive integer. Default: 120. */
-  judgeTimeout?: number;
-  /** Ask the server to fall back when the judge model refuses. Default: true. */
-  judgeFallbacks?: boolean;
-  decisionModel?: string;
-  decisionUrl?: string;
-  decisionTimeout?: number;
-  minScore?: number;
-  /** The least score difference, B minus A, that the suite must show, from -1 to 1. Default: no bar. */
-  minDelta?: number;
-  /** A `noise.json` that `calibrate` wrote, which the verdicts of a comparison use. Resolves against the project root. */
-  noise?: string;
-  /** The seed of the bootstrap, a positive integer up to 4294967295. Default: 1. */
-  seed?: number;
-  /** The share of the planned runs that may be invalid before the command exits 3, from 0 to 1. Default: 0. */
-  maxInvalid?: number;
-  /** The report formats to write: "md", "json", "junit", "html". Default: ["md"]. */
-  report?: string[];
-  /** The share of a case's weight that judge and decision checks may carry before `validate` warns. Default: 0.5. */
-  maxJudgedWeightShare?: number;
-  lenient?: boolean;
-  /** Start every run with nothing loaded but the subject, and invalidate a run that loaded anything else. */
-  isolated?: boolean;
-  /** Run the harness process in an OS sandbox. Default: false. */
-  sandbox?: boolean;
-  /** Absolute paths that `--sandbox` binds back read-only into the directories it hides, for a layout it does not know. */
-  sandboxExpose?: string[];
-  /** How a case's `history.json` reaches the agent: "native" or "preamble". Default: each harness's own, which is "preamble". */
-  historyMode?: string;
-  /** Archive each run's workspace, seed, remotes and home, less the login files, next to its other files. Default: false. */
-  keepWorkspaces?: boolean;
-  /** Exact names of variables of this process that the harness gets besides the allowlist. */
-  env?: string[];
-  /** Globs, relative to the subject, of paths that a run never gets: they are left out of its copy. */
-  subjectExclude?: string[];
-  /** Globs, relative to the subject, of paths that a run gets although git ignores them, such as a built script. */
-  subjectInclude?: string[];
-  /** A directory of the subject whose files are its rules, which an adapter with the `rules` capability installs. */
-  rules?: string;
-  /** A file of the subject that the harness reads as its instructions; its text counts as rule text. */
-  instructionFile?: string;
-  /** The words that `validate` and the start of a command look for in what the agent can see. Replaces the default list. Each is a non-empty lowercase word. */
-  blindingWords?: string[];
-}
+export type Config = {
+  [Key in keyof typeof CONFIG_KEYS]?: ConfigValues[(typeof CONFIG_KEYS)[Key]];
+};
 
 /**
  * Checks the value of one config key.
@@ -172,7 +117,7 @@ export interface Config {
  * @throws {UsageError} When the value has the wrong type, or no run could use it.
  */
 function checkValue(file: string, key: string, value: unknown): void {
-  const type = CONFIG_KEYS[key] ?? "string";
+  const type: keyof ConfigValues = CONFIG_KEYS[key as keyof Config];
   const isText = (one: unknown): boolean => typeof one === "string";
   const where = `${file}: "${key}"`;
   if (type === "string[]" || type === TEXT_OR_LIST) {

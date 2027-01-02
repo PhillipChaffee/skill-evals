@@ -5,7 +5,14 @@ import { callNo, firstOutside, quoteCalls } from "../matchers.js";
 import { UsageError } from "../scope.js";
 import type { SkillLoad, SkillVia } from "../skill-events.js";
 import { legacySkillLoads } from "../skill-events.js";
-import type { Outcome, RuledCheck, Spec, Verdict, With } from "./index.js";
+import type {
+  Field,
+  Outcome,
+  RuledCheck,
+  Spec,
+  Verdict,
+  With,
+} from "./index.js";
 import { byNeeds, unseenAgent } from "./by-needs.js";
 import { PASS, ruled } from "./rules.js";
 
@@ -19,7 +26,7 @@ const namedBy = (check: RuledCheck): string[] =>
 
 // The mechanisms a check accepts.
 const viasOf = (check: RuledCheck): readonly SkillVia[] =>
-  [valueOf(check, "via") as SkillVia | readonly SkillVia[]].flat();
+  [valueOf(check, "via")].flat();
 
 /**
  * Finds the loads a check counts, in the order of the calls.
@@ -257,4 +264,4 @@ export const SKILL_CHECKS = {
     note: "Reads count through a read-kind call or a `cat`-style shell command, as for `skill_loaded`; `path` is relative to the skill's directory, not to the workspace, and may be a glob such as `references/*.md`.",
     rule: skillFileRead,
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

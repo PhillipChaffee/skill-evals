@@ -12,8 +12,8 @@ export interface FieldDefault {
 }
 
 /** The `weight` of a check or of a case, which every one of them may carry. */
-export const WEIGHT: FieldDef = {
+export const WEIGHT = {
   type: "number",
   meaning: "A positive number that says how much it counts.",
   default: { value: { "*": 1 } },
-};
+} satisfies FieldDef;

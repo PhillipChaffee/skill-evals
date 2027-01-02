@@ -68,9 +68,6 @@ interface Picked {
   fits: (text: string) => boolean;
 }
 
-const whichOf = (check: { type: string }): "first" | "last" | "any" =>
-  valueOf(check, "which") as "first" | "last" | "any";
-
 /**
  * Finds the calls a `tool_output_matches` or `tool_output_lacks` check looks at.
  * @param check - The check, whose `tool`, `which`, `pattern` and `flags` are read.
@@ -85,7 +82,7 @@ function pick(
   const runs = runsOf(outcome.transcript, tool);
   if (runs.length === 0) return noCall(outcome, tool);
   return {
-    picked: chosen(runs, whichOf(check)),
+    picked: chosen(runs, valueOf(check, "which")),
     fits: tester(check.pattern, check.flags),
   };
 }
@@ -119,7 +116,7 @@ export function outputMatches(
   if ("score" in found) return found;
   if (hitsIn(found).length > 0) return PASS;
   const silent =
-    whichOf(check) === "any"
+    valueOf(check, "which") === "any"
       ? undefined
       : found.picked.find(({ result }) => result?.output === undefined);
   if (silent) {
@@ -134,9 +131,9 @@ export function outputMatches(
       : [{ event: result, text: result.output }],
   );
   const which =
-    whichOf(check) === "any"
+    valueOf(check, "which") === "any"
       ? "any of the matching calls"
-      : `the ${whichOf(check)} matching call`;
+      : `the ${valueOf(check, "which")} matching call`;
   return {
     score: 0,
     reason: `no output of ${which} matches ${written(check)}${shown.length === 0 ? ": none has an output" : `\n${quotePieces(shown)}`}`,

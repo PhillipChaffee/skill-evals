@@ -2,7 +2,7 @@ import type { ToolCall } from "../harnesses/shared.js";
 import type { EndMatcher, ToolMatcher } from "../matchers.js";
 import { callNo, describeMatcher, hitsOf, quoteCalls } from "../matchers.js";
 import { UsageError } from "../scope.js";
-import type { Spec, Verdict } from "./index.js";
+import type { Field, Spec, Verdict } from "./index.js";
 import { PASS } from "./rules.js";
 import { callNeeds } from "./by-needs.js";
 
@@ -171,4 +171,4 @@ export const ORDER_CHECKS = {
             after: after as EndMatcher,
           }),
   },
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

@@ -1,8 +1,8 @@
 import { UsageError, isObject } from "../scope.js";
-import type { FieldDef, FieldParser, FieldType } from "./fields.js";
+import type { FieldDef, FieldParser } from "./fields.js";
 
 /** The most characters of the transcript rendering that a judge or decision model is shown, when `maxChars` is not set. */
-const TRANSCRIPT_CHARS = 60_000;
+export const TRANSCRIPT_CHARS = 60_000;
 
 /** What a judge or decision model may be shown besides the task. */
 const SEES_VALUES = ["final", "transcript", "files"] as const;
@@ -16,7 +16,7 @@ export type Scale = (typeof SCALES)[number];
 export type Rubric = string | { pass: string; fail: string };
 
 // The fields that tell a judge or decision model what to look at, in the order the docs list them.
-const SEES_FIELDS: Record<string, FieldDef> = {
+const SEES_FIELDS = {
   sees: {
     type: "texts",
     values: SEES_VALUES,
@@ -43,10 +43,10 @@ const SEES_FIELDS: Record<string, FieldDef> = {
       note: 'when `sees` includes "transcript"',
     },
   },
-};
+} satisfies Record<string, FieldDef>;
 
 // The fields of a judge check, in the order the docs list them, and of what it sees, which a decision check takes too.
-export const JUDGE_FIELDS: Record<string, FieldDef> = {
+export const JUDGE_FIELDS = {
   rubric: {
     type: "rubric",
     meaning:
@@ -66,7 +66,7 @@ export const JUDGE_FIELDS: Record<string, FieldDef> = {
     default: { value: { "*": 1 } },
   },
   ...SEES_FIELDS,
-};
+} satisfies Record<string, FieldDef>;
 
 const PAIR = 2;
 
@@ -74,7 +74,7 @@ const failure = (where: string, problem: string): UsageError =>
   new UsageError(`${where}: ${problem}`);
 
 /** The parsers of the field types this module owns. */
-export const JUDGE_PARSERS: Pick<Record<FieldType, FieldParser>, "rubric"> = {
+export const JUDGE_PARSERS: { rubric: FieldParser<Rubric> } = {
   rubric: (value, at) => {
     if (!isObject(value) && (typeof value !== "string" || value === "")) {
       throw failure(at.where, `${at.owner} needs a string "${at.name}"`);
@@ -93,7 +93,7 @@ export const JUDGE_PARSERS: Pick<Record<FieldType, FieldParser>, "rubric"> = {
         `${at.name} must be text or an object with "pass" and "fail" text`,
       );
     }
-    return value;
+    return value as Rubric;
   },
 };
 

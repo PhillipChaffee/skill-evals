@@ -1,6 +1,6 @@
 import type { Capability } from "../capabilities.js";
 import { tester } from "../matchers.js";
-import type { Check, Outcome, Spec, Verdict, With } from "./index.js";
+import type { Check, Field, Outcome, Spec, Verdict, With } from "./index.js";
 import { checkCount } from "./bounds.js";
 import { minOf, valueOf } from "./defaults.js";
 import type { Source } from "./hook-fields.js";
@@ -29,7 +29,7 @@ function hookFired(check: With<"event">, outcome: Outcome): Verdict {
   const { event } = check;
   const hooks = hooksOf(outcome);
   const count = hooks.filter((hook) => hook.event === event).length;
-  const min = check.min ?? minOf(check);
+  const min = minOf(check);
   const max = check.max ?? Infinity;
   if (count >= min && count <= max) return PASS;
   const seen = [...new Set(hooks.map((hook) => hook.event))];
@@ -62,7 +62,7 @@ function injectedTexts(source: Source, outcome: Outcome): string[] {
  * @returns 1 when a hook's context, or a rule text that the harness reported, matches the pattern.
  */
 function contextInjected(check: With<"pattern">, outcome: Outcome): Verdict {
-  const source = valueOf(check, "source") as Source;
+  const source = valueOf(check, "source");
   const texts = injectedTexts(source, outcome);
   const fits = tester(check.pattern, check.flags);
   if (texts.some((text) => fits(text.slice(0, TEXT_CAP)))) return PASS;
@@ -82,7 +82,7 @@ function contextInjected(check: With<"pattern">, outcome: Outcome): Verdict {
  * @returns `hooks` for the source "hooks", `rulesReport` for "rules"; none for "any", which needs one of them.
  */
 function injectedNeeds(check: Check): Capability[] {
-  const source = valueOf(check, "source") as Source;
+  const source = valueOf(check, "source");
   return source === "rules"
     ? ["rulesReport"]
     : source === "hooks"
@@ -122,4 +122,4 @@ export const HOOK_CHECKS = {
     needsAny: injectedEither,
     rule: contextInjected,
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

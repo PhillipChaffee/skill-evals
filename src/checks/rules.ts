@@ -16,14 +16,14 @@ export const PASS: Verdict = { score: 1 };
  * @returns The spec.
  */
 export const ruled = <F extends Field>(
-  spec: Omit<Spec, "fields" | "rule"> & {
+  spec: Omit<Spec<Field>, "fields" | "rule"> & {
     fields: F[];
     rule: (
       check: With<NoInfer<F>>,
       outcome: Outcome,
     ) => Verdict | Promise<Verdict>;
   },
-): Spec & { rule: Rule } => ({ ...spec, rule: spec.rule as Rule });
+): Spec<Field> & { rule: Rule } => ({ ...spec, rule: spec.rule as Rule });
 
 /**
  * Makes the maker of the check types that test the final answer.
@@ -36,8 +36,8 @@ const onAnswer =
   <F extends Field>(
     fields: F[],
     test: Test<NoInfer<F>>,
-    more: Omit<Spec, "fields" | "rule">,
-  ): Spec & { rule: Rule } =>
+    more: Omit<Spec<Field>, "fields" | "rule">,
+  ): Spec<Field> & { rule: Rule } =>
     ruled({
       fields,
       ...more,

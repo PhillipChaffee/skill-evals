@@ -11,7 +11,7 @@ const WHERE_VALUES = [
 export type Where = (typeof WHERE_VALUES)[number];
 
 // The fields of the checks of assistant text and tool outputs, in the order the docs list them.
-export const TRANSCRIPT_FIELDS: Record<string, FieldDef> = {
+export const TRANSCRIPT_FIELDS = {
   where: {
     type: "enum",
     values: WHERE_VALUES,
@@ -27,7 +27,7 @@ export const TRANSCRIPT_FIELDS: Record<string, FieldDef> = {
   },
   which: {
     type: "enum",
-    values: ["first", "last", "any"],
+    values: ["first", "last", "any"] as const,
     meaning:
       'Which of the calls that fit `tool` count: "first", "last", or "any" of them. A chosen call with no output scores 0.',
     default: { value: { "*": "any" } },
@@ -42,4 +42,4 @@ export const TRANSCRIPT_FIELDS: Record<string, FieldDef> = {
     meaning:
       "The most bytes that one tool output may have, as UTF-8 text. A call with no result is ignored.",
   },
-};
+} satisfies Record<string, FieldDef>;

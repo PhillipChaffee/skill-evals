@@ -1,5 +1,4 @@
 import { CASE_KEYS } from "../cases/cases.js";
-import type { FieldDef } from "../checks/fields.js";
 import { FIELDS, WEIGHT } from "../checks/fields.js";
 import { preconditionTypes } from "../cases/case-preconditions.js";
 import { CHECKS } from "../checks/index.js";
@@ -39,7 +38,7 @@ const SCHEMA_BASE = "https://phillipchaffee.github.io/skill-evals/schema/";
 const DRAFT = "https://json-schema.org/draft/2020-12/schema";
 const MCP_REPLIES: Schema = {
   title: "mcpResponses",
-  description: CASE_KEYS["mcpResponses"]?.meaning,
+  description: CASE_KEYS["mcpResponses"].meaning,
   type: "object",
   patternProperties: {
     [String.raw`^(?![^.]*__)[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$`]: {
@@ -127,10 +126,10 @@ const turnSchema = (): Schema => ({
     "One step of a case with turns: a user message, a user invocation of a skill, a conditional reply to a question, or a lifecycle event.",
   type: "object",
   properties: {
-    prompt: valueSchema("prompt", TURN_KEYS["prompt"] as FieldDef),
+    prompt: valueSchema("prompt", TURN_KEYS["prompt"]),
     invoke: {
       title: "invoke",
-      description: TURN_KEYS["invoke"]?.meaning,
+      description: TURN_KEYS["invoke"].meaning,
       type: "object",
       required: ["skill"],
       properties: { skill: PLAIN_TEXT, args: PLAIN_TEXT },
@@ -139,7 +138,7 @@ const turnSchema = (): Schema => ({
     },
     reply: {
       title: "reply",
-      description: TURN_KEYS["reply"]?.meaning,
+      description: TURN_KEYS["reply"].meaning,
       type: "object",
       required: ["whenAsked", "prompt"],
       properties: {
@@ -151,13 +150,13 @@ const turnSchema = (): Schema => ({
     },
     event: {
       title: "event",
-      description: TURN_KEYS["event"]?.meaning,
+      description: TURN_KEYS["event"].meaning,
       type: "string",
       enum: LIFECYCLE_EVENTS,
     },
     checks: {
       title: "checks",
-      description: TURN_KEYS["checks"]?.meaning,
+      description: TURN_KEYS["checks"].meaning,
       type: "array",
       minItems: 1,
       items: {
@@ -189,7 +188,7 @@ const variantSchema = (): Schema => ({
   required: ["id"],
   properties: {
     ...propertiesOf(VARIANT_KEYS, ["turns"]),
-    turns: turnsSchema(VARIANT_KEYS["turns"]?.meaning),
+    turns: turnsSchema(VARIANT_KEYS["turns"].meaning),
   },
   oneOf: [
     { required: ["prompt"] },
@@ -208,9 +207,12 @@ const checkName = (type: string): string => `check-${type}`;
  * @param types - The check types the list may hold.
  * @returns A non-empty array of the types' definitions, told apart by `type`.
  */
-const checkList = (key: string, types: string[]): Schema => ({
+const checkList = (
+  key: "checks" | "preconditions",
+  types: string[],
+): Schema => ({
   title: key,
-  description: CASE_KEYS[key]?.meaning,
+  description: CASE_KEYS[key].meaning,
   type: "array",
   minItems: 1,
   items: {
@@ -243,12 +245,12 @@ export function caseSchema(): Schema {
         "mcpResponses",
       ]),
       mcpResponses: MCP_REPLIES,
-      turns: turnsSchema(CASE_KEYS["turns"]?.meaning),
+      turns: turnsSchema(CASE_KEYS["turns"].meaning),
       checks: checkList("checks", Object.keys(CHECKS)),
       preconditions: checkList("preconditions", preconditionTypes()),
       variants: {
         title: "variants",
-        description: CASE_KEYS["variants"]?.meaning,
+        description: CASE_KEYS["variants"].meaning,
         type: "array",
         minItems: 1,
         items: { $ref: "#/$defs/variant" },

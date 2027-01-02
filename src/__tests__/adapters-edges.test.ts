@@ -251,7 +251,9 @@ test("cursor reads a paired shell failure and rejects an orphan result", () => {
     [TOOL_RESULT, "shell", "o", true],
   ]);
   expect(parseText("cursor", lines(step, result, cursorEnd))).toMatchObject({
-    error: "invalid or incomplete Cursor SDK evidence",
+    error: expect.stringContaining(
+      "invalid or incomplete Cursor SDK evidence: ",
+    ) as string,
     transcript: [],
   });
 });

@@ -33,7 +33,7 @@ export const failure = (at: FieldAt, problem: string): UsageError =>
  * @returns The parser.
  */
 export const ranged =
-  (low: number): FieldParser =>
+  (low: number): FieldParser<number> =>
   /**
    * Reads a number.
    * @param value - The parsed value.
@@ -54,7 +54,7 @@ export const ranged =
  * @returns The parser.
  */
 export const whole =
-  (low: number, wording: string): FieldParser =>
+  (low: number, wording: string): FieldParser<number> =>
   /**
    * Reads a whole number.
    * @param value - The parsed value.
@@ -78,7 +78,7 @@ export const whole =
  * @param at - Where it is.
  * @returns The list.
  */
-const objects: FieldParser = (value, at) => {
+const objects: FieldParser<Record<string, unknown>[]> = (value, at) => {
   if (!Array.isArray(value) || !value.every(isObject)) {
     throw failure(at, `"${at.name}" must be a list of objects`);
   }
@@ -91,7 +91,10 @@ const objects: FieldParser = (value, at) => {
  * @param at - Where it is.
  * @returns The list.
  */
-export const nonEmptyObjects: FieldParser = (value, at) => {
+export const nonEmptyObjects: FieldParser<Record<string, unknown>[]> = (
+  value,
+  at,
+) => {
   if (Array.isArray(value) && value.length === 0) {
     throw failure(at, `"${at.name}" must not be empty`);
   }

@@ -7,8 +7,8 @@ import type {
   Emit,
   Evidence,
 } from "./protocol.js";
-import { BAD_STREAM, accept, evidence } from "./protocol.js";
-import { cursorTool } from "./tools.js";
+import { accept, badStream, evidence, toolNamed } from "./protocol.js";
+import { CursorToolError, cursorTool } from "./tools.js";
 
 export type Capture = {
   update: (delta: unknown) => void;
@@ -58,7 +58,7 @@ function judgeUpdateGuard() {
       return "Cursor SDK judge reported tool activity";
     if (type !== "model-call-completed") return undefined;
     const id = delta["modelCallId"];
-    if (typeof id !== "string") return BAD_STREAM;
+    if (typeof id !== "string") return badStream("a model call has no ID");
     return id !== (completedId ??= id)
       ? "Cursor SDK judge completed a second model call"
       : undefined;
@@ -134,33 +134,40 @@ function matchesCompletionArgs(
 }
 
 /**
- * Narrows an SDK tool delta and keeps any raw decoding errors inside the worker.
+ * Narrows an SDK tool delta, enters it in the ledger and keeps any raw decoding errors inside the worker.
  * @param delta - An SDK committed update, whether valid or malformed.
  * @param turnIndex - The user turn that namespaces the tool identity.
  * @param context - The requesting step ledger and permitted MCP servers.
  * @param context.state - The ledger that remembers the requesting step.
  * @param context.servers - The staged servers provided to the local SDK.
- * @returns The translated event, or null when it cannot supply evidence.
+ * @returns The translated event, or the rule that the update breaks when it cannot supply evidence.
  */
 function toolEvent(
   delta: Record<string, unknown>,
   turnIndex: number,
   context: { state: Evidence; servers: Readonly<Record<string, unknown>> },
-): CursorWireEvent | null {
+): CursorWireEvent | string {
   const { state, servers } = context;
-  const id = delta["callId"];
-  if (!nonempty(id)) return null;
+  const { callId: id, toolCall } = delta;
+  const native = isObject(toolCall) ? toolCall["type"] : undefined;
+  if (!nonempty(id)) return `an update of ${toolNamed(native)} has no call ID`;
   const callId = `${String(turnIndex)}:${id}`;
   const started = delta["type"] === START;
   const call = started ? undefined : state.open.get(callId);
   const turn = started ? state.step : call?.turn;
-  if (!stepNumber(turn)) return null;
+  const tool = toolNamed(call?.name ?? native);
+  if (!stepNumber(turn))
+    return started
+      ? `a call of ${tool} came before the first step`
+      : `a result of ${tool} answers no open call`;
   if (call && call.kind !== "mcp" && !matchesCompletionArgs(call, delta))
-    return null;
+    return `a result of ${tool} does not repeat the arguments of its call`;
   try {
-    return cursorTool(delta, callId, { call, servers, turn });
-  } catch {
-    return null;
+    const part = cursorTool(delta, callId, { call, servers, turn });
+    return accept(state, part) ?? part;
+  } catch (error) {
+    // Any other error could quote what the tool got or gave.
+    return `${error instanceof CursorToolError ? error.message : "an update cannot be read"} (${tool})`;
   }
 }
 
@@ -182,7 +189,7 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
   let text = "";
   let closed = false;
 
-  const fail = (error = BAD_STREAM): void => {
+  const fail = (error: string): void => {
     closed = true;
     emit({ ...endFrame(null, null, null), error });
   };
@@ -191,9 +198,9 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
     text = "";
   };
   const onStep = (type: unknown, id: unknown): void => {
-    if (!count(id)) fail();
+    if (!count(id)) fail(badStream("a step has no ID"));
     else if (type === "step-completed") {
-      if (!steps.has(id)) fail();
+      if (!steps.has(id)) fail(badStream("a step ended that did not start"));
       else if (steps.get(id) === state.step) flush();
     } else if (noTools && state.step > 0) {
       fail("Cursor SDK judge started a second step");
@@ -207,7 +214,7 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
     update(delta) {
       if (closed) return;
       if (!isObject(delta) || typeof delta["type"] !== "string") {
-        fail();
+        fail(badStream("an update has no type"));
         return;
       }
       const { type, stepId, text: fragment } = delta;
@@ -218,11 +225,11 @@ export function captureCursor(options: CaptureOptions, emit: Emit): Capture {
       else if (type === START || type === COMPLETED) {
         flush();
         const part = toolEvent(delta, turnIndex, { state, servers });
-        if (part && accept(state, part)) writeEvent(emit, part);
-        else fail();
+        if (typeof part === "string") fail(badStream(part));
+        else writeEvent(emit, part);
       } else if (type === "text-delta") {
-        if (typeof fragment !== "string" || state.step === 0) fail();
-        else text += fragment;
+        if (typeof fragment === "string" && state.step > 0) text += fragment;
+        else fail(badStream("a text has no text or precedes the first step"));
       }
     },
     finish(result, agentId, safeError) {

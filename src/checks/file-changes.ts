@@ -1,5 +1,12 @@
 import type { ChangedFiles } from "../snapshot.js";
-import type { Outcome, RuledCheck, Spec, Verdict, With } from "./index.js";
+import type {
+  Field,
+  Outcome,
+  RuledCheck,
+  Spec,
+  Verdict,
+  With,
+} from "./index.js";
 import { PASS, ruled } from "./rules.js";
 import { pathProblem } from "./path-problem.js";
 import type { Tree } from "./tree.js";
@@ -165,4 +172,4 @@ export const CHANGE_CHECKS = {
     validate: checkGlobs,
     rule: changedOnly,
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

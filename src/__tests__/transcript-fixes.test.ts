@@ -184,7 +184,9 @@ test.each([
   expect(
     parseText("cursor", lines({ v: 1, type: "event", event }, cursorEnd)),
   ).toMatchObject({
-    error: "invalid or incomplete Cursor SDK evidence",
+    error: expect.stringContaining(
+      "invalid or incomplete Cursor SDK evidence: ",
+    ) as string,
     transcript: [],
   });
 });

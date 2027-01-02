@@ -1,8 +1,8 @@
 import { regex } from "./pattern.js";
 import { fails, holds } from "./rules.js";
-import type { Spec, Test } from "./index.js";
+import type { Field, Spec, Test } from "./index.js";
 
-const FLAGS = { optional: ["flags"] } satisfies Partial<Spec>;
+const FLAGS = { optional: ["flags"] } satisfies Partial<Spec<Field>>;
 const outputMatches: Test<"pattern"> = (check, outcome) =>
   regex(check.pattern, check.flags).test(outcome.finalText);
 const outputContains: Test<"text"> = (check, outcome) =>

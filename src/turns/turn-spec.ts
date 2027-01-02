@@ -2,7 +2,7 @@ import type { Check } from "../checks/index.js";
 import { isDecision, isJudged, readCheck } from "../checks/index.js";
 import { extensionsOf } from "../checks/extensions.js";
 import type { FieldDef, Mode } from "../checks/fields.js";
-import { readField } from "../checks/field-parsers.js";
+import { readField, readerOf } from "../checks/field-parsers.js";
 import type { Invoke, LifecycleEvent } from "../harnesses/shared.js";
 import { UsageError } from "../scope.js";
 import { promptFileOf } from "./turn-files.js";
@@ -43,7 +43,7 @@ type TurnStep =
 export type Turn = TurnStep & { checks: Check[] };
 
 // The keys of an object in the `turns` list. Any other key is a load error, unless it starts with `x-`.
-export const TURN_KEYS: Record<string, FieldDef> = {
+export const TURN_KEYS = {
   prompt: {
     type: "text",
     meaning:
@@ -70,9 +70,9 @@ export const TURN_KEYS: Record<string, FieldDef> = {
     meaning:
       "A non-empty list of checks that look at this turn only: its slice of the transcript, its tool calls and its final text, and, for `file_changed`, `file_unchanged` and `files_changed_only`, the paths this turn changed. Every other file check and every `command` check sees the final workspace. A `judge` or `decision` check belongs at case level.",
   },
-};
+} satisfies Record<string, FieldDef>;
 
-const REPLY_KEYS: Record<string, FieldDef> = {
+const REPLY_KEYS = {
   whenAsked: {
     type: "regex",
     meaning:
@@ -83,12 +83,12 @@ const REPLY_KEYS: Record<string, FieldDef> = {
     meaning:
       "The reply: a file of the case's directory, whose text is sent. It stays inside the case and outside `grader/`.",
   },
-};
+} satisfies Record<string, FieldDef>;
 
-const INVOKE_KEYS: Record<string, FieldDef> = {
+const INVOKE_KEYS = {
   skill: { type: "text", meaning: "The skill's name." },
   args: { type: "text", meaning: "What the user types after the name." },
-};
+} satisfies Record<string, FieldDef>;
 
 // The checks that read what one turn changed: they take no `root: "home"`, because the home is hashed once per run.
 const TURN_FILE_CHECKS = new Set([
@@ -108,25 +108,27 @@ interface Where {
 
 /**
  * Reads the `invoke` of a turn.
- * @param raw - The value as the case file holds it, already known to be an object.
+ * @param siblings - The value as the case file holds it, already known to be an object.
  * @param where - Names the case file and the turn.
  * @param mode - Whether an unknown key is an error or is dropped with a warning.
  * @returns The skill and its arguments.
  * @throws {UsageError} For a missing skill, an unknown key, or a value of the wrong type.
  */
-function readInvoke(raw: unknown, where: string, mode: Mode): Invoke {
-  const siblings = raw as Record<string, unknown>;
+function readInvoke(
+  siblings: Record<string, unknown>,
+  where: string,
+  mode: Mode,
+): Invoke {
   const at = { where: `${where} invoke`, owner: "an invoke", siblings };
   extensionsOf(Object.keys(INVOKE_KEYS), at, mode);
-  const skill = readField(INVOKE_KEYS, "skill", at) as string;
-  return siblings["args"] === undefined
-    ? { skill }
-    : { skill, args: readField(INVOKE_KEYS, "args", at) as string };
+  const skill = readField(INVOKE_KEYS, "skill", at);
+  const args = readerOf(INVOKE_KEYS, at)("args");
+  return args === undefined ? { skill } : { skill, args };
 }
 
 /**
  * Reads the `reply` of a turn.
- * @param raw - The value as the case file holds it, already known to be an object.
+ * @param siblings - The value as the case file holds it, already known to be an object.
  * @param place - Names the case file and the turn, and the case's directory and loading mode.
  * @param place.name - Names the case file and the turn.
  * @param place.where - The case file, its directory and the loading mode.
@@ -134,14 +136,13 @@ function readInvoke(raw: unknown, where: string, mode: Mode): Invoke {
  * @throws {UsageError} For a missing key, an unknown key, a bad regular expression or a bad prompt file.
  */
 function readReply(
-  raw: unknown,
+  siblings: Record<string, unknown>,
   place: { name: string; where: Where },
 ): Extract<TurnStep, { reply: unknown }>["reply"] {
-  const siblings = raw as Record<string, unknown>;
   const at = { where: `${place.name} reply`, owner: "a reply", siblings };
   extensionsOf(Object.keys(REPLY_KEYS), at, place.where.mode);
-  const whenAsked = readField(REPLY_KEYS, "whenAsked", at) as string;
-  const file = readField(REPLY_KEYS, "prompt", at) as string;
+  const whenAsked = readField(REPLY_KEYS, "whenAsked", at);
+  const file = readField(REPLY_KEYS, "prompt", at);
   return {
     whenAsked,
     prompt: promptFileOf(place.where.dir, file, place.name),
@@ -220,19 +221,20 @@ function readTurn(
     mode: where.mode,
     turn: index + 1,
   });
-  if (raw["prompt"] !== undefined) {
-    const file = readField(TURN_KEYS, "prompt", at) as string;
+  const read = readerOf(TURN_KEYS, at);
+  const file = read("prompt");
+  if (file !== undefined) {
     return { prompt: promptFileOf(where.dir, file, name), file, checks };
   }
-  if (raw["invoke"] !== undefined) {
-    const invoke = readField(TURN_KEYS, "invoke", at);
+  const invoke = read("invoke");
+  if (invoke) {
     return { invoke: readInvoke(invoke, name, where.mode), checks };
   }
-  if (raw["reply"] !== undefined) {
-    const reply = readField(TURN_KEYS, "reply", at);
+  const reply = read("reply");
+  if (reply) {
     return { reply: readReply(reply, { name, where }), checks };
   }
-  const event = readField(TURN_KEYS, "event", at) as LifecycleEvent;
+  const event = readField(TURN_KEYS, "event", at);
   if (event !== "compact" && checks.length > 0) {
     throw new UsageError(
       `${name}: a ${event} turn sends nothing, so it has no checks; put them on the turn before or after it`,

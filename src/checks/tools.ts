@@ -7,58 +7,24 @@ import {
   callNo,
   describeMatcher,
   firstOutside,
+  MATCHER_NAMES,
   hitsOf,
+  matcherOf,
   matches,
   quoteCalls,
 } from "../matchers.js";
-import type { Outcome, RuledCheck, Spec, Verdict } from "./index.js";
+import type { Field, Outcome, RuledCheck, Spec, Verdict } from "./index.js";
 import { checkLineBounds, checkCount } from "./bounds.js";
 import { PASS, ruled } from "./rules.js";
 import { callNeeds, unseenAgent } from "./by-needs.js";
 
 const TOOL_FIELDS = {
-  optional: [
-    "kind",
-    "name",
-    "inputMatches",
-    "flags",
-    "inputLinesMax",
-    "inputLinesMin",
-    "minDurationMs",
-    "maxDurationMs",
-    "by",
-    "dispatches",
-  ],
+  optional: MATCHER_NAMES,
   oneOf: ["kind", "name", "by", "dispatches"],
-} satisfies Partial<Spec>;
+} satisfies Partial<Spec<Field>>;
 
 const calls = (n: number): string =>
   `${String(n)} matching ${n === 1 ? "call" : "calls"}`;
-
-// The matcher that a check's own kind, name, inputMatches and flags make.
-const ownMatcher = ({
-  kind,
-  name,
-  inputMatches,
-  flags,
-  inputLinesMax,
-  inputLinesMin,
-  minDurationMs,
-  maxDurationMs,
-  by,
-  dispatches,
-}: RuledCheck): ToolMatcher => ({
-  ...(kind !== undefined && { kind }),
-  ...(name !== undefined && { name }),
-  ...(inputMatches !== undefined && { inputMatches }),
-  ...(flags !== undefined && { flags }),
-  ...(inputLinesMax !== undefined && { inputLinesMax }),
-  ...(inputLinesMin !== undefined && { inputLinesMin }),
-  ...(minDurationMs !== undefined && { minDurationMs }),
-  ...(maxDurationMs !== undefined && { maxDurationMs }),
-  ...(by !== undefined && { by }),
-  ...(dispatches !== undefined && { dispatches }),
-});
 
 /**
  * Judges the call at a position against a matcher.
@@ -145,7 +111,7 @@ function counted(
   const { min, max } = bounds;
   const unseen = min === 0 ? unseenAgent(check, outcome) : undefined;
   if (unseen) return unseen;
-  const matcher = ownMatcher(check);
+  const matcher = matcherOf(check);
   const all = outcome.toolCalls;
   if (check.first) {
     const { by, ...own } = matcher;
@@ -196,7 +162,7 @@ export const TOOL_CHECKS = {
     },
     rule: (check, outcome) =>
       counted(check, outcome, {
-        min: check.min ?? minOf(check),
+        min: minOf(check),
         max: check.max ?? Infinity,
       }),
   },
@@ -219,4 +185,4 @@ export const TOOL_CHECKS = {
     rule: (check, outcome) =>
       firstCallFits(outcome.toolCalls, check.matches, check.ignoring ?? []),
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

@@ -29,8 +29,6 @@ interface TextRule<C extends With<"path">> {
   closed: ((check: C) => string) | null;
   /** What the check does when the path matches no file. */
   none: (check: C, where: string) => Verdict;
-  /** The quantifier when the check names none; `file_lines` has no quantifier and always needs every file. */
-  quantifier: (check: C) => "any" | "all";
   /** Judges the text of one file. */
   test: (check: C) => (text: string) => { pass: boolean; note?: string };
   /** Says what failed, given the files that did not pass. */
@@ -89,7 +87,8 @@ function overText<C extends With<"path">>(
     }
     return { path: file.path, ...test(read.text) };
   });
-  const quantifier = how.quantifier(check);
+  // `file_lines` has no quantifier and always needs every file.
+  const quantifier = valueOf(check, "quantifier") ?? "all";
   const passing = results.filter(({ pass }) => pass);
   if (
     quantifier === "any"
@@ -118,7 +117,6 @@ const MATCHES: TextRule<With<"path" | "pattern">> = {
   cover: false,
   closed: null,
   none: absent,
-  quantifier: (check) => valueOf(check, "quantifier") as "any" | "all",
   test: (check) => {
     const pattern = regex(check.pattern, check.flags);
     return (text) => ({ pass: pattern.test(text) });
@@ -133,7 +131,6 @@ const LACKS: TextRule<With<"path" | "pattern">> = {
   cover: true,
   closed: (check) => `to lack ${shownPattern(check)}`,
   none: () => PASS,
-  quantifier: (check) => valueOf(check, "quantifier") as "any" | "all",
   test: (check) => {
     const pattern = regex(check.pattern, check.flags);
     return (text) => ({ pass: !pattern.test(text) });
@@ -146,7 +143,6 @@ const LINES: TextRule<With<"path">> = {
   cover: true,
   closed: () => "to be within the line bounds",
   none: absent,
-  quantifier: () => "all",
   test: (check) => (text) => {
     const lines = countLines(text);
     const { min = 0, max = Infinity } = check;
@@ -161,7 +157,7 @@ const LINES: TextRule<With<"path">> = {
 const PATTERN_FIELDS = {
   fields: ["path", "pattern"] satisfies Field[],
   optional: ["flags", "quantifier", "root"],
-} satisfies Partial<Spec>;
+} satisfies Partial<Spec<Field>>;
 
 // The checks of what the files of a run say.
 export const TEXT_CHECKS = {
@@ -189,4 +185,4 @@ export const TEXT_CHECKS = {
     validate: checkBounds,
     rule: (check, outcome) => overText(LINES, check, outcome),
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

@@ -4,7 +4,7 @@ import type { FieldDef } from "./fields.js";
 const DEFAULT_TIMEOUT_SECONDS = 120;
 
 // The fields of the `command` check, in the order the docs list them.
-export const COMMAND_FIELDS: Record<string, FieldDef> = {
+export const COMMAND_FIELDS = {
   run: {
     type: "text",
     meaning:
@@ -33,9 +33,9 @@ export const COMMAND_FIELDS: Record<string, FieldDef> = {
   },
   scoreFrom: {
     type: "enum",
-    values: ["exit", "stdout"],
+    values: ["exit", "stdout"] as const,
     meaning:
       'How the check scores: "exit" gives 1 or 0, "stdout" reads a number from 0 to 1 on the last non-empty line of standard output, and anything else scores 0. The exit code and the patterns must hold either way.',
     default: { value: { "*": "exit" } },
   },
-};
+} satisfies Record<string, FieldDef>;

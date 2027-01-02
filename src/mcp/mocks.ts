@@ -8,7 +8,7 @@ import {
   isServerName,
   parseResponse,
   readContracts,
-} from "./mock-server.js";
+} from "./contracts.js";
 import {
   toolKey,
   type McpCatalog,
