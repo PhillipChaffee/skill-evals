@@ -1,7 +1,7 @@
 import { describeBy } from "../agents.js";
 import { describeMatcher } from "../matchers.js";
 import type { EndMatcher } from "../matchers.js";
-import type { Check, JudgedCheck } from "./index.js";
+import type { Check } from "./index.js";
 
 // A matcher of `before` or `after`, with the end of the matching calls that counts.
 const end = (name: string, matcher: EndMatcher): string =>
@@ -108,9 +108,8 @@ export const describeHooks = (check: Check): string[] => [
  * @returns The words for its scale, votes, `sees` other than the default, and `files`; none for a check without them.
  */
 export function describeSeen(check: Check): string[] {
-  const { sees, files } = check;
+  const { sees, files, scale, votes } = check;
   const shown = sees?.join("+");
-  const { scale, votes } = check.type === "judge" ? check : ({} as JudgedCheck);
   return [
     ...(typeof check.rubric === "object" ? ["pass/fail rubric"] : []),
     ...(scale === undefined ? [] : [`scale ${scale}`]),

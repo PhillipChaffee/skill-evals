@@ -183,6 +183,10 @@ function section(
   };
 }
 
+// The checker prints the words of a union in the order in which it first met them. These types are read first, so that
+// a field table that holds some of the same words, which `Case` leads to, does not decide the order on the page.
+const READ_FIRST = new Set(["TranscriptEvent", "Harness"]);
+
 let cached: string | undefined;
 
 /**
@@ -192,6 +196,9 @@ let cached: string | undefined;
 export function apiReference(): string {
   if (cached !== undefined) return cached;
   const entries = readExports();
+  for (const item of entries) {
+    if (READ_FIRST.has(item.name)) section(item, entries);
+  }
   const sections = entries.map((item) => section(item, entries));
   const of = (kind: "value" | "type"): string =>
     sections

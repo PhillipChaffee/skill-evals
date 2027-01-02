@@ -92,6 +92,8 @@ export interface FieldDef {
   values?: readonly string[];
   /** What an error message says the value must be, where the type's own wording is too general. */
   expected?: string;
+  /** True for a field that is also a key of a matcher, which means the same there. */
+  matcher?: true;
   /** For a `matcher` or `matchers`: the keys it takes besides the matcher keys, each with its own definition. */
   extras?: Record<string, FieldDef>;
 }
@@ -122,7 +124,7 @@ export interface Mode {
 
 // What each field holds, in one sentence. `options` is here too: only a decision check takes it. The docs list the
 // fields from this table, in this order.
-export const FIELDS: Record<string, FieldDef> = {
+const CHECK_FIELDS = {
   skill: { type: "text", meaning: "The name of a skill." },
   pattern: { type: "regex", meaning: "A regular expression." },
   text: {
@@ -131,18 +133,22 @@ export const FIELDS: Record<string, FieldDef> = {
   },
   kind: {
     type: "kind",
+    matcher: true,
     meaning: "What the tool does, with the same word in every harness.",
   },
   name: {
     type: "regex",
+    matcher: true,
     meaning: "A regular expression for the harness's own tool name.",
   },
   inputMatches: {
     type: "regex",
+    matcher: true,
     meaning: "A regular expression for the tool call's input, written as JSON.",
   },
   flags: {
     type: "flags",
+    matcher: true,
     meaning: "The flags of the check's regular expressions.",
   },
   ...CALL_FIELDS,
@@ -154,7 +160,7 @@ export const FIELDS: Record<string, FieldDef> = {
   question: { type: "text", meaning: "A question about the final answer." },
   expect: {
     type: "enum",
-    values: ["yes", "no"],
+    values: ["yes", "no"] as const,
     meaning:
       'The answer that scores 1 for a yes or no question: "yes" or "no".',
   },
@@ -166,7 +172,15 @@ export const FIELDS: Record<string, FieldDef> = {
       "An object of at least two answers, each with a number from 0 to 1 that says what the answer is worth.",
   },
   ...NEED_FIELDS,
-};
+} satisfies Record<string, FieldDef>;
+
+/** Each field of a check with its own definition, from which the types of a check's values are made. */
+export type CheckFieldDefs = typeof CHECK_FIELDS;
+/** The same table for code that looks a field up by a name that only a run knows. */
+export const FIELDS: Record<string, FieldDef> = CHECK_FIELDS;
+
+/** The fields that a check may carry besides its type and its weight; which ones it takes depends on the type. */
+export type CheckFields = FieldsOf<CheckFieldDefs>;
 
 /** The fields whose value is a regular expression, in the order of `FIELDS`. */
 export const REGEX_FIELDS = Object.entries(FIELDS)

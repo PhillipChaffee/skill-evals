@@ -1,65 +1,49 @@
-import type { FieldDef } from "./checks/fields.js";
+import type { CheckFieldDefs, CheckFields } from "./checks/fields.js";
 import { FIELDS } from "./checks/fields.js";
 import { regex } from "./checks/pattern.js";
-import type { By } from "./agents.js";
 import { fitsBy, normalizeAgent } from "./agents.js";
 import { ruleOf } from "./dispatch-rule.js";
-import type { ToolCall, ToolKind } from "./harnesses/shared.js";
+import type { ToolCall } from "./harnesses/shared.js";
 import { countLines, longestString } from "./lines.js";
 
-/**
- * Describes tool calls: the one shape that every check that looks at calls uses. Every key that is set must fit.
- * The flags apply to `name` and `inputMatches` of this matcher only.
- */
-export interface ToolMatcher {
-  kind?: ToolKind;
-  /**
-   * A regular expression for the tool's name. For an `mcp` call it fits when either the mapped name (`server.tool`) or
-   * the harness's own (`mcp__server__tool`) matches, so a 0.0.1 check that named the native name keeps working; a
-   * pattern that rules a name out, such as `^(?!tracker\.)`, must therefore rule out both forms.
-   */
-  name?: string;
-  /** A regular expression for the call's input, written as JSON. */
-  inputMatches?: string;
-  flags?: string;
-  /** The most lines the call's input may have, counted in its longest string value, found at any depth. */
-  inputLinesMax?: number;
-  /** The fewest lines the call's input may have, counted in the same way: `inputLinesMin: 1001` fits a call with a value of more than 1000 lines. */
-  inputLinesMin?: number;
-  /** The fewest milliseconds the call took, from its tool result. A call with no duration does not fit. Needs `toolDurations`. */
-  minDurationMs?: number;
-  /** The most milliseconds the call took. A call with no duration does not fit. Needs `toolDurations`. */
-  maxDurationMs?: number;
-  /** Whose calls fit: the main thread, any subagent, or the agents of one type. Absent: every agent. Needs `childCalls`. */
-  by?: By;
-  /**
-   * An agent name: the call must be a `subagent` call that starts that agent, by the rule of `agent_dispatched`: its
-   * type, with any plugin prefix dropped, is the name, or, for a dispatch of no type or `general-purpose`, its brief
-   * has a first line `name: <agent>`, or, with no `name:` line, holds the name as a whole word in its first 400 characters. Needs `subagents`.
-   */
-  dispatches?: string;
-}
+/** The names of the fields that a matcher takes too. */
+type MatcherKey = {
+  [Key in keyof CheckFieldDefs]: CheckFieldDefs[Key] extends { matcher: true }
+    ? Key
+    : never;
+}[keyof CheckFieldDefs];
 
-// The keys a matcher takes today, with the definitions of the check fields of the same name.
-const KEYS = [
-  "kind",
-  "name",
-  "inputMatches",
-  "flags",
-  "inputLinesMax",
-  "inputLinesMin",
-  "minDurationMs",
-  "maxDurationMs",
-  "by",
-  "dispatches",
-];
+/**
+ * Describes tool calls: the one shape that every check that looks at calls uses. Every key that is set must fit. Its
+ * keys are the entries of `FIELDS` marked `matcher`. The flags apply to `name` and `inputMatches` of this matcher only.
+ * For an `mcp` call `name` fits when either the mapped name (`server.tool`) or the harness's own (`mcp__server__tool`)
+ * matches, so a 0.0.1 check that named the native name keeps working; a pattern that rules a name out, such as
+ * `^(?!tracker\.)`, must therefore rule out both forms.
+ */
+export type ToolMatcher = Pick<CheckFields, MatcherKey>;
+
 /** The keys of a matcher that load, each with its definition. The JSON Schema is written from this. */
 export const MATCHER_KEYS = Object.fromEntries(
-  KEYS.map((key) => [key, FIELDS[key]]),
-) as Record<string, FieldDef>;
+  Object.entries(FIELDS).filter(([, def]) => def.matcher),
+);
+/** The names of a matcher's keys, in the order of `FIELDS`. */
+export const MATCHER_NAMES = Object.keys(MATCHER_KEYS) as MatcherKey[];
+
+/**
+ * Picks the matcher that the keys of an object make.
+ * @param from - A check or a matcher.
+ * @returns The matcher keys that it sets.
+ */
+export const matcherOf = (from: ToolMatcher): ToolMatcher =>
+  Object.fromEntries(
+    MATCHER_NAMES.filter((key) => from[key] !== undefined).map((key) => [
+      key,
+      from[key],
+    ]),
+  );
 
 /** A matcher with the end of the matching calls that counts, for `before` and `after`. */
-export type EndMatcher = ToolMatcher & { which?: "first" | "last" };
+export type EndMatcher = NonNullable<CheckFields["before"]>;
 
 // The input of each call as JSON, written once however many checks and matchers look at it.
 const INPUT_JSON = new WeakMap<ToolCall, string>();
@@ -180,14 +164,7 @@ export function firstOutside(all: ToolCall[], ignoring: ToolMatcher[]): number {
  * @returns The keys it sets, as JSON.
  */
 export const describeMatcher = (matcher: ToolMatcher): string =>
-  JSON.stringify(
-    Object.fromEntries(
-      KEYS.filter((key) => key in matcher).map((key) => [
-        key,
-        matcher[key as keyof ToolMatcher],
-      ]),
-    ),
-  );
+  JSON.stringify(matcherOf(matcher));
 
 const INPUT_WIDTH = 80;
 const NEIGHBOURS = 1;

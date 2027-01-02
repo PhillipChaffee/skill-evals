@@ -2,7 +2,7 @@ import { GENERIC_AGENT, normalizeAgent } from "../agents.js";
 import { minOf, valueOf } from "./defaults.js";
 import type { ToolCall } from "../harnesses/shared.js";
 import { checkCount } from "./bounds.js";
-import type { Spec, Verdict, With } from "./index.js";
+import type { Field, Spec, Verdict, With } from "./index.js";
 import type { Pattern } from "./pattern.js";
 import { regex } from "./pattern.js";
 import { PASS, ruled } from "./rules.js";
@@ -47,7 +47,7 @@ function dispatched(check: With<"agent">, calls: ToolCall[]): Verdict {
     source ? regex(source, flags) : null;
   const wants = {
     agent: normalizeAgent(check.agent),
-    window: check.briefWindow ?? (valueOf(check, "briefWindow") as number),
+    window: valueOf(check, "briefWindow"),
     brief: pattern(check.briefMatches),
     model: pattern(check.modelMatches),
   };
@@ -58,7 +58,7 @@ function dispatched(check: With<"agent">, calls: ToolCall[]): Verdict {
   const count = judged.filter(
     (one) => one !== null && one !== "no model",
   ).length;
-  const min = check.min ?? minOf(check);
+  const min = minOf(check);
   const max = check.max ?? Infinity;
   const noun = `${String(count)} matching ${count === 1 ? "dispatch" : "dispatches"} of ${wants.agent}`;
   if (count >= min && count <= max) {
@@ -97,4 +97,4 @@ export const DISPATCH_CHECKS = {
     validate: checkCount,
     rule: (check, outcome) => dispatched(check, outcome.toolCalls),
   }),
-} satisfies Record<string, Spec>;
+} satisfies Record<string, Spec<Field>>;

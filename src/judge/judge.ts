@@ -253,10 +253,8 @@ export async function judge<Reply extends Replied>(
   memo?: Memo<Reply>,
 ): Promise<Judged<Reply>> {
   const prompt = judgePrompt(question);
-  const scale =
-    question.scale ?? (valueOf({ type: "judge" }, "scale") as Scale);
-  const count =
-    question.votes ?? (valueOf({ type: "judge" }, "votes") as number);
+  const scale = question.scale ?? valueOf({ type: "judge" }, "scale");
+  const count = question.votes ?? valueOf({ type: "judge" }, "votes");
   const attachments = question.attachments ?? [];
   const cast: Judged<Reply>[] = [];
   while (cast.length < count && cast.at(-1)?.rejected === undefined) {

@@ -1,8 +1,8 @@
 import { checkModelFields } from "./judge-fields.js";
-import type { Spec } from "./index.js";
+import type { Field, Spec } from "./index.js";
 
 // The check types that a model scores. Their rules live in judge.ts and decision.ts.
-export const MODEL_CHECKS: Record<string, Spec> = {
+export const MODEL_CHECKS: Record<string, Spec<Field>> = {
   judge: {
     fields: ["rubric"],
     optional: ["scale", "votes", "sees", "files", "maxChars"],

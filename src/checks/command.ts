@@ -70,7 +70,7 @@ function ratioOf(
  * @returns The first thing that fails, or null when it passes.
  */
 function shortfall(check: With<"run">, result: CommandResult): string | null {
-  const expected = valueOf(check, "expectExit") as number;
+  const expected = valueOf(check, "expectExit");
   if (result.exit !== expected) return `expected exit ${String(expected)}`;
   const { stdoutMatches, stdoutLacks, flags } = check;
   const stdout = result.stdout.replace(/\r?\n$/, "");
@@ -165,8 +165,7 @@ const commandRule = async (
       reason: `the seed copy was changed: ${shown(changed)}`,
     };
   }
-  const timeout =
-    check.timeoutSeconds ?? (valueOf(check, "timeoutSeconds") as number);
+  const timeout = valueOf(check, "timeoutSeconds");
   const result = await runCommand(check.run, outcome.command, timeout);
   // The budget of `ruled` ended at the await above.
   return budgeted(() => verdictOf(check, result, timeout));

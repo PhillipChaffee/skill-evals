@@ -34,7 +34,7 @@ export const parseVias: FieldParser<SkillVia | SkillVia[]> = (value, at) => {
 };
 
 // The fields of the checks of how a skill reached the agent, in the order the docs list them.
-export const SKILL_FIELDS: Record<string, FieldDef> = {
+export const SKILL_FIELDS = {
   via: {
     type: "vias",
     values: REAL_VIAS,
@@ -49,4 +49,4 @@ export const SKILL_FIELDS: Record<string, FieldDef> = {
       "For `skill_loaded` and `skill_not_loaded`: true counts only the calls that gave the agent a skill of the loaded subject. False counts only the calls of the skill tool that named a skill and did not: the call failed, or the skill was not the subject's, such as one the harness ships. On a harness without `toolOutputs`, a failed call of a skill that the subject has cannot be told from a load.",
     default: { value: { "*": true } },
   },
-};
+} satisfies Record<string, FieldDef>;

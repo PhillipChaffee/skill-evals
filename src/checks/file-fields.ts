@@ -1,7 +1,7 @@
 import type { FieldDef } from "./fields.js";
 
 // The fields of the checks that look at files, in the order the docs list them.
-export const FILE_FIELDS: Record<string, FieldDef> = {
+export const FILE_FIELDS = {
   path: {
     type: "path",
     meaning:
@@ -9,14 +9,14 @@ export const FILE_FIELDS: Record<string, FieldDef> = {
   },
   quantifier: {
     type: "enum",
-    values: ["any", "all"],
+    values: ["any", "all"] as const,
     meaning:
       'For a glob that matches several files: "any" needs one of them to pass, "all" needs every one.',
     default: { value: { file_matches: "any", file_lacks: "all" } },
   },
   root: {
     type: "enum",
-    values: ["workspace", "home"],
+    values: ["workspace", "home"] as const,
     meaning:
       'Where the path is looked up: the agent\'s "workspace", or the run\'s throwaway "home", for a skill that writes user-level files.',
     default: { value: { "*": "workspace" } },
@@ -37,4 +37,4 @@ export const FILE_FIELDS: Record<string, FieldDef> = {
     meaning:
       "A list of globs for changed paths to leave out before `allow` is applied, such as a log file the harness writes.",
   },
-};
+} satisfies Record<string, FieldDef>;
