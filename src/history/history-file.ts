@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { HISTORY_SUFFIX } from "./history.js";
 import type { History } from "./history-types.js";
-import { writePrivate } from "../private-files.js";
+import { writeRedacted } from "../private-files.js";
+import { redactFields } from "../redact-fields.js";
 
 const TRANSCRIPT_SUFFIX = ".transcript.json";
 const INDENT = 2;
@@ -27,7 +28,11 @@ export function writeHistory(
 ): string | null {
   if (history === null) return null;
   const file = path.resolve(`${stem}${HISTORY_SUFFIX}`);
-  writePrivate(file, JSON.stringify(history, null, INDENT));
+  const kept = redactFields(history, {
+    role: true,
+    toolCalls: { name: true, input: "agent" },
+  });
+  writeRedacted(file, JSON.stringify(kept, null, INDENT));
   return file;
 }
 

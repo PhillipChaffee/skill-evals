@@ -6,6 +6,7 @@ import { fitsBy, normalizeAgent } from "./agents.js";
 import { ruleOf } from "./dispatch-rule.js";
 import type { ToolCall, ToolKind } from "./harnesses/shared.js";
 import { countLines, longestString } from "./lines.js";
+import { redact } from "./secrets.js";
 
 /**
  * Describes tool calls: the one shape that every check that looks at calls uses. Every key that is set must fit.
@@ -207,7 +208,7 @@ const quoteLine = (call: ToolCall, position: number): string =>
     agentWords(call),
     call.kind,
     call.name,
-    JSON.stringify(call.input ?? null).slice(0, INPUT_WIDTH),
+    redact(JSON.stringify(call.input ?? null)).slice(0, INPUT_WIDTH),
   ].join(" ");
 
 /**

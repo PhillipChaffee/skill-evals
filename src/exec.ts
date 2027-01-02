@@ -3,6 +3,7 @@ import type { Readable } from "node:stream";
 import { killTree } from "./processes.js";
 import { onDispose } from "./scope.js";
 import { timerMs } from "./seconds.js";
+import { redact } from "./secrets.js";
 
 // How much of a failed command's standard error goes into the failure text.
 const SHOWN_STDERR_LENGTH = 400;
@@ -161,7 +162,8 @@ function concluded(
   }
   if (how.stopped) return { ...base, failure: null, kind: null };
   if (code === 0) return { ...base, failure: null, kind: null };
-  const tail = kept.stderr.trim().slice(-SHOWN_STDERR_LENGTH);
+  // Before the cut, which could leave the half of a login value that nothing finds later.
+  const tail = redact(kept.stderr.trim()).slice(-SHOWN_STDERR_LENGTH);
   return {
     ...base,
     failure: `exit ${String(code ?? signal)}: ${tail}`,

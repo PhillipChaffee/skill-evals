@@ -38,7 +38,8 @@
 - With Node installed in `~/.local` or `~/bin`, `--sandbox` left logins and keyrings in the home readable. It no longer does.
 - The approval question shows every command and prompt as it will run, with control characters written out, and names each URL that gets one of your keys.
 - A run gets a copy of your login without the refresh token and without the logins of MCP servers. A run can no longer sign you out of your own agent.
-- Logins that the tool gave the agent are replaced by `[redacted]` in result files, reports and output.
+- Logins that the tool gave the agent are replaced by `[redacted]` in result files, reports and output. That holds for the free text of a run, also where JSON, HTML or a URL writes a login with other characters. The ids, labels and paths of cases and skills stay, so `--resume`, `rejudge` and `show` find the runs of a skill that is called what a password is.
+- Variables named `PAT`, `PASS`, `PASSWD`, `PASSPHRASE`, `AUTH` or `WEBHOOK`, alone or as a word of a longer name such as `GITHUB_PAT`, count as logins too, and so do names that end in `_PWD`.
 - The judge's key can be set apart as `SKILL_EVALS_JUDGE_API_KEY`. The agent never gets it.
 - An answer cannot close its own section of the judge's prompt and add a rubric.
 - Ctrl-C, a timeout and the end of a run stop every process that the agent started, and delete the copy of the login. On macOS, a process that cut its ties to the run can stay. `kill -9` of skill-evals leaves everything behind.

@@ -7,7 +7,9 @@ import type { Attachment } from "./judge/judge-api.js";
 import type { Memo, Spot } from "./judge/judge.js";
 import type { Usage } from "./run/run-plan.js";
 import { messageOf } from "./scope.js";
-import { appendPrivate } from "./private-files.js";
+import { appendRedacted } from "./private-files.js";
+import { redactFields } from "./redact-fields.js";
+import type { Kept } from "./redact-fields.js";
 
 const CACHE_FILE = "judge-cache.jsonl";
 
@@ -30,6 +32,13 @@ interface DecisionAnswer {
 
 /** What the cache keeps of one usable answer. */
 type CacheValue = JudgeAnswer | DecisionAnswer;
+
+/** The parts of an answer that name something. The rest of its text is what a model wrote. */
+interface Named {
+  model: string | undefined;
+  decision: DecisionResult[] | undefined;
+}
+const KEPT: Kept<Named> = { model: true, decision: { probabilities: true } };
 
 /** Judge and decision answers by key. */
 export interface Cache {
@@ -104,7 +113,8 @@ export function openCache(outDir: string, read = false): Cache {
     set(key, value) {
       if (read) kept.set(key, value);
       try {
-        appendPrivate(file, `${JSON.stringify({ key, ...value })}\n`);
+        const kept = redactFields<Partial<Named>>(value, KEPT);
+        appendRedacted(file, `${JSON.stringify({ key, ...kept })}\n`);
       } catch (error) {
         // The cache is a saving, never a reason to lose a verdict. One warning for the command.
         if (!warned) {

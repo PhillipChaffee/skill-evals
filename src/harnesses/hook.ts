@@ -1,3 +1,5 @@
+import { redact } from "../secrets.js";
+
 /** The most characters of a hook's context that the transcript file keeps; the rest is cut and the cut is stated. */
 export const HOOK_CONTEXT_CAP = 64_000;
 /** The most characters of a hook's context that records, `show` and reports display. */
@@ -30,7 +32,7 @@ export interface HookEvent {
 function cutTo(text: string, cap: number): string {
   return text.length <= cap
     ? text
-    : `${text.slice(0, cap)}\n[cut: the first ${String(cap)} of ${String(text.length)} characters are kept]`;
+    : `${redact(text).slice(0, cap)}\n[cut: the first ${String(cap)} of ${String(text.length)} characters are kept]`;
 }
 
 /**

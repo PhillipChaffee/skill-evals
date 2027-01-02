@@ -7,6 +7,7 @@ import type { Outcome, Verdict, With } from "./index.js";
 import { ruled } from "./rules.js";
 import { budgeted, regex } from "./pattern.js";
 import { shown } from "./tree.js";
+import { redact } from "../secrets.js";
 
 const KEPT_BYTES = 2000;
 const SHOWN_LINE_LENGTH = 80;
@@ -34,6 +35,16 @@ function lastBytes(text: string, limit = KEPT_BYTES): string {
 }
 
 /**
+ * Cuts text to what a reason quotes. A login value goes first, since a cut could leave a half that nothing finds.
+ * @param text - What a command wrote.
+ * @returns Its start.
+ */
+const cutLine = (text: string): string =>
+  text.length > SHOWN_LINE_LENGTH
+    ? `${redact(text).slice(0, SHOWN_LINE_LENGTH)}...`
+    : text;
+
+/**
  * Reads the score a command printed.
  * @param stdout - What the command wrote to standard output.
  * @returns The number on its last non-empty line, from 0 to 1, or why there is none.
@@ -46,14 +57,7 @@ function ratioOf(
     .map((each) => each.trim())
     .filter((each) => each !== "")
     .at(-1);
-  const shown =
-    line === undefined
-      ? "nothing"
-      : JSON.stringify(
-          line.length > SHOWN_LINE_LENGTH
-            ? `${line.slice(0, SHOWN_LINE_LENGTH)}...`
-            : line,
-        );
+  const shown = line === undefined ? "nothing" : JSON.stringify(cutLine(line));
   const value = line !== undefined && NUMBER.test(line) ? Number(line) : NaN;
   return value >= 0 && value <= 1
     ? { score: value, problem: null }
@@ -74,11 +78,7 @@ function shortfall(check: With<"run">, result: CommandResult): string | null {
   if (result.exit !== expected) return `expected exit ${String(expected)}`;
   const { stdoutMatches, stdoutLacks, flags } = check;
   const stdout = result.stdout.replace(/\r?\n$/, "");
-  const shown = JSON.stringify(
-    stdout.length > SHOWN_LINE_LENGTH
-      ? `${stdout.slice(0, SHOWN_LINE_LENGTH)}...`
-      : stdout,
-  );
+  const shown = JSON.stringify(cutLine(stdout));
   if (stdoutMatches && !regex(stdoutMatches, flags).test(stdout)) {
     return `stdout does not match /${stdoutMatches}/: ${shown}`;
   }
@@ -100,12 +100,12 @@ function verdictOf(
   result: CommandResult,
   timeoutSeconds: number,
 ): Verdict {
-  const stderr = lastBytes(result.stderr);
+  const stderr = lastBytes(redact(result.stderr));
   const command = {
     run: check.run,
     exit: result.exit,
     durationMs: result.durationMs,
-    stdout: lastBytes(result.stdout),
+    stdout: lastBytes(redact(result.stdout)),
     stderr,
     truncated: result.truncated,
   };

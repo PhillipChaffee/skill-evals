@@ -5,6 +5,7 @@ import { shown } from "../show-text.js";
 import type { SkillEvent } from "../skill-events.js";
 import type { ChangedFiles, Snapshot } from "../snapshot.js";
 import type { Field, Rule, Spec, Test, Verdict, With } from "./index.js";
+import { redact } from "../secrets.js";
 
 /** The verdict of a check that holds. */
 export const PASS: Verdict = { score: 1 };
@@ -46,7 +47,7 @@ const onAnswer =
           ? PASS
           : {
               score: 0,
-              reason: `${wanted ? "no match" : "found"} in the final answer ${shown(JSON.stringify(outcome.finalText))}`,
+              reason: `${wanted ? "no match" : "found"} in the final answer ${shown(JSON.stringify(redact(outcome.finalText)))}`,
             },
     });
 

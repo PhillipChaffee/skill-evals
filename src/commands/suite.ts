@@ -59,12 +59,10 @@ export async function execute(
     const reason = invalidReason(record);
     const outcome =
       reason !== null
-        ? oneLine(reason)
+        ? oneLine(redact(reason))
         : `score ${formatScore(record.score)}${STOPS[record.stoppedBy ?? "agent"]}`;
     console.error(
-      redact(
-        `${runName(record)}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
-      ),
+      `${runName(record)}: ${outcome}${info.reused ? " (reused)" : ""} ${progressText(info.progress)}`,
     );
   };
   const configured = withConfig(project, given);

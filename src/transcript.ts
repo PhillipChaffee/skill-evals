@@ -8,7 +8,9 @@ import type {
 import { NO_DISPATCH, joinText, toolCall } from "./harnesses/shared.js";
 import { shownHook } from "./harnesses/hook.js";
 import { MAIN_AGENT } from "./agents.js";
-import { writePrivate } from "./private-files.js";
+import { writeRedacted } from "./private-files.js";
+import { redactFields } from "./redact-fields.js";
+import type { Kept } from "./redact-fields.js";
 
 /** The default cut of `forRecord`: the most bytes that are kept of one `text` or `output`. */
 const RECORD_CAP_BYTES = 20_000;
@@ -17,6 +19,24 @@ const CONTINUATION = 0x80;
 const INDENT = 2;
 // A cut text keeps its two ends.
 const ENDS = 2;
+
+/** What is kept of a tool call as it is: what the checks of a stored run read again. The agent wrote the input. */
+export const KEPT_OF_A_CALL = {
+  name: true,
+  native: true,
+  kind: true,
+  agent: true,
+  dispatch: true,
+  input: "agent",
+} as const satisfies Kept<ToolCall>;
+
+const KEPT_OF_AN_EVENT: Kept<TranscriptEvent> = {
+  ...KEPT_OF_A_CALL,
+  role: true,
+  type: true,
+  callId: true,
+  hook: { event: true },
+};
 
 /** An event as an adapter states it: what it saw, and none of what is derived. */
 export type EventInput = Pick<TranscriptEvent, "role" | "type"> &
@@ -169,7 +189,7 @@ export const failedCalls = (events: TranscriptEvent[]): Set<number> =>
   );
 
 /**
- * Writes the whole transcript, never cut.
+ * Writes the whole transcript, redacted and never cut.
  * @param stem - The run's path without an extension, the same as its stream file's.
  * @param events - The run's events.
  * @returns The file written: `<stem>.transcript.json`, pretty JSON.
@@ -179,7 +199,8 @@ export function writeTranscript(
   events: TranscriptEvent[],
 ): string {
   const file = `${stem}.transcript.json`;
-  writePrivate(file, JSON.stringify(events, null, INDENT));
+  const kept = redactFields(events, KEPT_OF_AN_EVENT);
+  writeRedacted(file, JSON.stringify(kept, null, INDENT));
   return file;
 }
 

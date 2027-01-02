@@ -13,7 +13,8 @@ export function privateDir(dir: string): void {
 }
 
 /**
- * Writes a file that may hold what an agent printed: only the owner may read it, and the login values are taken out.
+ * Writes a text that an agent may have printed: only the owner may read it, and the login values are taken out of all
+ * of it, so it is not for a file that names cases, skills or paths.
  * @param file - Where it goes. One that exists keeps its mode.
  * @param text - What it holds.
  */
@@ -22,10 +23,19 @@ export function writePrivate(file: string, text: string): void {
 }
 
 /**
- * Adds to a file as `writePrivate` writes one, with one call, so that lines never mix.
- * @param file - The file, which is made when it is missing.
- * @param text - What to add.
+ * Writes a file that only the owner may read, as it is given.
+ * @param file - Where it goes. One that exists keeps its mode.
+ * @param text - What it holds, redacted field by field (`redactFields`) where an agent may have written it.
  */
-export function appendPrivate(file: string, text: string): void {
-  fs.appendFileSync(file, redact(text), OWNER_ONLY);
+export function writeRedacted(file: string, text: string): void {
+  fs.writeFileSync(file, text, OWNER_ONLY);
+}
+
+/**
+ * Adds to a file as `writeRedacted` writes one, with one call, so that lines never mix.
+ * @param file - The file, which is made when it is missing.
+ * @param text - What to add, redacted as `writeRedacted` says.
+ */
+export function appendRedacted(file: string, text: string): void {
+  fs.appendFileSync(file, text, OWNER_ONLY);
 }

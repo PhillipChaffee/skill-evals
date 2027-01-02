@@ -16,9 +16,8 @@ import { planRejudge } from "../rejudge/rejudge-plan.js";
 import { rejudged } from "../rejudge/rejudge-results.js";
 import { harnessOf, rescoreAll } from "../rejudge/rejudge-run.js";
 import { readSource, requireSource } from "../rejudge/rejudge-source.js";
-import { emitReports } from "../report/emit.js";
+import { emitReports, rendered } from "../report/emit.js";
 import { reportFormats } from "../report/formats.js";
-import { renderReport } from "../report/markdown.js";
 import { UsageError } from "../scope.js";
 import { loadSelection, selectionOf } from "../select.js";
 import { summaryOf } from "../summary.js";
@@ -86,7 +85,7 @@ function write(
     const file = path.join(where.dir, REJUDGED_FILE);
     writeAtomic(file, results);
     console.error(`skill-evals: wrote ${file}`);
-    console.log(renderReport(evaluation(where.dir)));
+    console.log(rendered(evaluation(where.dir), "md"));
     return;
   }
   writeAtomic(path.join(where.out, "results.json"), results);

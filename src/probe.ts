@@ -30,6 +30,7 @@ import {
   resolveSubject,
   sourceChangedMessage,
 } from "./subject/subject.js";
+import { redactRecord } from "./redact-record.js";
 
 /** The options of the `check` command. */
 export interface ProbeOptions {
@@ -257,19 +258,21 @@ async function probeAll(
       failed ||= error !== null;
       continue;
     }
-    const record = await runOnce({
-      harness,
-      bin,
-      subject,
-      caseDef: probe(subject),
-      rep: 1,
-      model,
-      // The probe has no judged check and no decision check, so neither model ever runs.
-      judge: { harness, bin, model },
-      decision: null,
-      pass: run.pass,
-      outDir,
-    });
+    const record = redactRecord(
+      await runOnce({
+        harness,
+        bin,
+        subject,
+        caseDef: probe(subject),
+        rep: 1,
+        model,
+        // The probe has no judged check and no decision check, so neither model ever runs.
+        judge: { harness, bin, model },
+        decision: null,
+        pass: run.pass,
+        outDir,
+      }),
+    );
     failed ||= invalidReason(record) !== null;
     const seen = probedOf(harness, { record, outDir });
     probed.push(seen);

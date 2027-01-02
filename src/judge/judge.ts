@@ -8,6 +8,7 @@ import { fenced } from "./fence.js";
 import { isUnitScore } from "../score/score.js";
 import type { Vote } from "../votes.js";
 import { tally } from "../votes.js";
+import { redact } from "../secrets.js";
 
 const SHOWN_REPLY_LENGTH = 120;
 
@@ -136,7 +137,7 @@ export function parseVerdict(
     ) as typeof verdict;
   } catch {
     throw new Error(
-      `no JSON object in "${text.trim().slice(0, SHOWN_REPLY_LENGTH)}"`,
+      `no JSON object in "${redact(text.trim()).slice(0, SHOWN_REPLY_LENGTH)}"`,
     );
   }
   const reason = verdict.reason ?? "";

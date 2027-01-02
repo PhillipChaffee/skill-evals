@@ -189,9 +189,7 @@ const jobsOf = (
                       rep: run.rep,
                     });
                     console.error(
-                      redact(
-                        `skill-evals: ${name}: ${retryText(failed)}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
-                      ),
+                      `skill-evals: ${name}: ${redact(retryText(failed))}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
                     );
                   },
                 },

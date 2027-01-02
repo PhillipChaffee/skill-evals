@@ -31,7 +31,8 @@ import { changedAtSource } from "./subject/subject.js";
 import type { Summary } from "./summary.js";
 import { summaryOf } from "./summary.js";
 import type { Partition } from "./applicability.js";
-import { writePrivate } from "./private-files.js";
+import { writeRedacted } from "./private-files.js";
+import { redactMeta, redactRecord } from "./redact-record.js";
 
 /** What a finished evaluation is summed up from. */
 export interface Finished {
@@ -116,23 +117,28 @@ export function judgeText(
 }
 
 /**
+ * Gathers what the results keep of each case besides its checks.
+ * @param cases - The cases of the command.
+ * @returns The metadata by case id.
+ */
+const caseMetaOf = (cases: Case[]): Results["caseMeta"] =>
+  Object.fromEntries(cases.map((one) => [one.id, redactMeta(metaOf(one))]));
+
+/**
  * Scores the runs and sums up what ran.
  * @param finished - The runs and what they were made with.
- * @returns What goes into `results.json`. The pass bars apply to the last subject, or to `barSubject`.
+ * @returns What goes into `results.json`, with the login values taken out of its free text. The pass bars apply to the last subject, or to `barSubject`.
  */
 export function summarize(finished: Finished): Results {
-  const { subjects, selection, model, cases, records, parts } = finished;
+  const { subjects, selection, model, cases, parts } = finished;
+  // First, so that every file and report of the command is put together from redacted records.
+  const records = finished.records.map(redactRecord);
   const labels = subjects.map(({ label }) => label);
   const harnesses = selection.chosen.map(({ harness }) => harness.id);
   const applicable = applicableIds(parts);
-  const suites = scoreSuites({
-    harnesses,
-    cases,
-    records,
-    labels,
-    applicable,
-    reps: finished.reps,
-  });
+  const { reps } = finished;
+  const scored = { harnesses, cases, records, labels, applicable, reps };
+  const suites = scoreSuites(scored);
   const comparisons = comparisonsOf(finished, harnesses);
   const barSubject = finished.barSubject ?? labels.at(-1) ?? "subject";
   const fields = deltaFields(finished.delta, comparisons, barSubject);
@@ -150,21 +156,14 @@ export function summarize(finished: Finished): Results {
     judge: finished.judgeLabel ?? judgeText(finished),
     decisionModel: finished.decisionModel ?? null,
     reps: finished.reps,
-    caseMeta: Object.fromEntries(cases.map((one) => [one.id, metaOf(one)])),
+    caseMeta: caseMetaOf(cases),
     suites,
     belowBar: missedBars({ suites, minScore, ...fields }).map(
       ({ harness, message }) => `${harness}: ${message}`,
     ),
     notApplicable: parts.notApplicable,
     skippedChecks: parts.skippedChecks,
-    commonSet: commonSet({
-      harnesses,
-      cases,
-      records,
-      labels,
-      applicable,
-      reps: finished.reps,
-    }),
+    commonSet: commonSet(scored),
     invalid: invalidList(records),
     sourceChanged: finished.sourceChanged,
     partial: finished.partial,
@@ -341,7 +340,7 @@ export function noteFailure(outDir: string, error: unknown): void {
     durationMs: 0,
   };
   try {
-    writePrivate(file, JSON.stringify(summary, null, "\t"));
+    writeRedacted(file, JSON.stringify(summary, null, "\t"));
   } catch {
     // The directory cannot be written: the error that is thrown says so.
   }
