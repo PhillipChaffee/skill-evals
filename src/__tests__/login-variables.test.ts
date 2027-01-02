@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ranBy } from "../testing/harness-run.js";
 import { sandbox } from "../testing/sandbox.js";
 
+const CLAUDE = "claude-code";
 const KEY = "OPENROUTER_API_KEY";
 const OPENCODE = "opencode";
 const NO_KEY = 'echo "No API key found for openrouter." >&2; exit 1';
@@ -40,7 +41,7 @@ function awsShell(): void {
   vi.stubEnv("AWS_PROFILE", "prod");
 }
 
-test.each(["claude-code", "pi", OPENCODE, "codex"])(
+test.each([CLAUDE, "pi", OPENCODE, "codex"])(
   "%s gets no AWS variable that nobody passed on",
   async (id) => {
     awsShell();
@@ -60,7 +61,7 @@ test.each([
   async (on, gets) => {
     awsShell();
     vi.stubEnv("CLAUDE_CODE_USE_BEDROCK", on);
-    const { error } = await ranBy("claude-code", SHOW_CLOUD);
+    const { error } = await ranBy(CLAUDE, SHOW_CLOUD);
     expect(error?.includes("AWS_SECRET_ACCESS_KEY=secret")).toBe(gets);
   },
 );
@@ -157,4 +158,14 @@ test("Pi runs with its own retries off and the user's default model, and no othe
     JSON.stringify({ ...own, theme: "dark", retry: { enabled: true } }),
   );
   expect(await settings()).toEqual({ ...own, retry });
+});
+
+test("AWS keys in the shell are brought up only when the error or the model is about that service", async () => {
+  awsShell();
+  const failed = (text: string, model?: string) =>
+    ranBy(CLAUDE, `echo '${text}' >&2; exit 1`, model ? { model } : {});
+  const login = await failed("Invalid API key. Please run /login");
+  expect(login.error).not.toContain("AWS_");
+  const bedrock = await failed("Bedrock: no credentials");
+  expect(bedrock.error).toContain("AWS_SECRET_ACCESS_KEY");
 });

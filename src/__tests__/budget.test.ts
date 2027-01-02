@@ -53,10 +53,10 @@ test("the budget counts only this command's spend, not reused runs", async () =>
     CASES.slice(0, 3).map(idOf),
   );
   expect(resumed.stderr).toContain(
-    "alpha subject1: score 1.00 (reused) [1/4] $? ETA --:--",
+    "alpha subject1: score 1.00 (reused) [1/4]\n",
   );
   expect(resumed.stderr).toContain(
-    "bravo subject1: score 1.00 (reused) [2/4] $? ETA --:--",
+    "bravo subject1: score 1.00 (reused) [2/4]\n",
   );
   expect(resumed.stderr).toMatch(
     /charlie subject1: score 1\.00 \[3\/4\] \$0\.4000 /,
@@ -217,7 +217,7 @@ test("the progress line ends with [n/N], the spend and the time left", async () 
   expect(lines[2]).toMatch(/ETA 00:00$/);
 });
 
-test("the progress line says $? when no run reports a cost, and ETA --:-- before a run finishes", async () => {
+test("the progress line says $? when no run reports a cost, and only the count before a run finishes", async () => {
   const box = sandbox();
   plantSuite(box, TWO);
   const ran = await box.cli(scoreArgs(box, RESULTS));
@@ -225,10 +225,6 @@ test("the progress line says $? when no run reports a cost, and ETA --:-- before
     /alpha subject1: score 1\.00 \[1\/2\] \$\? ETA \d\d:\d\d\n/,
   );
   const again = await box.cli(resumeArgs(box, RESULTS));
-  expect(again.stderr).toContain(
-    "alpha subject1: score 1.00 (reused) [1/2] $? ETA --:--",
-  );
-  expect(again.stderr).toContain(
-    "bravo subject1: score 1.00 (reused) [2/2] $? ETA --:--",
-  );
+  expect(again.stderr).toContain("alpha subject1: score 1.00 (reused) [1/2]\n");
+  expect(again.stderr).toContain("bravo subject1: score 1.00 (reused) [2/2]\n");
 });

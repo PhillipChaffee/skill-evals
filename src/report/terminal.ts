@@ -4,7 +4,7 @@ import type { Evaluation } from "../evaluate.js";
 import { modelText } from "../models-ran.js";
 import { programName } from "../program-name.js";
 import { runsByCell } from "../run-cells.js";
-import { costOf } from "../run-cost.js";
+import { costOf, dollars } from "../run-cost.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 import { formatScore } from "../score/score.js";
@@ -18,8 +18,6 @@ import { oneLine } from "./text.js";
 import { fitted, wrap } from "./wrap.js";
 
 const INDENT = "  ";
-const COST_DECIMALS = 2;
-const LEAST_COST = 0.01;
 const REASONS_SHOWN = 3;
 const REASON_LENGTH = 300;
 // A terminal that tells no width, and the longest line that is easy to read.
@@ -77,13 +75,7 @@ function headLines(evaluation: Evaluation): string[] {
       `Model: ${modelText(model, records)}`,
       ...(judged ? [`judge: ${judge}`] : []),
       `${String(records.length)} ${records.length === 1 ? "run" : "runs"}`,
-      ...(cost === null
-        ? []
-        : [
-            cost < LEAST_COST
-              ? "under $0.01"
-              : `$${cost.toFixed(COST_DECIMALS)}`,
-          ]),
+      ...(cost === null ? [] : [dollars(cost)]),
     ].join(", "),
   ];
 }

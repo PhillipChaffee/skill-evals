@@ -154,7 +154,7 @@ test.each([[[]], [["--kind", "poem"]]])(
     const box = sandbox();
     const made = await box.cli(["init", "fresh", ...flags]);
     expect(made.status).toBe(USAGE_ERROR);
-    expect(made.stderr).toMatch(/--kind trigger\|negative/);
+    expect(made.stderr).toMatch(/--kind <kind>[^]*\n {2}trigger +The skill is/);
   },
 );
 

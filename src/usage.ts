@@ -115,6 +115,8 @@ Get started, in a project that has a skill:
   1. skill-evals init <skill>/<case> --kind answer    write a case, then edit its prompt and checks
   2. skill-evals score --case <skill>/<case>          run it with the skill and see its score
   3. skill-evals run --a none                         compare the scores without and with the skill
+Steps 2 and 3 use the default model of your agent, which may be an expensive one.
+To choose another, add --model, such as --model haiku for Claude Code.
 
 Commands:
 ${Object.values(commands)

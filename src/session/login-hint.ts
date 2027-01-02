@@ -57,7 +57,9 @@ export function loginHint(
   const atLogin = LOGIN_ERROR.test(error);
   const left = keysLeftOut(run);
   const named = left.filter((key) => names(about, key));
-  const keys = named.length > 0 ? named : atLogin ? left : [];
+  // Many shells hold AWS keys for other work, so only an error or a model that names the service brings them up.
+  const likely = left.filter((key) => !key.startsWith("AWS_"));
+  const keys = named.length > 0 ? named : atLogin ? likely : [];
   const files = (run.harness.ownConfig ?? []).filter(
     (file) =>
       (atLogin || named.length > 0) &&
