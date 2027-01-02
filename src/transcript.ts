@@ -189,6 +189,18 @@ export const failedCalls = (events: TranscriptEvent[]): Set<number> =>
   );
 
 /**
+ * Lists what the calls printed or returned.
+ * @param events - The run's events.
+ * @returns For each position in `callsOf(events)`, the output of its result; none for a call whose result states none.
+ */
+export const outputsOf = (events: TranscriptEvent[]): Map<number, string> =>
+  new Map(
+    [...resultsByCall(events)].flatMap(([position, { output }]) =>
+      output === undefined ? [] : [[position, output] as const],
+    ),
+  );
+
+/**
  * Writes the whole transcript, redacted and never cut.
  * @param stem - The run's path without an extension, the same as its stream file's.
  * @param events - The run's events.

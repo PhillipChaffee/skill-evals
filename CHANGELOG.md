@@ -6,6 +6,7 @@
 
 - **A no-skill side that got credit for a skill.** `skill_loaded` counted a call for a skill that was not there and was refused. It also counted a skill of the same name that the agent ships itself. So a comparison with `--a none` could show too small a gain, or none.
 - **Work in subagents, on Codex and OpenCode.** The calls of a subagent were missing. `tool_not_called` could pass for a tool that a subagent called, and the tokens and the cost left that work out.
+- **A skill that was read with a shell command,** above all on Codex. `cat SKILL.md && npm test` was no load when the tests failed, and `find ... | xargs cat` never was. `cat SKILL.md > copy.md` was one, although the agent saw nothing. The output now decides: a load is a command that showed the agent the text.
 - **The cost of multi-turn cases on Claude Code.** It was too high, because each turn's running total was added up. At six turns it was 4.8 times the real cost.
 - **The cost of a multi-turn run that broke off.** The turns before the break counted nothing toward `--max-cost`, so the limit was never reached. They count now, and `costAtLeastUsd` in `results.json` has their sum.
 

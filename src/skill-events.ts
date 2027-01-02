@@ -5,6 +5,7 @@ import { skillNameArg } from "./harnesses/shared.js";
 import { leaves, realDeepest } from "./paths.js";
 import { globToRegExp, isGlob } from "./glob.js";
 import { shellCommands } from "./shell-commands.js";
+import { showsSkill, showsSome } from "./shown-text.js";
 
 /**
  * How the agent got at a skill's text. A harness that puts a skill into the context itself would add `injected`; until
@@ -59,8 +60,13 @@ export interface SkillPaths {
   pathOf: (call: ToolCall) => string | null;
   /** The adapter's `skillOf`: the skill a skill-kind call names, prefix included. Absent: `skillNameArg`. */
   skillOf?: ((call: ToolCall) => string | null) | undefined;
-  /** The indices of calls reported as errors. Failed reads are skipped and failed skill-tool calls are unresolved. */
+  /**
+   * The indices of calls reported as errors. Failed reads are skipped and failed skill-tool calls are unresolved. A
+   * shell call is judged by its output, because its last command may fail after an earlier one printed the skill.
+   */
   failed?: ReadonlySet<number> | undefined;
+  /** What the calls returned, by index. A call that is not there counts by its command and by `failed`. */
+  outputs?: ReadonlyMap<number, string> | undefined;
   /** The skills the harness listed at startup, prefix included; null or absent when it lists none. */
   listed?: readonly string[] | null | undefined;
 }
@@ -111,7 +117,9 @@ function rootsOf(subject: SkillSubject): Root[] {
 /** A file of a skill that a call reads. */
 interface Read {
   skill: string;
+  /** Its path below the skill's directory, with `/`. */
   relative: string;
+  file: string;
 }
 
 /**
@@ -128,7 +136,11 @@ function locate(target: string, base: string, roots: Root[]): Read | null {
   for (const { skill, real: root } of roots) {
     const relative = path.relative(root, real);
     if (relative && !leaves(relative)) {
-      return { skill, relative: relative.split(path.sep).join("/") };
+      return {
+        skill,
+        relative: relative.split(path.sep).join("/"),
+        file: real,
+      };
     }
   }
   return null;
@@ -156,6 +168,7 @@ function expand(glob: string, base: string, roots: Root[]): Read[] {
       .map((file) => ({
         skill,
         relative: path.relative(real, file).split(path.sep).join("/"),
+        file,
       })),
   );
 }
@@ -215,6 +228,19 @@ const shellReads = (
     );
 
 /**
+ * Drops the repeats of a file, which a skill can have under two directories.
+ * @param reads - The files that a call reads.
+ * @returns The first read of each file of each skill.
+ */
+const distinct = (reads: Read[]): Read[] =>
+  reads.filter(
+    (one, at) =>
+      reads.findIndex(
+        (other) => other.skill === one.skill && other.relative === one.relative,
+      ) === at,
+  );
+
+/**
  * Finds the skill files a call reads.
  * @param call - One tool call.
  * @param paths - How to read the call, and where its paths start.
@@ -233,12 +259,50 @@ function readsOf(call: ToolCall, paths: SkillPaths, roots: Root[]): Read[] {
     found =
       typeof command === "string" ? shellReads(command, paths, roots) : [];
   }
-  return found.filter(
-    (one, at) =>
-      found.findIndex(
-        (other) => other.skill === one.skill && other.relative === one.relative,
-      ) === at,
+  return distinct(found);
+}
+
+/**
+ * Reads a file of a skill as the run left it.
+ * @param file - Its path.
+ * @returns The text; null when it cannot be read.
+ */
+function textOf(file: string): string | null {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps the files of a shell call whose text the agent got, as the output of the call shows.
+ * @param reads - The files that its read commands name.
+ * @param ended - How the call ended.
+ * @param ended.output - What it printed; undefined when the harness does not say.
+ * @param ended.failed - Whether it was reported as an error.
+ * @param roots - The directories of the subject's skills.
+ * @returns The named files of which the output shows a line, and each SKILL.md that the output holds although no read
+ *   command names it, as after `find ... -exec cat`. A file with no line to look for, and every file of a call without
+ *   an output, count when the call did not fail.
+ */
+function shownOf(
+  reads: Read[],
+  { output, failed }: { output: string | undefined; failed: boolean },
+  roots: Root[],
+): Read[] {
+  if (output === undefined) return failed ? [] : reads;
+  const named = reads.filter(
+    ({ file }) => showsSome(output, textOf(file) ?? "") ?? !failed,
   );
+  const more = roots
+    .map(({ skill, real }) => ({
+      skill,
+      relative: SKILL_FILE,
+      file: path.join(real, SKILL_FILE),
+    }))
+    .filter(({ file }) => showsSkill(output, textOf(file) ?? ""));
+  return distinct([...named, ...more]);
 }
 
 /**
@@ -265,9 +329,11 @@ const shadowed = (
  *   any `plugin:` prefix dropped from `skill`; it is resolved when the skill is the subject's, the name has no
  *   prefix or the subject's own plugin name as the prefix, a bare name is not one the harness ships too, and its tool
  *   result was not an error.
- *   A read-kind call or shell read command (`cat`, `head`, `tail`, `less`, `bat`, `nl`, `awk`, `sed -n`) not reported as an error
- *   produces a `file_read` or `shell_read` event for an existing file in a skill directory of the subject: a `load` for the skill's `SKILL.md`,
- *   a `file_read` for any other file. A search, a listing, a `grep`, a redirection target, and a path in the workspace are none.
+ *   A read-kind call not reported as an error produces a `file_read` event for an existing file in a skill directory of
+ *   the subject, and a shell call a `shell_read` event for each such file that the agent got by `shownOf`: a `load` for
+ *   the skill's `SKILL.md`, a `file_read` for any other file. Without an output, a read command (`cat`, `head`, `tail`,
+ *   `less`, `bat`, `nl`, `awk`, `sed -n`) of a call that did not fail counts. A search, a listing, a few lines that a
+ *   `grep` hit, a redirection target, and a path in the workspace are none.
  */
 export function skillEvents(
   calls: ToolCall[],
@@ -296,20 +362,24 @@ export function skillEvents(
         { skill, via: "skill_tool", index, resolved, type: "load", ...agent },
       ];
     }
-    if (paths.failed?.has(index)) return [];
     const via = call.kind === "read" ? "file_read" : "shell_read";
-    return readsOf(call, paths, roots).map(({ skill, relative }) =>
-      relative === SKILL_FILE
-        ? { skill, via, index, resolved: true, type: "load", ...agent }
-        : {
-            skill,
-            via,
-            index,
-            resolved: true,
-            type: "file_read",
-            file: relative,
-            ...agent,
-          },
+    const named = readsOf(call, paths, roots);
+    const failed = paths.failed?.has(index) ?? false;
+    const output =
+      call.kind === "shell" ? paths.outputs?.get(index) : undefined;
+    return shownOf(named, { output, failed }, roots).map(
+      ({ skill, relative }) =>
+        relative === SKILL_FILE
+          ? { skill, via, index, resolved: true, type: "load", ...agent }
+          : {
+              skill,
+              via,
+              index,
+              resolved: true,
+              type: "file_read",
+              file: relative,
+              ...agent,
+            },
     );
   });
 }

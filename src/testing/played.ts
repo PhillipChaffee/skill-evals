@@ -18,10 +18,11 @@ export const read = (file: string) => ({
 /**
  * Runs nothing: states a shell call of a command.
  * @param command - What the shell would run.
+ * @param output - What it printed. Default: nothing.
  * @returns The step.
  */
-export const bash = (command: string) => ({
-  call: { name: "Bash", input: { command } },
+export const bash = (command: string, output = "") => ({
+  call: { name: "Bash", input: { command }, output },
 });
 /**
  * Calls the skill tool, which answers with no error.

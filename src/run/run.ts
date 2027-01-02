@@ -29,7 +29,7 @@ import { keptArchive, stageKept } from "./run-archive.js";
 import { seenFields } from "./run-seen.js";
 import { flattened } from "../cases/case-checks.js";
 import { slicesOf } from "../turns/turn-outcome.js";
-import { failedCalls } from "../transcript.js";
+import { failedCalls, outputsOf } from "../transcript.js";
 import { writeStreams } from "./run-streams.js";
 import { confinementOf, extrasOf } from "./run-confine.js";
 
@@ -184,6 +184,7 @@ const skillEventsOf = (
     },
     {
       failed: failedCalls(ran.parsed.transcript),
+      outputs: outputsOf(ran.parsed.transcript),
       listed: ran.parsed.loaded.rawSkills,
       home: ran.home,
       workspace: ran.workspace,
