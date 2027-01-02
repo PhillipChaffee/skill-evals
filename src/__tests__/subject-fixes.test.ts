@@ -107,7 +107,7 @@ test("strip removes agents that a manifest-named directory holds, and links, wit
     expect(fs.existsSync(path.join(left, "custom/scout.md"))).toBe(false);
     expect(() => fs.lstatSync(path.join(left, SUB_LINK))).toThrow();
     expect(() => fs.lstatSync(path.join(left, "skills/linked"))).toThrow();
-    expect(only.stripped.agents).toContain("scout");
+    expect(only.stripped.agents).toContain("kit:scout");
     expect(only.stripped.skills).toContain("linked");
     // The source is as it was.
     expect(fs.lstatSync(path.join(kit, SUB_LINK)).isSymbolicLink()).toBe(true);
@@ -122,7 +122,7 @@ test("a run is invalid when the harness reports an agent or skill that the optio
   const kit = ruggedKit(box);
   plantCase(box, [BRO_LOADED]);
   box.write("fake/scripts/leak.json", {
-    init: { agents: ["plugin:helper"], skills: ["magic-a"] },
+    init: { agents: ["kit:helper", "helper"], skills: ["magic-a"] },
     turns: [[{ final: "ok" }]],
   });
   const alone = await compared(
@@ -134,9 +134,9 @@ test("a run is invalid when the harness reports an agent or skill that the optio
   expect(alone.ran.status).toBe(3);
   const [healthy, leaky] = readResults(alone.out).records;
   expect(healthy?.strippedLoaded).toBeUndefined();
-  expect(leaky?.strippedLoaded).toEqual(["helper"]);
+  expect(leaky?.strippedLoaded).toEqual(["kit:helper"]);
   expect(invalidReason(leaky ?? ({} as never))).toBe(
-    "stripped but still loaded: helper",
+    "stripped but still loaded: kit:helper",
   );
 });
 

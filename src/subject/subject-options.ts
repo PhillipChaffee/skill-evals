@@ -18,8 +18,11 @@ export interface SubjectOptions {
   skills?: { mode: "only" | "except"; glob: string };
 }
 
-/** The names of what an export lost to the options of its spec. */
+/** What an export lost to the options of its spec. */
 export interface Stripped {
+  /** Present under `hooks=off`: whether there was any hook configuration to remove. */
+  hooks?: boolean;
+  /** The names of agents, as the harness lists them. */
   agents: string[];
   skills: string[];
 }
