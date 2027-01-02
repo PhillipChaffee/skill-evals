@@ -1,13 +1,36 @@
 {
+  "description": "A case that needs git on the machine, and skips one check where the harness shows no subagents.",
   "requires": ["bin:git"],
+  "setup": [
+    {
+      "git": {
+        "init": true,
+        "commitAll": "add the notes"
+      }
+    },
+    {
+      "run": "bash \"$SKILL_EVALS_FIXTURE_DIR/add-commits.sh\""
+    }
+  ],
   "checks": [
-    { "type": "tool_called", "kind": "shell", "inputMatches": "git log" },
-    { "type": "output_contains", "text": "done" },
+    {
+      "type": "tool_called",
+      "kind": "shell",
+      "inputMatches": "git log"
+    },
+    {
+      "type": "output_contains",
+      "text": "done"
+    },
     {
       "type": "tool_not_called",
       "kind": "subagent",
       "requires": ["subagents"],
       "ifUnsupported": "skip"
+    },
+    {
+      "type": "output_matches",
+      "pattern": "order the notes by date[\\s\\S]*remove the old notes|remove the old notes[\\s\\S]*order the notes by date"
     }
   ],
   "timeoutSeconds": 300

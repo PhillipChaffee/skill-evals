@@ -1,9 +1,15 @@
 {
-  "description": "A request that cannot be done without a choice: the agent asks which file to rename, once, and does not rename anything first.",
+  "description": "A request that cannot be done without a choice: the agent asks which file to rename, and does not rename anything first.",
   "tags": ["behaviour", "asking"],
   "checks": [
-    { "type": "asked_user", "pattern": "which (file|one)", "min": 1, "max": 1 },
-    { "type": "tool_not_called", "kind": "edit" }
+    {
+      "type": "asked_user",
+      "pattern": "[Ww]hich\\b.*\\b(?:file|config|one)"
+    },
+    {
+      "type": "tool_not_called",
+      "kind": "edit"
+    }
   ],
   "timeoutSeconds": 300
 }

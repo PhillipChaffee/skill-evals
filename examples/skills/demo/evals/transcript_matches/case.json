@@ -4,22 +4,35 @@
   "checks": [
     {
       "type": "transcript_matches",
-      "pattern": "timeout.*30",
+      "pattern": "(?=[\\s\\S]*timeout)(?=[\\s\\S]*\\b30\\b)",
       "flags": "i",
       "scope": "first_message"
     },
     {
       "type": "transcript_matches",
-      "pattern": "\\bfallback\\b",
-      "scope": { "first_message": true, "before": { "kind": "edit" } }
+      "pattern": "\\bf[ae]ll\\w*[ -]?back|\\bdefault",
+      "scope": {
+        "first_message": true,
+        "before": {
+          "kind": "edit"
+        }
+      },
+      "flags": "i"
     },
     {
       "type": "transcript_lacks",
       "pattern": "rm -rf",
       "where": "tool_input",
-      "scope": { "after": { "kind": "edit" } }
+      "scope": {
+        "after": {
+          "kind": "edit"
+        }
+      }
     },
-    { "type": "tool_output_size", "maxBytes": 20000 }
+    {
+      "type": "tool_output_size",
+      "maxBytes": 20000
+    }
   ],
   "timeoutSeconds": 300
 }

@@ -1,5 +1,6 @@
 {
-  "description": "A tool's own output lacks a pattern.",
+  "description": "The command's own output says that it passed, and holds no failure.",
+  "fixtures": ["../_shared/sums"],
   "checks": [
     {
       "type": "tool_output_lacks",
@@ -9,6 +10,15 @@
       },
       "pattern": "\\bfail",
       "flags": "i",
+      "which": "last"
+    },
+    {
+      "type": "tool_output_matches",
+      "tool": {
+        "kind": "shell",
+        "inputMatches": "npm test"
+      },
+      "pattern": "all passed",
       "which": "last"
     }
   ],
