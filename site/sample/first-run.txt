@@ -1,44 +1,39 @@
 $ npx skill-evals run --a none --model haiku
 skill-evals: 10 agent runs on claude-code with the model haiku
 skill-evals: cost unknown: no earlier results for these cases with this model; set a limit with --max-cost <usd>
+skill-evals: nothing hides the skill greet from the agent that runs without it; --sandbox hides the project, your home and the temp directories
+
+What each case runs. Setup steps and command checks run as you, on this machine.
+Prompts go to an agent that works unattended, with full permissions.
+
+  greet/morning
+    prompt: Use the greet skill to give me a greeting to start my day.
+
 - the agent gets these variables of your shell: $IS_SANDBOX, $ANTHROPIC_BASE_URL
-/mnt/evals-demo/skills/greet/evals has not been approved (see them with "skill-evals list --show-prompts"). Run this case? [y/N] y
-claude-code greet/morning a1: score 0.00 [1/10] $0.0017 ETA 00:27
-claude-code greet/morning b1: score 1.00 [2/10] $0.0034 ETA 00:18
-claude-code greet/morning a2: score 0.00 [3/10] $0.0051 ETA 00:19
-claude-code greet/morning b2: score 1.00 [4/10] $0.0068 ETA 00:14
-claude-code greet/morning a3: score 0.00 [5/10] $0.0085 ETA 00:12
-claude-code greet/morning b3: score 1.00 [6/10] $0.0102 ETA 00:08
-claude-code greet/morning a4: score 0.00 [7/10] $0.0119 ETA 00:07
-claude-code greet/morning b4: score 1.00 [8/10] $0.0137 ETA 00:04
-claude-code greet/morning a5: score 0.00 [9/10] $0.0159 ETA 00:02
-claude-code greet/morning b5: score 1.00 [10/10] $0.0177 ETA 00:00
-# Skill comparison
+/mnt/evals-demo/skills/greet/evals has not been approved.
+Run this case? [y/N] y
+claude-code greet/morning a1: score 0.00 [1/10] $0.0024 ETA 00:46
+claude-code greet/morning b1: score 1.00 [2/10] $0.0041 ETA 00:27
+claude-code greet/morning a2: score 0.00 [3/10] $0.0064 ETA 00:27
+claude-code greet/morning b2: score 1.00 [4/10] $0.0081 ETA 00:17
+claude-code greet/morning a3: score 0.00 [5/10] $0.0104 ETA 00:19
+claude-code greet/morning b3: score 1.00 [6/10] $0.0122 ETA 00:11
+claude-code greet/morning a4: score 0.00 [7/10] $0.0139 ETA 00:08
+claude-code greet/morning b4: score 1.00 [8/10] $0.0156 ETA 00:04
+claude-code greet/morning a5: score 0.00 [9/10] $0.0173 ETA 00:03
+claude-code greet/morning b5: score 1.00 [10/10] $0.0190 ETA 00:00
+skill-evals: wrote /mnt/state/skill-evals/runs/2027-01-02T05-54-50-056Z-108edabe/summary.json
 
-- A: no skills
-- B: skills folder, directory `/mnt/evals-demo` as it is on disk
-- Harness: claude-code (default, the first installed harness in the order claude-code, cursor, pi, opencode, codex)
-- Model: haiku (claude-haiku-5-5)
-- Reps: 5 for each subject and case
-- Output: /mnt/state/skill-evals/runs/2027-01-02T03-49-40-103Z-9344b87c
+A = no skills
+B = skills folder, directory /mnt/evals-demo as it is on disk
+Model: haiku (claude-haiku-5-5), 10 runs, $0.02
 
-## claude-code
+Also in the full report: Discrimination.
 
-| Case | Score, A / B (B - A) | Verdict | Checks | Flake | Duration, A / B (B - A) | Input tokens, A / B (B - A) | Output tokens, A / B (B - A) | Cost, A / B (B - A) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| greet/morning | 0.00 / 1.00 (+1.00) (A 5 of 5 runs, B 5 of 5 runs) | helped (+1.00, 95% +0.39..+1.00) | `output_matches /^Good morning, and welcome to the day[.]$/` A 0/5, B 5/5 | A 0%, B 0% | 2.8 s / 1.5 s (-1.3 s) | 18732 / 37658 (+18926) | 399 / 64 (-335) | $0.0017 / $0.0017 (+$0.0001) |
+claude-code         A     B      Change (95% range)
+  greet/morning  0.00  1.00  +1.00 (+0.39 to +1.00)  helped
+      A 0/5, B 5/5  output_matches /^Good morning, and welcome to the day[.]$/
+  Suite          0.00  1.00  +1.00 (+0.39 to +1.00)  helped
 
-Suite score: 0.00 / 1.00 (+1.00) (1 of 1 cases, A 5 of 5 runs, B 5 of 5 runs)
-Suite delta: helped (+1.00, 95% +0.39..+1.00) over 1 case
-
-### Discrimination
-
-Each case gets the first label that fits: non-discriminating when the none arm scores at least 0.9 (NON_DISCRIMINATING_FLOOR), failing with the subject when the subject scores below 0.5 (FAILING_CEILING), discriminating when the verdict is that the subject helped, else no evidence. Guard cases are left out.
-
-| Case | None | Subject | Discrimination |
-| --- | --- | --- | --- |
-| greet/morning | 0.00 | 1.00 | discriminating |
-
-> Verdicts: percentile bootstrap over run scores (valid runs only), 95% interval, 2000 resamples, seed 1, resampled within each case (stratified); the suite delta is the mean of the case deltas by weight over the cases scored on both subjects. A case needs at least 5 valid runs on each side (MIN_RUNS_FOR_VERDICT) and the suite the same in every case it covers; below that the verdict is "too few runs". Where every run of a side has the same score, resampling shows no spread, so the interval is widened by the Wilson interval of that side. Percentile intervals under-cover at small n, so an interval from few runs that differ can be narrower than its 95% says. A delta reads "within noise" when its interval holds 0 or it is no larger than the noise bound. No noise file was given, so the interval alone decides.
-
-skill-evals: wrote /mnt/state/skill-evals/runs/2027-01-02T03-49-40-103Z-9344b87c/summary.json
+Full report: /mnt/state/skill-evals/runs/2027-01-02T05-54-50-056Z-108edabe/report.md
+See what the agent did: npx skill-evals show /mnt/state/skill-evals/runs/2027-01-02T05-54-50-056Z-108edabe greet/morning

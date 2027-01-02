@@ -41,7 +41,10 @@ const expect = (ok, problem) => {
 };
 
 const page = read("index.html");
-const recorded = read("sample/first-run.txt").split("\n");
+// The report lines its columns up with spaces, which `textOf` joins.
+const recorded = read("sample/first-run.txt")
+  .split("\n")
+  .map((line) => line.replace(/\s+/g, " ").trim());
 const shown = between(page, 'id="demo-output"', "</code>")
   .replace(/^[^>]*>/, "")
   .split("\n")

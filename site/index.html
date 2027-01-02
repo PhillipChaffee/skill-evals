@@ -117,7 +117,7 @@
           </div>
           <p class="hero-note">
             It asks before it starts. Then it makes 10 short runs of a greeting
-            task, 5 without the example skill and 5 with it. Ours took 26
+            task, 5 without the example skill and 5 with it. Ours took 30
             seconds and cost $0.02. Runs are unattended and use your
             permissions, so
             <a href="#safety">read what a run can touch</a> before you run cases
@@ -167,22 +167,31 @@
         <pre
           class="terminal"
         ><code id="demo-output"><span class="row cmd">npx skill-evals run --a none --model haiku</span>
-<span class="row" data-at="0.52">skill-evals: 10 agent runs on claude-code with the model haiku</span>
-<span class="row cut" data-at="0.52">…</span>
-<span class="row ask" data-at="0.53">/mnt/evals-demo/skills/greet/evals has not been approved (see them with "skill-evals list --show-prompts"). Run this case? [y/N] y</span>
-<span class="row" data-at="4.55">claude-code greet/morning a1: score 0.00 [1/10] $0.0017 ETA 00:27</span>
-<span class="row good" data-at="6.1">claude-code greet/morning b1: score 1.00 [2/10] $0.0034 ETA 00:18</span>
-<span class="row" data-at="8.87">claude-code greet/morning a2: score 0.00 [3/10] $0.0051 ETA 00:19</span>
-<span class="row good" data-at="10.66">claude-code greet/morning b2: score 1.00 [4/10] $0.0068 ETA 00:14</span>
-<span class="row" data-at="13.1">claude-code greet/morning a3: score 0.00 [5/10] $0.0085 ETA 00:12</span>
-<span class="row good" data-at="14.53">claude-code greet/morning b3: score 1.00 [6/10] $0.0102 ETA 00:08</span>
-<span class="row" data-at="17.35">claude-code greet/morning a4: score 0.00 [7/10] $0.0119 ETA 00:07</span>
-<span class="row good" data-at="18.82">claude-code greet/morning b4: score 1.00 [8/10] $0.0137 ETA 00:04</span>
-<span class="row" data-at="24.21">claude-code greet/morning a5: score 0.00 [9/10] $0.0159 ETA 00:02</span>
-<span class="row good" data-at="25.86">claude-code greet/morning b5: score 1.00 [10/10] $0.0177 ETA 00:00</span>
-<span class="row cut" data-at="25.87">…</span>
-<span class="row bright" data-at="25.87">Suite score: 0.00 / 1.00 (+1.00) (1 of 1 cases, A 5 of 5 runs, B 5 of 5 runs)</span>
-<span class="row bright" data-at="25.87">Suite delta: helped (+1.00, 95% +0.39..+1.00) over 1 case</span></code></pre>
+<span class="row" data-at="0.44">skill-evals: 10 agent runs on claude-code with the model haiku</span>
+<span class="row cut" data-at="0.44">…</span>
+<span class="row" data-at="0.44">What each case runs. Setup steps and command checks run as you, on this machine.</span>
+<span class="row" data-at="0.44">Prompts go to an agent that works unattended, with full permissions.</span>
+<span class="row" data-at="0.44">  greet/morning</span>
+<span class="row" data-at="0.44">    prompt: Use the greet skill to give me a greeting to start my day.</span>
+<span class="row cut" data-at="0.44">…</span>
+<span class="row" data-at="0.44">/mnt/evals-demo/skills/greet/evals has not been approved.</span>
+<span class="row ask" data-at="1.44">Run this case? [y/N] y</span>
+<span class="row" data-at="6.64">claude-code greet/morning a1: score 0.00 [1/10] $0.0024 ETA 00:46</span>
+<span class="row good" data-at="8.29">claude-code greet/morning b1: score 1.00 [2/10] $0.0041 ETA 00:27</span>
+<span class="row" data-at="12.17">claude-code greet/morning a2: score 0.00 [3/10] $0.0064 ETA 00:27</span>
+<span class="row good" data-at="13.74">claude-code greet/morning b2: score 1.00 [4/10] $0.0081 ETA 00:17</span>
+<span class="row" data-at="18.83">claude-code greet/morning a3: score 0.00 [5/10] $0.0104 ETA 00:19</span>
+<span class="row good" data-at="20.52">claude-code greet/morning b3: score 1.00 [6/10] $0.0122 ETA 00:11</span>
+<span class="row" data-at="23.32">claude-code greet/morning a4: score 0.00 [7/10] $0.0139 ETA 00:08</span>
+<span class="row good" data-at="25.01">claude-code greet/morning b4: score 1.00 [8/10] $0.0156 ETA 00:04</span>
+<span class="row" data-at="28.23">claude-code greet/morning a5: score 0.00 [9/10] $0.0173 ETA 00:03</span>
+<span class="row good" data-at="29.71">claude-code greet/morning b5: score 1.00 [10/10] $0.0190 ETA 00:00</span>
+<span class="row cut" data-at="29.72">…</span>
+<span class="row bright" data-at="29.72">claude-code         A     B      Change (95% range)</span>
+<span class="row bright" data-at="29.72">  greet/morning  0.00  1.00  +1.00 (+0.39 to +1.00)  helped</span>
+<span class="row" data-at="29.72">      A 0/5, B 5/5  output_matches /^Good morning, and welcome to the day[.]$/</span>
+<span class="row bright" data-at="29.72">  Suite          0.00  1.00  +1.00 (+0.39 to +1.00)  helped</span>
+<span class="row cut" data-at="29.72">…</span></code></pre>
       </section>
       <p class="report-caption">
         A real run with Claude Code 2.1.358 and Claude Haiku 5.5 on 2027-01-02.
