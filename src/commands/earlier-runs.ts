@@ -2,11 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { stateDir } from "../approval.js";
 import type { Results } from "../evaluate.js";
+import type { RunMeta } from "../meta.js";
 import { RUN_DIR_NAME } from "../output-dir.js";
 import type { PlannedSpend } from "../planned-spend.js";
+import { readResultsFile } from "../results-file.js";
 import { runId } from "../run-id.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
+import { isObject } from "../scope.js";
 
 // Enough to cover a day's work on a suite, and few enough to read without a pause.
 const MOST_DIRS = 20;
@@ -28,13 +31,18 @@ export function validOnes(all: RunRecord[]): RunRecord[] {
 /**
  * Reads the results of a default run directory.
  * @param dir - The directory.
- * @returns The results; null when the command in it left none that can be read, as a stopped one does.
+ * @returns The results; null when the command in it left none that can be read, as a stopped one does, or a file that
+ *   is damaged or of another shape. An estimate goes on without them.
  */
 function resultsIn(dir: string): Results | null {
   try {
-    return JSON.parse(
-      fs.readFileSync(path.join(dir, "results.json"), "utf8"),
-    ) as Results;
+    const { results } = readResultsFile(dir);
+    const { caseHashes, models } = results.meta as Partial<RunMeta>;
+    return isObject(caseHashes) &&
+      Object.values(caseHashes).every(isObject) &&
+      isObject(models)
+      ? results
+      : null;
   } catch {
     return null;
   }
