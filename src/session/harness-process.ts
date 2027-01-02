@@ -86,9 +86,10 @@ async function ask(start: Start, asked: string[]): Promise<string> {
  * @returns The stream, with the additions as lines at its end.
  */
 async function wholeStream(start: Start, ended: ExecResult): Promise<string> {
-  const { stdout, exit } = ended;
+  const { stdout, stderr, exit } = ended;
   const added = await start.harness.completeStream?.({
     stdout,
+    stderr,
     home: start.input.home,
     cut: exit !== 0,
     ask: (args) => ask(start, args),
@@ -96,6 +97,36 @@ async function wholeStream(start: Start, ended: ExecResult): Promise<string> {
   if (!added?.length) return stdout;
   const gap = stdout === "" || stdout.endsWith("\n") ? "" : "\n";
   return `${stdout}${gap}${added.map((one) => `${JSON.stringify(one)}\n`).join("")}`;
+}
+
+/**
+ * Watches standard error for an error that the harness logs and then waits on.
+ * @param harness - The adapter, which may know such an error.
+ * @returns `onStderr` for the process, which asks for a stop when waiting is no use; and `judged`, which puts the
+ *   error in the result of the process: as the failure of one that was stopped for it, and after that of a timeout.
+ */
+function watchErrors(harness: Harness) {
+  let read = "";
+  let last: { error: string; final: boolean } | null = null;
+  return {
+    onStderr: (chunk: string): "continue" | "stop" => {
+      read += chunk;
+      last = harness.loggedError?.(read) ?? null;
+      return last?.final ? "stop" : "continue";
+    },
+    judged: (result: ExecResult): ExecResult => {
+      if (last === null) return result;
+      if (result.stopped && last.final) {
+        return { ...result, stopped: false, failure: last.error };
+      }
+      return result.kind === "timeout"
+        ? {
+            ...result,
+            failure: `${String(result.failure)}; the last error that ${harness.id} logged: ${last.error}`,
+          }
+        : result;
+    },
+  };
 }
 
 /**
@@ -108,14 +139,17 @@ export async function runHarness(start: Start): Promise<Left> {
   const { harness, invocation, sandbox } = start;
   const { bin, args, options } = commandOf(start, invocation.args);
   const began = Date.now();
-  const result = await exec(bin, args, {
+  const errors = watchErrors(harness);
+  const ended = await exec(bin, args, {
     ...options,
     timeoutSeconds: start.timeoutSeconds,
     stdin: invocation.stdin,
     // Whatever the agent left running goes with it, so a background process cannot hold the run until its time limit.
     reapOnExit: true,
     onStdout: start.onStdout,
+    ...(harness.loggedError && { onStderr: errors.onStderr }),
   });
+  const result = errors.judged(ended);
   const durationMs = Date.now() - began;
   const diagnosed =
     sandbox &&

@@ -1,6 +1,7 @@
 import { messageOf } from "../../scope.js";
 import type { EndedProcess } from "../harness.js";
 import { jsonLines } from "../shared.js";
+import { loggedError } from "./log.js";
 import type { Event, ToolPart } from "./stream.js";
 
 /** What `opencode export` prints of a session. */
@@ -55,14 +56,34 @@ const toolParts = (events: Event[]): ToolPart[] =>
   events.flatMap((one) => (one.type === "tool_use" ? [one.part] : []));
 
 /**
+ * Finds the cause of an error event that only says to look in the log.
+ * @param run - The process that ended.
+ * @param events - Its stream.
+ * @returns An `error` event with the error that OpenCode logged; empty when the stream says what went wrong.
+ */
+function causeOf(run: EndedProcess, events: Event[]): Event[] {
+  const vague = events.some(
+    (one) =>
+      one.type === "error" &&
+      one.error?.data?.message?.includes("Check server logs"),
+  );
+  const logged = vague ? loggedError(run.stderr) : null;
+  return logged
+    ? [{ type: "error", error: { data: { message: logged.error } } }]
+    : [];
+}
+
+/**
  * Reads what `opencode run` leaves out of its stream: every subagent's session, and, for a process that was cut off,
- * the tools of the main session that had started and not finished.
+ * the tools of the main session that had started and not finished. The cause of a vague error comes from its log.
  * @param run - The process that ended.
  * @returns The events that were left out, and an `error` event for a session that could not be read.
  */
 export async function completeStream(run: EndedProcess): Promise<Event[]> {
   const events = jsonLines(run.stdout) as Event[];
   const main = events.find((one) => one.sessionID)?.sessionID;
+  // A run that OpenCode itself reports as failed is not scored, so what its agents did is not needed.
+  if (events.some((one) => one.type === "error")) return causeOf(run, events);
   const added: Event[] = [];
   const read = new Set<string>();
   const add = async (sessionID: string, skip: Set<unknown>): Promise<void> => {
@@ -76,7 +97,7 @@ export async function completeStream(run: EndedProcess): Promise<Event[]> {
         ),
       );
     } catch (error) {
-      const message = `could not read the session ${sessionID} of a subagent from OpenCode, so what it did is not known: ${messageOf(error)}`;
+      const message = `could not read the session ${sessionID} from OpenCode, so what its agent did is not known: ${messageOf(error)}`;
       added.push({ type: "error", sessionID, error: { data: { message } } });
     }
   };

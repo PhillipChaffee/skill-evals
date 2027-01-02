@@ -124,6 +124,12 @@ export interface Harness extends HistoryAdapter {
    *   part that cannot be read, a value that `parse` reports as the run's error: an incomplete record is never scored.
    */
   completeStream?: (run: EndedProcess) => unknown[] | Promise<unknown[]>;
+  /**
+   * Finds the last provider error in what the harness wrote to standard error, for a harness that logs it there and
+   * keeps trying, so that the stream shows nothing. A run that times out names it.
+   * @returns The error, and whether the harness would now only wait, which ends the run with that error; null for none.
+   */
+  loggedError?: (stderr: string) => { error: string; final: boolean } | null;
   /** May throw on a stream it does not understand; the caller reports that as a failed run. */
   parse: (stdout: string) => Parsed;
   /**
@@ -191,6 +197,7 @@ export interface Harness extends HistoryAdapter {
 export interface EndedProcess {
   /** What it wrote. */
   stdout: string;
+  stderr: string;
   /** The run's home, which still exists. */
   home: string;
   /** True when it did not end by itself with exit code 0: the stream may then lack what was still going on. */

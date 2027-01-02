@@ -210,7 +210,9 @@ export function parse(stdout: string): Parsed {
   const own = sessions.get(main) ?? [];
   const steps = events.flatMap((e) => (e.type === "step_finish" ? [e] : []));
   const finished = own.some((e) => e.type === "step_finish");
-  const failure = events.find((e) => e.type === "error")?.error;
+  const failure = events
+    .flatMap((e) => (e.type === "error" ? [e.error] : []))
+    .at(-1);
   const usages = new Map(
     [...sessions].map(([id, one]) => [
       id,

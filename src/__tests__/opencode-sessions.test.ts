@@ -105,7 +105,7 @@ test("a subagent's session that cannot be read makes the run invalid, and the re
     opencode(`cat ${STREAM}`, "echo 'Session not found' >&2; exit 1"),
   );
   expect(error).toBe(
-    `could not read the session ${CHILD} of a subagent from OpenCode, so what it did is not known: exit 1: Session not found`,
+    `could not read the session ${CHILD} from OpenCode, so what its agent did is not known: exit 1: Session not found`,
   );
 });
 

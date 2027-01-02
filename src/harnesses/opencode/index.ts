@@ -11,10 +11,11 @@ import {
 } from "../shared.js";
 import { looksRateLimited } from "../rate-limit.js";
 import { completeStream } from "./export.js";
+import { loggedError } from "./log.js";
 import { countTurns, parse } from "./stream.js";
 
 // The revision of the command line this adapter builds; raise it when a change to the arguments changes what a run does.
-const ARGV_REVISION = 1;
+const ARGV_REVISION = 2;
 
 const opencode: Harness = {
   id: "opencode",
@@ -59,6 +60,13 @@ const opencode: Harness = {
         "--format",
         "json",
         "--auto",
+        // Without a title OpenCode asks the model for one, which its stream and its cost leave out.
+        "--title",
+        "run",
+        // A provider error that OpenCode retries shows only in its log.
+        "--print-logs",
+        "--log-level",
+        "ERROR",
         "--dir",
         workspace,
         ...opt("-m", model),
@@ -72,6 +80,7 @@ const opencode: Harness = {
   countTurns,
   parse,
   completeStream,
+  loggedError,
 };
 
 export default opencode;

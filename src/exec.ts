@@ -25,6 +25,8 @@ export interface ExecOptions {
    * timeout does, and the result is no failure: `stopped` is true. Output that arrives before the pipes close is kept.
    */
   onStdout?: ((chunk: string) => "continue" | "stop") | undefined;
+  /** As `onStdout`, for standard error. */
+  onStderr?: ((chunk: string) => "continue" | "stop") | undefined;
 }
 
 /** What a finished command left behind. */
@@ -41,7 +43,7 @@ export interface ExecResult {
   signal: string | null;
   /** True when more than `maxBytes` came out of either stream and the end was dropped. */
   truncated: boolean;
-  /** True when `onStdout` asked for a stop and the process group was killed for it. Such a stop has no `failure`. */
+  /** True when `onStdout` or `onStderr` asked for a stop and the process group was killed for it. Such a stop has no `failure`. */
   stopped: boolean;
   /** Milliseconds from the start of the command to its first byte on standard output; null when it wrote none. */
   firstOutputMs: number | null;
@@ -113,7 +115,7 @@ interface Ending {
   spawnError: string | undefined;
   timedOut: boolean;
   timeoutSeconds: number;
-  /** True when `onStdout` asked for a stop that the runner's kill carried out: the command ended by a signal. */
+  /** True when a caller asked for a stop that the runner's kill carried out: the command ended by a signal. */
   stopped: boolean;
 }
 
@@ -244,8 +246,8 @@ export function exec(
 }
 
 /**
- * Starts reading both streams of a command. Standard output is also watched for its first byte and for the caller's
- * request to stop.
+ * Starts reading both streams of a command, and asks the caller after each chunk whether to stop. Standard output is
+ * also watched for its first byte.
  * @param child - The started process.
  * @param options - How much to keep, and who may stop the command.
  * @param stop - Stops the command, when the first "stop" comes. Returns false when a stop no longer counts, because the
@@ -257,16 +259,21 @@ function readers(
   options: ExecOptions,
   stop: () => boolean,
 ) {
-  const { maxBytes = Infinity, onStdout } = options;
+  const { maxBytes = Infinity, onStdout, onStderr } = options;
   const began = Date.now();
   let first: number | null = null;
   let asked = false;
+  const ask = (chunk: string, caller: ExecOptions["onStdout"]): void => {
+    if (asked || caller?.(chunk) !== "stop") return;
+    asked = stop();
+  };
   const out = keeper(child.stdout, maxBytes, (chunk) => {
     first ??= Date.now() - began;
-    if (asked || onStdout?.(chunk) !== "stop") return;
-    asked = stop();
+    ask(chunk, onStdout);
   });
-  const err = keeper(child.stderr, maxBytes);
+  const err = keeper(child.stderr, maxBytes, (chunk) => {
+    ask(chunk, onStderr);
+  });
   const kept = () => ({
     stdout: out.text,
     stderr: err.text,
@@ -287,7 +294,7 @@ function readers(
 }
 
 /**
- * Waits for a started command to end, kills its process group on a timeout or a stop that `onStdout` asks for, and
+ * Waits for a started command to end, kills its process group on a timeout or a stop that a caller asks for, and
  * lets go of pipes that a process outside the group holds open.
  * @param child - The started process.
  * @param options - How long it may run, how much of its output to keep, whether to reap it on exit, and who may stop it.
