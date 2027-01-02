@@ -3,41 +3,21 @@ title: Quick start
 description: Test whether a greeting skill gives the exact answer you expect.
 ---
 
-Your `greet` skill must reply with one sentence. Ask Claude Code for a greeting and check the exact words.
+A skill is a folder with a `SKILL.md`: instructions that a coding agent loads when a task fits them. In this page you write a small one, ask Claude Code to use it, and check its exact answer.
 
-You need Node.js 22 or later on macOS or Linux. Sign in to Claude Code with access to `sonnet`.
+You need Node.js 22 or later on macOS or Linux, and Claude Code, signed in. To use another agent, read [Use Cursor instead](#use-cursor-instead) or [Supported harnesses](agents/harnesses.md).
 
 On macOS, Claude Code keeps its sign-in in the Keychain, which a run cannot use. Run `claude setup-token` and export the token it prints as `CLAUDE_CODE_OAUTH_TOKEN`, or export an `ANTHROPIC_API_KEY`. [How a run signs in](agents/how-they-run.md#how-a-run-signs-in) says what each one bills.
 
 <span id="install"></span>
 
-<details>
-<summary>Install skill-evals 0.1.0 from GitHub</summary>
+## Install
 
-Start in an empty folder with Git installed.
-
-```sh
-git clone --depth 1 --branch main \
-  https://github.com/PhillipChaffee/skill-evals.git
-mkdir greeting-demo
-npm ci --prefix ./skill-evals
-npm pack ./skill-evals --pack-destination ./greeting-demo --silent
-cd greeting-demo
-npm init -y
-npm install --save-dev ./skill-evals-*.tgz
-```
-
-</details>
-
-## Use Cursor instead
-
-Install the optional SDK in the same npm project as `skill-evals`. Cursor needs Node 22.13 or later, `CURSOR_API_KEY`, and a model ID your key can use. It does not use the Cursor CLI or its login.
+`npx skill-evals` needs no install. To pin a version for a project, add it to that project instead. The commands below work either way.
 
 ```sh
-npm install --save-dev @cursor/sdk@1.6.0
+npm install --save-dev skill-evals
 ```
-
-In the score command below, use `--harness cursor --model <model-id>` in place of `--harness claude-code --model sonnet`. The output path starts with `results/cursor/`. The [Cursor verification notes](agents/verified.md#cursor-sdk-160-with-a-real-model) describe the live tests and their limits.
 
 ## Create the skill and the case
 
@@ -81,14 +61,16 @@ Save this check in `skills/greet/evals/morning/case.json`. The `^` and `$` mark 
 
 ## Run a first case
 
-The CLI finds the case automatically. The skill's folder name and the path under `evals/` give it the ID `greet/morning`. `--case greet/morning` selects that ID. To choose another skill's `evals/` folder, pass it with `--cases`; the ID keeps its prefix.
+The CLI finds the case automatically. The skill's folder name and the path under `evals/` give it the ID `greet/morning`, and `--case greet/morning` selects that ID. To choose another skill's `evals/` folder, pass it with `--cases`; the ID keeps its prefix.
 
-Read the prompt and case before you run them. The agent can run commands and write files without asking. [Safety](safety.md)
+Read the prompt and the case before you run them. The agent can run commands and write files without asking. [Safety](safety.md)
 
 ```sh
 npx skill-evals score --case greet/morning \
-  --harness claude-code --model sonnet --reps 1 --out results
+  --harness claude-code --model haiku --reps 1 --out results
 ```
+
+The command says how many agent runs it will start, and asks once whether it may run these cases. Answer `y`. It starts one run.
 
 This answer scores `1.00`. Extra words or a missing period score `0.00`.
 
@@ -96,11 +78,43 @@ This answer scores `1.00`. Extra words or a missing period score `0.00`.
 Good morning, and welcome to the day.
 ```
 
-Read the answer and inspect the check’s score.
+Read the answer and the score of each check.
 
 ```sh
 cat results/claude-code/greet/morning/subject1.final.md
 npx skill-evals show results greet/morning
 ```
 
+## Find out what the skill adds
+
+An agent may give a good answer without your skill. Run the case with no skill and with yours.
+
+```sh
+npx skill-evals run --a none --case greet/morning \
+  --harness claude-code --model haiku
+```
+
+`run` makes five runs of each side, so this is 10 agent runs. Before they start, it prints that number and an estimate from your earlier runs of the same case and model. On 2027-01-02, four runs of this case on `haiku` cost $0.0070 in all, as Claude Code reported it, so ten cost about two cents. Your own cases cost what their tasks cost. `--max-cost 1` starts no more runs once a dollar is spent.
+
+[Read the report](guides/read-the-report.md) explains the verdict.
+
+## Compare an edit
+
+Commit the skill, edit `SKILL.md`, and run the command again without `--a none`. A is now the version on your default branch, and B is your working tree.
+
+```sh
+npx skill-evals run --case greet/morning \
+  --harness claude-code --model haiku
+```
+
 Next, [add a name to the greeting](guides/write-a-case.md) and make sure that the original greeting still works.
+
+## Use Cursor instead
+
+Install the optional SDK in the same npm project as `skill-evals`. Cursor needs Node 22.13 or later, `CURSOR_API_KEY`, and a model ID your key can use. It does not use the Cursor CLI or its login.
+
+```sh
+npm install --save-dev skill-evals @cursor/sdk@1.6.0
+```
+
+In the commands above, use `--harness cursor --model <model-id>` in place of `--harness claude-code --model haiku`. The output path starts with `results/cursor/`. Cursor reports no cost, so it refuses `--max-cost`. The [Cursor verification notes](agents/verified.md#cursor-sdk-160-with-a-real-model) describe the live tests and their limits.

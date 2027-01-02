@@ -40,7 +40,7 @@ The first subject is the baseline. Every other subject has a delta, an interval 
 | bootstrap-ablation | 1.00 / 0.00 / 0.50 / 0.00 (...) | hurt (−1.00, 95% −1.00..−0.39) | hurt (−0.50, ...) | hurt (−1.00, ...) |
 ```
 
-Here the hook is worth the whole score, one skill is worth half of it, and the kit is worth more than nothing. A [noise file](jobs-resume-plan.md) from `calibrate` says which of these deltas are real: a delta no larger than the noise bound reads `within noise`.
+Here the hook is worth the whole score, one skill is worth half of it, and the kit is worth more than nothing. A [noise file](pass-bars.md#measure-the-noise-first) from `calibrate` makes these verdicts stricter: a delta no larger than its bound reads `within noise`. It can hide a real change, and it does not prove that a delta is real.
 
 Every report format, `summary.json`, `diff` and `rejudge` handle any number of subjects. `results.json` keeps its shape for two subjects: `comparison` is B against A, and the new `comparisons` lists one entry for each subject after the baseline, with its `subject` and `baseline`.
 
@@ -70,7 +70,7 @@ A routing case grades whether the right skills loaded, which is what a hook or a
 }
 ```
 
-Run it with five reps or more, so that each side has enough runs for a verdict.
+Five reps are the least that gets a verdict, and only a large change shows up with them. Each added subject also adds a verdict for each case that can be wrong by chance. [What `within noise` means](read-the-report.md#what-within-noise-means) says how many reps to use.
 
 ## Check what a harness can report
 
