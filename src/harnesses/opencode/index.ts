@@ -4,6 +4,7 @@ import type { Harness } from "../shared.js";
 import {
   ANTHROPIC_ENV,
   OPENAI_ENV,
+  notPackaged,
   opt,
   placeSkills,
   pluginDir,
@@ -13,6 +14,29 @@ import { looksRateLimited } from "../rate-limit.js";
 import { completeStream } from "./export.js";
 import { loggedError } from "./log.js";
 import { countTurns, parse } from "./stream.js";
+
+const ENTRIES = ["index.ts", "index.js", "index.mjs"];
+
+/**
+ * Finds why OpenCode loads nothing of a plugin directory. It takes the directory as a package and runs its entry
+ * (seen on 1.19.6), so a directory of skills or `.opencode/plugins/` alone gives it nothing, and it says nothing.
+ * @param dir - The directory.
+ * @returns What it lacks; null when OpenCode has an entry to run.
+ */
+function pluginFault(dir: string): string | null {
+  const file = path.join(dir, "package.json");
+  const { main, exports } = (
+    fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}
+  ) as Record<string, unknown>;
+  return main !== undefined ||
+    exports !== undefined ||
+    ENTRIES.some((entry) => fs.existsSync(path.join(dir, entry)))
+    ? null
+    : notPackaged(
+        "opencode",
+        'has no package.json with a "main", and no index file',
+      );
+}
 
 // The revision of the command line this adapter builds; raise it when a change to the arguments changes what a run does.
 const ARGV_REVISION = 2;
@@ -41,6 +65,7 @@ const opencode: Harness = {
     // The runner writes the history as a block in front of the first prompt, so every adapter has it.
     "history",
   ]),
+  pluginFault,
   argvRevision: ARGV_REVISION,
   status: "limited",
   reportsCost: true,

@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Harness, RunInput } from "../shared.js";
-import { opt, placeSkills, pluginDir } from "../shared.js";
+import { notPackaged, opt, placeSkills, pluginDir } from "../shared.js";
 import { looksRateLimited } from "../rate-limit.js";
 import { completeStream } from "./rollout.js";
 import { parse } from "./stream.js";
+
+const MARKETPLACE = ".agents/plugins/marketplace.json";
 
 /**
  * Reads the marketplace file of a Codex plugin directory.
@@ -13,10 +15,20 @@ import { parse } from "./stream.js";
  */
 function marketplaceOf(dir: string): { market: string; plugin: string } {
   const marketplace = JSON.parse(
-    fs.readFileSync(path.join(dir, ".agents/plugins/marketplace.json"), "utf8"),
+    fs.readFileSync(path.join(dir, MARKETPLACE), "utf8"),
   ) as { name: string; plugins: [{ name: string }] };
   return { market: marketplace.name, plugin: marketplace.plugins[0].name };
 }
+
+/**
+ * Finds why Codex cannot load a plugin directory.
+ * @param dir - The directory.
+ * @returns What it lacks; null when it can be installed.
+ */
+const pluginFault = (dir: string): string | null =>
+  fs.existsSync(path.join(dir, MARKETPLACE))
+    ? null
+    : notPackaged("codex", `has no ${MARKETPLACE}`);
 
 /**
  * Codex has no flag that loads a plugin directory for one run, so the plugin is installed into the throwaway home first.
@@ -87,6 +99,7 @@ const codex: Harness = {
     // The runner writes the history as a block in front of the first prompt, so every adapter has it.
     "history",
   ]),
+  pluginFault,
   argvRevision: ARGV_REVISION,
   status: "limited",
   reportsCost: false,

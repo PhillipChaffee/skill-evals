@@ -240,6 +240,15 @@ export const CLOUD_ENV = {
 export const OPENAI_ENV = ["OPENAI_API_KEY", "OPENAI_BASE_URL"];
 
 /**
+ * Words the refusal of a plugin that a harness loads nothing of.
+ * @param id - The harness.
+ * @param lack - What the plugin lacks, as the end of a sentence about it.
+ * @returns The message, which says how to test the plugin's skills instead.
+ */
+export const notPackaged = (id: string, lack: string): string =>
+  `${id} cannot load the subject as a plugin: it ${lack}. To test its skills alone, name their folder, such as --subject ./skills`;
+
+/**
  * Compares two paths that may reach one directory through different symlinks.
  * @param x - A path, which need not exist.
  * @param y - Another path.

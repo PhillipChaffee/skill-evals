@@ -25,16 +25,21 @@ import type { DeltaSetup } from "./evaluate-setup.js";
 import { exclusionsOf } from "./exclusions.js";
 import { requireLimits } from "./evaluate-limits.js";
 import type { Limits } from "./gate.js";
-import { runtimeOf } from "./harnesses/runtime.js";
 import type { Located } from "./harnesses/index.js";
 import type { HistoryMode } from "./history/history-types.js";
-import { requireIsolatedRun, selectHarnesses } from "./harnesses/index.js";
+import {
+  requireIsolatedRun,
+  requireLoadable,
+  requireLogins,
+  selectHarnesses,
+} from "./harnesses/index.js";
 import type { JudgeApi } from "./judge/judge-api.js";
 import type { SandboxCapability } from "./os-sandbox.js";
 import { requireSandbox } from "./os-sandbox.js";
 import { requireExposable } from "./sandbox-masks.js";
 import {
   judgeHarnessOf,
+  judgesOf,
   judgeSetup,
   requireHarnessModels,
   requireSafeJudge,
@@ -48,7 +53,7 @@ import { requireFresh } from "./store.js";
 import { modesOf } from "./run/run.js";
 import { withheld } from "./run/run-plan.js";
 import type { PlanBase } from "./run/run-loop.js";
-import { requireSupportedPlatform, UsageError } from "./scope.js";
+import { requireSupportedPlatform } from "./scope.js";
 import type { Label, Subject } from "./subject/subject.js";
 import { barSubjectOf, requireSubjectsFit } from "./subject/subject-labels.js";
 import { resolveSubject } from "./subject/subject.js";
@@ -208,7 +213,7 @@ export function prepare(
   });
   const limits = requireLimits(options, spending);
   const parts = partitionApplicable(selection.chosen, cases, settings);
-  requireHarnessModels(parts.ran, options.model, judging);
+  requireStartable(parts.ran, { ...spending, model: options.model }, look);
   const context: Context = {
     options,
     decision,
@@ -230,6 +235,27 @@ export function prepare(
     parts,
   };
   return { context, project, pairs, named: names !== undefined };
+}
+
+/**
+ * Refuses a harness, or a judge, that could not start for want of a model or of a login variable.
+ * @param ran - The cases that run, by harness.
+ * @param run - What the command settled.
+ * @param look - How the command uses what it settles.
+ * @param look.blind - False for a command that starts nothing, which needs no login.
+ * @throws {UsageError} Naming what is missing.
+ */
+function requireStartable(
+  ran: Partition["ran"],
+  run: Parameters<typeof judgesOf>[0] &
+    Pick<Context, "judgeModel"> & { model: string | undefined },
+  look: { blind?: boolean },
+): void {
+  requireHarnessModels(ran, run.model, run);
+  if (look.blind === false) return;
+  const chosen = run.chosen.filter(({ harness: { id } }) => ran[id]?.length);
+  const judges = judgesOf({ ...run, chosen });
+  requireLogins([...chosen.map(({ harness }) => harness), ...judges]);
 }
 
 /**
@@ -320,11 +346,8 @@ export function resolveAll(prepared: Prepared, into: Subject[]): void {
       }),
     );
   }
-  if (into.some(({ kind }) => kind === "plugin")) {
-    for (const [id, cases] of Object.entries(context.parts.ran)) {
-      const error = cases.length > 0 ? runtimeOf(id)?.pluginError : undefined;
-      if (error !== undefined) throw new UsageError(error);
-    }
+  for (const { harness } of context.selection.chosen) {
+    if (context.parts.ran[harness.id]?.length) requireLoadable(harness, into);
   }
   requireNoRulesClash(
     context.selection.chosen.map(({ harness }) => ({
