@@ -24,7 +24,8 @@ export const RUN_DIR_NAME = new RegExp(
  * @param env - Where the state directory is read from. Default: the process's environment.
  * @returns An absolute path to a directory that exists and that nothing removes afterwards. The default is
  *   `<state dir>/runs/<time>-<random>`, outside the system's temp directory, which an agent's tools can list.
- * @throws {UsageError} When the default directory cannot be created, naming `--out` and `SKILL_EVALS_STATE_DIR`.
+ * @throws {UsageError} When the directory cannot be created. For the default one the message names `--out` and
+ *   `SKILL_EVALS_STATE_DIR`.
  */
 export function outputDir(
   requested: string | undefined,
@@ -45,6 +46,12 @@ export function outputDir(
     return dir;
   }
   const dir = path.resolve(cwd, requested);
-  fs.mkdirSync(dir, { recursive: true });
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (error) {
+    throw new UsageError(
+      `cannot create the output directory ${dir}: ${messageOf(error)}`,
+    );
+  }
   return dir;
 }

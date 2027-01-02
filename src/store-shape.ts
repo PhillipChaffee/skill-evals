@@ -71,13 +71,8 @@ const OPTIONAL_FIELDS: Record<string, Shape> = {
   ),
 };
 
-/**
- * The fields that every line of `results.jsonl` must have. A line that lacks one, or has the wrong kind of value, is
- * not a run record: reading it would fail where the report, the progress line or a resume uses the field.
- */
-export const LINE_FIELDS: Record<string, Shape> = {
-  key: text,
-  attempt: (value) => Number.isInteger(value) && (value as number) >= 1,
+/** The fields that every record of a run must have, in `results.json` and in `results.jsonl`. */
+const RECORD_FIELDS: Record<string, Shape> = {
   harness: text,
   caseId: text,
   subject: text,
@@ -104,6 +99,27 @@ export const LINE_FIELDS: Record<string, Shape> = {
   judge: orNull(usage),
   decision: orNull(usage),
 };
+
+/**
+ * The fields that every line of `results.jsonl` must have. A line that lacks one, or has the wrong kind of value, is
+ * not a run record: reading it would fail where the report, the progress line or a resume uses the field.
+ */
+export const LINE_FIELDS: Record<string, Shape> = {
+  key: text,
+  attempt: (value) => Number.isInteger(value) && (value as number) >= 1,
+  ...RECORD_FIELDS,
+};
+
+/**
+ * Tells whether a parsed value has the shape of a run's record, as `results.json` holds it.
+ * @param value - What `JSON.parse` returned.
+ * @returns True when it is an object with every field of a record, each of its kind.
+ */
+export const isRecord = (value: unknown): boolean =>
+  isObject(value) &&
+  [...Object.entries(RECORD_FIELDS), ...Object.entries(OPTIONAL_FIELDS)].every(
+    ([name, shape]) => shape(value[name]),
+  );
 
 /**
  * Tells whether a parsed line has the shape of a stored run.

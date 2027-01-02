@@ -9,6 +9,7 @@ import { record, results } from "../testing/diff.js";
 import { plugin } from "../testing/plant.js";
 import { onlyRecord, resultsIn, scoredWith } from "../testing/rejudge.js";
 
+const RESULTS_FILE = "results.json";
 const CONTAINS = { type: "output_contains", text: "fixed" };
 
 const WARNINGS = "## Warnings";
@@ -34,7 +35,7 @@ async function twice(
     ...["score", "--subject", other, "--cases", first.cases],
     ...["--reps", "1", "--out", b, ...flags[1]],
   ]);
-  expect(fs.existsSync(path.join(b, "results.json")), ran.stderr).toBe(true);
+  expect(fs.existsSync(path.join(b, RESULTS_FILE)), ran.stderr).toBe(true);
   return { box: first.box, a: first.out, b };
 }
 
@@ -52,7 +53,7 @@ test("diff lists a newly failing check", async () => {
   // The two runs loaded different plugins, which is the one thing that differs, and the diff says so.
   expect(ran.stdout).toContain("the revision of subject subject differs");
   expect(ran.stdout.match(/^- the /gm)).toHaveLength(1);
-  const back = await box.cli(["diff", path.join(b, "results.json"), a]);
+  const back = await box.cli(["diff", path.join(b, RESULTS_FILE), a]);
   expect(back.stdout).toContain("newly passing: cases/restate");
 });
 
@@ -89,6 +90,19 @@ test("diff takes two results and refuses what is not one", async () => {
   const odd = await box.cli(["diff", a, path.join(box.root, "odd")]);
   expect(odd.status).toBe(EXIT.usage);
   expect(odd.stderr).toContain("not the results of skill-evals");
+  const stored = JSON.parse(
+    fs.readFileSync(path.join(a, RESULTS_FILE), "utf8"),
+  ) as object;
+  for (const broken of [
+    { schemaVersion: 1, records: [{}] },
+    { ...stored, records: [{}] },
+    { ...stored, subjects: undefined },
+  ]) {
+    box.write("odd/results.json", broken);
+    const part = await box.cli(["show", path.join(box.root, "odd"), "x"]);
+    expect(part.status).toBe(EXIT.usage);
+    expect(part.stderr).toContain("whole run records");
+  }
 });
 
 test("diff matches equal checks by position", () => {

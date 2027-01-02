@@ -184,13 +184,21 @@ function removeTemp(dir: string): void {
  * @param parent - Where to make it. Default: the system's temp directory.
  * @returns The real path of the directory, and a `dispose` that removes it and also runs at process exit. A directory
  *   that cannot be removed is a warning, not an error.
+ * @throws {UsageError} When `parent` is missing, cannot be written or is full.
  */
 export function tempDir(
   prefix: TempPrefix,
   beforeRemove?: (dir: string) => void,
   parent: string = os.tmpdir(),
 ): { dir: string; dispose: () => void } {
-  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(parent, prefix)));
+  let dir: string;
+  try {
+    dir = fs.realpathSync.native(fs.mkdtempSync(path.join(parent, prefix)));
+  } catch (error) {
+    throw new UsageError(
+      `cannot make a temp directory in ${parent}: ${messageOf(error)}. Set TMPDIR to a directory that you can write`,
+    );
+  }
   return {
     dir,
     dispose: onDispose(() => {

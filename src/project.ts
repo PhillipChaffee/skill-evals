@@ -10,6 +10,7 @@ import type { CaseLocations } from "./skill-cases.js";
 import { discoverCases, skillCases } from "./skill-cases.js";
 import { listOf } from "./cases/case-roots.js";
 import { UsageError, messageOf } from "./scope.js";
+import { readJson } from "./json-file.js";
 
 /** The project a command works on. Relative paths on a command line resolve against cwd. */
 export interface Project {
@@ -273,7 +274,7 @@ function loadConfig(root: string): Config {
   if (!fs.existsSync(file)) return {};
   let parsed: unknown;
   try {
-    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    parsed = readJson(file);
   } catch (error) {
     throw new UsageError(`${file}: ${messageOf(error)}`);
   }

@@ -27,6 +27,7 @@ import type { Turn } from "../turns/turn-spec.js";
 import { readTurns, taskOf } from "../turns/turn-spec.js";
 import { readVariants } from "../variants.js";
 import type { Resolved } from "../variants.js";
+import { readJson } from "../json-file.js";
 
 /** One prompt and what a good run of it does. */
 export interface Case {
@@ -154,9 +155,8 @@ function readFiles(found: Found) {
     const prompt = fs.existsSync(promptFile)
       ? fs.readFileSync(promptFile, "utf8").trim()
       : null;
-    const raw = JSON.parse(
-      fs.readFileSync(path.join(dir, "case.json"), "utf8"),
-    ) as Record<string, unknown> | null | undefined;
+    const raw = readJson(path.join(dir, "case.json")) as
+      Record<string, unknown> | null | undefined;
     return { prompt, raw };
   } catch (error) {
     throw new UsageError(`case ${id}: ${messageOf(error)}`);

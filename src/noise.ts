@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import type { RunRecord } from "./run/run.js";
 import { isUnitScore } from "./score/score.js";
 import { UsageError, isObject, messageOf } from "./scope.js";
@@ -13,6 +12,7 @@ import {
   resampledDeltas,
   seedFor,
 } from "./stats.js";
+import { readJson } from "./json-file.js";
 
 /** The name of the file that `calibrate` writes into its output directory. */
 export const NOISE_FILE = "noise.json";
@@ -130,7 +130,7 @@ function requireEntries(where: Where, value: unknown, fields: string[]): void {
 export function readNoise(file: string): NoiseFile {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    parsed = readJson(file);
   } catch (error) {
     throw new UsageError(
       `${file}: cannot read the noise file: ${messageOf(error)}`,

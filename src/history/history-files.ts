@@ -5,6 +5,7 @@ import type { History, PriorSession } from "./history-types.js";
 import { requireLinksInside } from "../isolate.js";
 import { isWithin, present } from "../paths.js";
 import { UsageError, messageOf } from "../scope.js";
+import { readJson } from "../json-file.js";
 
 const HISTORY_FILE = "history.json";
 const SESSIONS_DIR = "sessions";
@@ -36,7 +37,7 @@ function jsonOf(dir: string, relative: string): unknown {
   }
   if (!fs.statSync(real).isFile()) throw fail("is not a file");
   try {
-    return JSON.parse(fs.readFileSync(real, "utf8")) as unknown;
+    return readJson(real);
   } catch (error) {
     throw fail(messageOf(error));
   }

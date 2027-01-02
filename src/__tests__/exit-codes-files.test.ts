@@ -1,11 +1,11 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { evaluate } from "../evaluate.js";
 import { EXIT } from "../exit-codes.js";
-import { onFatal } from "../fatal.js";
+import { failed, onFatal } from "../fatal.js";
 import type { Summary } from "../summary.js";
 import { resumeArgs, scoreArgs, scriptedCase } from "../testing/budget.js";
 import {
@@ -110,8 +110,43 @@ test("an uncaught exception and an unhandled rejection exit 5", () => {
   expect(quiet.mock.calls.flat().join("\n")).toMatch(
     /internal error: Error: late\n\s+at /,
   );
+  quiet.mockClear();
+  const full = Object.assign(new Error("ENOSPC: no space left on device"), {
+    code: "ENOSPC",
+  });
+  expect(failed(full)).toBe(EXIT.error);
+  expect(quiet.mock.calls).toEqual([
+    [
+      expect.stringMatching(
+        /^skill-evals: cannot write .*no space left.*--resume/,
+      ),
+    ],
+  ]);
   quiet.mockRestore();
 });
+
+test.skipIf(!process.features.typescript)(
+  "a reader that closes the pipe does not end the process",
+  async () => {
+    const fatal = path.resolve(import.meta.dirname, "../fatal.ts");
+    const child = spawn(
+      process.execPath,
+      [
+        ...["--import", fixture("ts-register.mjs"), "--input-type=module"],
+        "-e",
+        `const { installFatalHandlers } = await import(${JSON.stringify(fatal)}); installFatalHandlers();
+         let n = 0; const timer = setInterval(() => { console.log("out"); console.error("err"); if (++n === 20) { clearInterval(timer); process.exitCode = 7; } }, 10);`,
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    child.stderr.once("data", () => {
+      child.stderr.destroy();
+      child.stdout.destroy();
+    });
+    const code = await new Promise((resolve) => child.on("exit", resolve));
+    expect(code).toBe(7);
+  },
+);
 
 test.skipIf(!process.features.typescript)(
   "the installed handlers end a process whose timer throws, and one with a rejected promise, with 5",
