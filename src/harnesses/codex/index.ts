@@ -66,7 +66,7 @@ function installedSkills(input: RunInput): Record<string, string> {
 }
 
 // The revision of the command line this adapter builds; raise it when a change to the arguments changes what a run does.
-const ARGV_REVISION = 1;
+const ARGV_REVISION = 2;
 
 const codex: Harness = {
   id: "codex",
@@ -105,6 +105,9 @@ const codex: Harness = {
         "--json",
         "--skip-git-repo-check",
         "--dangerously-bypass-approvals-and-sandbox",
+        // Codex 0.180.0 lists skills by name alone unless this is off, and a description could then not trigger one.
+        "-c",
+        "features.omit_skill_descriptions=false",
         "-C",
         workspace,
         ...opt("-m", model),
