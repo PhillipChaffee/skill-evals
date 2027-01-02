@@ -62,7 +62,8 @@ export interface Finished {
 /**
  * Takes the part of a subject that goes into `results.json`.
  * @param subject - A resolved subject.
- * @returns Its label, spec, kind, directory, skills and commit, and its options when it has any.
+ * @returns Its label, spec, kind, directory, skills and commit, its agents and hooks when they are known, and its
+ *   options when it has any.
  */
 const summaryOfSubject = (subject: SubjectSummary): SubjectSummary => ({
   label: subject.label,
@@ -70,6 +71,8 @@ const summaryOfSubject = (subject: SubjectSummary): SubjectSummary => ({
   kind: subject.kind,
   dir: subject.dir,
   skills: subject.skills,
+  ...(subject.agents && { agents: subject.agents }),
+  ...(subject.hooks && { hooks: subject.hooks }),
   commit: subject.commit,
   // Only a subject with options has the key, so that the results of any other subject stay what they were.
   ...(subject.options ? { options: subject.options } : {}),

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { UsageError } from "../scope.js";
-import type { Stripped, SubjectOptions } from "./subject-options.js";
+import type { Provided, Stripped, SubjectOptions } from "./subject-options.js";
 import { needsHarness, pareSkills } from "./subject-options.js";
 import { findSkills } from "./subject-skills.js";
 import type { RulesOptions, SubjectRules } from "./subject-rules.js";
@@ -12,6 +12,8 @@ export interface Stripper {
   id: string;
   /** Removes hooks and agents from an export, and says which agents and skills it removed; absent for a harness that cannot. */
   strip?: ((dir: string, options: SubjectOptions) => Stripped) | undefined;
+  /** Lists the agents and hooks of an export; absent for a harness that cannot. */
+  provided?: ((dir: string) => Provided) | undefined;
 }
 
 /** What shapes the export of one subject. */
@@ -74,6 +76,31 @@ export function applyOptions(root: string, variant: Variant): Stripped {
   };
   if (strippers !== undefined) requireEffect(gone, { ...variant, found });
   return gone;
+}
+
+/**
+ * Lists the agents and the hooks of an export, for the harnesses that say where they read them from.
+ * @param root - The export, after its options were applied.
+ * @param strippers - The harnesses that will run; absent when no harness is asked.
+ * @returns The names and events, sorted; nothing when no harness says, or a file that holds them cannot be read, since
+ *   then it is not known what the subject has.
+ */
+export function providedIn(
+  root: string,
+  strippers: Stripper[] | undefined,
+): Partial<Provided> {
+  const asked = (strippers ?? []).flatMap((one) => one.provided ?? []);
+  if (asked.length === 0) return {};
+  try {
+    const found = asked.map((provided) => provided(root));
+    return {
+      agents: [...new Set(found.flatMap(({ agents }) => agents))].sort(),
+      hooks: [...new Set(found.flatMap(({ hooks }) => hooks))].sort(),
+    };
+  } catch (error) {
+    if (error instanceof UsageError) return {};
+    throw error;
+  }
 }
 
 /**

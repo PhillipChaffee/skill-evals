@@ -12,6 +12,7 @@ import { parseSpec } from "./subject-options.js";
 import type { Stripper } from "./subject-variant.js";
 import {
   applyOptions,
+  providedIn,
   requireStrippable,
   rulesUnder,
 } from "./subject-variant.js";
@@ -48,6 +49,13 @@ export interface SubjectSummary {
   dir: string | null;
   /** The names of the skills found in dir, sorted. */
   skills: string[];
+  /**
+   * The names of the agents that the subject gives the harness, as the harness lists them. Absent for "none", for a
+   * harness that does not say where it reads them from, and from earlier results.
+   */
+  agents?: string[];
+  /** The events that the subject's hooks are for, such as `SessionStart`. Absent where `agents` is. */
+  hooks?: string[];
   /** Set when spec is a git ref. */
   commit: string | null;
 }
@@ -246,7 +254,11 @@ function shaped(
     options: SubjectOptions;
     named: Parameters<typeof contentOf>[1];
   },
-): Content & Pick<Subject, "rules" | "stripped" | "image" | "revision"> {
+): Content &
+  Pick<
+    Subject,
+    "rules" | "stripped" | "image" | "revision" | "agents" | "hooks"
+  > {
   const { scope, options, named } = how;
   const { flag, ownName, caseSkills, source } = named;
   const { dir, leftOut } = exported;
@@ -275,6 +287,7 @@ function shaped(
   });
   return {
     ...contentOf(dir, named),
+    ...providedIn(dir, scope.strippers),
     rules,
     stripped,
     image: imageOf(dir),

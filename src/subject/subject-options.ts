@@ -28,6 +28,14 @@ export interface Stripped {
   skills: string[];
 }
 
+/** What an export gives the harness besides its skills. */
+export interface Provided {
+  /** The names of its agents, as the harness lists them. */
+  agents: string[];
+  /** The events that its hooks are for, such as `SessionStart`. */
+  hooks: string[];
+}
+
 /** A spec as the user typed it, taken apart. */
 export interface ParsedSpec {
   /** What names the subject: `none`, a directory or a git ref. */

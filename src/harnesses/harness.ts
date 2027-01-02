@@ -1,7 +1,11 @@
 import type { Capability } from "../capabilities.js";
 import type { HistoryAdapter } from "../history/history-types.js";
 import type { McpRegistration, McpServerEntry } from "../mcp/types.js";
-import type { Stripped, SubjectOptions } from "../subject/subject-options.js";
+import type {
+  Provided,
+  Stripped,
+  SubjectOptions,
+} from "../subject/subject-options.js";
 import type { Loaded } from "./loaded.js";
 import type { RulesFile, RulesTarget } from "./rules.js";
 import type { Invoke, TurnState } from "./turn-input.js";
@@ -245,6 +249,14 @@ export interface Harness extends HistoryAdapter {
    * @throws {UsageError} When a file that holds hooks or agents cannot be read as it must be.
    */
   strip?: (dir: string, options: SubjectOptions) => Stripped;
+  /**
+   * Lists the agents and the hooks that a subject's export gives the harness, so that a comparison leaves out a check of
+   * one that the other side does not have. Present for an adapter that has `strip`. It changes nothing.
+   * @param dir - The export, after `strip`.
+   * @returns The names of the agents and the events of the hooks.
+   * @throws {UsageError} When a file that holds hooks or agents cannot be read as it must be.
+   */
+  provided?: (dir: string) => Provided;
   /**
    * Names what a finished run left in the run's home that the run did not place, such as skills the account synced
    * there. The report of what loaded does not show them. Called while the home still exists.
