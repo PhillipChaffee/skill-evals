@@ -63,7 +63,28 @@ The servers are sealed: the tool hashes every file they run from before the harn
 | Linux    | `bwrap` (bubblewrap) | an executable of that name on `PATH` |
 | macOS    | `sandbox-exec`       | an executable of that name on `PATH` |
 
-With no backend, the command exits 2 with `no sandbox backend found (looked for bwrap, sandbox-exec)`. It also starts the backend once before any run, with the same mounts a run uses (`bwrap --ro-bind / / --tmpfs /tmp --dev /dev --proc /proc --unshare-all true`) and exits 2 when that fails, as it does where user namespaces are off. It never runs unsandboxed when you asked for the sandbox.
+With no backend, the command exits 2 with `no sandbox backend found (looked for bwrap, sandbox-exec)`. On Debian or Ubuntu, `sudo apt install bubblewrap` installs `bwrap`. The command also starts the backend once before any run, in the way a run does, and exits 2 with the backend's own message when that fails. It never runs unsandboxed when you asked for the sandbox.
+
+### When bwrap cannot start
+
+`bwrap` needs to make a user namespace. Ubuntu 24.04 and later [restrict that with AppArmor](https://documentation.ubuntu.com/release-notes/24.04/). `bwrap` then says `setting up uid map: Permission denied` or `loopback: Failed RTM_NEWADDR: Operation not permitted`. `sysctl kernel.apparmor_restrict_unprivileged_userns` prints `1` on such a machine. Give `bwrap` a profile that allows it, as the [Claude Code documentation](https://code.claude.com/docs/en/sandbox-troubleshooting) describes:
+
+```sh
+sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF
+sudo systemctl reload apparmor
+```
+
+This lets every program on the machine that starts `/usr/bin/bwrap` make a user namespace through it.
+
+Inside a container, `bwrap` needs a container that may make user namespaces and mount `/proc`. Many do not allow that, and `bwrap` then says `Can't mount proc on /newroot/proc`.
 
 ### What it does on Linux
 
@@ -75,7 +96,7 @@ The filesystem is bound read-only, in this order, and then these parts are put b
 
    Nothing is bound back that is or holds your home, a hidden directory, or a folder where programs share the space with logins and keyrings: `~/.local`, `~/.local/share`, `~/.local/state`, `~/.config` and `~/.cache`. A `PATH` entry like that, or a relative one, is left out with one warning.
 
-4. A fresh `/dev` and `/proc`, with every namespace unshared. The process dies with the command.
+4. A fresh `/dev` and `/proc`, with every namespace unshared and every capability dropped, so that root inside cannot unmount what hides a directory. The process dies with the command.
 5. Writable: the run's workspace, its throwaway home, a temp directory of its own (the agent gets it as `TMPDIR`), the run's fixture remotes, and the mock servers' log file.
 6. The mock servers' own directory is read-only, and then the log inside it is writable again.
 
@@ -89,7 +110,7 @@ The filesystem is bound read-only, in this order, and then these parts are put b
 
 ### What was never run
 
-No test ran the real `bwrap` or `sandbox-exec`: the tests use a stand-in that logs the arguments it was given and runs the command unconfined. The lists above say what the wrap asks of the backend, not what the backend did. The brief's `todo` tool kind is not built (Task 29), and the excuse that lets a run stopped at its limits be scored, although its stream has no ending, is unconfirmed on real streams. [What was verified](agents/verified.md#not-verified) has the details.
+The tests start the real `bwrap` where one can start, and check that a process inside writes only to the workspace, has no capabilities, and cannot unmount or remount. No test ran the real `sandbox-exec`. The other tests use a stand-in that logs the arguments it was given and runs the command unconfined, so the lists above say what the wrap asks of the backend. The brief's `todo` tool kind is not built (Task 29), and the excuse that lets a run stopped at its limits be scored, although its stream has no ending, is unconfirmed on real streams. [What was verified](agents/verified.md#not-verified) has the details.
 
 ### Network policy
 
