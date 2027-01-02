@@ -72,7 +72,9 @@ test("the default harness is the first installed one in preference order", () =>
     "codex",
     "pi",
   ]);
-  expect(() => chosen(undefined, only())).toThrow(/no harness is installed/);
+  expect(() => chosen(undefined, only())).toThrow(
+    /found no agent program on PATH/,
+  );
   expect(() => chosen("cursor", only("pi"))).toThrow(/not installed/);
   expect(() => chosen("emacs", only("pi"))).toThrow(/unknown harness/);
 });
@@ -88,7 +90,7 @@ test("a harness is found by its name on PATH, and a directory of that name is no
   fs.mkdirSync(path.join(dir, "bin/codex"));
   const env = { PATH: ["", path.join(dir, "bin")].join(path.delimiter) };
   expect(chosen("all", env)).toEqual(["pi"]);
-  expect(() => chosen("all", {})).toThrow(/no harness is installed/);
+  expect(() => chosen("all", {})).toThrow(/found no agent program on PATH/);
 });
 
 /**

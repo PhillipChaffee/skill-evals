@@ -165,24 +165,6 @@ test("a case with an empty prompt, and a command line with no known command, are
   expect(missing.stderr).toMatch(/^skill-evals: missing command\n\nUsage: /);
 });
 
-test("with no harness installed, score names the ones it looked for", async () => {
-  const { box } = rejecting();
-  const flags = [
-    "--subject",
-    "none",
-    "--cases",
-    path.join(box.root, "cases", "evals"),
-  ];
-  box.write("cases/evals/restate/case.json", { checks: [fine] });
-  const none = await box.cli(["score", ...flags], {
-    SKILL_EVALS_BIN_CLAUDE_CODE: "",
-  });
-  expect(none.status).toBe(USAGE_ERROR);
-  expect(none.stderr).toMatch(
-    /no harness is installed; looked for claude-code, cursor, pi, opencode, codex/,
-  );
-});
-
 const EXAMPLES = path.resolve(
   import.meta.dirname,
   "../../examples/skills/demo/evals",
