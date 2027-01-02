@@ -1,4 +1,3 @@
-import { allChecks } from "../cases/case-checks.js";
 import type { CaseDelta, HarnessDelta } from "../comparison.js";
 import {
   FAILING_CEILING,
@@ -8,11 +7,8 @@ import {
   externalNone,
 } from "../comparison.js";
 import { verdictText } from "../delta-format.js";
-import { describeCheck } from "../checks/index.js";
 import type { Evaluation } from "../evaluate.js";
-import { invalidReason } from "../run/run.js";
 import type { RunRecord } from "../run/run.js";
-import { runsByCell } from "../run-cells.js";
 import { CONFIDENCE, RESAMPLES } from "../stats.js";
 
 /** A rep passes a check when the check's score is at least this. A flake is a rep that disagrees with the majority. */
@@ -146,7 +142,7 @@ function noiseNote(evaluation: Evaluation): string {
  */
 export function footnote(evaluation: Evaluation): string | null {
   if (evaluation.comparisons.length === 0) return null;
-  return `Verdicts: percentile bootstrap over run scores (valid runs only), ${String(CONFIDENCE * PERCENT)}% interval, ${String(RESAMPLES)} resamples, seed ${String(evaluation.seed)}, resampled within each case (stratified); the suite delta is the mean of the case deltas by weight over the cases scored on both subjects. A case needs at least ${String(MIN_RUNS_FOR_VERDICT)} valid runs on each side (MIN_RUNS_FOR_VERDICT) and the suite the same in every case it covers; below that the verdict is "too few runs". Percentile intervals under-cover at small n, so an interval from few runs is narrower than its 95% says. A delta reads "within noise" when its interval holds 0 or it is no larger than the noise bound.${orientationOf(evaluation)} ${noiseNote(evaluation)}`;
+  return `Verdicts: percentile bootstrap over run scores (valid runs only), ${String(CONFIDENCE * PERCENT)}% interval, ${String(RESAMPLES)} resamples, seed ${String(evaluation.seed)}, resampled within each case (stratified); the suite delta is the mean of the case deltas by weight over the cases scored on both subjects. A case needs at least ${String(MIN_RUNS_FOR_VERDICT)} valid runs on each side (MIN_RUNS_FOR_VERDICT) and the suite the same in every case it covers; below that the verdict is "too few runs". Where every run of a side has the same score, resampling shows no spread, so the interval is widened by the Wilson interval of that side. Percentile intervals under-cover at small n, so an interval from few runs that differ can be narrower than its 95% says. A delta reads "within noise" when its interval holds 0 or it is no larger than the noise bound.${orientationOf(evaluation)} ${noiseNote(evaluation)}`;
 }
 
 /**
@@ -239,50 +235,3 @@ export function discriminationRows(
  */
 export const discriminationRule = (): string =>
   `Each case gets the first label that fits: non-discriminating when the none arm scores at least ${String(NON_DISCRIMINATING_FLOOR)} (NON_DISCRIMINATING_FLOOR), failing with the subject when the subject scores below ${String(FAILING_CEILING)} (FAILING_CEILING), discriminating when the verdict is that the subject helped, else no evidence. Guard cases are left out.`;
-
-/** How much one check flipped between the reps of one case, for one harness and subject. */
-export interface FlakeRow {
-  harness: string;
-  subject: string;
-  caseId: string;
-  check: string;
-  /** What `flakeRate` returned. */
-  rate: number | null;
-  /** The valid runs behind the rate, and the runs planned. */
-  counts: { valid: number; planned: number };
-}
-
-/**
- * Measures the flake of every check of every case.
- * @param evaluation - What `evaluate` returned.
- * @returns One row for each harness, subject, case and check, in report order.
- */
-export function flakeRows(evaluation: Evaluation): FlakeRow[] {
-  const runsOf = runsByCell(evaluation.records);
-  return evaluation.harnesses.flatMap((harness) =>
-    (evaluation.applied[harness] ?? []).flatMap((caseDef) =>
-      evaluation.subjects.flatMap(({ label }) => {
-        const valid = runsOf({
-          harness,
-          caseId: caseDef.id,
-          subject: label,
-        }).filter((record) => invalidReason(record) === null);
-        return allChecks(caseDef).map((check, index) => ({
-          harness,
-          subject: label,
-          caseId: caseDef.id,
-          check: describeCheck(check),
-          rate: flakeRate(valid, index),
-          counts: {
-            valid: valid.length,
-            planned:
-              evaluation.suites
-                .find((suite) => suite.harness === harness)
-                ?.cases.find((one) => one.id === caseDef.id)?.runs[label]
-                ?.planned ?? 0,
-          },
-        }));
-      }),
-    ),
-  );
-}

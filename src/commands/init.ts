@@ -63,11 +63,12 @@ function undo(made: string): void {
  * Creates the case directory and its two files, or leaves nothing of it.
  * @param dir - The case's directory.
  * @param template - What to write.
+ * @param skill - The name of the skill that the case is for.
  * @throws {UsageError} When the directory exists (another `init` may have just made it), a folder on its path is a
  *   file, or any file system call fails. Every directory that this call made, the parents included, is removed when
  *   a later step fails, except after finding the case directory already there, which is another `init`'s.
  */
-function writeCase(dir: string, template: Template): void {
+function writeCase(dir: string, template: Template, skill: string): void {
   const made = topMissing(path.dirname(dir)) ?? dir;
   try {
     fs.mkdirSync(path.dirname(dir), { recursive: true });
@@ -94,7 +95,7 @@ function writeCase(dir: string, template: Template): void {
     });
     fs.writeFileSync(
       path.join(dir, "case.json"),
-      `${JSON.stringify(template.case, null, JSON_INDENT)}\n`,
+      `${JSON.stringify(template.case(skill), null, JSON_INDENT)}\n`,
       { flag: "wx" },
     );
   } catch (error) {
@@ -130,7 +131,7 @@ export function init(
   }
   const problem = idProblem(requested);
   if (problem !== null) throw new UsageError(problem);
-  const { cases, id } = initTarget(
+  const { skill, cases, id } = initTarget(
     project.root,
     withConfig(project, options),
     requested,
@@ -142,7 +143,7 @@ export function init(
     );
   }
   const dir = path.join(cases, ...id.split("/"));
-  writeCase(dir, template);
+  writeCase(dir, template, skill);
   console.log(
     [
       `wrote ${path.join(dir, "prompt.md")}`,

@@ -53,13 +53,9 @@ type Said = Pick<
 >;
 
 /** The rest of an outcome, every field required: what the run left, and how its checks read it. */
-type Left = Required<
-  Omit<Outcome, keyof Said | "turn" | "turns" | "preQuestion">
-> & {
+type Left = Required<Omit<Outcome, keyof Said | "turn" | "turns">> & {
   /** One slice for each turn of a case with `turns`; undefined for a single prompt. */
   turns: TurnSlice[] | undefined;
-  /** True for a record made before the question kind. */
-  preQuestion: boolean;
 };
 
 /**
@@ -70,10 +66,9 @@ type Left = Required<
  * @returns What the checks of the run read.
  */
 export function outcomeOf(said: Said, left: Left): Outcome {
-  const { turns, preQuestion, ...rest } = left;
+  const { turns, ...rest } = left;
   return {
     ...said,
-    ...(preQuestion && { preQuestion }),
     ...(turns && { turns }),
     ...rest,
   };

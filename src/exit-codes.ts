@@ -45,14 +45,11 @@ export const PRECEDENCE: readonly ExitCode[] = [
 // Absorbs float error, so that one invalid run in three is not above a budget of a third.
 const EPSILON = 1e-9;
 
-/**
- * The part of the results that decides the exit code: what `results.json` holds, and what `evaluate` returns.
- * `schemaVersion` is read only to name the version in an error.
- */
+/** The part of the results that decides the exit code: what `results.json` holds, and what `evaluate` returns. */
 export type Exiting = Pick<
   Results,
   "partial" | "belowBar" | "records" | "suites"
-> & { schemaVersion?: number };
+>;
 
 /**
  * Picks the exit code when several apply.
@@ -63,35 +60,15 @@ export const strongest = (applying: readonly ExitCode[]): ExitCode =>
   PRECEDENCE.find((code) => applying.includes(code)) ?? EXIT.ok;
 
 /**
- * Refuses results that were written before run counts existed.
- * @param results - What `results.json` holds.
- * @throws {UsageError} When a suite or case lacks `runs`, naming the schema version.
- */
-function requireCounts(results: Exiting): void {
-  const old = results.suites.some(
-    (suite) =>
-      (suite.runs as unknown) === undefined ||
-      suite.cases.some((one) => (one.runs as unknown) === undefined),
-  );
-  if (old) {
-    throw new UsageError(
-      `these results lack the run counts of a newer version (schemaVersion ${String(results.schemaVersion ?? "none")}); score again`,
-    );
-  }
-}
-
-/**
  * Counts the invalid runs against the runs of the plan. A run that did not run, because the command stopped, is not
  * invalid.
  * @param results - What `evaluate` wrote to `results.json`.
  * @returns How many finished runs are invalid, and how many runs the plan holds over the cases that apply.
- * @throws {UsageError} When the results come from a version that did not write run counts.
  */
 export function invalidShare(results: Exiting): {
   invalid: number;
   planned: number;
 } {
-  requireCounts(results);
   const invalid = results.records.filter(
     (record) =>
       invalidReason(record) !== null && record.skippedGraders !== true,
@@ -138,13 +115,12 @@ export function overBudget(results: Exiting, maxInvalid: number): boolean {
  * @returns 130 for an interrupt, 5 when a run threw, 4 when a limit stopped the command, 3 when the judge or the
  *   decision model rejects every request, the invalid runs are above `maxInvalid`, or a case has no valid run at all (a suite with no score is never
  *   a pass), 1 when a pass bar is missed, else 0. A usage error never reaches here: the command line raises it first.
- * @throws {UsageError} When `maxInvalid` is not a number from 0 to 1, or the results lack run counts.
+ * @throws {UsageError} When `maxInvalid` is not a number from 0 to 1.
  */
 export function exitCodeOf(results: Exiting, maxInvalid = 0): ExitCode {
   if (!(maxInvalid >= 0 && maxInvalid <= 1)) {
     throw new UsageError("maxInvalid must be a number from 0 to 1");
   }
-  requireCounts(results);
   const reason = results.partial?.reason;
   const applying: ExitCode[] = [];
   if (reason === "interrupted") applying.push(EXIT.interrupted);

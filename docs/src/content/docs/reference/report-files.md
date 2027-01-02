@@ -21,11 +21,11 @@ description: Files, scores, and exit status in the output directory.
 
 `--report` accepts a comma-separated list. The default, `md`, writes Markdown to standard output.
 
-| Format  | File          | Contents                                                                                     |
-| ------- | ------------- | -------------------------------------------------------------------------------------------- |
-| `json`  | `report.json` | The summary, comparison method, and one entry per case, harness, and subject.                |
-| `html`  | `report.html` | A standalone report with tables.                                                             |
-| `junit` | `report.xml`  | Test results for CI. A missed minimum is a failure. Invalid runs above tolerance are errors. |
+| Format  | File          | Contents                                                                                                                        |
+| ------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `json`  | `report.json` | The summary, comparison method, and one entry per case, harness, and subject.                                                   |
+| `html`  | `report.html` | A standalone page: the missed minimums, each case, and each check with the runs that passed it and why it failed.               |
+| `junit` | `report.xml`  | Test results for CI. A missed minimum is a failure. Invalid runs above tolerance, and a command that stopped early, are errors. |
 
 ## Run records
 

@@ -138,7 +138,8 @@ test("the config schema accepts the example config, and rejects an unknown key o
   const doc = configSchema();
   expect(validate(EXAMPLE_CONFIG, doc, doc)).toEqual([]);
   expect(validate({ colour: "red" }, doc, doc)).toContain("unknown key colour");
-  expect(validate({ reps: "3" }, doc, doc)).toContain("reps: not number");
+  expect(validate({ reps: "3" }, doc, doc)).toContain("reps: not integer");
+  expect(validate({ reps: 0 }, doc, doc)).not.toEqual([]);
   expect(validate({ env: ["SKILL_EVALS_X"] }, doc, doc)).not.toEqual([]);
   expect(validate({ subjectExclude: [""] }, doc, doc)).not.toEqual([]);
 });

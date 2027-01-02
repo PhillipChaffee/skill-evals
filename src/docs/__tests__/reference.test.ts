@@ -1,4 +1,4 @@
-import { nameWith } from "../../usage.js";
+import { commandUsage, nameWith } from "../../usage.js";
 import path from "node:path";
 import { format } from "prettier";
 import { expect, test } from "vitest";
@@ -59,27 +59,29 @@ test("the checks page has every check type and every field", () => {
   );
 });
 
-test("the commands page and the help text have every command, flag, and default", async () => {
+test("the commands page and the help of each command have every command, flag, and default", () => {
   const commands = page("reference/commands.md");
-  const help = (await sandbox().cli(["help"])).stdout;
   for (const [name, command] of Object.entries(COMMANDS)) {
     expect(commands).toContain(
       `| \`${nameWith(name, command)}\` | ${command.description} |`,
     );
+    const help = commandUsage(name, COMMANDS);
     expect(help).toContain(command.description);
+    for (const flag of command.flags) {
+      expect(help).toMatch(
+        new RegExp(`^  --${flag}\\b.*\\n      default: .+$`, "m"),
+      );
+      expect(help).toContain(FLAGS[flag].description);
+    }
+    for (const key of Object.keys(CONFIG_KEYS)) expect(help).toContain(key);
   }
   for (const [flag, spec] of Object.entries(FLAGS)) {
     const value = "kind" in spec && spec.kind === "switch" ? "" : " <";
     expect(commands).toContain(`--${flag}${value}`);
     expect(commands).toContain(spec.description);
-    expect(help).toMatch(
-      new RegExp(`^  --${flag}${value}.*\\n      default: .*\\(.*\\)$`, "m"),
-    );
-    expect(help).toContain(spec.default);
   }
   expect(commands).toContain("the first installed one; all for check");
-  expect(help).toContain("the first installed one; all for check");
-  for (const key of Object.keys(CONFIG_KEYS)) expect(help).toContain(key);
+  expect(commandUsage("check", COMMANDS)).toContain("default: all\n");
 });
 
 test("the config page has every key with its flag, and its example file is accepted", async () => {

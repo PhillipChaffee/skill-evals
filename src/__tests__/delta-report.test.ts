@@ -7,6 +7,7 @@ import { noiseOf } from "../noise.js";
 import { flakeRate, flakeText } from "../report/delta.js";
 import type { RunRecord } from "../run/run.js";
 import { scriptedCase } from "../testing/budget.js";
+import { htmlRows } from "../testing/html.js";
 import { sandbox } from "../testing/sandbox.js";
 import { compared, readJson } from "../testing/delta.js";
 
@@ -224,8 +225,9 @@ test("the html report shows the verdicts, the footnote and a suite row", async (
   expect(html).toContain("<th>Verdict</th>");
   expect(html).toContain("<th>Flake</th>");
   expect(html).not.toContain("<h2>Verdicts</h2>");
-  expect(html).toContain("<td>helped (+1.00, 95% +1.00..+1.00)</td>");
-  expect(html).toContain("<td>0%</td>");
+  const rows = htmlRows(html).join("\n");
+  expect(rows).toContain("| helped (+1.00, 95% +0.39..+1.00) |");
+  expect(rows).toContain("| A: 0% / B: 0% |");
   expect(html).toContain("2000 resamples, seed 1");
 });
 

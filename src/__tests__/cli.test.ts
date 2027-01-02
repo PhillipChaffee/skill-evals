@@ -1,21 +1,58 @@
 import { expect, test } from "vitest";
 import { COMMANDS } from "../cli.js";
 import { sandbox } from "../testing/sandbox.js";
+import { toolVersion } from "../run/run-key.js";
 import { commandUsage } from "../usage.js";
 
 const USAGE_ERROR = 2;
+const ONE_SCREEN = 60;
 
-test("--help exits 0 and prints the command table on stdout", async () => {
+test("--help, -h and help list every command on stdout, in one screen", async () => {
   const box = sandbox();
-  for (const args of [["--help"], ["help"]]) {
+  const texts = new Set<string>();
+  for (const args of [["--help"], ["-h"], ["help"]]) {
     const result = await box.cli(args);
     expect(result.status).toBe(0);
     expect(result.stderr).toBe("");
-    for (const [name, command] of Object.entries(COMMANDS)) {
-      expect(result.stdout).toContain(name);
-      expect(result.stdout).toContain(command.description);
-    }
+    texts.add(result.stdout);
   }
+  const [help = "", ...others] = texts;
+  expect(others, "the three say the same").toEqual([]);
+  for (const [name, command] of Object.entries(COMMANDS)) {
+    expect(help).toMatch(new RegExp(`^ {2}${name}\\b.*`, "m"));
+    expect(help).toContain(command.summary);
+  }
+  expect(help.split("\n").length).toBeLessThan(ONE_SCREEN);
+});
+
+test.each(["--version", "-v"])(
+  "%s prints the version of the package",
+  async (flag) => {
+    const result = await sandbox().cli([flag]);
+    expect(result).toMatchObject({
+      status: 0,
+      stdout: `${toolVersion()}\n`,
+      stderr: "",
+    });
+  },
+);
+
+test.each([
+  [["scoer"], 'unknown command "scoer": did you mean "score"?'],
+  [["help", "rejudg"], 'unknown command "rejudg": did you mean "rejudge"?'],
+  [["run", "--rep", "3"], "'--rep' for run: did you mean --reps?"],
+  [
+    ["score", "--harnes", "pi"],
+    "'--harnes' for score: did you mean --harness?",
+  ],
+  [["score", "--min-delta", "0"], "for score: it applies to run, plan."],
+  [["score", "-j", "2"], "'-j' for score. See skill-evals score --help"],
+])("the typo %j gets one line, with the closest name", async (args, said) => {
+  const result = await sandbox().cli(args);
+  expect(result.status).toBe(USAGE_ERROR);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toContain(said);
+  expect(result.stderr.trim().split("\n")).toHaveLength(1);
 });
 
 test("score --help lists --subject and not --a, and ends with the subject and config footer", async () => {
@@ -36,6 +73,7 @@ test("--help wins over missing values and other flags, for every command", async
   for (const name of Object.keys(COMMANDS)) {
     for (const args of [
       [name, "--help"],
+      [name, "-h"],
       [name, "--model", "--help"],
       [name, "--nonsense", "--help"],
     ]) {

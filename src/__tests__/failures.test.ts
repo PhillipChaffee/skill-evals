@@ -70,7 +70,7 @@ test(
     });
     expect(result.stdout).toMatch(
       new RegExp(
-        `^- SUBJECT \`cases/hello\` rep 1: run failed: timed out after ${String(TIMEOUT_SECONDS)} s$`,
+        `^- SUBJECT \`cases/hello\` rep 1: \`run failed: timed out after ${String(TIMEOUT_SECONDS)} s\`$`,
         "m",
       ),
     );
@@ -94,7 +94,7 @@ test("a harness executable that cannot start is a failed run, not a crash", asyn
   expect(result.status).toBe(EXIT.invalid);
   expect(record?.error).toMatch(/ENOENT/);
   expect(result.stderr).toMatch(
-    /^claude-code cases\/hello subject1: run failed: /,
+    /^claude-code cases\/hello subject1: run failed: /m,
   );
 });
 

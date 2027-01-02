@@ -194,7 +194,7 @@ test("the report counts a timed-out run as scored only when it has no invalid re
   const evaluation = {
     records: [record({}), record({ subjectLoaded: false })],
     caseMeta: {},
-    meta: {},
+    meta: { judge: {} },
     cases: [],
     skippedChecks: [],
     notApplicable: [],

@@ -233,7 +233,7 @@ export const FLAGS = {
   kind: {
     value: "kind",
     description:
-      "The kind of case init writes: trigger, negative, behaviour, pressure, agent, outcome or prose.",
+      "The kind of case init writes: trigger, negative, behaviour, pressure, agent, answer, outcome or prose.",
     default: "none: init needs it",
   },
   rep: {

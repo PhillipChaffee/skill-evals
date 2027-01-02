@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { cacheKey } from "../cache.js";
 import { EXIT } from "../exit-codes.js";
 import { CONFIG_FILE } from "../project.js";
 import { choice, decisionServer, yesNo } from "../testing/decision-server.js";
@@ -62,17 +61,6 @@ test("a source scored through the judge API is rejudged through it, from the cac
     calls: 0,
     cacheHits: 1,
   });
-  // Results from before `meta.judge` say it in words.
-  const stored = resultsIn(out);
-  box.write(STORED, {
-    ...stored,
-    meta: { ...stored.meta, judge: undefined },
-  });
-  const old = await box.cli(["rejudge", out, "--cases", cases], {
-    ANTHROPIC_API_KEY: KEY,
-  });
-  expect(old.stderr).not.toContain("judge differs");
-  expect(onlyRecord(out, REJUDGED).judge).toMatchObject({ cacheHits: 1 });
   const changed = await box.cli(
     ["rejudge", out, "--cases", cases, "--judge-model", "other"],
     { ANTHROPIC_API_KEY: KEY },
@@ -207,61 +195,6 @@ test("a decision answer is stored as its own entry, with no judge score, and ser
   expect(decided.received).toHaveLength(1);
   expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
 });
-
-test("a decision answer stored in the judge's shape by an earlier version is still served", async () => {
-  const decided = await decidedWith([PLAIN]);
-  const old = cacheLines(decided.out).map((line) => ({
-    ...line,
-    score: 0,
-    reason: "",
-    usage: { durationMs: 0, tokens: null, costUsd: null },
-  }));
-  fs.writeFileSync(
-    path.join(decided.out, JUDGE_CACHE),
-    old.map((line) => `${JSON.stringify(line)}\n`).join(""),
-  );
-  const ran = await decided.rejudge();
-  expect(ran.status, ran.stderr).toBe(EXIT.ok);
-  expect(decided.received).toHaveLength(1);
-  expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
-});
-
-test.each([
-  ["still spells it", [{ ...PLAIN, sees: ["final"] }]],
-  ["no longer spells it", [PLAIN]],
-])(
-  'a decision answer stored under sees ["final"] by an earlier version is still served when the case %s',
-  async (_name, now) => {
-    const decided = await decidedWith([{ ...PLAIN, sees: ["final"] }]);
-    decided.rewrite(now);
-    const keyWith = (seen: unknown): string =>
-      cacheKey({
-        prompt: JSON.stringify([
-          "say it in plain words",
-          ANSWER,
-          seen,
-          [[PLAIN.question, PLAIN.expect, undefined]],
-        ]),
-        attachments: [],
-        model: "decider",
-        scale: "0-1",
-        vote: 0,
-        via: "decision",
-      });
-    const [line] = cacheLines(decided.out);
-    const [slot, key] = String(line?.["key"]).split("|");
-    expect(key).toBe(keyWith(null));
-    const old = { ...line, key: `${String(slot)}|${keyWith({ final: true })}` };
-    fs.writeFileSync(
-      path.join(decided.out, JUDGE_CACHE),
-      `${JSON.stringify(old)}\n`,
-    );
-    const ran = await decided.rejudge();
-    expect(ran.status, ran.stderr).toBe(EXIT.ok);
-    expect(decided.received).toHaveLength(1);
-    expect(onlyRecord(decided.out, REJUDGED).checks[0]?.score).toBe(0.9);
-  },
-);
 
 test("a run scored with --lenient is rejudged with it", async () => {
   const box = sandbox();

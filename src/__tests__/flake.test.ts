@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { scoreArgs, scriptedCase } from "../testing/budget.js";
+import { htmlRows } from "../testing/html.js";
 import { readResults, sandbox, tableRow } from "../testing/sandbox.js";
 
 const SOLO = "suite/solo";
@@ -36,7 +37,11 @@ test("a flaky check shows its rate", async () => {
     "utf8",
   );
   expect(html).toContain("<th>Flake</th>");
-  expect(html).toContain("<td>0%, 33%</td>");
+  expect(htmlRows(html)).toContainEqual(
+    expect.stringMatching(
+      /\| file_exists out\/flaky\.txt \| 2\/3 \| 33% \| rep 2: /,
+    ),
+  );
   expect(html).toContain("at a score of 0.5 or more");
   expect(readResults(path.join(box.root, "results")).records).toHaveLength(3);
 });

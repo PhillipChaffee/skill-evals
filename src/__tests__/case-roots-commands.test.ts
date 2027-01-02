@@ -5,6 +5,7 @@ import { digestOf } from "../approval.js";
 import { exclusionsOf } from "../exclusions.js";
 import { maskingOf } from "../sandbox-masks.js";
 import { resolveSubject } from "../subject/subject.js";
+import { htmlRows } from "../testing/html.js";
 import { readResults, sandbox, writeRaw } from "../testing/sandbox.js";
 import { broKit, loads, plantRoot, stays } from "../testing/roots.js";
 
@@ -159,7 +160,7 @@ test("the json and html reports carry the trigger table, and summary.json does n
   ]);
   const html = fs.readFileSync(path.join(out, "report.html"), "utf8");
   expect(html).toContain("<h2>Trigger recall by target skill</h2>");
-  expect(html).toContain("<td>1.00 (1 run)</td>");
+  expect(htmlRows(html).join("\n")).toContain("| 1.00 (1 run)");
   const summary = fs.readFileSync(path.join(out, "summary.json"), "utf8");
   expect(summary).not.toContain("trigger");
 });

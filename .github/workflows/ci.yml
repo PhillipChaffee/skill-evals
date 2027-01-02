@@ -12,10 +12,21 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20  # bounds a hung network gate; GitHub's default is 360
+    # The first leg is the whole gate, and keeps the check's name. The others
+    # run the tests on what the README promises besides: the engines floor and
+    # macOS. Runners are free for a public repository; one macOS leg is enough.
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false  # a failure on one platform must not hide the others
+      matrix:
+        include:
+          - {name: test, os: ubuntu-latest, node: 24, gates: true}
+          - {name: test-node-22, os: ubuntu-latest, node: 22, gates: false}
+          - {name: test-macos, os: macos-latest, node: 24, gates: false}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30  # bounds a hung network gate; GitHub's default is 360
     concurrency:
-      group: ${{ github.workflow }}-test-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ matrix.name }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
@@ -23,30 +34,41 @@ jobs:
       # verified against. Pin the major so a runner default cannot drift.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
       # The one npm install that may run package lifecycle scripts; the
       # committed lockfile (sha512 integrity via lockfile-lint) bounds the
-      # supply chain, and the single hasInstallScript entry (fsevents) is
-      # darwin-optional and skipped on this ubuntu runner.
+      # supply chain. The single hasInstallScript entry (fsevents) is
+      # darwin-optional: only the macOS leg installs it.
       - run: npm ci
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm run lint
+      # The tests without the coverage gate: the code for another platform is
+      # not reached on this one, and the first leg holds the threshold.
+      - if: ${{ !matrix.gates }}
+        run: npx vitest run --coverage.enabled=false
+      - if: matrix.gates
+        run: npm run format:check
+      - if: matrix.gates
+        run: npm run typecheck
+      - if: matrix.gates
+        run: npm run lint
       # The 95% coverage gate: vitest fails the run under the thresholds
       # configured in vitest.config.ts (all four axes).
-      - run: npm test
+      - if: matrix.gates
+        run: npm test
       # knip reports unused dependencies, unused exports, and dead files;
       # its entry/project config is knip.jsonc.
       - name: Dependency hygiene (knip v6.35.1)
+        if: matrix.gates
         run: npm run knip
       # The lockfile policy: the official registry over HTTPS, matching
       # package names, sha512 integrity (reasons in the README).
       - name: Lockfile policy (lockfile-lint v5.0.1)
+        if: matrix.gates
         run: npm run lint:lockfile
       # The dependency-graph contract: cycles, orphans, and imports of the
       # entry point (rules and reasons in .dependency-cruiser.cjs).
       - name: Dependency graph (dependency-cruiser v18.3.1)
+        if: matrix.gates
         run: npm run lint:graph
       # vitest writes coverage/lcov.info (reportOnFailure keeps it on a red
       # build). Free for public repositories, no account and no secret: the
@@ -55,7 +77,7 @@ jobs:
       # The badge is not a gate: a coveralls.io flake must not redden an
       # otherwise-green build.
       - name: Upload coverage to Coveralls
-        if: always()
+        if: always() && matrix.gates
         continue-on-error: true
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329  # v2
         with:

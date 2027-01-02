@@ -1,6 +1,7 @@
 import type { CanaryReport } from "../canaries.js";
 import type { CommandContext } from "../command.js";
 import type { Loaded, ToolCall, TranscriptEvent } from "../harnesses/shared.js";
+import { shown } from "../show-text.js";
 import type { SkillEvent } from "../skill-events.js";
 import type { ChangedFiles, Snapshot } from "../snapshot.js";
 import type { Field, Rule, Spec, Test, Verdict, With } from "./index.js";
@@ -25,36 +26,35 @@ export const ruled = <F extends Field>(
 ): Spec & { rule: Rule } => ({ ...spec, rule: spec.rule as Rule });
 
 /**
- * Makes a check type whose rule scores 1 when a test holds, 0 when it does not.
- * @param fields - The fields the check requires, which the test uses as set.
- * @param test - Looks at the check and the outcome.
- * @param more - What the spec says besides its fields and rule.
- * @returns The spec.
+ * Makes the maker of the check types that test the final answer.
+ * @param wanted - What the test must say for a score of 1.
+ * @returns A function that takes the fields the check requires, which the test uses as set, the test, and what the spec
+ *   says besides its fields and rule, and gives the spec. A 0 quotes the answer.
  */
-export const holds = <F extends Field>(
-  fields: F[],
-  test: Test<NoInfer<F>>,
-  more: Omit<Spec, "fields" | "rule">,
-): Spec & { rule: Rule } =>
-  ruled({
-    fields,
-    ...more,
-    rule: (check, outcome) => ({ score: Number(test(check, outcome)) }),
-  });
+const onAnswer =
+  (wanted: boolean) =>
+  <F extends Field>(
+    fields: F[],
+    test: Test<NoInfer<F>>,
+    more: Omit<Spec, "fields" | "rule">,
+  ): Spec & { rule: Rule } =>
+    ruled({
+      fields,
+      ...more,
+      rule: (check, outcome) =>
+        test(check, outcome) === wanted
+          ? PASS
+          : {
+              score: 0,
+              reason: `${wanted ? "no match" : "found"} in the final answer ${shown(JSON.stringify(outcome.finalText))}`,
+            },
+    });
 
-/**
- * Makes a check type whose rule scores 1 when a test does not hold, 0 when it does.
- * @param fields - The fields the check requires.
- * @param test - Looks at the check and the outcome.
- * @param more - What the spec says besides its fields and rule.
- * @returns The spec.
- */
-export const fails = <F extends Field>(
-  fields: F[],
-  test: Test<NoInfer<F>>,
-  more: Omit<Spec, "fields" | "rule">,
-): Spec & { rule: Rule } =>
-  holds(fields, (check, outcome) => !test(check, outcome), more);
+/** Makes a check type that scores 1 when a test of the final answer holds, 0 when it does not. */
+export const holds = onAnswer(true);
+
+/** Makes a check type that scores 1 when a test of the final answer does not hold, 0 when it does. */
+export const fails = onAnswer(false);
 
 /** What a check of one turn of a case with `turns` observes: that turn's part of the run. */
 export interface TurnSlice {
@@ -87,8 +87,6 @@ export interface Outcome {
   skillEvents: SkillEvent[];
   /** What the harness itself said of stopping for the user's answer (`Parsed.askedUser`); `ended_awaiting_user` reads it. */
   askedUser?: boolean | null;
-  /** Set when the outcome is read from a record made before the question kind: its calls cannot be told apart as questions. */
-  preQuestion?: true;
   /** What the harness said it loaded at startup; `skills` is null for a harness that lists none. */
   loaded: Loaded;
   /** True under `--lenient`: a `skill_loaded` or `skill_not_loaded` without `via` or `resolved` keeps the 0.0.1 rule. */

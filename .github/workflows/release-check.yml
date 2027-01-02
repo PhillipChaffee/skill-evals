@@ -1,6 +1,6 @@
 # Runs the release guards on every pull request, so a version that could not
 # ship (no changelog entry, not above the published one, a malformed number)
-# fails before it reaches main, where release.yml would act on it.
+# fails before it reaches main, where its v* tag would start publish.yml.
 name: Release check
 
 on:

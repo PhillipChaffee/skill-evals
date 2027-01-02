@@ -24,7 +24,7 @@ const BUFFER = Buffer.alloc(CHUNK);
  * @param text - What to hash.
  * @returns The sha256 in hex.
  */
-export const sha256 = (text: string | Buffer): string =>
+export const sha256 = (text: string | Uint8Array): string =>
   createHash("sha256").update(text).digest("hex");
 
 /**

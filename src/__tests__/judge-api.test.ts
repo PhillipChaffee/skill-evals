@@ -151,7 +151,7 @@ test("an unknown judgeApi, an empty url and a bad timeout are usage errors", asy
   });
   const zero = await (await timeout).run();
   expect(zero.ran.status).toBe(USAGE_ERROR);
-  expect(zero.ran.stderr).toMatch(/judgeTimeout must be a positive integer/);
+  expect(zero.ran.stderr).toMatch(/"judgeTimeout" must be a positive integer/);
 });
 
 test("a rate limit is tried once more, and the second answer counts", async () => {

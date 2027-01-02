@@ -14,7 +14,7 @@ import { STATUS } from "./status.js";
 
 const DEFAULT_URL = "https://inference.baseten.co";
 const ENDPOINT = "/v1/systemone";
-const KEY_VARIABLE = "BASETEN_API_KEY";
+export const KEY_VARIABLE = "BASETEN_API_KEY";
 const DEFAULT_TIMEOUT_MS = 60_000;
 // A bad key, no credit, no permission, and a wrong model or endpoint: every request of the command gets the same.
 const REJECTED = new Set<number>([
@@ -109,7 +109,7 @@ function readResponse(
  * Connects to a decision model behind Baseten's System One API.
  * @param connection - The model, the endpoint, and where the key is.
  * @returns The model, which sends each request as one POST, and the name of the key's variable.
- * @throws {UsageError} When the key's variable is not set, or the URL is not one.
+ * @throws {UsageError} When the key's variable is not set.
  */
 export function connect(connection: Connection): DecisionService {
   const { model, url = DEFAULT_URL, env } = connection;
@@ -119,9 +119,6 @@ export function connect(connection: Connection): DecisionService {
     throw new UsageError(
       `a case has a decision check, but the decision model's API key is not set: set ${KEY_VARIABLE} in the environment`,
     );
-  }
-  if (!URL.canParse(url)) {
-    throw new UsageError(`the decision URL is not a URL: ${url}`);
   }
   const endpoint = joinUrl(url, ENDPOINT);
   const decide = async (request: DecisionRequest): Promise<DecisionReply> => {

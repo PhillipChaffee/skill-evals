@@ -156,18 +156,6 @@ test("a changed prompt is not re-scored", async () => {
   expect(record.checks[0]).toMatchObject({ pattern: "fixed", score: 1 });
 });
 
-test("a run stored before inputHash is re-scored with one warning", async () => {
-  const scored = await scoredWith([FIXED]);
-  const file = path.join(scored.out, RESULTS);
-  const results = resultsIn(scored.out);
-  for (const record of results.records) delete record.inputHash;
-  fs.writeFileSync(file, JSON.stringify(results));
-  scored.rewrite([NEVER]);
-  const ran = await scored.rejudge();
-  expect(ran.stderr.match(/no inputHash/g)).toHaveLength(1);
-  expect(onlyRecord(scored.out, REJUDGED).score).toBe(0);
-});
-
 test("rejudge finishes a skippedGraders run", async () => {
   const rubric = {
     type: "judge",

@@ -9,6 +9,8 @@ import { withConfig } from "../project.js";
 import { renderCoverage } from "../report/markdown.js";
 import { NO_CASES, coverageOf, loadSelection, selectionOf } from "../select.js";
 import type { Options } from "../usage.js";
+import { exposureLines } from "../exposure.js";
+import { clean } from "../show-text.js";
 import { promptLines } from "./prompts.js";
 
 /**
@@ -38,6 +40,9 @@ export function list(given: Options, project: Project): number {
             }
           },
         });
+  const exposes = options.showPrompts
+    ? exposureLines(options).map((line) => `- ${line}`)
+    : [];
   const unread = missing.map(
     ({ dir }) => `- ${unreadableEvals(dir, "ENOENT")}`,
   );
@@ -45,7 +50,7 @@ export function list(given: Options, project: Project): number {
     ? [
         ...unread,
         ...chosen.flatMap((caseDef) => [
-          `- ${caseDef.id}: ${String(allChecks(caseDef).length)} checks`,
+          `- ${clean(caseDef.id)}: ${String(allChecks(caseDef).length)} checks`,
           ...(options.showPrompts ? promptLines(caseDef) : []),
         ]),
         "",
@@ -62,6 +67,7 @@ export function list(given: Options, project: Project): number {
       ),
       `Default harness: ${first ? first.harness.id : "none installed"}`,
       "",
+      ...(exposes.length > 0 ? ["Options:", ...exposes, ""] : []),
       ...(roots.length
         ? [`Cases in ${dirsOf(roots).join(", ")}:`, ...cases]
         : [NO_CASES]),

@@ -158,6 +158,6 @@ test("an MCP problem with no text still makes the run invalid, with a reason", a
   expect(resultsIn(scored.out, REJUDGED).records[0]?.score).toBeNull();
   expect(ran.stdout).toContain("0 of 1 runs");
   expect(ran.stdout).toContain(
-    "restate` rep 1: an MCP problem with no description",
+    "restate` rep 1: `an MCP problem with no description`",
   );
 });

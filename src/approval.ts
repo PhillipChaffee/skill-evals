@@ -122,49 +122,88 @@ export function processTerminal(
   };
 }
 
-/**
- * Words the question, and the refusal where no one can answer it.
- * @param asks - What is not approved yet.
- * @param asks.named - The cases directories; null when they are approved and only code is new.
- * @param asks.show - The command that prints the cases.
- * @param asks.code - The files of code that are not approved; "" for none.
- * @param asks.count - The number of selected cases.
- * @returns Both texts.
- */
-function wordsOf(asks: {
-  named: string | null;
-  show: string;
-  code: string;
+/** What is about to happen that someone must have agreed to. */
+interface Approval {
+  /** Every directory that holds cases. */
+  casesDirs: string[];
+  /** The number of selected cases. */
   count: number;
-}): { question: string; refusal: string } {
-  const { named, show, code } = asks;
-  const cases = `${String(asks.count)} ${asks.count === 1 ? "case" : "cases"}`;
-  const holds = `the skills under test hold code that the agent can run with full permissions${named === null ? ", new or changed since you approved them" : ""}: ${code}`;
-  const run = `Run these ${cases}? [y/N] `;
-  const note =
-    code === ""
-      ? ""
-      : `Note: ${holds}\nA change to this code asks again. A change to text, such as SKILL.md, does not.\n`;
-  return named === null
-    ? {
-        question: `${note}${run}`,
-        refusal: `${holds}. Read it, then run again with --yes`,
-      }
-    : {
-        question: `${note}${named} has not been approved (see them with "${show}"). ${run}`,
-        refusal: `${named} has not been approved: its prompts run unattended with full permissions${code === "" ? "" : `, and ${holds}`}. Read them with "${show}", then run again with --yes`,
-      };
+  /** The project's config file, which is part of what is approved. */
+  configFile?: string | null;
+  /** The part of the cases that runs; absent for all of it, prompts included. */
+  runs?: "command checks" | "setup steps" | undefined;
+  /** What the options give away of this machine, one line each, from `exposureLines`. */
+  exposes?: string[] | undefined;
+  /**
+   * The code that the subjects hold. Each file is approved on its own, so that a question names only what is new. Text
+   * such as SKILL.md is not part of it: a question for each edit would be answered without reading.
+   */
+  code?: Code;
 }
 
 /**
- * Makes sure that someone has agreed to run the prompts of a cases directory. The prompts run unattended with full
- * permissions, so a directory that this machine has not seen is asked about first.
- * @param what - The cases directories and how many of their cases are about to run.
- * @param what.casesDirs - Every directory that holds cases.
- * @param what.count - The number of selected cases.
- * @param what.configFile - The project's config file, which is part of what is approved.
- * @param what.code - The code that the subjects hold. Each file is approved on its own, so that a question names only
- *   what is new. Text such as SKILL.md is not part of it: a question for each edit would be answered without reading.
+ * Writes the command that shows what is about to run.
+ * @param casesDirs - Every directory that holds cases.
+ * @param automatic - True to leave --cases out, because the search or the config file finds the same folders again.
+ * @returns The command line.
+ */
+const showCommand = (casesDirs: string[], automatic: boolean): string =>
+  [
+    "skill-evals list",
+    ...(automatic ? [] : casesDirs).map((dir) => `--cases ${dir}`),
+    "--show-prompts",
+  ].join(" ");
+
+/** What is not approved yet. */
+interface Asked {
+  /** What is about to happen. */
+  what: Approval;
+  /** True when the cases are approved and only code is new. */
+  onlyCode: boolean;
+  /** The files of code that are not approved; empty for none. */
+  code: string;
+  /** The command that prints the cases. */
+  show: string;
+}
+
+/**
+ * Words the question, and the refusal where no one can answer it.
+ * @param asked - What is not approved yet.
+ * @returns Both texts.
+ */
+function wordsOf(asked: Asked): { question: string; refusal: string } {
+  const { what, onlyCode, code, show } = asked;
+  const { runs, exposes = [], count } = what;
+  const named = clean(what.casesDirs.join(", "));
+  const holds = `the skills under test hold code that the agent can run with full permissions${onlyCode ? ", new or changed since you approved them" : ""}: ${code}`;
+  const risks = [...(code === "" ? [] : [holds]), ...exposes];
+  const cases = count === 1 ? "this case" : `these ${String(count)} cases`;
+  const notes = [
+    ...risks.map((line) => `- ${line}\n`),
+    code === ""
+      ? ""
+      : "A change to this code asks again. A change to text, such as SKILL.md, does not.\n",
+  ].join("");
+  if (onlyCode) {
+    return {
+      question: `${notes}Run ${cases}? [y/N] `,
+      refusal: `${risks.join("; ")}. Read the code, then run again with --yes`,
+    };
+  }
+  const first =
+    runs === undefined
+      ? "its prompts run unattended with full permissions"
+      : `its ${runs} run as you, on this machine`;
+  return {
+    question: `${notes}${named} has not been approved (see ${runs === undefined ? "them" : `its ${runs}`} with "${show}"). Run ${runs === undefined ? "" : `the ${runs} of `}${cases}? [y/N] `,
+    refusal: `${named} has not been approved: ${[first, ...risks].join("; ")}. Read them with "${show}", then run again with --yes`,
+  };
+}
+
+/**
+ * Makes sure that someone has agreed to run what the cases of a directory hold. The prompts run unattended with full
+ * permissions and the commands run as the user, so a directory that this machine has not seen is asked about first.
+ * @param what - The cases directories and what of them is about to run.
  * @param how - How to ask.
  * @param how.automatic - Leave --cases out of the list command, because the search or the config file finds the same
  *   folders again.
@@ -174,12 +213,7 @@ function wordsOf(asks: {
  * @throws {UsageError} When the directory or a file of code is new or changed and there is no terminal and no `--yes`, or the answer is no.
  */
 export async function requireApproved(
-  what: {
-    casesDirs: string[];
-    count: number;
-    configFile?: string | null;
-    code?: Code;
-  },
+  what: Approval,
   how: {
     automatic?: boolean;
     yes?: boolean | undefined;
@@ -198,14 +232,10 @@ export async function requireApproved(
   if (casesKnown && code.length === 0) return;
   const terminal = how.terminal ?? processTerminal();
   const { question, refusal } = wordsOf({
-    named: casesKnown ? null : what.casesDirs.join(", "),
-    show: [
-      "skill-evals list",
-      ...(how.automatic ? [] : what.casesDirs).map((dir) => `--cases ${dir}`),
-      "--show-prompts",
-    ].join(" "),
+    what,
+    onlyCode: casesKnown,
     code: clean(namesOf(code.map(([, name]) => name))),
-    count: what.count,
+    show: clean(showCommand(what.casesDirs, how.automatic ?? false)),
   });
   if (!terminal.interactive) throw new UsageError(refusal);
   const answer = await terminal.ask(question);

@@ -3,7 +3,7 @@ import path from "node:path";
 import { walkTree } from "./walk.js";
 
 /** One file or link of an image. */
-type Entry = { bytes: Buffer; mode: number } | { target: string };
+type Entry = { bytes: Uint8Array; mode: number } | { target: string };
 
 /** The files and links of a directory, held in memory, by relative posix path. */
 export type Image = ReadonlyMap<string, Entry>;

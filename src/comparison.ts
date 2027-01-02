@@ -4,6 +4,7 @@ import type { RunRecord } from "./run/run.js";
 import type { RunsOf } from "./run-cells.js";
 import { runsByCell } from "./run-cells.js";
 import { formatDelta } from "./delta-format.js";
+import type { MissedBar } from "./score/score.js";
 import { missesBar } from "./score/score.js";
 import type { DeltaVerdict, Interval, Stratum } from "./stats.js";
 import {
@@ -389,13 +390,13 @@ export function compare(input: CompareInput): Comparison {
  * each case. A bar is on the point delta, B minus A, not on the interval.
  * @param comparison - The comparison; null for one subject, which has no delta.
  * @param minDelta - `--min-delta`; null for none.
- * @returns One line for each missed bar. A delta that does not exist, because a side has no valid run, does not reach
+ * @returns One entry for each missed bar. A delta that does not exist, because a side has no valid run, does not reach
  *   a bar.
  */
 export function failedDeltaBars(
   comparison: Comparison | null,
   minDelta: number | null,
-): string[] {
+): MissedBar[] {
   if (comparison === null) return [];
   const bar = minDelta ?? undefined;
   return comparison.harnesses.flatMap(({ harness, cases, suite }) =>
@@ -405,13 +406,21 @@ export function failedDeltaBars(
       : [
           ...(bar !== undefined && missesBar(suite.delta, bar)
             ? [
-                `${harness}: suite delta ${formatDelta(suite.delta)} does not reach --min-delta ${formatDelta(bar)}`,
+                {
+                  harness,
+                  caseId: null,
+                  message: `suite delta ${formatDelta(suite.delta)} does not reach --min-delta ${formatDelta(bar)}`,
+                },
               ]
             : []),
           ...cases.flatMap((one) =>
             one.minDelta !== null && missesBar(one.delta, one.minDelta)
               ? [
-                  `${harness}: case \`${one.id}\` delta ${formatDelta(one.delta)} does not reach its minDelta ${formatDelta(one.minDelta)}`,
+                  {
+                    harness,
+                    caseId: one.id,
+                    message: `case \`${one.id}\` delta ${formatDelta(one.delta)} does not reach its minDelta ${formatDelta(one.minDelta)}`,
+                  },
                 ]
               : [],
           ),

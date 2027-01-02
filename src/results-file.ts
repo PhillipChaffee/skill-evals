@@ -16,6 +16,7 @@ const RESULTS_FILE = "results.json";
 const isResults = (value: unknown): boolean =>
   isObject(value) &&
   value["schemaVersion"] === 1 &&
+  isObject(value["meta"]) &&
   Array.isArray(value["subjects"]) &&
   value["subjects"].every(isObject) &&
   Array.isArray(value["suites"]) &&
@@ -27,7 +28,7 @@ const isResults = (value: unknown): boolean =>
  * @param where - An output directory, or the path of a `results.json`.
  * @returns The parsed results and the directory that holds them.
  * @throws {UsageError} When there is no such file, it is not JSON, or it is not results of this tool: `schemaVersion` 1
- *   with the lists that every command reads.
+ *   with `meta` and the lists that every command reads.
  */
 export function readResultsFile(where: string): {
   results: Results;
@@ -49,7 +50,7 @@ export function readResultsFile(where: string): {
   }
   if (!isResults(parsed)) {
     throw new UsageError(
-      `${file}: not the results of skill-evals, or not all of them: expected schemaVersion 1, a list of subjects, a list of suites and whole run records`,
+      `${file}: not the results of skill-evals, or not all of them: expected schemaVersion 1, meta, a list of subjects, a list of suites and whole run records`,
     );
   }
   return {

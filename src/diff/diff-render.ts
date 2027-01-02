@@ -1,5 +1,6 @@
 import type { CheckChange } from "./diff-checks.js";
 import type { CaseDiff, Diff, Section, SideCase, Totals } from "./diff.js";
+import { codeSpan } from "../report/text.js";
 import { formatScore } from "../score/score.js";
 import { MS_PER_SECOND } from "../seconds.js";
 
@@ -45,28 +46,29 @@ const scoreText = (side: SideCase | null): string =>
 /**
  * Makes the table row of a case.
  * @param one - The case's differences.
- * @returns A markdown row: the scores with run counts, their change, and the change in cost and duration.
+ * @param many - True when the diff has more than one harness, which the row then names.
+ * @returns A markdown row: the scores with run counts, their change, and the change in the cost and time of one run.
  */
-function row(one: CaseDiff): string {
+function row(one: CaseDiff, many: boolean): string {
   const { a, b } = one;
-  return `| ${cell(one.caseId)} | ${scoreText(a)} | ${scoreText(b)} | ${change(a?.score ?? null, b?.score ?? null, score)} | ${change(a?.costUsd ?? null, b?.costUsd ?? null, usd)} | ${change(a?.durationMs ?? null, b?.durationMs ?? null, seconds)} |`;
+  return `| ${many ? `${one.harness} | ` : ""}${cell(one.caseId)} | ${scoreText(a)} | ${scoreText(b)} | ${change(a?.score ?? null, b?.score ?? null, score)} | ${change(a?.runCostUsd ?? null, b?.runCostUsd ?? null, usd)} | ${change(a?.runMs ?? null, b?.runMs ?? null, seconds)} |`;
 }
 
 /**
  * Lists checks that changed.
  * @param heading - What the list is.
- * @param one - The case.
+ * @param name - The case, with its harness when there is more than one.
  * @param changes - The checks of the case that changed.
  * @returns The lines of the list; none when no check changed.
  */
 const listOf = (
   heading: string,
-  one: CaseDiff,
+  name: string,
   changes: CheckChange[],
 ): string[] =>
   changes.map(
     (each) =>
-      `- ${heading}: ${one.caseId}: \`${each.description}\` ${formatScore(each.from)} -> ${formatScore(each.to)}`,
+      `- ${heading}: ${name}: ${codeSpan(each.description)} ${formatScore(each.from)} -> ${formatScore(each.to)}`,
   );
 
 /**
@@ -92,11 +94,15 @@ function renderSection(section: Section, many: boolean): string[] {
   const { a, b } = section.totals;
   const shownA = totalCells(a);
   const shownB = totalCells(b);
+  const harnesses =
+    new Set(section.cases.map(({ harness }) => harness)).size > 1;
+  const nameOf = (one: CaseDiff): string =>
+    harnesses ? `${one.harness} ${one.caseId}` : one.caseId;
   const failing = section.cases.flatMap((one) =>
-    listOf("newly failing", one, one.newlyFailing),
+    listOf("newly failing", nameOf(one), one.newlyFailing),
   );
   const passing = section.cases.flatMap((one) =>
-    listOf("newly passing", one, one.newlyPassing),
+    listOf("newly passing", nameOf(one), one.newlyPassing),
   );
   return [
     ...(many
@@ -116,9 +122,9 @@ function renderSection(section: Section, many: boolean): string[] {
     "",
     "## Cases",
     "",
-    "| Case | A (valid/planned runs) | B (valid/planned runs) | Score change | Cost change | Duration change |",
-    "| --- | --- | --- | --- | --- | --- |",
-    ...section.cases.map(row),
+    `| ${harnesses ? "Harness | " : ""}Case | A (valid/planned runs) | B (valid/planned runs) | Score change | Cost change per run | Duration change per run |`,
+    `| ${harnesses ? "--- | " : ""}--- | --- | --- | --- | --- | --- |`,
+    ...section.cases.map((one) => row(one, harnesses)),
     "",
     "## Checks",
     "",

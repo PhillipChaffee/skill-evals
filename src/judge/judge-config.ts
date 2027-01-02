@@ -8,7 +8,7 @@ import { isJudged } from "../checks/index.js";
 import type { JudgeApi } from "./judge-api.js";
 import { judgeFault } from "./judge-api.js";
 import type { Config } from "../project.js";
-import { MS_PER_SECOND, requireSeconds } from "../seconds.js";
+import { MS_PER_SECOND } from "../seconds.js";
 import { UsageError } from "../scope.js";
 
 /** The judge API when no `judgeUrl` is set. */
@@ -16,6 +16,19 @@ export const DEFAULT_JUDGE_URL = "https://api.anthropic.com";
 // The judge's own variable, which no harness ever gets, and the one that it shares with the agent.
 export const OWN_KEY_VAR = "SKILL_EVALS_JUDGE_API_KEY";
 const SHARED_KEY_VAR = "ANTHROPIC_API_KEY";
+
+/**
+ * Names the variable that the judge API's key is read from.
+ * @param options - The options after the config file was applied.
+ * @param options.judgeKeyVar - The variable that the user named, if any.
+ * @returns That one; else the judge's own variable when it is set, and the shared one when it is not.
+ */
+export const judgeKeyVarOf = (options: {
+  judgeKeyVar?: string | undefined;
+}): string =>
+  options.judgeKeyVar ??
+  (process.env[OWN_KEY_VAR] ? OWN_KEY_VAR : SHARED_KEY_VAR);
+
 const DEFAULT_TIMEOUT_SECONDS = 120;
 
 /**
@@ -24,26 +37,17 @@ const DEFAULT_TIMEOUT_SECONDS = 120;
  * @param options - The options after the config file was applied.
  * @param model - The judge's model, which `judgeModel` or the API's default gave.
  * @returns The API, or null when `judgeApi` is not set or no case has a judge check.
- * @throws {UsageError} When `judgeApi` is not "anthropic", `judgeTimeout` is not a positive integer of seconds, or a
- *   case has a judge check and the key variable is not set.
+ * @throws {UsageError} When a case has a judge check and the key variable is not set.
  */
 function judgeApiFor(
   cases: Case[],
   options: Config & { judgeHarness?: string | undefined },
   model: string,
 ): JudgeApi | null {
-  const {
-    judgeApi: kind,
-    judgeTimeout: seconds = DEFAULT_TIMEOUT_SECONDS,
-    judgeKeyVar: keyVar = process.env[OWN_KEY_VAR]
-      ? OWN_KEY_VAR
-      : SHARED_KEY_VAR,
-  } = options;
+  const { judgeApi: kind, judgeTimeout: seconds = DEFAULT_TIMEOUT_SECONDS } =
+    options;
+  const keyVar = judgeKeyVarOf(options);
   if (kind === undefined) return null;
-  if (kind !== "anthropic") {
-    throw new UsageError(`judgeApi must be "anthropic", got "${kind}"`);
-  }
-  requireSeconds("judgeTimeout", seconds);
   if (options.judgeHarness) {
     console.error(
       "skill-evals: warning: --judge-harness is ignored, because judgeApi is set",
@@ -55,13 +59,9 @@ function judgeApiFor(
       `a case has a judge check, but the judge API key is not set: set ${keyVar}${keyVar === SHARED_KEY_VAR ? `, or ${OWN_KEY_VAR} for a key that only the judge gets` : ""}`,
     );
   }
-  const url = options.judgeUrl ?? DEFAULT_JUDGE_URL;
-  if (!URL.canParse(url)) {
-    throw new UsageError(`the judge URL is not a URL: ${url}`);
-  }
   return {
-    kind,
-    url,
+    kind: "anthropic",
+    url: options.judgeUrl ?? DEFAULT_JUDGE_URL,
     model,
     keyVar,
     timeoutMs: seconds * MS_PER_SECOND,

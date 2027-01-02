@@ -96,7 +96,7 @@ test("no credit ends the command after the first run, which rejudge then scores 
 });
 
 const urlOf = (results: ReturnType<typeof readResults>): string =>
-  String(results.meta.judge?.url);
+  String(results.meta.judge.url);
 
 test("a 400 about one prompt ends that vote only", async () => {
   const { run, received } = await apiCase(JUDGED, [

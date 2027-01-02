@@ -307,7 +307,6 @@ async function record(
     { ...guardedBy(plan, parsed.costUsd), caseDef: flattened(caseDef) },
     outcomeOf(parsed, {
       turns: turned ? slicesOf({ parsed, events, ...turned }) : undefined,
-      preQuestion: false,
       skillEvents: events,
       legacySkillLoads: plan.lenient ?? false,
       ...files,

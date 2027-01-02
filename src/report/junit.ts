@@ -2,7 +2,8 @@ import type { Evaluation } from "../evaluate.js";
 import type { RunRecord } from "../run/run.js";
 import type { RunsOf } from "../run-cells.js";
 import { runsByCell } from "../run-cells.js";
-import { formatScore, missesBar } from "../score/score.js";
+import { missedBars } from "../missed-bars.js";
+import { formatScore } from "../score/score.js";
 import { MS_PER_SECOND } from "../seconds.js";
 import type { CaseRow } from "./rows.js";
 import { caseRows } from "./rows.js";
@@ -76,11 +77,12 @@ function testOf(runsOf: RunsOf<RunRecord>, row: CaseRow): Test {
 }
 
 /**
- * Makes the testcases that stand for the suite as a whole: its score against `--min-score`.
+ * Makes the testcases that stand for the suite as a whole.
  * @param evaluation - What `evaluate` returned.
  * @param harness - The harness of the testsuite.
  * @param label - The subject of the testsuite.
- * @returns A "suite score" testcase, a failure when the suite is under `--min-score`; none without a suite score.
+ * @returns A "suite score" testcase, a failure when the suite misses `--min-score` or `--min-delta`, and an error "command
+ *   finished" when the command stopped early.
  */
 function suiteTests(
   evaluation: Evaluation,
@@ -91,25 +93,45 @@ function suiteTests(
   const score = suite?.suite[label] ?? null;
   const counts = suite?.runs[label] ?? { valid: 0, planned: 0 };
   const counted = `${String(counts.valid)} of ${String(counts.planned)} runs`;
-  const bar = evaluation.minScore ?? undefined;
-  const under = label === evaluation.barSubject && missesBar(score, bar);
-  const tests: Test[] = [];
-  if (suite !== undefined && suite.applicable > 0) {
-    tests.push({
-      name: "suite score",
-      time: (0).toFixed(TIME_DECIMALS),
-      out: `score ${formatScore(score)} (${counted})`,
-      ...(under
-        ? {
-            problem: {
-              kind: "failure",
-              message: `suite score ${formatScore(score)} (${counted}) does not reach --min-score ${formatScore(bar ?? null)}`,
-            },
-          }
-        : {}),
-    });
-  }
-  return tests;
+  const time = (0).toFixed(TIME_DECIMALS);
+  const under = missedBars(evaluation).filter(
+    (bar) =>
+      label === evaluation.barSubject &&
+      bar.harness === harness &&
+      bar.caseId === null,
+  );
+  const error = (name: string, message: string): Test => ({
+    name,
+    time,
+    problem: { kind: "error", message },
+  });
+  return [
+    ...(suite !== undefined && suite.applicable > 0
+      ? [
+          {
+            name: "suite score",
+            time,
+            out: `score ${formatScore(score)} (${counted})`,
+            ...(under.length > 0
+              ? {
+                  problem: {
+                    kind: "failure" as const,
+                    message: under.map((bar) => bar.message).join("; "),
+                  },
+                }
+              : {}),
+          },
+        ]
+      : []),
+    ...(evaluation.partial === null
+      ? []
+      : [
+          error(
+            "command finished",
+            `the command stopped early: ${evaluation.partial.reason}. Scores cover finished runs only`,
+          ),
+        ]),
+  ];
 }
 
 /**
@@ -151,8 +173,8 @@ const countsOf = (tests: Test[]): string => {
  * @returns One `testsuite` for each harness and subject, and one `testcase` for each case. A case below its bar is a
  *   `failure`, a case with no valid run, or with invalid runs above `--max-invalid`, an `error`, and a case that is not
  *   applicable, or did not run, `skipped`. A case whose invalid runs are within the budget is scored by its score and
- *   names them in `system-err`. Each testsuite also has a "suite score" testcase, a `failure` when the suite is under
- *   `--min-score`.
+ *   names them in `system-err`. Each testsuite also has a "suite score" testcase, a `failure` when the suite misses
+ *   `--min-score` or `--min-delta`, and a "command finished" `error` when the command stopped early.
  */
 export function renderJunit(evaluation: Evaluation): string {
   const rows = caseRows(evaluation);

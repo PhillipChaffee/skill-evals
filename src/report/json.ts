@@ -21,7 +21,7 @@ export interface JsonReport {
    * `discrimination` holds the two thresholds of the labels, and is null unless a subject is "none".
    */
   method: {
-    interval: "percentile bootstrap";
+    interval: "percentile bootstrap, widened by the Wilson interval of a side whose runs all agree";
     confidence: number;
     resamples: number;
     seed: number;
@@ -72,7 +72,8 @@ function methodOf(evaluation: Evaluation): JsonReport["method"] {
   const hasNone =
     evaluation.subjects.filter(({ kind }) => kind === "none").length === 1;
   return {
-    interval: "percentile bootstrap",
+    interval:
+      "percentile bootstrap, widened by the Wilson interval of a side whose runs all agree",
     confidence: CONFIDENCE,
     resamples: RESAMPLES,
     seed: evaluation.seed,

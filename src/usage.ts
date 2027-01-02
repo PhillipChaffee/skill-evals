@@ -4,6 +4,8 @@ import type { Flag, FlagSpec } from "./flags/flags.js";
 import { FLAGS } from "./flags/flags.js";
 import { CONFIG_FILE, CONFIG_KEYS } from "./project.js";
 
+const DOCS_URL = "https://phillipchaffee.github.io/skill-evals/docs/";
+
 /** Every option a command line can set, under the name the code uses for it. */
 export type Options = Omit<
   EvaluateOptions,
@@ -26,7 +28,9 @@ export type Options = Omit<
 
 /** What the help text and the docs say about a command. */
 export interface CommandDoc {
-  /** What the command does, in one sentence. */
+  /** What the command does, in a few words: its line in the list of commands. */
+  summary: string;
+  /** What the command does, in full. */
   description: string;
   /** The flags it takes. */
   flags: Flag[];
@@ -96,35 +100,33 @@ export const nameWith = (name: string, command: CommandDoc): string =>
   [name, ...(command.positionals ?? []).map((one) => `<${one}>`)].join(" ");
 
 /**
- * Writes the help text from the command and flag tables.
+ * Writes the help text of the whole tool.
  * @param commands - Every command.
- * @returns What a wrong command line prints: each command, each flag with its default and the commands that take
- *   it, and what a subject and the config file are.
+ * @returns How to start, one line for each command, and where the rest is. The flags are in the help of each command.
  */
 export function usageText(commands: Record<string, CommandDoc>): string {
   const names = pad(
     Object.entries(commands).map(([name, command]) => nameWith(name, command)),
   );
-  const flags = Object.keys(FLAGS) as Flag[];
-  const syntax = pad(flags.map(flagSyntax));
   return `Usage: skill-evals <command> [options]
+
+Runs a coding agent on your cases, with and without your skill, and scores what it did.
+
+Get started, in a project that has a skill:
+  1. skill-evals init <skill>/<case> --kind answer    write a case, then edit its prompt and checks
+  2. skill-evals score --case <skill>/<case>          run it with the skill and see its score
+  3. skill-evals run --a none                         compare the scores without and with the skill
 
 Commands:
 ${Object.values(commands)
-  .map((command, index) => `  ${String(names[index])}  ${command.description}`)
+  .map((command, index) => `  ${String(names[index])}  ${command.summary}`)
   .join("\n")}
 
-Options, each with its default and the commands that take it:
-${flags
-  .map(
-    (flag, index) =>
-      `  ${String(syntax[index])}  ${FLAGS[flag].description}\n      default: ${defaultText(commands, flag)} (${commandsTaking(commands, flag).join(", ")})`,
-  )
-  .join("\n")}
+Options:
+  -h, --help     Show this help, or the flags of a command: skill-evals <command> --help
+  -v, --version  Print the version
 
-skill-evals help <command> or skill-evals <command> --help shows one command. --help takes no value and wins over every other flag.
-
-${footer()}`;
+Documentation: ${DOCS_URL}`;
 }
 
 /**

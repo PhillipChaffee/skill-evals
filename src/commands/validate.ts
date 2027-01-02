@@ -1,264 +1,26 @@
-import { blindingNotes } from "../blinding/blinding-notes.js";
+import path from "node:path";
+import { requireApproved } from "../approval.js";
 import { caseSkillDirs } from "../skill-cases.js";
-import { scanCases } from "../blinding/blinding-case.js";
 import { deepLints } from "../blinding/blinding-deep.js";
 import { DEFAULT_BLINDING_WORDS } from "../blinding/blinding.js";
-import { QUESTION_CHECKS } from "../question.js";
-import { allChecks } from "../cases/case-checks.js";
-import type { Applicability } from "../applicability.js";
-import { applicabilityUnder, hostCapabilities } from "../applicability.js";
-import { requireHistoryMode } from "../evaluate-setup.js";
-import type { HistoryMode } from "../history/history-types.js";
+import { historyModeOf } from "../evaluate-setup.js";
 import type { Lint } from "../lint.js";
 import { lintLine } from "../lint.js";
 import { EXIT } from "../exit-codes.js";
 import type { Case } from "../cases/cases.js";
-import { scopeTest } from "../checks/tree.js";
 import { exclusionsOf } from "../exclusions.js";
 import { installedOf } from "../harnesses/index.js";
-import type { Located } from "../harnesses/index.js";
 import type { Project } from "../project.js";
 import { dirsOf, rootsOf } from "../cases/case-roots.js";
-import { withConfig } from "../project.js";
+import type { LintContext } from "./validate-lints.js";
+import { LINTS, applicabilityOf } from "./validate-lints.js";
+import { readNoise } from "../noise.js";
+import { CONFIG_FILE, withConfig } from "../project.js";
 import { loadSelection, selectionOf } from "../select.js";
 import { UsageError } from "../scope.js";
-import { snapshot } from "../snapshot.js";
 import { resolveSubject } from "../subject/subject.js";
-import { rulesClashes } from "../rules-clash.js";
-import { deadInputs, deadPaths, dispatchKinds } from "./validate-matchers.js";
-import { shippedNames, skillNames } from "./validate-skills.js";
 import type { Subject } from "../subject/subject.js";
 import type { Options } from "../usage.js";
-
-/** What a lint may look at besides the cases. */
-export interface LintContext {
-  /** The subject whose skills the cases name; `kind` is "none" when no skill names can be checked, and null when it could not be resolved (already a problem). */
-  subject: Subject | null;
-  /** Every harness that is installed on this machine. */
-  harnesses: Located[];
-  project: Project;
-  /** The absolute path of the cases directory; with more than one, every path, joined with ", ". */
-  casesDir: string;
-  /** The share of a case's weight that judge and decision checks may carry before a warning. Default: 0.5. */
-  maxJudgedWeightShare?: number;
-  /** The `historyMode` of the config or `--history-mode`; undefined leaves each harness its own. */
-  historyMode?: HistoryMode | undefined;
-  /** The config's `blindingWords`; absent: `DEFAULT_BLINDING_WORDS`. */
-  blindingWords?: string[] | undefined;
-  /** Optional precomputed applicability verdicts keyed by harness id then case id. */
-  applicability?: Map<string, Map<string, Applicability>> | undefined;
-}
-
-/**
- * Computes applicability verdicts once per harness and case, or returns a cached table from `LintContext`.
- * @param cases - The loaded cases.
- * @param context - The installed harnesses and optional cached verdicts.
- * @returns Verdicts indexed by harness id then case id.
- */
-function applicabilityOf(
-  cases: Case[],
-  context: LintContext,
-): Map<string, Map<string, Applicability>> {
-  if (context.applicability !== undefined) return context.applicability;
-  const host = hostCapabilities(cases);
-  return new Map(
-    context.harnesses.map(({ harness }) => [
-      harness.id,
-      new Map(
-        cases.map((one) => [
-          one.id,
-          applicabilityUnder(harness, one, {
-            host,
-            forced: context.historyMode,
-          }),
-        ]),
-      ),
-    ]),
-  );
-}
-
-/** A check of the loaded cases. */
-export type LintRule = (cases: Case[], context: LintContext) => Lint[];
-
-/**
- * Warns about the cases that an installed harness would not run.
- * @param cases - The loaded cases.
- * @param context - The installed harnesses.
- * @returns One warning for each harness and case that is not applicable there, with what is missing.
- */
-function notApplicable(cases: Case[], context: LintContext): Lint[] {
-  const table = applicabilityOf(cases, context);
-  return context.harnesses.flatMap(({ harness }) =>
-    cases.flatMap((one): Lint[] => {
-      const verdict = table.get(harness.id)?.get(one.id);
-      return verdict === undefined || verdict.applicable
-        ? []
-        : [
-            {
-              level: "warning",
-              caseId: one.id,
-              text: `not applicable on ${harness.id}: ${verdict.reason}`,
-            },
-          ];
-    }),
-  );
-}
-
-/**
- * Warns about reply turns that nothing checks the question of.
- * @param cases - The loaded cases.
- * @returns One warning for each reply turn of a case that has no `asked_user` or `ended_awaiting_user` check at case
- *   level or on an earlier turn: the reply may be skipped as "not asked" with nothing to say the agent should have asked.
- */
-function unwatchedReplies(cases: Case[]): Lint[] {
-  const asks = (check: { type: string }): boolean =>
-    QUESTION_CHECKS.has(check.type);
-  return cases.flatMap((one) =>
-    (one.turns ?? []).flatMap((turn, index): Lint[] => {
-      const earlier = (one.turns ?? []).slice(0, index);
-      return "reply" in turn &&
-        !one.checks.some(asks) &&
-        !earlier.some(({ checks }) => checks.some(asks))
-        ? [
-            {
-              level: "warning",
-              caseId: one.id,
-              text: `turn ${String(index + 1)} is a reply, and no asked_user or ended_awaiting_user check at case level or on an earlier turn says that the agent should ask: if it does not, the reply is skipped and its checks are not scored`,
-            },
-          ]
-        : [];
-    }),
-  );
-}
-
-/**
- * Warns about `file_unchanged` checks that protect nothing.
- * @param cases - The loaded cases.
- * @returns One warning for each `file_unchanged` check on the workspace whose path or glob matches no file of the
- *   case's `workspace/` folder: it can only fail when the agent creates a file there. A case with no `workspace/` is
- *   left out, because a later setup step may fill it.
- */
-function vacuousUnchanged(cases: Case[]): Lint[] {
-  return cases.flatMap((one) => {
-    if (one.workspaceDir === null) return [];
-    const seed = snapshot(one.workspaceDir);
-    return one.checks.flatMap((check): Lint[] => {
-      if (check.type !== "file_unchanged" || check.root === "home") return [];
-      const test = scopeTest(check.path ?? "", seed);
-      return [...seed.keys()].some(test)
-        ? []
-        : [
-            {
-              level: "warning",
-              caseId: one.id,
-              text: `a file_unchanged check on "${check.path ?? ""}" matches no file of the case's workspace, so it protects nothing: it fails only if the agent creates a file there`,
-            },
-          ];
-    });
-  });
-}
-
-const OUTSIDE = /^(\/|\.\.([\\/]|$))/;
-
-/**
- * Warns about `files` globs of a judge or decision check that start outside the workspace.
- * @param cases - The loaded cases.
- * @returns One warning for each such glob: it can never match, so the model is told that no file matches.
- */
-function filesOutside(cases: Case[]): Lint[] {
-  return cases.flatMap((one) =>
-    one.checks.flatMap((check) =>
-      (check.files ?? [])
-        .filter((glob) => OUTSIDE.test(glob))
-        .map((glob): Lint => ({
-          level: "warning",
-          caseId: one.id,
-          text: `a ${check.type} check lists the file "${glob}", which starts outside the workspace and can never match`,
-        })),
-    ),
-  );
-}
-
-const DEFAULT_JUDGED_SHARE = 0.5;
-const PERCENT = 100;
-
-/**
- * Warns about cases that a model scores for most of their weight.
- * @param cases - The loaded cases.
- * @param context - The limit, `maxJudgedWeightShare`.
- * @returns One warning for each case whose judge and decision checks carry more than the limit of its total check weight.
- */
-function judgedShare(cases: Case[], context: LintContext): Lint[] {
-  const limit = context.maxJudgedWeightShare ?? DEFAULT_JUDGED_SHARE;
-  return cases.flatMap((one): Lint[] => {
-    const total = allChecks(one).reduce((sum, { weight }) => sum + weight, 0);
-    const judged = one.checks
-      .filter(({ type }) => type === "judge" || type === "decision")
-      .reduce((sum, { weight }) => sum + weight, 0);
-    const share = judged / total;
-    const percent = (value: number): string =>
-      `${String(Math.round(value * PERCENT))}%`;
-    return share > limit
-      ? [
-          {
-            level: "warning",
-            caseId: one.id,
-            text: `judge and decision checks carry ${percent(share)} of the case's weight, above the limit of ${percent(limit)} (maxJudgedWeightShare)`,
-          },
-        ]
-      : [];
-  });
-}
-
-/**
- * Reports the files of a case that the subject's rules would be installed over, for each installed harness.
- * @param cases - The loaded cases.
- * @param context - The subject and the installed harnesses.
- * @returns One problem for each clash, as `score` and `plan` refuse it before a run.
- */
-function rulesClash(cases: Case[], context: LintContext): Lint[] {
-  if (context.subject === null || context.subject.rules === null) return [];
-  const table = applicabilityOf(cases, context);
-  return rulesClashes(
-    context.harnesses.map(({ harness }) => ({
-      harness,
-      cases: cases.filter(
-        (one) => table.get(harness.id)?.get(one.id)?.applicable === true,
-      ),
-    })),
-    [context.subject],
-  ).map(({ caseId, text }): Lint => ({ level: "problem", caseId, text }));
-}
-
-/**
- * Warns about words that tell the agent it is being evaluated, in what it reads from the case.
- * @param cases - The loaded cases.
- * @param context - The config's `blindingWords`.
- * @returns One warning for each word in each place: prompts, turns, history, mock servers and paths. A case's
- *   `x-unblinded` silences its listed words.
- */
-const blinding = (cases: Case[], context: LintContext): Lint[] => {
-  const words = context.blindingWords ?? DEFAULT_BLINDING_WORDS;
-  return [...blindingNotes({ ...context, words }), ...scanCases(cases, words)];
-};
-
-/**
- * Every lint, in the order its lines are written. A later task adds a lint by appending a function here.
- */
-export const LINTS: LintRule[] = [
-  skillNames,
-  shippedNames,
-  notApplicable,
-  vacuousUnchanged,
-  unwatchedReplies,
-  judgedShare,
-  filesOutside,
-  rulesClash,
-  blinding,
-  dispatchKinds,
-  deadInputs,
-  deadPaths,
-];
 
 /**
  * Runs every lint on the loaded cases, and the deep scan of the setup paths when `--deep` is set.
@@ -283,7 +45,7 @@ async function lintsOf(
     harnesses: installedOf(),
     project,
     casesDir: dirsOf(rootsOf(options)).join(", "),
-    historyMode: requireHistoryMode(options),
+    historyMode: historyModeOf(options),
     blindingWords: options.blindingWords,
     ...(options.maxJudgedWeightShare === undefined
       ? {}
@@ -296,6 +58,31 @@ async function lintsOf(
       ? await deepLints(cases, options.blindingWords ?? DEFAULT_BLINDING_WORDS)
       : []),
   ];
+}
+
+/**
+ * Makes sure that someone has agreed to run the setup steps of the cases.
+ * @param cases - The loaded cases.
+ * @param options - The options after the config file was applied.
+ * @param project - Where the config file is.
+ * @throws {UsageError} When a case has setup steps and the cases are not approved.
+ */
+async function approveSteps(
+  cases: Case[],
+  options: ReturnType<typeof withConfig<Options>>,
+  project: Project,
+): Promise<void> {
+  const { length } = cases.filter(({ setup }) => setup.length > 0);
+  if (length === 0) return;
+  await requireApproved(
+    {
+      casesDirs: dirsOf(rootsOf(options)),
+      count: length,
+      configFile: path.join(project.root, CONFIG_FILE),
+      runs: "setup steps",
+    },
+    { yes: options.yes, automatic: options.casesFrom !== "flag" },
+  );
 }
 
 /**
@@ -323,22 +110,28 @@ export async function validate(
       found.push({ level: "warning", caseId, text });
     },
   });
+  if (options.deep) await approveSteps(cases, options, project);
   const spec = options.subject ?? project.root;
-  let subject: Subject | null = null;
-  try {
-    subject = resolveSubject("subject", spec, {
+  const attempt = <Made>(at: string, make: () => Made): Made | null => {
+    try {
+      return make();
+    } catch (error) {
+      if (!(error instanceof UsageError)) throw error;
+      problem(at, error.message);
+      return null;
+    }
+  };
+  const { noise, rules, instructionFile } = options;
+  if (noise !== undefined)
+    attempt(`${CONFIG_FILE} "noise"`, () => readNoise(noise));
+  const subject = attempt(spec, () =>
+    resolveSubject("subject", spec, {
       ...project,
       left: exclusionsOf(options, project.cwd),
-      rules: {
-        rules: options.rules,
-        instructionFile: options.instructionFile,
-      },
+      rules: { rules, instructionFile },
       caseSkills: caseSkillDirs(options.cases),
-    });
-  } catch (error) {
-    if (!(error instanceof UsageError)) throw error;
-    problem(spec, error.message);
-  }
+    }),
+  );
   try {
     found.push(...(await lintsOf(cases, { subject, project, options })));
   } finally {

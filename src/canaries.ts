@@ -50,7 +50,7 @@ export interface CanaryReport {
  */
 export const canariesOf = (
   harness: Pick<Harness, "canaries">,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): Canary[] => [...(harness.canaries?.(env) ?? []), ...COMMON];
 
 /**

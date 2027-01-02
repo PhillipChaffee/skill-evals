@@ -10,7 +10,7 @@ export function judgedBySection(evaluation: Evaluation): string[] {
   const counts = new Map<string, number>();
   for (const { caseId, checks } of evaluation.records) {
     const asked =
-      evaluation.caseMeta[caseId]?.judgeModel ?? evaluation.meta.judge?.model;
+      evaluation.caseMeta[caseId]?.judgeModel ?? evaluation.meta.judge.model;
     if (!asked) continue;
     for (const model of checks.flatMap(({ judgedBy = [] }) => judgedBy)) {
       if (model.startsWith(asked)) continue;

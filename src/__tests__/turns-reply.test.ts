@@ -2,7 +2,7 @@ import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { loadCases } from "../cases/cases.js";
 import { setMatchBudget } from "../checks/pattern.js";
-import { LINTS } from "../commands/validate.js";
+import { LINTS } from "../commands/validate-lints.js";
 import { diffResults } from "../diff/diff.js";
 import { EXIT } from "../exit-codes.js";
 import { invalidReason } from "../run/run.js";

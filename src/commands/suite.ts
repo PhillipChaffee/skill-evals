@@ -6,14 +6,17 @@ import type { Progress } from "../progress.js";
 import { progressText } from "../progress.js";
 import type { Project } from "../project.js";
 import { withConfig } from "../project.js";
+import { oneLine } from "../report/text.js";
 import { emitReports } from "../report/emit.js";
 import { reportFormats } from "../report/formats.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 import { formatScore } from "../score/score.js";
 import { sourceChangedMessage } from "../subject/subject.js";
+import { exposureLines } from "../exposure.js";
 import { printPlan } from "./plan.js";
 import { redact } from "../secrets.js";
+import { spendLines } from "./spend.js";
 
 // What the progress line of a scored run says when the runner ended it.
 const STOPS = {
@@ -52,9 +55,11 @@ export async function execute(
     record: RunRecord,
     info: { reused: boolean; progress: Progress },
   ): void => {
+    const reason = invalidReason(record);
     const outcome =
-      invalidReason(record) ??
-      `score ${formatScore(record.score)}${STOPS[record.stoppedBy ?? "agent"]}`;
+      reason !== null
+        ? oneLine(reason)
+        : `score ${formatScore(record.score)}${STOPS[record.stoppedBy ?? "agent"]}`;
     const name = `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}`;
     console.error(
       redact(
@@ -68,11 +73,15 @@ export async function execute(
     ...given,
     onRun,
     // Before any harness starts: the prompts of a directory this machine has not seen run with full permissions.
-    approve: (what) =>
-      requireApproved(what, {
-        yes: given.yes,
-        automatic: configured.casesFrom !== "flag",
-      }),
+    approve: ({ spend, ...what }) => {
+      for (const line of spendLines(spend)) {
+        console.error(`skill-evals: ${line}`);
+      }
+      return requireApproved(
+        { ...what, exposes: exposureLines(configured) },
+        { yes: given.yes, automatic: configured.casesFrom !== "flag" },
+      );
+    },
     // Before summary.json, so that a report that cannot be written is an error that the summary says.
     onFinal: (done) => emitReports(done, formats),
   });
@@ -83,6 +92,9 @@ export async function execute(
     console.error(
       `skill-evals: warning: ${sourceChangedMessage(evaluation.sourceChanged)}`,
     );
+  }
+  for (const line of evaluation.belowBar) {
+    console.error(`skill-evals: below the pass bar: ${line}`);
   }
   const stopped = stoppedMessage(evaluation);
   if (stopped !== null) console.error(stopped);

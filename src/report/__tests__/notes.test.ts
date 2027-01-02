@@ -17,7 +17,7 @@ const evaluation = (more: Record<string, unknown>) =>
     cases: [],
     records: [],
     caseMeta: {},
-    meta: {},
+    meta: { judge: {} },
     skippedChecks: [],
     notApplicable: [],
     notRun: [],

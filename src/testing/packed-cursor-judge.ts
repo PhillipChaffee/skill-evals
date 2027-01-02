@@ -201,6 +201,7 @@ function expectVoteCache(project: string, cli: Cli, prompt: string): void {
     const again = cli(
       "rejudge",
       source,
+      "--yes",
       "--cases",
       `${ROOT}/evals`,
       "--out",

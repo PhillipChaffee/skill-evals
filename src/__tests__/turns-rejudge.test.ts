@@ -2,8 +2,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { script } from "../testing/plant.js";
 import { exec } from "../testing/runs.js";
-import { onlyRecord, REJUDGED, resultsIn } from "../testing/rejudge.js";
-import type { RunRecord } from "../run/run.js";
+import { onlyRecord, REJUDGED } from "../testing/rejudge.js";
 import { sandbox } from "../testing/sandbox.js";
 import { installAsking } from "../testing/lacking.js";
 
@@ -136,39 +135,4 @@ test("rejudge keeps a reply turn that was not asked out of the score, and reads 
     [null, true],
   ]);
   expect(record.score).toBe(1);
-});
-
-test("rejudge does not score the question checks of a run recorded before the question kind", async () => {
-  installAsking();
-  const box = sandbox();
-  box.write("cases/evals/talk/prompt.md", "do talk\n");
-  box.write(CASE_FILE, {
-    checks: [
-      { type: "ended_awaiting_user" },
-      { type: "output_matches", pattern: "." },
-    ],
-  });
-  script(box, "talk", {
-    match: { prompt: "do talk" },
-    turns: [[{ final: "done" }]],
-  });
-  const cases = path.join(box.root, "cases", "evals");
-  const out = path.join(box.root, "results");
-  await box.cli(["score", "--subject", "none", "--cases", cases, "--out", out]);
-  const stored = resultsIn(out);
-  const [first] = stored.records;
-  const earlier = { ...(first as RunRecord), askedUser: undefined };
-  box.write("results/results.json", { ...stored, records: [earlier] });
-  const ran = await box.cli(["rejudge", out, "--cases", cases]);
-  expect(ran.status, ran.stderr).toBe(0);
-  expect(ran.stderr.match(/recorded before the question kind/g)).toHaveLength(
-    1,
-  );
-  const [kept, other] = onlyRecord(out, REJUDGED).checks;
-  expect(kept).toMatchObject({
-    score: null,
-    notScored: true,
-    reason: "not re-scored: recorded before the question kind",
-  });
-  expect(other?.score).toBe(1);
 });

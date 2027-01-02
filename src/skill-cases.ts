@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { byCodeUnit } from "./code-unit-order.js";
+import { closest } from "./closest.js";
 import { hasSkillFile, skillsIn } from "./subject/subject-skills.js";
 import { UsageError } from "./scope.js";
 
@@ -140,19 +141,43 @@ function initSkills(project: string, options: CaseLocations): Place[] {
   return options.cases.map((dir) => ({ name: skillOf(dir), dir }));
 }
 
+const firstFolder = (id: string): string => id.slice(0, id.indexOf("/"));
+
+/**
+ * Words an init ID that starts with no skill of the project.
+ * @param id - What the user typed.
+ * @param skills - The skills it could have named: at least one.
+ * @returns What is wrong, the ID that was most likely meant, and the names there are.
+ */
+function noSkill(id: string, skills: Place[]): UsageError {
+  const names = [...new Set(skills.map(({ name }) => name))];
+  const found = `found ${names.join(", ")}`;
+  if (!id.includes("/")) {
+    return new UsageError(
+      `init needs a skill name before ${JSON.stringify(id)}, such as ${names[0] ?? ""}/${id}; ${found}`,
+    );
+  }
+  const first = firstFolder(id);
+  const meant = closest(first, names);
+  return new UsageError(
+    `no skill is named "${first}"; ${meant === undefined ? found : `did you mean ${meant}${id.slice(first.length)}?`}`,
+  );
+}
+
 /**
  * Resolves an init target before its evals directory needs to exist.
  * @param project - The project root.
  * @param options - The resolved case locations.
  * @param id - The validated ID, including the skill name when supplied.
- * @returns A case root and the ID below it.
- * @throws {UsageError} When no skill is available, the skill is ambiguous, or its evals path is a link.
+ * @returns The skill, its case root and the ID below it.
+ * @throws {UsageError} When no skill is available, the ID names none of them or is ambiguous, or the evals path is a
+ *   link.
  */
 export function initTarget(
   project: string,
   options: CaseLocations,
   id: string,
-): { cases: string; id: string } {
+): { skill: string; cases: string; id: string } {
   const skills = initSkills(project, options);
   const named = skills.filter(({ name }) => id.startsWith(name + "/"));
   const chosen =
@@ -172,13 +197,19 @@ export function initTarget(
         "init found no skill. Create one in a folder named skills, such as .claude/skills/greet/SKILL.md or skills/greet/SKILL.md, then run skill-evals init greet/morning --kind outcome",
       );
     }
-    throw new UsageError(
-      "init needs a skill name in the case id, such as greet/morning",
-    );
+    throw noSkill(id, skills);
+  }
+  // One skill needs no name in the ID, but a first folder that is nearly its name is a typo and no folder of cases.
+  if (!chosen[0] && closest(firstFolder(id), [skill.name]) !== undefined) {
+    throw noSkill(id, skills);
   }
   const { dir, name } = skill;
   if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) {
     throw new UsageError(`init cannot write through the symbolic link ${dir}`);
   }
-  return { cases: dir, id: chosen[0] ? id.slice(name.length + 1) : id };
+  return {
+    skill: name,
+    cases: dir,
+    id: chosen[0] ? id.slice(name.length + 1) : id,
+  };
 }

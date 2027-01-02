@@ -8,6 +8,7 @@ import { sandbox } from "../../testing/sandbox.js";
 import type { Sandbox } from "../../testing/sandbox.js";
 
 const USAGE_ERROR = 2;
+const KINDS = Object.keys(TEMPLATES);
 
 const EVALS = "skills/commit/evals";
 
@@ -25,7 +26,7 @@ test("every init template validates", async () => {
   const box = sandbox();
   box.write("cases/SKILL.md", "Restate a message.");
   const cases = path.join(box.root, "cases", "evals");
-  for (const kind of Object.keys(TEMPLATES)) {
+  for (const kind of KINDS) {
     const made = await box.cli([
       "init",
       kind,
@@ -45,14 +46,50 @@ test("every init template validates", async () => {
     "none",
   ]);
   expect(checked.status, checked.stdout).toBe(0);
-  expect(checked.stdout).toContain(
-    `${String(Object.keys(TEMPLATES).length)} cases, 0 problems`,
-  );
+  expect(checked.stdout).toContain(`${String(KINDS.length)} cases, 0 problems`);
   expect(
     loadCases(cases)
       .map(({ kind }) => kind)
       .sort(),
-  ).toEqual(Object.keys(TEMPLATES).sort());
+  ).toEqual(KINDS.sort());
+});
+
+test("every template names the skill of the id, so validate has nothing to warn about", async () => {
+  const box = withSkill();
+  box.write("skills/review/SKILL.md", "Review a change.");
+  for (const kind of KINDS) {
+    const made = await box.cli(["init", `commit/${kind}`, "--kind", kind]);
+    expect(made.status, made.stderr).toBe(0);
+    const text = fs.readFileSync(
+      path.join(box.root, EVALS, kind, "case.json"),
+      "utf8",
+    );
+    expect(JSON.parse(text)).toMatchObject({ targets: ["commit"] });
+  }
+  const checked = await box.cli(["validate"]);
+  expect(checked.stdout).not.toContain("is not a skill of the subject");
+});
+
+test.each([
+  ["nosuch/morning", 'no skill is named "nosuch"; found commit, review'],
+  ["commi/morning", 'no skill is named "commi"; did you mean commit/morning?'],
+  ["morning", "such as commit/morning; found commit, review"],
+])("init %s names the skills there are", async (id, said) => {
+  const box = withSkill();
+  box.write("skills/review/SKILL.md", "Review a change.");
+  const made = await box.cli(["init", id, "--kind", "trigger"]);
+  expect(made.status).toBe(USAGE_ERROR);
+  expect(made.stderr).toContain(said);
+});
+
+test("with one skill, init takes a folder before the case but no misspelling of the skill", async () => {
+  const box = withSkill();
+  const typo = await box.cli(["init", "commi/a", "--kind", "trigger"]);
+  expect(typo.status).toBe(USAGE_ERROR);
+  expect(typo.stderr).toContain("did you mean commit/a?");
+  expect(fs.existsSync(path.join(box.root, EVALS))).toBe(false);
+  const folder = await box.cli(["init", "routing/a", "--kind", "trigger"]);
+  expect(folder.status, folder.stderr).toBe(0);
 });
 
 test("init creates nested case folders beside SKILL.md", async () => {

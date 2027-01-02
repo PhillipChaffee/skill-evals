@@ -30,16 +30,11 @@ export function requireSource(dir: string): void {
  * Reads the output directory of an earlier command. It changes nothing.
  * @param dir - The directory.
  * @returns Its results, and the key of each run.
- * @throws {UsageError} When it is not an output directory of this tool, or its results are older than `meta`.
+ * @throws {UsageError} When it is not an output directory of this tool.
  */
 export function readSource(dir: string): Source {
   requireSource(dir);
   const { results } = readResultsFile(dir);
-  if ((results.meta as unknown) === undefined) {
-    throw new UsageError(
-      `${dir}: these results lack the meta of a newer version; score again`,
-    );
-  }
   const keys = new Map(
     readRuns(dir).lines.map((line) => [stemOf(line), line.key]),
   );

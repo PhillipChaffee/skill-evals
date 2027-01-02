@@ -26,9 +26,18 @@ test("--min-delta fails a run whose delta is 0", async () => {
     checks: [WRITES_SUMMARY],
     a: same,
     b: same,
-    flags: [MIN_DELTA, "0.1"],
+    flags: [MIN_DELTA, "0.1", "--report", "md,junit"],
   });
   expect(missed.ran.status).toBe(EXIT.bar);
+  const line = "suite delta +0.00 does not reach --min-delta +0.10";
+  expect(missed.ran.stderr).toContain(
+    `skill-evals: below the pass bar: claude-code: ${line}`,
+  );
+  // The command failed, so the report that CI reads is red, on the subject that the bar applies to.
+  const xml = readText(missed.out, "report.xml");
+  expect(xml).toMatch(/<testsuite name="claude-code a" tests="2" failures="0"/);
+  expect(xml).toMatch(/<testsuite name="claude-code b" tests="2" failures="1"/);
+  expect(xml).toContain(`<failure message="${line}"/>`);
   expect(missed.results?.belowBar).toEqual([
     "claude-code: suite delta +0.00 does not reach --min-delta +0.10",
   ]);

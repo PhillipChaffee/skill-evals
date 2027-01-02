@@ -31,7 +31,7 @@ export interface PlaceRulesInto {
   /** Custom error message when two files map to the same destination. */
   duplicateError?: string;
   /** Returns transformed file bytes to write exclusively, or null to copy the source file directly. */
-  transform?: (file: RulesFile) => Buffer | null;
+  transform?: (file: RulesFile) => Uint8Array | null;
 }
 
 /**

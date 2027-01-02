@@ -20,59 +20,54 @@ export interface Spending {
   cases: Case[];
 }
 
+/** A part of a command that spends money and does not say how much. */
+interface Uncounted {
+  /** What it is, in a few words. */
+  part: string;
+  /** Why `maxCost` cannot be used with it, and what to do. */
+  problem: string;
+}
+
 /**
- * Checks that every part of a command reports a cost, so that `maxCost` counts all of it.
+ * Finds a part of a command that reports no cost, so that `maxCost` cannot count all of it.
  * @param spending - The harnesses, the judge path and the cases.
- * @throws {UsageError} When a selected harness reports no cost, when the judge cannot report one (the judge API reports
- *   none, and neither does a judge harness that does not), or when a case has a decision check, which reports none.
+ * @returns A harness that reports none; the judge, when it is the API or such a harness; or the decision checks, which
+ *   report none. Null when every part reports its cost.
  */
-function requireCosts(spending: Spending): void {
+export function uncounted(spending: Spending): Uncounted | null {
   const { chosen, judgeHarness, judgeApi, cases } = spending;
   const blind = chosen.filter(({ harness }) => !harness.reportsCost);
   if (blind.length > 0) {
     const names = blind.map(({ harness }) => harness.id).join(", ");
-    throw new UsageError(
-      `maxCost needs every harness to report its cost, and ${names} does not: leave out --max-cost, or choose other harnesses`,
-    );
+    return {
+      part: names,
+      problem: `maxCost needs every harness to report its cost, and ${names} does not: leave out --max-cost, or choose other harnesses`,
+    };
   }
   const judging = cases.some((one) => one.checks.some(isJudged));
   const judges = judgeHarness ? [judgeHarness] : chosen;
   if (judgeApi !== null) {
-    throw new UsageError(
-      "maxCost cannot count the judge API, which reports no cost: leave out --max-cost, or judge with a harness",
-    );
+    return {
+      part: "the judge API",
+      problem:
+        "maxCost cannot count the judge API, which reports no cost: leave out --max-cost, or judge with a harness",
+    };
   }
   const unjudged = judges.find(({ harness }) => !harness.reportsCost);
   if (judging && unjudged) {
-    throw new UsageError(
-      `maxCost cannot count the judge: ${unjudged.harness.id} reports no cost`,
-    );
+    return {
+      part: `the judge (${unjudged.harness.id})`,
+      problem: `maxCost cannot count the judge: ${unjudged.harness.id} reports no cost`,
+    };
   }
   if (cases.some((one) => one.checks.some(isDecision))) {
-    throw new UsageError(
-      "maxCost cannot count decision checks, which report no cost: leave out --max-cost, or select no decision case",
-    );
+    return {
+      part: "the decision model",
+      problem:
+        "maxCost cannot count decision checks, which report no cost: leave out --max-cost, or select no decision case",
+    };
   }
-}
-
-/**
- * Reads a positive number.
- * @param name - The option, for the message.
- * @param value - What the option holds; undefined when it is not set.
- * @param unit - What the number counts, for the message.
- * @returns The number; undefined when the option is not set.
- * @throws {UsageError} When it is set and is not a finite number above 0.
- */
-function positive(
-  name: string,
-  value: number | undefined,
-  unit: string,
-): number | undefined {
-  if (value === undefined) return undefined;
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new UsageError(`${name} must be a positive number of ${unit}`);
-  }
-  return value;
+  return null;
 }
 
 /**
@@ -86,17 +81,12 @@ export const DEFAULT_RETRIES = 2;
  * @param options - The options after the config file was applied.
  * @param spending - The harnesses, the judge path and the cases, which `maxCost` needs to count.
  * @returns The limits; `retries` is 2 when it is not set, and a limit that is not set is undefined.
- * @throws {UsageError} When `retries` is not a non-negative integer, `maxCost` or `maxDuration` is not a positive number,
- *   or `maxCost` is set and part of the command reports no cost.
+ * @throws {UsageError} When `maxCost` is set and part of the command reports no cost.
  */
 export function requireLimits(options: Config, spending: Spending): Limits {
-  const { retries = DEFAULT_RETRIES } = options;
-  if (!Number.isInteger(retries) || retries < 0) {
-    throw new UsageError("retries must be a non-negative integer");
-  }
-  const maxCost = positive("maxCost", options.maxCost, "US dollars");
-  const minutes = positive("maxDuration", options.maxDuration, "minutes");
-  if (maxCost !== undefined) requireCosts(spending);
+  const { retries = DEFAULT_RETRIES, maxCost, maxDuration: minutes } = options;
+  const blind = maxCost === undefined ? null : uncounted(spending);
+  if (blind !== null) throw new UsageError(blind.problem);
   return {
     retries,
     maxCost,

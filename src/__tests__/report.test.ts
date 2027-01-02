@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { priced, scoreArgs, scriptedCase } from "../testing/budget.js";
+import { htmlRows } from "../testing/html.js";
 import { readResults, sandbox } from "../testing/sandbox.js";
 import type { Sandbox } from "../testing/sandbox.js";
 import { parseXml, testNamed } from "../testing/xml.js";
@@ -169,7 +170,11 @@ test("the valid-run count is beside every score", async () => {
   for (const bar of bars)
     expect(bar).toMatch(/score \d\.\d\d \(\d+ of \d+ runs\)/);
   const html = read(path.join(box.root, RESULTS), "report.html");
-  expect(html).toContain("<td>0.50</td><td>1 of 1 runs</td>");
+  expect(htmlRows(html)).toContainEqual(
+    expect.stringMatching(
+      /^suite\/weak \| claude-code \| 0\.50 \| 1 of 1 runs/,
+    ),
+  );
 });
 
 test("html has no external reference", async () => {
@@ -209,4 +214,16 @@ test("the common set counts the planned runs, not only the finished ones", async
   });
   expect(commonSet?.runs["pi"]?.["subject"]).toEqual({ valid: 0, planned: 3 });
   expect(ran.stdout).toContain("- claude-code: 1.00 (2 of 3 runs)");
+});
+
+test("text of a harness reaches the markdown report as a code span, and the terminal with no escape", async () => {
+  const box = sandbox();
+  const hostile = "boom <img src=x> @someone [a](b) \u001b[31m `tick`";
+  scriptedCase(box, "broken", { before: [{ fail: hostile }] });
+  const ran = await box.cli(scoreArgs(box, RESULTS));
+  const shown = "boom <img src=x> @someone [a](b) \\x1b[31m `tick`";
+  expect(ran.stdout).toMatch(/^- SUBJECT `suite\/broken` rep 1: `` ?\S/m);
+  expect(ran.stdout).toContain(shown);
+  expect(ran.stderr).toContain(shown);
+  expect(`${ran.stdout}${ran.stderr}`).not.toContain("\u001b");
 });

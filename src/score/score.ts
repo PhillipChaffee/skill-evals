@@ -205,33 +205,44 @@ const missed = (score: number | null, bar: number | undefined): number[] =>
 const counted = (runs: Record<string, RunCount>, label: string): string =>
   `(${String(runs[label]?.valid ?? 0)} of ${String(runs[label]?.planned ?? 0)} runs)`;
 
+/** A pass bar that the subject under test did not reach. */
+export interface MissedBar {
+  harness: string;
+  /** The case whose bar it is; null for a bar on the whole suite. */
+  caseId: string | null;
+  /** The score or delta, and the bar. */
+  message: string;
+}
+
 /**
- * Lists the pass bars that the subject under test did not reach.
+ * Lists the pass bars on scores that the subject under test did not reach.
  * @param suites - The scores of every harness.
  * @param label - The label of the subject the bars apply to.
  * @param minScore - The bar for the suite score; each case carries its own.
- * @returns One line for each missed bar. A missing score does not reach a bar.
+ * @returns One entry for each missed bar. A missing score does not reach a bar.
  */
 export function failedBars(
   suites: SuiteScore[],
   label: string,
   minScore: number | undefined,
-): string[] {
+): MissedBar[] {
   return suites.flatMap(({ harness, cases, suite, applicable, runs }) => {
     // A harness to which no case applies has no score to measure against a bar.
     if (applicable === 0) return [];
     const suiteScore = suite[label] ?? null;
     return [
-      ...missed(suiteScore, minScore).map(
-        (bar) =>
-          `${harness}: suite score ${formatScore(suiteScore)} ${counted(runs, label)} does not reach --min-score ${formatScore(bar)}`,
-      ),
+      ...missed(suiteScore, minScore).map((bar) => ({
+        harness,
+        caseId: null,
+        message: `suite score ${formatScore(suiteScore)} ${counted(runs, label)} does not reach --min-score ${formatScore(bar)}`,
+      })),
       ...cases.flatMap((c) => {
         const score = c.scores[label] ?? null;
-        return missed(score, c.minScore).map(
-          (bar) =>
-            `${harness}: case \`${c.id}\` score ${formatScore(score)} ${counted(c.runs, label)} does not reach its minScore ${formatScore(bar)}`,
-        );
+        return missed(score, c.minScore).map((bar) => ({
+          harness,
+          caseId: c.id,
+          message: `case \`${c.id}\` score ${formatScore(score)} ${counted(c.runs, label)} does not reach its minScore ${formatScore(bar)}`,
+        }));
       }),
     ];
   });

@@ -90,10 +90,7 @@ export function openCache(outDir: string, read = false): Cache {
         const { key, ...value } = JSON.parse(line) as {
           key: string;
         } & CacheValue;
-        // A decision line from an earlier version also holds a judge score of 0 that means nothing.
-        if (value.decision) {
-          kept.set(key, { decision: value.decision });
-        } else if (typeof value.score === "number") {
+        if (value.decision || typeof value.score === "number") {
           kept.set(key, value);
         }
       } catch {

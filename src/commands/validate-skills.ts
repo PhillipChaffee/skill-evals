@@ -5,8 +5,8 @@ import { SHIPPED_SKILLS } from "../harnesses/shipped-skills.js";
 import type { Lint } from "../lint.js";
 import type { Subject } from "../subject/subject.js";
 
-// The check types that may name a skill the subject does not have: they pass when it is absent.
-const MAY_NAME_ABSENT = new Set(["skill_not_loaded", "skill_not_available"]);
+// The check that may name a skill the subject does not have: that it is absent is what it checks.
+const MAY_NAME_ABSENT = "skill_not_available";
 
 /**
  * Warns about names of skills that the subject does not have, and, for the baseline subject, that none was checked.
@@ -15,7 +15,7 @@ const MAY_NAME_ABSENT = new Set(["skill_not_loaded", "skill_not_available"]);
  * @param context.subject - The subject; null when it did not resolve.
  * @param context.casesDir - The cases directory, which the line for the subject "none" names.
  * @returns One warning for each `targets` entry and each check `skill` that is not a skill of the subject, except on
- *   the checks that expect a skill to be absent; for the subject "none", one line saying names were not checked.
+ *   `skill_not_available`, which expects it to be absent; for the subject "none", one line saying names were not checked.
  */
 export function skillNames(
   cases: Case[],
@@ -45,13 +45,13 @@ export function skillNames(
     })),
     ...allChecks(one).flatMap((check) =>
       check.skill !== undefined &&
-      !MAY_NAME_ABSENT.has(check.type) &&
+      check.type !== MAY_NAME_ABSENT &&
       unknown(check.skill)
         ? [
             {
               level: "warning",
               caseId: one.id,
-              text: `a ${check.type} check ${why(check.skill)}`,
+              text: `a ${check.type} check ${why(check.skill)}${check.type === "skill_not_loaded" ? ", so it can only pass" : ""}`,
             } satisfies Lint,
           ]
         : [],

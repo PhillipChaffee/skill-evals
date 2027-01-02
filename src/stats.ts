@@ -1,4 +1,5 @@
 // The statistics behind a comparison: a seeded bootstrap over run scores, and the verdict drawn from its interval.
+import { flatReach } from "./flat-side.js";
 
 /** How many times the runs are resampled. */
 export const RESAMPLES = 2000;
@@ -22,7 +23,7 @@ const SHIFT_THREE = 14;
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
-/** A bootstrap's point estimate and its percentile interval. */
+/** A point estimate and its interval. */
 export interface Interval {
   /** The difference of the means, B minus A, over the runs as they are. */
   delta: number;
@@ -201,21 +202,24 @@ export function percentileBounds(sorted: number[]): {
 }
 
 /**
- * Bootstraps the suite delta, stratified: the runs are resampled within each case, never across cases.
+ * Bootstraps the suite delta, stratified: the runs are resampled within each case, never across cases. A side whose runs
+ * all agree adds its Wilson interval, because resampling it shows no spread. That only widens the interval.
  * @param strata - The cases scored on both sides, each with its runs.
  * @param options - The number of resamples and the seed.
- * @returns The suite delta, which is the mean of the case deltas by weight, and its 95% percentile interval; null for
- *   no case.
+ * @returns The suite delta, which is the mean of the case deltas by weight, and its 95% interval; null for no case.
  */
 export function bootstrapSuite(
   strata: Stratum[],
   options: BootstrapOptions,
 ): Interval | null {
   if (strata.length === 0) return null;
-  const deltas = resampledDeltas(strata, options);
+  const delta = suiteDelta(strata, (runs) => runs);
+  const { low, high } = percentileBounds(resampledDeltas(strata, options));
+  const reach = flatReach(strata);
   return {
-    delta: suiteDelta(strata, (runs) => runs),
-    ...percentileBounds(deltas),
+    delta,
+    low: Math.max(-1, delta - Math.hypot(delta - low, reach.below)),
+    high: Math.min(1, delta + Math.hypot(high - delta, reach.above)),
   };
 }
 
@@ -224,7 +228,7 @@ export function bootstrapSuite(
  * @param a - The valid run scores of subject A.
  * @param b - The valid run scores of subject B.
  * @param options - The number of resamples and the seed.
- * @returns B minus A and its 95% percentile interval; null when either side has no run.
+ * @returns B minus A and its 95% interval, as `bootstrapSuite` takes it; null when either side has no run.
  */
 export function bootstrapDelta(
   a: number[],

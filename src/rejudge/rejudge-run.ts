@@ -1,4 +1,3 @@
-import { allChecks } from "../cases/case-checks.js";
 import { openCache, scopedCache } from "../cache.js";
 import type { Cache } from "../cache.js";
 import type { CaseLocations } from "../skill-cases.js";
@@ -17,12 +16,9 @@ import {
   judgeSetup,
 } from "../judge/judge-config.js";
 import { publicUrl } from "../http.js";
-import { QUESTION_CHECKS } from "../question.js";
 import { requireJudge } from "./rejudge-judge.js";
 import type { Plan } from "./rejudge-plan.js";
 import type { Source } from "./rejudge-source.js";
-import type { Results } from "../evaluate.js";
-import type { RunMeta } from "../meta.js";
 import { NO_ARCHIVE, NO_MATCH, rescore } from "../rescore.js";
 import type { Config } from "../project.js";
 import type { RunRecord } from "../run/run.js";
@@ -80,30 +76,6 @@ export function harnessOf(id: string): Harness {
   return found;
 }
 
-type Recorded = NonNullable<RunMeta["judge"]>;
-
-/**
- * Reads how the earlier command scored its judged checks.
- * @param results - The earlier results.
- * @returns `meta.judge`; for results that lack it, what their `judge` text says.
- */
-function recordedJudge(results: Results): Recorded {
-  if (results.meta.judge !== undefined) return results.meta.judge;
-  const modelOf = (text: string | undefined): string | null =>
-    text === undefined || text === "the harness default" ? null : text;
-  const api = /^the (\w+) API, model (.*)$/.exec(results.judge);
-  if (api !== null) {
-    return { via: "api", harness: null, model: modelOf(api[2]) };
-  }
-  const named = /^(.+), model (.*)$/.exec(results.judge);
-  return {
-    via: "harness",
-    harness:
-      named?.[1] === "the harness under test" ? null : (named?.[1] ?? null),
-    model: modelOf(named?.[2]),
-  };
-}
-
 /**
  * Keeps the judge API of the earlier command when this one names none, but lets only the cache answer for it: the
  * judge's key would go to a URL that the results directory names, and that directory may come from someone else.
@@ -154,7 +126,7 @@ const resolveNamedJudge = (
  */
 function judgingOf(source: Source, cases: Case[], options: Merged): Judging {
   const { results } = source;
-  const recorded = recordedJudge(results);
+  const recorded = results.meta.judge;
   const config: Config = options;
   const judging: Config = { ...config };
   if (results.model !== null) judging.model = results.model;
@@ -311,16 +283,6 @@ async function rescoreKept(
 }
 
 /**
- * Tells whether a stored run cannot answer the question checks that its case now has.
- * @param record - The stored run; a run recorded before the question kind has no `askedUser`.
- * @param caseDef - The case as it is now.
- * @returns True for such a run, when the case has an `asked_user` or `ended_awaiting_user` check.
- */
-const recordedBeforeQuestions = (record: RunRecord, caseDef: Case): boolean =>
-  record.askedUser === undefined &&
-  allChecks(caseDef).some((check) => QUESTION_CHECKS.has(check.type));
-
-/**
  * Says who scored the judged checks of the new results.
  * @param source - The earlier command's results.
  * @param cases - The cases that are re-scored.
@@ -334,7 +296,7 @@ function judgeNow(
 ): Rescored["judge"] {
   const { judgeApi, judgeHarness, judgeModel } = judging;
   if (!cases.some((one) => one.checks.some(isJudged))) {
-    return { label: source.results.judge, ...recordedJudge(source.results) };
+    return { label: source.results.judge, ...source.results.meta.judge };
   }
   return {
     label: judgeText({ judgeApi, judgeHarness, judgeModel }),
@@ -379,7 +341,6 @@ export async function rescoreAll(
   const records: RunRecord[] = [];
   const notes: string[] = [];
   const keyless = new Set<string>();
-  let warnedQuestion = false;
   let rejected: string | null = null;
   const onRejected = (reason: string): void => {
     rejected ??= reason;
@@ -396,12 +357,6 @@ export async function rescoreAll(
       keyless.add(record.caseId);
       console.error(
         "skill-evals: warning: a run has no key in results.jsonl, so its judge answers are cached apart from the earlier command's",
-      );
-    }
-    if (!warnedQuestion && recordedBeforeQuestions(record, verdict.caseDef)) {
-      warnedQuestion = true;
-      console.error(
-        "skill-evals: warning: a run was recorded before the question kind, so its asked_user and ended_awaiting_user checks are not re-scored",
       );
     }
     const slot = scopedCache(cache, slotName(key, record.subject));

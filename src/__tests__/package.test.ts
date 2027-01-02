@@ -135,6 +135,22 @@ test("the packed tarball holds compiled code, examples, schemas, docs, and impor
   );
 });
 
+test("the declarations compile in a strict project that has no @types/node", () => {
+  const { project, run } = cloneInstalled();
+  fs.writeFileSync(
+    path.join(project, "index.mts"),
+    'import { evaluate } from "skill-evals";\nexport const run: typeof evaluate = evaluate;\n',
+  );
+  const compiled = run(
+    process.execPath,
+    path.join(packageDir, "node_modules/typescript/bin/tsc"),
+    ...["--noEmit", "--strict", "--module", "nodenext", "--target", "es2022"],
+    ...["--skipLibCheck", "false", "index.mts"],
+  );
+  expect(compiled.stdout).toBe("");
+  expect(compiled.status, compiled.stderr).toBe(0);
+});
+
 test("the packaged mock server serves queued replies and rejects invalid server names", () => {
   const { project } = cloneInstalled();
   const tool = path.join(project, "mock/tracker");

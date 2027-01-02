@@ -3,14 +3,8 @@ import type { FieldDef } from "../checks/fields.js";
 import { FIELDS, WEIGHT } from "../checks/fields.js";
 import { preconditionTypes } from "../cases/case-preconditions.js";
 import { CHECKS } from "../checks/index.js";
-import { ENV_NAME_PATTERN } from "../env.js";
-import {
-  CONFIG_FILE,
-  CONFIG_KEYS,
-  MAX_SEED,
-  TEXT_OR_LIST,
-} from "../project.js";
-import { FORMATS } from "../report/formats.js";
+import { optionSchema } from "../option-rules.js";
+import { CONFIG_FILE, CONFIG_KEYS, TEXT_OR_LIST } from "../project.js";
 import { SCHEMA_KEY } from "../schema-key.js";
 import { LIFECYCLE_EVENTS, TURN_KEYS } from "../turns/turn-spec.js";
 import { VARIANT_KEYS } from "../variants.js";
@@ -314,23 +308,7 @@ export function configSchema(): Schema {
             title: key,
             description: configMeaning(key),
             ...byType[type],
-            ...((key === "maxJudgedWeightShare" || key === "maxInvalid") && {
-              minimum: 0,
-              maximum: 1,
-            }),
-            ...(key === "minDelta" && { minimum: -1, maximum: 1 }),
-            ...(key === "seed" && {
-              type: "integer",
-              minimum: 1,
-              maximum: MAX_SEED,
-            }),
-            ...(key === "report" && {
-              minItems: 1,
-              items: { enum: Object.keys(FORMATS) },
-            }),
-            ...(key === "env" && {
-              items: { type: "string", pattern: ENV_NAME_PATTERN },
-            }),
+            ...optionSchema(key),
           },
         ]),
       ),

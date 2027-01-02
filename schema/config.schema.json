@@ -25,27 +25,32 @@
     "reps": {
       "title": "reps",
       "description": "Runs for each subject and case.",
-      "type": "number"
+      "type": "integer",
+      "minimum": 1
     },
     "jobs": {
       "title": "jobs",
       "description": "How many runs may be in flight at once. A positive integer. Each run has its own home, workspace and copy of the subject. results.json lists the records in plan order whatever order the runs end in; results.jsonl and the progress lines follow the order they end in.",
-      "type": "number"
+      "type": "integer",
+      "minimum": 1
     },
     "retries": {
       "title": "retries",
       "description": "Tries after the first for a run that failed for a reason that is not the agent's: a harness crash (a non-zero exit with no final event), a rate limit (the adapter says so), or a timeout before the harness produced any agent event (its opening init event does not count). A non-negative integer. A rate-limited run waits 30 seconds times its attempt number first. A setup failure, an isolation breach, any other invalid run and a low score are never retried. The run record's attempts lists the error, cost (null when none was reported) and duration of each earlier attempt, the report counts them, and --max-cost pays for them.",
-      "type": "number"
+      "type": "integer",
+      "minimum": 0
     },
     "maxCost": {
       "title": "maxCost",
       "description": "Stop starting runs once this command has spent this many US dollars, summing agent, judge and decision costs over the attempts it made; reused runs are not counted. A positive number. Runs in flight finish, with their judged and decision checks skipped, so they are invalid and --resume repeats them. The command exits 4. A usage error when a selected harness, the judge or a decision check reports no cost.",
-      "type": "number"
+      "type": "number",
+      "exclusiveMinimum": 0
     },
     "maxDuration": {
       "title": "maxDuration",
       "description": "Stop starting runs after this many minutes of wall time. A positive number; fractions are allowed. Runs in flight finish, with their judged and decision checks skipped. The command exits 4.",
-      "type": "number"
+      "type": "number",
+      "exclusiveMinimum": 0
     },
     "model": {
       "title": "model",
@@ -65,7 +70,8 @@
     "judgeApi": {
       "title": "judgeApi",
       "description": "Ask the judge model over this API and start no harness process for it. Only anthropic. --judge-harness is then ignored.",
-      "type": "string"
+      "type": "string",
+      "enum": ["anthropic"]
     },
     "judgeUrl": {
       "title": "judgeUrl",
@@ -80,7 +86,9 @@
     "judgeTimeout": {
       "title": "judgeTimeout",
       "description": "The seconds one request to the judge API may take. A positive integer. A timeout counts as a failed attempt. Default: 120.",
-      "type": "number"
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483
     },
     "judgeFallbacks": {
       "title": "judgeFallbacks",
@@ -100,12 +108,16 @@
     "decisionTimeout": {
       "title": "decisionTimeout",
       "description": "How long one request to the decision model may take. A positive integer.",
-      "type": "number"
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483
     },
     "minScore": {
       "title": "minScore",
       "description": "The lowest suite score that passes. The command exits 1 when the suite score of the subject (B for run) is lower.",
-      "type": "number"
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
     },
     "minDelta": {
       "title": "minDelta",
@@ -171,7 +183,8 @@
     "historyMode": {
       "title": "historyMode",
       "description": "How a case's history.json reaches the agent. preamble renders it as a block in front of the first message, which every harness can do. native writes it as the harness's own session and resumes it, and only a harness that declares historyNative can: where it is forced on one that cannot, a case with a history is not applicable. Each run record keeps the mode. Results of the two modes are not comparable.",
-      "type": "string"
+      "type": "string",
+      "enum": ["native", "preamble"]
     },
     "keepWorkspaces": {
       "title": "keepWorkspaces",

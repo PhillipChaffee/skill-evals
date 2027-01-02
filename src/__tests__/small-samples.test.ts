@@ -28,7 +28,7 @@ test("a case with fewer than 5 valid runs on a side is too few runs, and shows n
   expect(one?.delta).toBeCloseTo(0.2, 10);
   const five = await compared(box, { checks: WEIGHTED, reps: 5 });
   expect(tableRow(five.ran.stdout, RESTATE)).toContain(
-    "| helped (+0.20, 95% +0.20..+0.20) |",
+    "| helped (+0.20, 95% +0.08..+0.20) |",
   );
 });
 
@@ -40,7 +40,7 @@ test("the suite needs 5 valid runs on each side of every case, like a case does,
   );
   const five = await compared(box, { checks: WEIGHTED, reps: 5 });
   expect(five.ran.stdout).toContain(
-    "Suite delta: helped (+0.20, 95% +0.20..+0.20) over 1 case",
+    "Suite delta: helped (+0.20, 95% +0.08..+0.20) over 1 case",
   );
 });
 
@@ -51,6 +51,7 @@ test("the footnote prints the constant and says that percentile intervals under-
     "at least 5 valid runs on each side (MIN_RUNS_FOR_VERDICT)",
   );
   expect(ran.stdout).toContain("Percentile intervals under-cover at small n");
+  expect(ran.stdout).toContain("widened by the Wilson interval of that side");
 });
 
 test("bars and exit codes ignore the run count", async () => {

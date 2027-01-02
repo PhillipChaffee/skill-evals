@@ -103,6 +103,11 @@ test("diff takes two results and refuses what is not one", async () => {
     expect(part.status).toBe(EXIT.usage);
     expect(part.stderr).toContain("whole run records");
   }
+  // No published version wrote results without meta.
+  box.write("bare/results.json", { schemaVersion: 1, records: [] });
+  const bare = await box.cli(["diff", a, path.join(box.root, "bare")]);
+  expect(bare.status).toBe(EXIT.usage);
+  expect(bare.stderr).toContain("expected schemaVersion 1, meta");
 });
 
 test("diff matches equal checks by position", () => {
@@ -153,13 +158,8 @@ test("a check passes at a mean of 0.5 over the valid runs, and invalid runs do n
   expect(one?.newlyFailing[0]).toMatchObject({ from: 0.5, to: 0 });
 });
 
-test("diff warns about a missing meta, other harnesses, tool versions and case hashes", () => {
+test("diff warns about other harnesses, tool versions and case hashes", () => {
   const base = results([record([1])]);
-  const noMeta = { ...base, meta: undefined } as unknown as Results;
-  expect(diffResults(noMeta, base).warnings).toEqual([
-    "A has no meta, so its models, versions and case hashes cannot be compared",
-  ]);
-  expect(diffResults(noMeta, noMeta).warnings).toHaveLength(2);
   const other = results([record([1], { caseId: "d" })], {
     harnesses: ["h", "g"],
     meta: {
@@ -171,9 +171,15 @@ test("diff warns about a missing meta, other harnesses, tool versions and case h
   const warnings = diffResults(base, other).warnings.join("\n");
   expect(warnings).toContain("the harnesses differ: A h; B g, h");
   expect(warnings).toContain("the tool version differs: A 1; B 2");
-  expect(warnings).toContain(
-    "the case changed (its hash differs) in: h c, h d",
-  );
+  expect(warnings).toContain("only in A: h c");
+  expect(warnings).toContain("only in B: h d");
+  expect(warnings).not.toContain("the case changed");
+  const edited = results([record([1])], {
+    meta: { ...base.meta, caseHashes: { h: { c: "another" } } },
+  });
+  expect(diffResults(base, edited).warnings).toEqual([
+    "the case changed (its hash differs) in: h c",
+  ]);
   const judged = results([record([1])], {
     meta: { ...base.meta, models: { agent: "m", judge: "j", decision: "d" } },
   });
@@ -239,7 +245,7 @@ test("a label that a suite does not score reads as no score, and a missing hash 
     "the agent model differs: A unset; B m",
   );
   expect(found.warnings.join("\n")).toContain("the decision model differs");
-  expect(found.warnings.join("\n")).toContain("other c, h c");
+  expect(found.warnings.join("\n")).toContain("only in A: other c");
 });
 
 test("a diff with a case on one side only and no cost renders absent and n/a", () => {
@@ -260,4 +266,36 @@ test("diff counts a run's failed attempts in its cost, as summary.json does", ()
   const found = diffResults(plain, results([retried]));
   expect(found.sections[0]?.totals.a.costUsd).toBe(0.5);
   expect(found.sections[0]?.totals.b.costUsd).toBe(0.75);
+});
+
+test("diff compares the cost and time of one run, so that more runs at the same price are no change", () => {
+  const a = results([record([1])]);
+  const b = results([1, 2, 3].map((rep) => record([1], { rep })));
+  const text = renderDiff(diffResults(a, b), { a: "a", b: "b" });
+  expect(text).toContain("| Cost change per run | Duration change per run |");
+  expect(text).toContain("| +0.00 | +$0.0000 | +0.0s |");
+  // The totals are totals: three runs cost three times as much.
+  expect(text).toContain("| Cost | $0.5000 | $1.5000 | +$1.0000 |");
+});
+
+test("a diff of two harnesses names the harness of each case and check", () => {
+  const side = (score: number): Results => {
+    const one = results([record([score])]);
+    const other = results([record([1 - score], { harness: "g" })]);
+    return {
+      ...one,
+      harnesses: ["h", "g"],
+      suites: [
+        ...one.suites,
+        ...other.suites.map((suite) => ({ ...suite, harness: "g" })),
+      ],
+      records: [...one.records, ...other.records],
+    };
+  };
+  const text = renderDiff(diffResults(side(1), side(0)), { a: "a", b: "b" });
+  expect(text).toContain("| Harness | Case |");
+  expect(text).toMatch(/^\| h \| c \|/m);
+  expect(text).toMatch(/^\| g \| c \|/m);
+  expect(text).toContain("- newly failing: h c: `");
+  expect(text).toContain("- newly passing: g c: `");
 });

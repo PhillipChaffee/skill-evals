@@ -156,7 +156,7 @@ test("a case with an empty prompt, and a command line with no known command, are
   const unknown = await box.cli(["frobnicate"]);
   expect(unknown.status).toBe(USAGE_ERROR);
   expect(unknown.stderr).toMatch(
-    /^skill-evals: unknown command "frobnicate"\n\nUsage: /,
+    /^skill-evals: unknown command "frobnicate"\. See skill-evals --help\n$/,
   );
   const inherited = await box.cli(["constructor"]);
   expect(inherited.stderr).toMatch(/unknown command "constructor"/);

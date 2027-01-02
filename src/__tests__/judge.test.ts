@@ -124,7 +124,7 @@ test("the judge sees the task, the answer, and the rubric, and nothing about the
     /^Judge, in total and not counted in the table: 6 calls, .*cost \$0\.0120$/m,
   );
   expect(result.stdout).toMatch(
-    /^- A `cases\/restate` rep 2: a judged check has no score: the judge gave no usable score/m,
+    /^- A `cases\/restate` rep 2: `a judged check has no score: the judge gave no usable score/m,
   );
 });
 

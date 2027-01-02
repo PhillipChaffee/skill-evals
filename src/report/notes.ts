@@ -3,6 +3,7 @@ import type { Evaluation } from "../evaluate.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 import { plannedRuns } from "../not-run.js";
+import { codeSpan } from "./text.js";
 import { MS_PER_SECOND } from "../seconds.js";
 import { judgedBySection } from "./judged-by.js";
 
@@ -130,7 +131,7 @@ function skippedSection(evaluation: Evaluation): string[] {
     "",
     ...evaluation.skippedChecks.map(
       ({ harness, caseId, checks, missing }) =>
-        `- ${harness} \`${caseId}\`: skipped ${checks.map((check) => `\`${check}\``).join(", ")}, which need ${missing.join(", ")}`,
+        `- ${harness} \`${caseId}\`: skipped ${checks.map(codeSpan).join(", ")}, which need ${missing.join(", ")}`,
     ),
   ];
 }

@@ -16,8 +16,8 @@ const WEIGHTED = [
   { ...LOADS_BRO, weight: 2 },
   { ...WRITES_SUMMARY, weight: 8 },
 ];
-const HELPED = "helped (+0.20, 95% +0.20..+0.20)";
-const WITHIN = "within noise (+0.20, 95% +0.20..+0.20)";
+const HELPED = "helped (+0.20, 95% +0.08..+0.20)";
+const WITHIN = "within noise (+0.20, 95% +0.08..+0.20)";
 const NOISE = "--noise";
 
 test("a case is judged against its own p95AbsDelta, and maxAbsDelta is information", async () => {
