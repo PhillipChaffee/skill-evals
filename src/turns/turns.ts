@@ -15,7 +15,7 @@ import { lifecyclePart, numbered } from "../transcript.js";
 import { emptyParse } from "./turn-merge.js";
 import { unasked } from "./turn-reply.js";
 import type { State, Step, TurnsRun } from "./turn-result.js";
-import { NO_CHANGES, assemble } from "./turn-result.js";
+import { NO_CHANGES, mergeSteps, unnumbered } from "./turn-result.js";
 import type { TurnRecord } from "./turn-outcome.js";
 import type { Turn } from "./turn-spec.js";
 import { describeTurn } from "./turn-spec.js";
@@ -356,18 +356,19 @@ function withChanges(step: Step, state: State, workspace: string): Step {
 }
 
 /**
- * Runs the turns of a case, one harness process each, in one workspace and one home. Each process continues the
+ * Runs a case: its single prompt, or its turns. A single prompt goes to the harness as a first turn does, and its run
+ * is what that process left. Turns run as one harness process each, in one workspace and one home. Each continues the
  * session of the turn before by the adapter's own means. The run goes on until a turn fails, is stopped at `maxTurns`
  * or by a time limit, or gives no session id for the next to continue; the turns after it are not sent and are
  * recorded as skipped. `timeoutSeconds` applies to each turn, and the whole run has `totalTimeoutSeconds`, or
  * `timeoutSeconds` times the number of turns.
- * @param run - The case's session; `turns` is set.
+ * @param run - The case's session.
  * @param start - Where the run is, and how it starts.
  * @param start.dirs - Where the run is.
  * @param start.seed - The workspace before the first turn.
  * @param start.failure - Why the harness cannot start, such as a failed setup step; null when it can.
  * @param start.seeded - What planting the case's history left: the session to resume, or the block for the first message.
- * @returns The merged result, and each turn's record and workspace changes.
+ * @returns The result, with each turn's record and workspace changes for a case with `turns`.
  * @throws {Error} For an exception while a turn was run, naming the turn.
  */
 export async function runTurns(
@@ -379,7 +380,6 @@ export async function runTurns(
     seeded: Seeded;
   },
 ): Promise<TurnsRun> {
-  const turns = run.turns ?? [];
   const state: State = {
     // A history written natively is the session that the first turn resumes.
     session: start.seeded.session,
@@ -390,19 +390,20 @@ export async function runTurns(
     failure: start.failure,
     sent: { turn: 0, parsed: emptyParse() },
     workspace: start.seed,
-    cap: run.totalTimeoutSeconds ?? run.timeoutSeconds * turns.length,
+    cap:
+      run.totalTimeoutSeconds ?? run.timeoutSeconds * (run.turns?.length ?? 1),
     spent: 0,
   };
+  const where = { dirs: start.dirs, state, preamble: start.seeded.preamble };
+  if (!run.turns) {
+    const turn = { prompt: run.prompt, file: "prompt.md", checks: [] };
+    const input = inputFor(run, { ...where, turn, index: 0 });
+    return unnumbered(await runProcess(run, input, state));
+  }
   const steps: Step[] = [];
-  for (const [index, turn] of turns.entries()) {
+  for (const [index, turn] of run.turns.entries()) {
     try {
-      const step = await runTurn(run, {
-        dirs: start.dirs,
-        turn,
-        index,
-        state,
-        preamble: start.seeded.preamble,
-      });
+      const step = await runTurn(run, { ...where, turn, index });
       steps.push(withChanges(step, state, start.dirs.workspace));
     } catch (error) {
       throw new Error(
@@ -411,5 +412,5 @@ export async function runTurns(
       );
     }
   }
-  return assemble(steps, state);
+  return mergeSteps(steps, state);
 }

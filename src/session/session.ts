@@ -4,10 +4,7 @@ import { removeLogin } from "../command.js";
 import { killHomed } from "../processes.js";
 import { copyLogin } from "../login.js";
 import { tempDir } from "../scope.js";
-import type { RunEnd } from "./session-end.js";
-import { inputOf } from "./session-attempt.js";
 import type { Dirs, SessionInput, SessionResult } from "./session-attempt.js";
-import { withPreamble } from "../history/history.js";
 import type { Seeded } from "../history/history-plant.js";
 import { UNSEEDED, plantHistory } from "../history/history-plant.js";
 import type { RulesInstalled } from "../rules-install.js";
@@ -18,7 +15,7 @@ import type { MockLogRead } from "../mcp/verify.js";
 import { withMockLog } from "../mcp/verify.js";
 import type { Snapshot } from "../snapshot.js";
 import { snapshot } from "../snapshot.js";
-import { endingOf, runProcess } from "./session-process.js";
+import type { TurnsRun } from "../turns/turn-result.js";
 import { runTurns, sentPromptIndices } from "../turns/turns.js";
 import type { PreparedRun } from "../workspace.js";
 import { prepareRun } from "../workspace.js";
@@ -60,64 +57,10 @@ async function prepareOf(run: SessionInput, dirs: Dirs): Promise<Preparation> {
   };
 }
 
-/** What a session made of its prompt or its turns, before the workspace is read. */
-type Done = Pick<
-  SessionResult,
-  | "stdout"
-  | "durationMs"
-  | "placedChanges"
-  | "placed"
-  | "homeSeed"
-  | "turns"
-  | "firstOutputMs"
-  | "ending"
-  | "userTurns"
-  | "turnChanges"
-> & { end: RunEnd };
-
-/**
- * Runs the harness once for the case's single prompt.
- * @param run - The harness, the prompt, and what to load.
- * @param where - The run's directories, a failed setup step if one stopped the case, and what was planted.
- * @param where.dirs - Where the run is.
- * @param where.failure - Why the harness never starts; null when it does.
- * @param where.seeded - What planting the case's history left.
- * @returns What the process left, and how it ended.
- */
-async function single(
-  run: SessionInput,
-  where: { dirs: Dirs; failure: string | null; seeded: Seeded },
-): Promise<Done> {
-  const message = withPreamble(where.seeded.preamble, run.prompt);
-  const input = {
-    ...inputOf(run, where.dirs, {
-      prompt: message,
-      turn: { index: 0, message, invoke: null, event: null },
-      session: where.seeded.session,
-    }),
-    // Only the judge asks for no tools, and it sends a single prompt.
-    ...(run.noTools === true &&
-      run.harness.noTools === true && { noTools: true }),
-  };
-  const made = await runProcess(run, input, {
-    failure: where.failure,
-    prior: null,
-  });
-  const { attempt: ran, end } = made;
-  return {
-    ...ran,
-    placed: ran.placed,
-    end,
-    ending: endingOf(end, made),
-    userTurns: null,
-    turnChanges: null,
-  };
-}
-
 /** What `resultOf` makes a session result from. */
 interface Made {
   seeded: Seeded;
-  done: Done;
+  done: TurnsRun;
   /** What the mock log said of the run's stream. */
   read: MockLogRead;
   dirs: Dirs;
@@ -214,7 +157,7 @@ function confined(
  */
 const readMockLog = (
   harness: SessionInput["harness"],
-  done: Done,
+  done: TurnsRun,
   mcp: McpStarted | null,
 ): MockLogRead =>
   withMockLog(
@@ -293,9 +236,7 @@ export async function session<T>(
     });
     const { seeded, rules, failure } = primed(run, dirs, { preparation, mcp });
     const watched = run.canaries ? watchCanaries(run.canaries) : null;
-    const done = run.turns
-      ? await runTurns(run, { dirs, seed, failure, seeded })
-      : await single(run, { dirs, failure, seeded });
+    const done = await runTurns(run, { dirs, seed, failure, seeded });
     const canaryChanges = watched?.() ?? null;
     noteLogin(harness.authFiles, home.dir);
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this

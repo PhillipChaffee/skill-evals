@@ -431,6 +431,9 @@ export const inputOf = (
   maxTurns: run.maxTurns,
   isolated: run.isolated,
   mcpDir: dirs.mcp,
+  // Only the judge asks for no tools.
+  ...(run.noTools === true &&
+    run.harness.noTools === true && { noTools: true }),
   ...(run.rulesInstalled !== undefined && {
     rulesInstalled: run.rulesInstalled,
   }),
