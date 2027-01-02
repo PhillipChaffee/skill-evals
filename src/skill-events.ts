@@ -3,7 +3,8 @@ import path from "node:path";
 import type { AgentRef, ToolCall } from "./harnesses/shared.js";
 import { skillNameArg } from "./harnesses/shared.js";
 import { leaves } from "./paths.js";
-import { shellWords } from "./shell-words.js";
+import { globToRegExp, isGlob } from "./glob.js";
+import { shellCommands } from "./shell-commands.js";
 
 /**
  * How the agent got at a skill's text. A harness that puts a skill into the context itself would add `injected`; until
@@ -72,14 +73,9 @@ export interface SkillLoad {
   agent?: AgentRef;
 }
 
-const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
-const READERS = new Set(["cat", "head", "tail", "less", "bat", "nl"]);
-const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/;
+const READERS = new Set(["cat", "head", "tail", "less", "bat", "nl", "awk"]);
 const SKILL_FILE = "SKILL.md";
 const LEGACY_FILE = /skills[\\/]+([\w-]+)[\\/]+skill\.md/gi;
-// `>`, `>>`, `2>`, `&>` and the like, with the target attached or not.
-const OUTPUT_REDIRECT = /^(?:\d*|&)>>?(.*)$/;
-const HEREDOC_WORD = /^<<-?(.*)$/;
 
 /**
  * Finds the real path of a path that need not exist: the real path of its nearest existing parent, and the rest.
@@ -128,22 +124,24 @@ function rootsOf(subject: SkillSubject): Root[] {
   ].map(([skill, dir]) => ({ skill, real: realish(path.resolve(dir)) }));
 }
 
+/** A file of a skill that a call reads. */
+interface Read {
+  skill: string;
+  relative: string;
+}
+
 /**
  * Tells which skill a file belongs to.
  * @param target - A path as the call gave it.
- * @param where - The directory a relative path starts from, and the skill roots.
- * @param where.base - What a relative path is resolved against.
- * @param where.roots - The directories of the subject's skills.
+ * @param base - What a relative path is resolved against.
+ * @param roots - The directories of the subject's skills.
  * @returns The skill, and the path of the file relative to its directory; null when the path is no existing file in
  *   one of them.
  */
-function locate(
-  target: string,
-  where: { base: string; roots: Root[] },
-): { skill: string; relative: string } | null {
-  const real = realish(path.resolve(where.base, target));
+function locate(target: string, base: string, roots: Root[]): Read | null {
+  const real = realish(path.resolve(base, target));
   if (!isFile(real)) return null;
-  for (const { skill, real: root } of where.roots) {
+  for (const { skill, real: root } of roots) {
     const relative = path.relative(root, real);
     if (relative && !leaves(relative)) {
       return { skill, relative: relative.split(path.sep).join("/") };
@@ -153,49 +151,29 @@ function locate(
 }
 
 /**
- * Looks inside a command that runs a shell on a script, such as Codex's `/bin/bash -lc 'cat file'`.
- * @param words - One command of a shell call, as `shellWords` gives it.
- * @param home - The run's home, for the script's own `~` and `$HOME`.
- * @returns The commands of the script when the command is a shell given a `-c` script (which may nest), else the
- *   command itself.
+ * Lists the files of the subject's skills that a shell's glob names.
+ * @param glob - An operand of a command.
+ * @param base - What a relative glob is resolved against.
+ * @param roots - The directories of the subject's skills.
+ * @returns The files that it matches; none when a `{` in it never closes.
  */
-export function unwrap(words: string[], home: string): string[][] {
-  const start = words.findIndex((word) => !ENV_ASSIGNMENT.test(word));
-  const flag = words.findIndex(
-    (word, at) => at > start && /^-[a-z]*c[a-z]*$/.test(word),
+function expand(glob: string, base: string, roots: Root[]): Read[] {
+  let matcher: RegExp;
+  try {
+    matcher = globToRegExp(realish(path.resolve(base, glob)));
+  } catch {
+    return [];
+  }
+  return roots.flatMap(({ skill, real }) =>
+    fs
+      .readdirSync(real, { recursive: true, withFileTypes: true })
+      .map((entry) => path.join(entry.parentPath, entry.name))
+      .filter((file) => matcher.test(file) && isFile(file))
+      .map((file) => ({
+        skill,
+        relative: path.relative(real, file).split(path.sep).join("/"),
+      })),
   );
-  const script = words[flag + 1];
-  if (
-    !SHELLS.has(path.basename(words[start] ?? "")) ||
-    flag < 0 ||
-    script === undefined
-  ) {
-    return [words];
-  }
-  return shellWords(script, home).flatMap((inner) => unwrap(inner, home));
-}
-
-/**
- * Drops the redirections of a command's words, which name files it writes or feeds, not files it reads.
- * @param words - The words after a command's name.
- * @returns The operands: the words of `>`, `>>`, `2>`, `&>` and `<<` redirections are gone with their targets, and
- *   the file of a `<` is an operand.
- */
-function operands(words: string[]): string[] {
-  const kept: string[] = [];
-  for (let at = 0; at < words.length; at++) {
-    const word = words[at] ?? "";
-    const output = OUTPUT_REDIRECT.exec(word);
-    const heredoc = HEREDOC_WORD.exec(word);
-    if (output ?? heredoc) {
-      at += (output?.[1] ?? heredoc?.[1]) === "" ? 1 : 0;
-    } else if (word.startsWith("<") && word.length > 1) {
-      kept.push(word.slice(1));
-    } else if (word !== "<") {
-      kept.push(word);
-    }
-  }
-  return kept;
 }
 
 /**
@@ -216,52 +194,41 @@ function printsOnly(options: string[]): boolean {
 }
 
 /**
- * Names the operands that a command reads, if it is a read command.
- * @param words - One command of a shell call, as `shellWords` gives it.
- * @returns The operands of `cat`, `head`, `tail`, `less`, `bat`, `nl` and of `sed` that prints; none for any other
- *   command, or for a `sed` that edits in place.
+ * Tells whether a command prints the files it is given.
+ * @param words - The words of one command of a shell call.
+ * @returns True for `cat`, `head`, `tail`, `less`, `bat`, `nl`, `awk` and for `sed` that only prints.
  */
-function readerArguments(words: string[]): string[] {
-  const start = words.findIndex((word) => !ENV_ASSIGNMENT.test(word));
-  const name = path.basename(words[start] ?? "");
-  const rest = words.slice(start + 1);
-  if (READERS.has(name)) return operands(rest);
-  const prints =
-    name === "sed" && printsOnly(rest.filter((word) => word.startsWith("-")));
-  return prints ? operands(rest) : [];
-}
-
-/** A file of a skill that a call reads. */
-interface Read {
-  skill: string;
-  relative: string;
+function isReader(words: string[]): boolean {
+  const [first = "", ...operands] = words;
+  const name = path.basename(first);
+  return (
+    READERS.has(name) ||
+    (name === "sed" &&
+      printsOnly(operands.filter((word) => word.startsWith("-"))))
+  );
 }
 
 /**
- * Finds the targets of the commands of a shell call, following `cd` from one command to the next of the same string.
+ * Finds the skill files that the commands of a shell call read.
  * @param command - The text of a shell call.
  * @param paths - The run's home and workspace.
- * @returns The files its read commands name, each with the directory that its relative paths start from.
+ * @param roots - The directories of the subject's skills.
+ * @returns The files that its read commands name, or feed with `<`.
  */
-function shellTargets(
+const shellReads = (
   command: string,
   paths: SkillPaths,
-): { target: string; base: string }[] {
-  let base = paths.workspace;
-  const found: { target: string; base: string }[] = [];
-  const commands = shellWords(command, paths.home).flatMap((words) =>
-    unwrap(words, paths.home),
-  );
-  for (const words of commands) {
-    const start = words.findIndex((word) => !ENV_ASSIGNMENT.test(word));
-    const [directory] = operands(words.slice(start + 1));
-    if (path.basename(words[start] ?? "") === "cd" && directory !== undefined) {
-      base = path.resolve(base, directory);
-    }
-    found.push(...readerArguments(words).map((target) => ({ target, base })));
-  }
-  return found;
-}
+  roots: Root[],
+): Read[] =>
+  shellCommands(command, { home: paths.home, cwd: paths.workspace })
+    .filter(({ words }) => isReader(words))
+    .flatMap(({ words, inputs, cwd }) =>
+      [...words.slice(1), ...inputs].flatMap((target) => {
+        const read = locate(target, cwd, roots);
+        if (read === null && isGlob(target)) return expand(target, cwd, roots);
+        return read ?? [];
+      }),
+    );
 
 /**
  * Finds the skill files a call reads.
@@ -272,17 +239,16 @@ function shellTargets(
  *   gives; a shell-kind call reads the files its read commands name. Nothing else reads a file.
  */
 function readsOf(call: ToolCall, paths: SkillPaths, roots: Root[]): Read[] {
-  let targets: { target: string; base: string }[] = [];
+  let found: Read[] = [];
   if (call.kind === "read") {
     const target = paths.pathOf(call);
-    targets = target ? [{ target, base: paths.workspace }] : [];
+    const read = target ? locate(target, paths.workspace, roots) : null;
+    found = read ? [read] : [];
   } else if (call.kind === "shell") {
     const { command } = Object(call.input) as Record<string, unknown>;
-    targets = typeof command === "string" ? shellTargets(command, paths) : [];
+    found =
+      typeof command === "string" ? shellReads(command, paths, roots) : [];
   }
-  const found = targets
-    .map(({ target, base }) => locate(target, { base, roots }))
-    .filter((one) => one !== null);
   return found.filter(
     (one, at) =>
       found.findIndex(
@@ -315,7 +281,7 @@ const shadowed = (
  *   any `plugin:` prefix dropped from `skill`; it is resolved when the skill is the subject's, the name has no
  *   prefix or the subject's own plugin name as the prefix, a bare name is not one the harness ships too, and its tool
  *   result was not an error.
- *   A read-kind call or shell read command (`cat`, `head`, `tail`, `less`, `bat`, `nl`, `sed -n`) not reported as an error
+ *   A read-kind call or shell read command (`cat`, `head`, `tail`, `less`, `bat`, `nl`, `awk`, `sed -n`) not reported as an error
  *   produces a `file_read` or `shell_read` event for an existing file in a skill directory of the subject: a `load` for the skill's `SKILL.md`,
  *   a `file_read` for any other file. A search, a listing, a `grep`, a redirection target, and a path in the workspace are none.
  */

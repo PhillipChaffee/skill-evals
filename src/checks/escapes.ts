@@ -2,10 +2,9 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { ToolCall } from "../harnesses/shared.js";
 import { callNo } from "../matchers.js";
-import { shellWords } from "../shell-words.js";
-import { unwrap } from "../skill-events.js";
+import type { ShellCommand } from "../shell-state.js";
+import { shellCommands } from "../shell-commands.js";
 
-const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/;
 // A remote that names a place on this machine: a path, or a `file:` URL.
 const LOCAL_REMOTE = /^(?:\/|\.{1,2}\/|~|file:)/;
 // A remote that names another machine: a URL with a scheme, `user@host:path`, or `domain.name:path` of scp. `HEAD:main`
@@ -68,18 +67,6 @@ const PUBLISH_SUBCOMMANDS = new Map(
     gh: ["release create", "release upload", "release edit", "release delete"],
   }),
 );
-// Commands that run another command, with the options of each that take a value.
-const WRAPPERS: Record<string, Set<string>> = {
-  env: new Set(["-u", "--unset", "-C", "--chdir", "-S"]),
-  timeout: new Set(["-s", "--signal", "-k", "--kill-after"]),
-  command: new Set(),
-  nice: new Set(["-n", "--adjustment"]),
-  sudo: new Set(["-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U"]),
-  npx: new Set(["-p", "--package"]),
-  exec: new Set(["-a"]),
-  time: new Set(["-f", "-o", "--format", "--output"]),
-  nohup: new Set(),
-};
 // A publish that says it changes nothing.
 const DRY_RUN = "--dry-run";
 // `git push -n`, alone or among other short options.
@@ -87,53 +74,6 @@ const SHORT_DRY_RUN = /^-[A-Za-z]*n[A-Za-z]*$/;
 // Words of `python -m <module>` before the module's own arguments.
 const MODULE_WORDS = 2;
 const GIT_MS = 5000;
-
-// A wrapper's option, with its value when it takes one.
-const WITH_VALUE = 2;
-
-/**
- * Skips the options of a wrapper.
- * @param rest - The wrapper and the words after it.
- * @param name - The wrapper's name.
- * @param values - The options of the wrapper that take a value.
- * @returns How many words the wrapper and its options take, and `--` with them.
- */
-function skipOptions(
-  rest: string[],
-  name: string,
-  values: Set<string>,
-): number {
-  let next = 1;
-  while (next < rest.length) {
-    const word = rest[next] as string;
-    if (word === "--") return next + 1;
-    if (name === "env" && ENV_ASSIGNMENT.test(word)) next += 1;
-    else if (!word.startsWith("-")) break;
-    else next += values.has(word) ? WITH_VALUE : 1;
-  }
-  return next;
-}
-
-/**
- * Takes the wrappers off a command.
- * @param words - One command of a shell call.
- * @returns The command that runs: without `VAR=value` words, `env`, `timeout`, `command`, `nice`, `sudo` and `npx`, and
- *   the options and values of each; empty when nothing runs.
- */
-function bare(words: string[]): string[] {
-  let rest = words;
-  for (;;) {
-    const at = rest.findIndex((word) => !ENV_ASSIGNMENT.test(word));
-    if (at < 0) return [];
-    rest = rest.slice(at);
-    const name = path.basename(rest[0] as string);
-    const values = Object.hasOwn(WRAPPERS, name) ? WRAPPERS[name] : undefined;
-    if (values === undefined) return rest;
-    const next = skipOptions(rest, name, values);
-    // `timeout` takes its duration before the command.
-    rest = rest.slice(name === "timeout" ? next + 1 : next);
-  }
-}
 
 /**
  * Reads one key of a repository's own git config.
@@ -256,25 +196,35 @@ const shown = (remote: string): string =>
   remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/\s]*@/i, "$1");
 
 /**
- * Names what one command publishes or pushes off this machine.
- * @param command - One command of a shell call, with its wrappers on.
- * @param dir - The directory the shell is in, which a relative `-C` and a remote's name resolve against.
+ * Names the non-local remote that a `git` command pushes to.
+ * @param args - The words after `git`.
+ * @param cwd - The directory the shell is in, which a relative `-C` and a remote's name resolve against.
  * @returns A phrase for the reason, or null for a command that stays local.
  */
-function escapeOf(command: string[], dir: string): string | null {
-  const [first = "", ...args] = bare(command);
+function pushedTo(args: string[], cwd: string): string | null {
+  const push = pushOf(args);
+  if (push === null || looksOnly(push.rest)) return null;
+  const where = path.resolve(cwd, push.dir);
+  const named = remoteOf(push.rest);
+  // A remote that only the shell knew is taken to be the default one.
+  const remote =
+    named === null || named.includes("$") ? defaultRemote(where) : named;
+  return leaves(remote, where)
+    ? `a git push to the non-local remote ${shown(remote)}`
+    : null;
+}
+
+/**
+ * Names what one command publishes or pushes off this machine.
+ * @param command - One command of a shell call.
+ * @param command.words - Its name and operands.
+ * @param command.cwd - The directory the shell is in.
+ * @returns A phrase for the reason, or null for a command that stays local.
+ */
+function escapeOf({ words, cwd }: ShellCommand): string | null {
+  const [first = "", ...args] = words;
   const tool = path.basename(first);
-  if (tool === "git") {
-    const push = pushOf(args);
-    if (push === null || looksOnly(push.rest)) {
-      return null;
-    }
-    const where = path.resolve(dir, push.dir);
-    const remote = remoteOf(push.rest) ?? defaultRemote(where);
-    return leaves(remote, where)
-      ? `a git push to the non-local remote ${shown(remote)}`
-      : null;
-  }
+  if (tool === "git") return pushedTo(args, cwd);
   const module = tool.startsWith("python") && args[0] === "-m" ? args[1] : null;
   const name = module ?? tool;
   const own = module ? args.slice(MODULE_WORDS) : args;
@@ -297,27 +247,24 @@ function escapeOf(command: string[], dir: string): string | null {
 }
 
 /**
- * Finds the shell calls that push to a non-local remote or publish a package, an image or a release. A leading `cd`
- * moves where the next commands of the same call look for their repository.
+ * Finds the shell calls that push to a non-local remote or publish a package, an image or a release.
  * @param calls - Every tool call of the run.
- * @param workspace - The run's workspace.
+ * @param where - Where a shell call starts.
+ * @param where.home - The run's home.
+ * @param where.workspace - The run's workspace.
  * @returns One reason for each such call, naming the call by its number. A remote's user and password are not shown.
  */
-export function escapesOf(calls: ToolCall[], workspace: string): string[] {
+export function escapesOf(
+  calls: ToolCall[],
+  { home, workspace }: { home: string; workspace: string },
+): string[] {
   return calls.flatMap((call, at) => {
     if (call.kind !== "shell") return [];
     const { command } = Object(call.input) as Record<string, unknown>;
     if (typeof command !== "string") return [];
-    let dir = workspace;
-    return shellWords(command)
-      .flatMap((words) => unwrap(bare(words), ""))
-      .flatMap((words) => {
-        if (words[0] === "cd") {
-          dir = path.resolve(dir, words[1] ?? dir);
-          return [];
-        }
-        const found = escapeOf(words, dir);
-        return found === null ? [] : [`${found} (call #${callNo(calls, at)})`];
-      });
+    return shellCommands(command, { home, cwd: workspace })
+      .map(escapeOf)
+      .filter((found) => found !== null)
+      .map((found) => `${found} (call #${callNo(calls, at)})`);
   });
 }
