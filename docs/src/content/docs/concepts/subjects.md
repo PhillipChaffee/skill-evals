@@ -7,7 +7,7 @@ A subject is the version you test. `score --subject ./skills` tests the skills i
 
 By default, `run` compares the default branch (A) with your working tree (B). Use `--a` and `--b` to choose other versions.
 
-- **The default branch** is the one that the remote `origin` calls its default, else `main` or `master`, else the only local branch. Your local copy of the branch is used first, then `origin/<branch>`.
+- **The default branch** is the one that the remote `origin` calls its default, else `main` or `master`, else, in a repository without a remote, the only local branch. Your local copy of the branch is used first, then `origin/<branch>`.
 - **A new skill** that the default branch does not have is compared with no skill, and the command says so in one line. So is a project with no commit, or outside a git repository.
 - **Two versions with the same skills** are a usage error before any run, because the difference would only be chance. Edit the skill, pass `--a HEAD~1` or `--a none`, or pass `--allow-identical` to run them anyway.
 
@@ -19,7 +19,7 @@ By default, `run` compares the default branch (A) with your working tree (B). Us
 
 - **Project.** The project is the git repository that holds the working directory, or the working directory itself when it is not in a repository. The default subject is the project folder, with its uncommitted changes.
 - **Directory.** A directory gives the files that git would ship, uncommitted changes included: see [Which files are the subject](#which-files-are-the-subject). A relative path resolves against the working directory. For a folder that is named `none`, write `./none`.
-- **Git ref.** Anything that is not a directory must be a git ref of the project. It is exported with `git archive` and `tar`, so a path that `.gitattributes` marks `export-ignore` is left out. There is no worktree. The report prints the commit, so a stale local `main` is visible. A missing `tar` is a usage error.
+- **Git ref.** Anything that is not a directory must be a git ref of the project. Every file that the commit tracks is exported, and the files of its submodules too. `export-ignore` and `export-subst` change nothing. A submodule that holds skills and was never fetched is a usage error. There is no worktree. The report prints the commit, so a stale local `main` is visible.
 - **Plugin manifest.** A directory is a plugin when its root has `.claude-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `.codex-plugin/plugin.json`, `plugin.json`, `.opencode/plugins/`, or a `package.json` with a `pi` key. A plugin loads only in the harnesses it has packaging for. Codex needs `.agents/plugins/marketplace.json`. OpenCode needs a `package.json` with a `main`, or an index file. Cursor loads no plugin. A command that would load a plugin in a harness that cannot take it stops before any run (exit 2). To test the plugin's skills there, name their folder, such as `--subject ./skills`.
 - **Skills folder.** The skills are `<dir>/SKILL.md` itself, which is one skill named after the folder; every `<dir>/<name>/SKILL.md` and `<dir>/skills/<name>/SKILL.md`; and every skill in each folder of the working tree that holds a skill with cases, when that folder lies inside `<dir>`. A git ref uses the same folders, relative to the project root. The agent's copy never holds a skill's `evals/` folder. The name of a skill is the name of its folder, and the `name` in its front matter must be the same. A folder with no skill is an error.
 

@@ -54,7 +54,7 @@ The subject's label is not in the key. A stored run is matched by its key and th
 
 - A record is reused when it is valid and is the last line of `results.jsonl` for its harness, case, subject label and repetition. A run that was made again leaves the files of the older one overwritten, so an older record is not reused. The progress line says `(reused)`.
 - Any other run is made and added to `results.jsonl`. Lines with invalid records are kept.
-- A changed case file, a changed subject, a different model, an updated harness or a different judge model changes the key, so those runs repeat.
+- A changed case file, a changed subject, a different model or an updated harness changes the key, so those runs repeat. The command first says how many and why. Another judge or decision model alone is a usage error: [`rejudge`](rejudge-and-diff.md) scores the recorded runs again and starts no agent.
 - Records in `results.jsonl` that the plan does not have, such as those of a case that `--case` now leaves out, stay in the file and are left out of `results.json`.
 - A reused record keeps its `transcriptFile`. When a run repeats, it may overwrite the transcript file of the record it replaces.
 - `--resume` turns the judge cache on. The cache is kept for each run: an answer is served only to the run that earned it (same key and subject label), so the reps of a case stay independent.

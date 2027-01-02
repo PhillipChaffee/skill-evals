@@ -37,7 +37,7 @@ When a run ends, reaches its time limit, or is stopped by Ctrl-C, SIGTERM or a c
 
 The output directory keeps what the agent printed: its stream, transcript and final answer, and the reasons of the checks. `skill-evals` makes the directory and these files readable by you only. A directory that already existed keeps its mode, and the reports (`report.html`, `report.json`, `report.xml`) get your usual mode, because they are made to be shared.
 
-The agent holds your login, so it can print it. `skill-evals` writes `[redacted]` in place of the values that it gave the agent itself: the harness's login variables, a variable in the config's `env` whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, `ACCESS` or `REFRESH`, the password in a proxy URL, and the tokens in a JSON login file. It does this in every file above, in the reports, and in what it prints. The checks still see the real text during the run; `rejudge` reads the redacted one.
+The agent holds your login, so it can print it. `skill-evals` writes `[redacted]` in place of the values that it gave the agent itself: the harness's login variables, a variable in the config's `env` whose name holds `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`, `ACCESS` or `REFRESH`, has `PAT`, `PASS`, `PASSWD`, `PASSPHRASE`, `AUTH` or `WEBHOOK` as a word, or ends in `_PWD`, the password in a proxy URL, and the tokens in a JSON login file. It does this in every file above, in the reports, and in what it prints. The ids, labels and paths of cases and skills stay, so a secret that is also the name of a skill stays visible there. The checks still see the real text during the run; `rejudge` reads the redacted one.
 
 It does not redact:
 
