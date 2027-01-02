@@ -78,11 +78,11 @@ This is from a real comparison on `claude-haiku-5-5`. The first draft of [`pipel
 
 `Suite delta: helped (+0.38, 95% +0.06..+0.59) over 2 cases`
 
-The draft answered `running` in all five runs of `poll`, and the edit answered `success` in all five. A score is the share of checks that passed, from 0 to 1. `within noise` means that the runs could not tell the two apart. The report also shows each check, the time, the tokens and the cost. [Results](https://phillipchaffee.github.io/skill-evals/docs/results/) has the whole run.
+The draft answered `running` in all five runs of `poll`, and the edit answered `success` in all five. A score is the share of checks that passed, from 0 to 1. `within noise` means that the runs could not tell the two apart. The report also shows each check, the time, the tokens and the cost. [Results](https://phillipchaffee.github.io/skill-evals/docs/results/) has this run and a second one, of the AI SDK's public skill, where five runs could not tell.
 
 ## What it costs
 
-`run` makes five runs of each version of each case, so one case is 10 agent runs, and ten cases are 100. Each is a real session, billed to your login or API key. The comparison above was 20 runs and cost $0.048. On the greeting case, four runs cost $0.0070. Real tasks with larger models cost more.
+`run` makes five runs of each version of each case, so one case is 10 agent runs, and ten cases are 100. Each is a real session, billed to your login or API key. On `claude-haiku-5-5`, the comparison above was 20 runs and cost $0.048, and 30 runs on small coding tasks cost $0.47. Larger tasks and models cost more.
 
 Before it starts, `run` prints the number of runs, and a cost estimate when it has earlier results for the same cases and model. `--dry-run` prints the plan and starts nothing. `--max-cost 2` starts no new run after two dollars. `--reps` sets the number of runs of each version.
 

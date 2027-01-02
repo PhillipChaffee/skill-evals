@@ -56,6 +56,7 @@
 - Pi and OpenCode can judge without `--sandbox`.
 - The judge API is asked once, for free, before the first run. A wrong key or model stops the command before anything is paid for. Busy answers are tried again.
 - The example skills `bug-fix` and `commit-message`.
+- A results page with two real comparisons.
 
 ### Fixed
 
