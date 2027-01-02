@@ -152,7 +152,9 @@ test("harnesses without a note is a load error, and the note is the reason elsew
   const unknown = await scored({
     only: { harnesses: ["vim"], note: "x", checks: [PROMPT_SEEN] },
   });
-  expect(unknown.ran.stderr).toMatch(/unknown harness "vim"; known: pi/);
+  expect(unknown.ran.stderr).toMatch(
+    /unknown harness "vim"; known: claude-code/,
+  );
 
   const { results } = await scored({
     plain: { checks: [PROMPT_SEEN] },

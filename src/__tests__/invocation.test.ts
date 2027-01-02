@@ -62,7 +62,10 @@ test("the default harness is the first installed one in preference order", () =>
   expect(chosen(undefined, only("codex", "cursor", CLAUDE_CODE))).toEqual([
     CLAUDE_CODE,
   ]);
-  expect(chosen(undefined, only("codex", CLAUDE_CODE, "pi"))).toEqual(["pi"]);
+  // Pi came first before, although no real model had run on it and one had on Claude Code.
+  expect(chosen(undefined, only("codex", CLAUDE_CODE, "pi"))).toEqual([
+    CLAUDE_CODE,
+  ]);
   expect(chosen("all", only("codex", "pi"))).toEqual(["pi", "codex"]);
   expect(chosen("codex,pi", only("codex", "pi", "cursor"))).toEqual([
     "codex",

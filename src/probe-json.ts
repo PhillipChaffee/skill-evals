@@ -16,7 +16,7 @@ export interface Probed {
   ran: boolean | null;
   /** Why the probe run is not a pass, such as a failed login; null when it passed, and when nothing ran. */
   error: string | null;
-  /** How far the adapter is confirmed: `real-model`, `scripted` or `unverified`. It says nothing of the probe run. */
+  /** How far the adapter is confirmed: `real-model`, `limited` or `unverified`. It says nothing of the probe run. */
   adapterStatus: Harness["status"];
   /** A boolean for every capability of the vocabulary: whether this harness declares it. */
   capabilities: Record<Capability, boolean>;

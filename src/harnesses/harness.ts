@@ -56,8 +56,16 @@ export interface Harness extends HistoryAdapter {
    * run key carries it for a revision above 1 only, so the keys of earlier runs stay what they were.
    */
   argvRevision: number;
-  /** How far the adapter is proven: a real model ran, a scripted endpoint ran, or neither (see agents/verified). */
-  status: "real-model" | "scripted" | "unverified";
+  /**
+   * Says why the harness would load nothing of a plugin subject. Absent: it loads any plugin directory.
+   * @param dir - The plugin directory.
+   * @returns What the plugin lacks; null for one that it loads.
+   */
+  pluginFault?: (dir: string) => string | null;
+  /** Directories of the run's home that the harness fills with packages, which `--keep-workspaces` leaves out. */
+  caches?: string[];
+  /** How far the adapter is proven: a real model ran the verification cases, or only a few of them, or no run confirmed it (see agents/verified). */
+  status: "real-model" | "limited" | "unverified";
   invocation: (input: RunInput) => Invocation;
   /**
    * True when `invocation` starts the harness with no tools at all when it is given `noTools`, which the judge session

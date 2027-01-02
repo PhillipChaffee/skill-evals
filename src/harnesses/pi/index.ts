@@ -152,7 +152,7 @@ const pi: Harness = {
     "history",
   ]),
   argvRevision: ARGV_REVISION,
-  status: "scripted",
+  status: "limited",
   reportsCost: true,
   isRateLimit: looksRateLimited,
   isolationGap:

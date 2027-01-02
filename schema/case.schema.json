@@ -65,7 +65,7 @@
       "description": "The harness ids the case is for. Any other harness reports it as not applicable. Needs `note`. A last resort: prefer `requires`.",
       "type": "array",
       "minItems": 1,
-      "items": { "enum": ["pi", "claude-code", "cursor", "opencode", "codex"] }
+      "items": { "enum": ["claude-code", "cursor", "pi", "opencode", "codex"] }
     },
     "note": {
       "title": "note",

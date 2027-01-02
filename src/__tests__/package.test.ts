@@ -124,7 +124,7 @@ test("the packed tarball holds compiled code, examples, schemas, docs, and impor
 
   const list = run(bin, "list");
   expect(list.status, list.stderr).toBe(0);
-  expect(list.stdout).toMatch(/pi.*claude-code.*cursor.*opencode.*codex/s);
+  expect(list.stdout).toMatch(/claude-code.*cursor.*pi.*opencode.*codex/s);
 
   const script =
     'process.argv[1] = "not-a-file"; import("skill-evals").then((api) => console.log(Object.keys(api).sort().join()))';

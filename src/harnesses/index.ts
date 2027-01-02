@@ -14,9 +14,9 @@ export { overrideVar };
 
 /**
  * The harness adapters in default-preference order: the first installed one runs when `--harness` is absent.
- * Pi leads because it has the smallest install, the fastest start, and reports tokens and cost.
+ * The order is how much of each was proven with a real model (see agents/verified).
  */
-export const HARNESSES: Harness[] = [pi, claudeCode, cursor, opencode, codex];
+export const HARNESSES: Harness[] = [claudeCode, cursor, pi, opencode, codex];
 
 /** A harness with the executable to spawn for it. */
 export interface Located {

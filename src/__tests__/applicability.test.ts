@@ -147,7 +147,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
   );
   expect(declared).toEqual({
     pi: [
-      "scripted",
+      "limited",
       ["toolOutputs", "assistantText", "turnGrouping", "history"],
     ],
     "claude-code": [
@@ -176,7 +176,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
     ],
     cursor: [REAL_MODEL, CURSOR_CAPABILITIES],
     opencode: [
-      "scripted",
+      "limited",
       [
         "subagents",
         "toolOutputs",
@@ -188,7 +188,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       ],
     ],
     codex: [
-      "scripted",
+      "limited",
       [
         "subagents",
         "toolOutputs",
@@ -262,7 +262,7 @@ test("the documented example case needs git, and skips its subagent check where 
   const [loaded] = loadCases(examples, "requires");
   const host = hostCapabilities(loaded ? [loaded] : []);
   expect(host.has("bin:git")).toBe(true);
-  const [pi] = HARNESSES;
+  const pi = HARNESSES.find(({ id }) => id === "pi");
   expect(loaded && pi && applicability(pi, loaded, host)).toEqual({
     applicable: true,
     skipped: [2],

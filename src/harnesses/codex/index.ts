@@ -88,7 +88,7 @@ const codex: Harness = {
     "history",
   ]),
   argvRevision: ARGV_REVISION,
-  status: "scripted",
+  status: "limited",
   reportsCost: false,
   isRateLimit: looksRateLimited,
 
