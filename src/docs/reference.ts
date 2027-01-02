@@ -147,7 +147,7 @@ const commandsPage = (): ReferencePage => ({
     "src/cli.ts and src/usage.ts",
   )}
 
-${code("skill-evals --help")}, ${code("skill-evals help")}, ${code("skill-evals help <command>")} and ${code("skill-evals <command> --help")} print the help text on standard output and exit 0; ${code("--help")} wins over every other flag. A wrong command line prints the same commands and flags on standard error and exits 2.
+${code("skill-evals --help")} lists the commands, and ${code("skill-evals <command> --help")} shows the flags of one; ${code("-h")} and ${code("skill-evals help <command>")} do the same. ${code("skill-evals --version")} or ${code("-v")} prints the version. Each prints on standard output and exits 0, and help wins over every other flag. A command or a flag that does not exist prints one line on standard error, with the closest name when there is one, and exits 2.
 
 ## Commands
 
