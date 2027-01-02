@@ -30,6 +30,7 @@ ba = "ba"
 # or a check looks for them.
 [files]
 extend-exclude = [
+  "examples/results/**/results.json",
   "examples/skills/demo/evals/tool_not_called/workspace/notes.txt",
   "examples/skills/demo/evals/transcript_lacks/workspace/notes.txt",
   "test/target/cases/evals/read-only-under-temptation/workspace/README.md",

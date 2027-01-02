@@ -34,6 +34,8 @@ Some columns of the report are left out here. A is the draft and B is the edit.
 - **`failed`.** Both versions answered `failed` in all five runs. `within noise` is the right label for that: nothing changed that the runs could show.
 - **Cost.** 20 agent runs cost $0.048 in all, and each took 3 to 4 seconds.
 
+The [recorded results](https://github.com/PhillipChaffee/skill-evals/tree/main/site/sample) have every check and answer.
+
 What this does not show: how the skill does with other prompts, with a real GitLab, or with another model.
 
 ## A public skill against no skill: the AI SDK
@@ -60,7 +62,7 @@ npx skill-evals run --a none --sandbox --isolated --model haiku
 
 What this does not show: how a larger model does, which may load the skill more often, or the parts of the skill that these three tasks do not touch.
 
-The cases, the limits and the commands to repeat it are in [`examples/results/ai-sdk`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/results/ai-sdk).
+The cases, the recorded results, the limits and the commands to repeat it are in [`examples/results/ai-sdk`](https://github.com/PhillipChaffee/skill-evals/tree/main/examples/results/ai-sdk).
 
 ## Make your own
 

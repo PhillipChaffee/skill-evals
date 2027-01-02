@@ -94,7 +94,7 @@ npx skill-evals run --a none --case greet/morning \
   --harness claude-code --model haiku
 ```
 
-`run` makes five runs of each side, so this is 10 agent runs. Before they start, it prints that number and an estimate from your earlier runs of the same case and model. On 2027-01-02, four runs of this case on `haiku` cost $0.0070 in all, as Claude Code reported it, so ten cost about two cents. Your own cases cost what their tasks cost. `--max-cost 1` starts no more runs once a dollar is spent.
+`run` makes five runs of each side, so this is 10 agent runs. Before they start, it prints that number, and an estimate once it has earlier runs of the same case and model in its own results folder. A first run with `--out` does not count for that. On 2027-01-02, four runs of this case on `haiku` cost $0.0070 in all, as Claude Code reported it, so ten cost about two cents. Your own cases cost what their tasks cost. `--max-cost 1` starts no more runs once a dollar is spent.
 
 [Read the report](guides/read-the-report.md) explains the verdict.
 

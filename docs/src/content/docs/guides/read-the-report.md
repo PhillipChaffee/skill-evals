@@ -47,7 +47,7 @@ If your Git repository has the skill on its default branch, such as `main`, test
 
 ```sh
 npx skill-evals run --case 'greet/*' \
-  --harness claude-code --model sonnet --reps 5 --out comparison
+  --harness claude-code --model haiku --reps 5 --out comparison
 ```
 
 A is your local `main`, or whatever your [default branch](../concepts/subjects.md) is called. B is your working tree. The report subtracts A’s score from B’s. A change from 1.00 to 0.80 gives a difference of −0.20.

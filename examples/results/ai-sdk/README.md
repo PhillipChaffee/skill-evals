@@ -9,7 +9,7 @@ The [`ai` package](https://www.npmjs.com/package/ai) (the AI SDK by Vercel, Apac
 | `ai-sdk/tool-loop`         | 1.00     | 1.00           | within noise (+0.00, 95% −0.43..+0.43) |
 | Suite                      | 0.84     | 0.89           | within noise (+0.04, 95% −0.18..+0.26) |
 
-Run on 2027-01-02 with Claude Code 2.1.358 and `claude-haiku-5-5`, 5 runs per side and case, with `--sandbox` and `--isolated`. All 30 runs were valid. They cost $0.47 in total.
+Run on 2027-01-02 with Claude Code 2.1.358 and `claude-haiku-5-5`, 5 runs per side and case, with `--sandbox` and `--isolated`. All 30 runs were valid. They cost $0.47 in total. [`results.json`](results.json) has every score, check, tool call and answer.
 
 ## What the cases check
 

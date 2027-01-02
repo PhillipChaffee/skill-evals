@@ -57,3 +57,5 @@ An invalid option, case, or configuration file rejects the promise with `UsageEr
 - `exitCodeOf(results, maxInvalid)` gives the exit code for saved results. `maxInvalid` is a fraction from 0 to 1. `EXIT` names the codes.
 
 [API reference](../reference/api.md) · [Configuration](../reference/config.md) · [Report files](../reference/report-files.md)
+
+In TypeScript, set `module` to `nodenext`, or `moduleResolution` to `bundler`. The older `node10` resolution does not find the types.

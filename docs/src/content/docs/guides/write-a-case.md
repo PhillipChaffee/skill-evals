@@ -37,7 +37,7 @@ Use `--case` to filter by case ID and `--cases` to choose which skill `evals/` f
 ```sh
 npx skill-evals validate --case 'greet/*'
 npx skill-evals score --subject ./skills/greet --case 'greet/*' \
-  --harness claude-code --model sonnet --reps 5 --out before
+  --harness claude-code --model haiku --reps 5 --out before
 ```
 
 If the skill always gives the original greeting, `greet/morning` passes and `greet/named` fails.
@@ -54,7 +54,7 @@ Omit the quotation marks.
 
 ```sh
 npx skill-evals score --subject ./skills/greet --case 'greet/*' \
-  --harness claude-code --model sonnet --reps 5 --out after
+  --harness claude-code --model haiku --reps 5 --out after
 npx skill-evals diff before after
 ```
 

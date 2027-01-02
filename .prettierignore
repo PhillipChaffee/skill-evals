@@ -14,3 +14,5 @@ coverage/
 .markdownlint-cli2.jsonc
 # The landing page's sample is what a real run wrote, byte for byte.
 site/sample/
+# A recorded result, byte for byte as skill-evals wrote it.
+examples/results/ai-sdk/results.json

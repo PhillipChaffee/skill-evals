@@ -10,7 +10,7 @@ The [pipeline-status skill](../../skills/pipeline-status/SKILL.md) asks a mock G
 
 In `poll` the server answers `running` and then `success`. The draft called once and answered `running` in 5 of 5 runs. The current skill called twice and answered `success` in 5 of 5. The draft's 0.25 is the check that the skill was loaded, which both versions pass. `failed` is a guard: the server answers `failed`, and both versions said so in every run.
 
-Run on 2027-01-02 with Claude Code 2.1.358 and `claude-haiku-5-5`, 5 runs per version and case. All 20 runs were valid. They cost $0.05 in total. This is a small skill with a mock server and one model, so it shows how a comparison reads, not how skills behave in general.
+Run on 2027-01-02 with Claude Code 2.1.358 and `claude-haiku-5-5`, 5 runs per version and case. All 20 runs were valid. They cost $0.05 in total. [`results.json`](../../../site/sample/results.json) has every score, check, tool call and answer. This is a small skill with a mock server and one model, so it shows how a comparison reads, not how skills behave in general.
 
 ## Run it again
 

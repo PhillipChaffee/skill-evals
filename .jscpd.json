@@ -9,6 +9,7 @@
     "**/*.md",
     "schema/*.schema.json",
     "site/sample/**",
+    "examples/results/**/results.json",
     "test/target/scripts/**",
     "**/package-lock.json"
   ]
