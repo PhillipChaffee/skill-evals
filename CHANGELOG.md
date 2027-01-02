@@ -79,6 +79,7 @@
 - A used-up allowance of the provider ends the run at once with the provider's message. OpenCode used to wait in silence until the time limit.
 - When Git ignores a project's only `SKILL.md`, the error names the file.
 - Names inside `node_modules` no longer set off the warning that a case may tell the agent that it is being evaluated.
+- An error about evidence from Cursor names the rule that broke and the tool, such as `a call of tool "read" has no result`.
 - A full disk, an unreadable `results.json` and a repository that Git refuses each give one clear line.
 - TypeScript projects can use the package without `@types/node`.
 
