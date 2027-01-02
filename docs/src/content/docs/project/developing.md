@@ -24,7 +24,7 @@ The tests run this package's code in the test process and start a stand-in harne
 
 `npm pack` and `npm publish` build first, so the tarball always holds a fresh `dist/`.
 
-### Where `package.json` differs from the template
+## Where `package.json` differs from the template
 
 - **Published fields.** There is no `"private"`, and `bin`, `exports` and `files` are set, because this package is published.
 - **A build.** Node does not strip types under `node_modules`, so the package ships compiled JavaScript.

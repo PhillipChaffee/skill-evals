@@ -134,7 +134,7 @@ The filesystem is bound read-only, in this order, and then these parts are put b
 
 ### What was tested
 
-**Linux, with the real `bwrap`.** A test starts `bwrap` where one can start, and checks that a process inside writes only to the workspace, has no capabilities, and cannot unmount or remount. Before the release, a stand-in agent that runs commands was also confined by a real `score --sandbox`, as root. It could not read `~/.ssh`, and `umount`, a remount and a nested `unshare` all failed.
+**Linux, with the real `bwrap`.** A test starts `bwrap` where one can start, and checks that a process inside writes only to the workspace, has no capabilities, and cannot unmount or remount. Before the release, a stand-in agent that runs commands was also confined by a real `score --sandbox`, as root. It could not read `~/.ssh`, and `umount`, a remount and a nested `unshare` all failed. Real Claude Code made 30 runs under it.
 
 **macOS.** Nobody has run the real `sandbox-exec` through this tool. The tests check the profile text only. Treat `--sandbox` on macOS as unproven.
 

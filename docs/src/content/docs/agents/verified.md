@@ -112,7 +112,7 @@ On 2027-01-02, with bubblewrap 0.9.0, as root, a stand-in agent that runs shell 
 | Read `/etc/passwd`                                                                   | Allowed, as documented.  |
 | Write to the run's own workspace                                                     | Allowed.                 |
 
-Without `--sandbox`, the same agent read the home and the project.
+Without `--sandbox`, the same agent read the home and the project. On the same day the real Claude Code 2.1.358 made 30 runs under `--sandbox` on that machine.
 
 `src/__tests__/os-sandbox.test.ts` repeats the core of it wherever a real `bwrap` can start. [Safety](../safety.md#the-sandbox) says what the sandbox does not cover.
 

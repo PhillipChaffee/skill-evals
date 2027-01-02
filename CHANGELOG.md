@@ -79,7 +79,7 @@
 
 If you come from 0.0.1, read [Migrate from 0.0.1](https://phillipchaffee.github.io/skill-evals/docs/guides/migrate-from-0-0-1/). It lists what changed for your cases.
 
-### Breaking changes
+### Breaking changes since 0.0.1
 
 - Cases live in an `evals/` folder beside each `SKILL.md`, in any folder named `skills`. A project-level `evals/cases` folder is no longer read. Every case ID starts with the name of its skill.
 - An unknown key in `case.json` is an error. `--lenient` allows it with a warning.
@@ -90,7 +90,7 @@ If you come from 0.0.1, read [Migrate from 0.0.1](https://phillipchaffee.github.
 - Five runs of each side are the default. It was three.
 - Cursor runs through the optional `@cursor/sdk@1.6.0`, not through the Cursor CLI.
 
-### Added
+### New in 0.1.0
 
 - Verdicts: `helped`, `hurt` or `within noise`, each with a 95% interval. `calibrate` measures the noise of a suite.
 - Comparisons of up to eight versions, and of one version with its hooks, rules, agents or some skills left out.
