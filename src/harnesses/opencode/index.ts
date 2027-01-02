@@ -1,129 +1,45 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { EventInput } from "../../transcript.js";
+import type { Harness } from "../shared.js";
 import {
-  callPart,
-  callsOf,
-  numbered,
-  resultPart,
-  textPart,
-} from "../../transcript.js";
-import type { Harness, ToolKind, TurnState } from "../shared.js";
-import {
-  NOT_REPORTED,
   ANTHROPIC_ENV,
   OPENAI_ENV,
-  jsonLines,
+  notPackaged,
   opt,
   placeSkills,
   pluginDir,
-  sumTokens,
   stringArg,
 } from "../shared.js";
 import { looksRateLimited } from "../rate-limit.js";
+import { completeStream } from "./export.js";
+import { loggedError } from "./log.js";
+import { countTurns, parse } from "./stream.js";
 
-const KINDS: Record<string, ToolKind> = {
-  bash: "shell",
-  read: "read",
-  write: "write",
-  edit: "edit",
-  patch: "edit",
-  grep: "search",
-  glob: "search",
-  list: "search",
-  webfetch: "web",
-  websearch: "web",
-  skill: "skill",
-  task: "subagent",
-};
-
-/** The part of a `tool_use` event, which the stream writes once the tool has run. */
-interface ToolPart {
-  tool: string;
-  callID?: string;
-  state?: {
-    status?: string;
-    input?: unknown;
-    output?: string;
-    error?: string;
-    time?: { start?: number; end?: number };
-  };
-}
+const ENTRIES = ["index.ts", "index.js", "index.mjs"];
 
 /**
- * Reads the transcript parts of a stream.
- * @param events - The events of the stream, in order.
- * @returns Text parts; for each tool, one call (a `running` and a `completed` event with the same `callID` make one when the tool is the same),
- *   and, when the state holds an output or an error, its result with the duration from its start and end times, when
- *   both are numbers. The `turn` of an event counts the `step_start` events seen so far.
+ * Finds why OpenCode loads nothing of a plugin directory. It takes the directory as a package and runs its entry
+ * (seen on 1.19.6), so a directory of skills or `.opencode/plugins/` alone gives it nothing, and it says nothing.
+ * @param dir - The directory.
+ * @returns What it lacks; null when OpenCode has an entry to run.
  */
-function transcriptParts(events: Event[]): EventInput[] {
-  let turn = 0;
-  const called = new Set<string>();
-  return events.flatMap((e): EventInput[] => {
-    if (e.type === "step_start") turn += 1;
-    if (e.type === "text") {
-      return e.part.text ? [textPart(e.part.text, { turn })] : [];
-    }
-    if (e.type !== "tool_use") return [];
-    const { tool, callID: callId, state } = e.part;
-    const key = `${callId ?? ""}\u0000${tool}`;
-    const first = !callId || !called.has(key);
-    if (callId) called.add(key);
-    const call = first
-      ? [callPart(KINDS, { name: tool, input: state?.input, callId }, { turn })]
-      : [];
-    const output = state?.output ?? state?.error;
-    if (output === undefined) return call;
-    const { start, end } = state?.time ?? {};
-    return [
-      ...call,
-      resultPart(callId, output, {
-        isError: state?.status === "error",
-        ...(typeof start === "number" && typeof end === "number" && end >= start
-          ? { durationMs: end - start }
-          : {}),
-      }),
-    ];
-  });
-}
-
-/** The events of `opencode run --format json` that the adapter reads. */
-type Event = { sessionID?: string } & (
-  | { type: "step_start" }
-  | {
-      type: "step_finish";
-      part: {
-        cost?: number;
-        tokens: {
-          input: number;
-          output: number;
-          cache: { read: number; write: number };
-        };
-      };
-    }
-  | { type: "text"; part: { text: string } }
-  | { type: "tool_use"; part: ToolPart }
-  | { type: "error"; error?: { name?: string; data?: { message?: string } } }
-);
-
-/**
- * Counts the turns of a stream as its lines arrive: one for each `step_start`, as the transcript's `turn` does.
- * @param line - One parsed line of the stream.
- * @param state - Raises `turns`.
- */
-function countTurns(line: unknown, state: TurnState): void {
-  const one = Object(line) as Event;
-  // Only the main session counts: the session id of the first event that carries one. Another id is a subagent's.
-  if (one.sessionID !== undefined) {
-    if (state.seen.size === 0) state.seen.add(one.sessionID);
-    else if (!state.seen.has(one.sessionID)) return;
-  }
-  if (one.type === "step_start") state.turns += 1;
+function pluginFault(dir: string): string | null {
+  const file = path.join(dir, "package.json");
+  const { main, exports } = (
+    fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {}
+  ) as Record<string, unknown>;
+  return main !== undefined ||
+    exports !== undefined ||
+    ENTRIES.some((entry) => fs.existsSync(path.join(dir, entry)))
+    ? null
+    : notPackaged(
+        "opencode",
+        'has no package.json with a "main", and no index file',
+      );
 }
 
 // The revision of the command line this adapter builds; raise it when a change to the arguments changes what a run does.
-const ARGV_REVISION = 1;
+const ARGV_REVISION = 2;
 
 const opencode: Harness = {
   id: "opencode",
@@ -134,29 +50,49 @@ const opencode: Harness = {
   skillOf: (call) => stringArg(call, ["name"]),
   authFiles: [".local/share/opencode/auth.json"],
   authEnv: [...ANTHROPIC_ENV, ...OPENAI_ENV],
+  ownConfig: [
+    ".config/opencode/opencode.json",
+    ".config/opencode/opencode.jsonc",
+  ],
   capabilities: new Set([
     "subagents",
     "toolOutputs",
     "assistantText",
     "toolDurations",
     "turnGrouping",
+    "childCalls",
+    "childText",
     // The runner writes the history as a block in front of the first prompt, so every adapter has it.
     "history",
   ]),
+  pluginFault,
   argvRevision: ARGV_REVISION,
-  status: "scripted",
+  status: "limited",
   reportsCost: true,
+  // 1.19.6 installs its plugin package into the config directory in the background of a run.
+  caches: [
+    ".npm/_cacache",
+    ".config/opencode/node_modules",
+    ".cache/opencode/node_modules",
+  ],
+  // With every permission denied, 1.19.6 offers the model no tool.
+  noTools: true,
   isRateLimit: looksRateLimited,
 
-  invocation({ subject, home, workspace, prompt, model }) {
+  invocation({ subject, home, workspace, prompt, model, noTools }) {
     const configDir = path.join(home, ".config", "opencode");
     fs.mkdirSync(configDir, { recursive: true });
     // V1 reads "plugin" and ignores "plugins" (seen on 1.19.6); V2 is documented to read "plugins".
     const plugin = pluginDir(subject);
     const plugins = plugin ? [plugin] : [];
+    // OpenCode reads config.json too, and merges opencode.json over it, which leaves that name for a case's own file.
     fs.writeFileSync(
-      path.join(configDir, "opencode.json"),
-      JSON.stringify({ plugin: plugins, plugins }),
+      path.join(configDir, "config.json"),
+      JSON.stringify({
+        plugin: plugins,
+        plugins,
+        ...(noTools === true && { permission: "deny" }),
+      }),
     );
     const placed = placeSkills(subject, path.join(home, ".agents", "skills"));
     return {
@@ -166,6 +102,13 @@ const opencode: Harness = {
         "--format",
         "json",
         "--auto",
+        // Without a title OpenCode asks the model for one, which its stream and its cost leave out.
+        "--title",
+        "run",
+        // A provider error that OpenCode retries shows only in its log.
+        "--print-logs",
+        "--log-level",
+        "ERROR",
         "--dir",
         workspace,
         ...opt("-m", model),
@@ -177,40 +120,9 @@ const opencode: Harness = {
   },
 
   countTurns,
-
-  parse(stdout) {
-    const events = jsonLines(stdout) as Event[];
-    const steps = events
-      .filter((e) => e.type === "step_finish")
-      .map((e) => e.part);
-    const failure = events.find((e) => e.type === "error")?.error;
-    const unfinished = steps.length ? null : "no step_finish event";
-    const transcript = numbered(transcriptParts(events));
-    return {
-      finalText: events
-        .slice(events.map((e) => e.type).lastIndexOf("step_start") + 1)
-        .filter((e) => e.type === "text")
-        .map((e) => e.part.text)
-        .join(""),
-      toolCalls: callsOf(transcript),
-      transcript,
-      sessionId: events.find((e) => e.sessionID)?.sessionID ?? null,
-      tokens: sumTokens(
-        steps.map(({ tokens }) => ({
-          input: tokens.input + tokens.cache.read + tokens.cache.write,
-          output: tokens.output,
-        })),
-      ),
-      costUsd: steps.length
-        ? steps.reduce((total, step) => total + (step.cost ?? 0), 0)
-        : null,
-      loaded: NOT_REPORTED,
-      error: failure
-        ? failure.data?.message || failure.name || "error"
-        : unfinished,
-      unfinished: !failure && steps.length === 0,
-    };
-  },
+  parse,
+  completeStream,
+  loggedError,
 };
 
 export default opencode;

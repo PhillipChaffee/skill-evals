@@ -119,14 +119,14 @@ test("a tool name that an adapter's table lacks, an inherited property name incl
   expect(kinds).toEqual(["other", "other", "shell"]);
 });
 
-test("codex reads every kind of tool item, and no other item, as a tool call", () => {
+test("codex reads every kind of tool item, an unknown one too, and no item that is none, as a tool call", () => {
   const item = (fields: object) => ({ type: "item.completed", item: fields });
   const { toolCalls } = parseText(
     "codex",
     lines(
       item({ type: "file_change", changes: ["a.txt"] }),
       item({ type: "mcp_tool_call", server: "s", tool: "t", arguments: {} }),
-      item({ type: "collab_tool_call", tool: "spawn", prompt: "go" }),
+      item({ type: "collab_tool_call", tool: "spawn_agent", prompt: "go" }),
       item({ type: "web_search", query: "q" }),
       item({ type: "reasoning", text: "hm" }),
       item({ type: "toString" }),
@@ -142,10 +142,11 @@ test("codex reads every kind of tool item, and no other item, as a tool call", (
     {
       name: "collab_tool_call",
       kind: "subagent",
-      input: { tool: "spawn", prompt: "go" },
+      input: { tool: "spawn_agent", prompt: "go" },
       dispatch: { type: null, model: null, effort: null },
     },
     { name: "web_search", kind: "web", input: { query: "q" } },
+    { name: "toString", kind: "other", input: {} },
   ]);
 });
 

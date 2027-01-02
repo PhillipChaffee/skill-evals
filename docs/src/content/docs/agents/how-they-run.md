@@ -3,17 +3,61 @@ title: How each harness is started
 description: How each harness loads a plugin, takes the prompt, and what it reports.
 ---
 
-[Harnesses](harnesses.md) lists the harnesses in the order `run` and `score` prefer them. Pi leads because it has the smallest measured install (Pi 204 MB, OpenCode 412 MB, Codex 424 MB), starts in about a second, and reports tokens and cost.
+[Harnesses](harnesses.md) lists the harnesses in the order `run` and `score` prefer them. The order follows how much of each harness was [proven with a real model](verified.md), so Claude Code leads. The report names the harness that ran and why it was chosen.
 
 | Harness       | Executable | How a plugin is loaded                                                        | How the prompt is passed | Reports                                                      |
 | ------------- | ---------- | ----------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------ |
-| `pi`          | `pi`       | `-e <dir>` with discovery switched off (`-ne -ns -np`)                        | on standard input        | tokens, cost                                                 |
 | `claude-code` | `claude`   | `--plugin-dir <dir>`                                                          | after `--`               | tokens, cost, loaded plugins, skills, agents and MCP servers |
 | `cursor`      | `node`     | Not supported. Skills subjects go in the temporary home's `.cursor/skills`.   | JSON on standard input   | tokens when supplied by the SDK; no cost or loading report   |
-| `opencode`    | `opencode` | a `plugin` entry in the new home's `opencode.json`                            | after `--`               | tokens, cost                                                 |
+| `pi`          | `pi`       | `-e <dir>` with discovery switched off (`-ne -ns -np`)                        | on standard input        | tokens, cost                                                 |
+| `opencode`    | `opencode` | a `plugin` entry in the new home's OpenCode configuration                     | after `--`               | tokens, cost                                                 |
 | `codex`       | `codex`    | `codex plugin marketplace add <dir>` and `codex plugin add` into the new home | after `--`               | tokens                                                       |
 
 To use a different executable, set `SKILL_EVALS_BIN_<ID>` (for example `SKILL_EVALS_BIN_CLAUDE_CODE=/opt/bin/claude`). Use it when a version-manager shim needs your real home directory to find the binary.
+
+## Logins
+
+Each harness gets the files and variables that hold its own login, and no other secret of your shell.
+
+| Harness       | Files, copied from your home                   | Variables                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code` | `.claude/.credentials.json`                    | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN` (a subscription token from `claude setup-token`). With `CLAUDE_CODE_USE_BEDROCK=1` also `AWS_REGION`, `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`. `CLAUDE_CODE_USE_VERTEX` is passed on alone, so name the other variables of Vertex in `env` |
+| `cursor`      | none                                           | `CURSOR_API_KEY`, which a command that uses Cursor cannot start without                                                                                                                                                                                                                                                                                                             |
+| `pi`          | `.pi/agent/auth.json`, `.pi/agent/models.json` | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`                                                                                                                                                                                                                                                                              |
+| `opencode`    | `.local/share/opencode/auth.json`              | the same as Pi                                                                                                                                                                                                                                                                                                                                                                      |
+| `codex`       | `.codex/auth.json`                             | `CODEX_API_KEY`. Codex reads no login from `OPENAI_API_KEY`                                                                                                                                                                                                                                                                                                                         |
+
+A key that is not in the table, such as `OPENROUTER_API_KEY`, must be named in the `env` key of `skill-evals.config.json`. A harness that fails without one is reported with the name of the variable. This is a whole configuration for Pi on OpenRouter:
+
+```json
+{
+  "harness": "pi",
+  "model": "openrouter/<model id>",
+  "env": ["OPENROUTER_API_KEY"]
+}
+```
+
+On Amazon Bedrock, Pi and OpenCode need the `AWS_*` variables in `env` too.
+
+## Pi
+
+The `pi` package is [`@earendil-works/pi-coding-agent`](https://www.npmjs.com/package/@earendil-works/pi-coding-agent). The older `@mariozechner/pi-coding-agent` is deprecated.
+
+A run takes your default provider and model from `~/.pi/agent/settings.json`, and nothing else of that file. The run record names the model that answered. Pi's own retries are off, because a request that it repeats counts as a turn. Use `--retries` instead, which starts the run again after a rate limit. The run writes that file, so a case cannot bring its own in its `home` directory.
+
+## Codex
+
+Codex 0.180.0 leaves the skills' descriptions out of what the model sees by default. A run turns the descriptions back on (`features.omit_skill_descriptions=false`), since a skill's description is what makes an agent load it. So a skill may load in a run and not in your own Codex, unless you set the same feature there.
+
+Your `~/.codex/config.toml` is not used, so a run does not see a model provider that you configured in it. A case can bring its own in its `home` directory, as `.codex/config.toml`. Name the variable that the provider reads its key from in `env`.
+
+Codex cannot start with no tools, so it can judge only under `--sandbox`.
+
+## OpenCode
+
+Your `~/.config/opencode/opencode.json` is not used, so a run does not see a provider that you configured in it. A case can bring its own in its `home` directory. Name the variable that holds your provider's key in `env`.
+
+When a usage limit is reached, OpenCode waits and prints nothing. A run reads its log and ends at once with the limit as its error.
 
 ## Cursor
 

@@ -61,8 +61,8 @@ Each harness's suite score is over its own applicable cases, and it is printed a
 | `toolOutputs`   | The stream carries what each tool returned, so a check can read a tool's output.                                                                                                         |
 | `assistantText` | The stream carries the agent's text between its tool calls, not only its final answer.                                                                                                   |
 | `turnGrouping`  | The stream says which tool calls belong to one assistant turn, so a check can ask for calls in the same turn.                                                                            |
-| `childCalls`    | The stream attributes each tool call to the agent that made it, so a check can tell a subagent's calls from the parent's.                                                                |
-| `childText`     | The stream carries the text that a subagent wrote, apart from the parent's.                                                                                                              |
+| `childCalls`    | The record has each subagent's tool calls and says which agent made each call, so a check can tell a subagent's calls from the parent's.                                                 |
+| `childText`     | The record has the text that a subagent wrote, apart from the parent's.                                                                                                                  |
 | `rules`         | The adapter installs the subject's rules and instruction file (the config's `rules` and `instructionFile`) the way the harness reads them, so a case can plant a rule and see it obeyed. |
 | `rulesReport`   | Not supported yet: no shipped harness declares it. The harness reports the rule and instruction texts it loaded, so a check can show that a rule reached the model.                      |
 | `hooks`         | The stream shows each hook that ran, with its event, exit code and the context it added, so a check can read a hook's result.                                                            |
@@ -84,39 +84,39 @@ Each harness's suite score is over its own applicable cases, and it is printed a
 
 An adapter declares a capability only when a parser test proves it on a stream. `yes` means that it does. A cell that says `no` is not a claim that the harness cannot do it, only that no test proves it yet.
 
-| Capability      | `pi` | `claude-code` | `cursor` | `opencode` | `codex` |
-| --------------- | ---- | ------------- | -------- | ---------- | ------- |
-| `subagents`     | no   | yes           | yes      | yes        | yes     |
-| `multiTurn`     | no   | yes           | yes      | no         | no      |
-| `userInvoke`    | no   | yes           | no       | no         | no      |
-| `toolOutputs`   | yes  | yes           | no       | yes        | yes     |
-| `assistantText` | yes  | yes           | yes      | yes        | yes     |
-| `turnGrouping`  | yes  | yes           | yes      | yes        | no      |
-| `childCalls`    | no   | yes           | no       | no         | no      |
-| `childText`     | no   | yes           | no       | no         | no      |
-| `rules`         | no   | yes           | yes      | no         | no      |
-| `rulesReport`   | no   | no            | no       | no         | no      |
-| `hooks`         | no   | yes           | no       | no         | no      |
-| `history`       | yes  | yes           | yes      | yes        | yes     |
-| `historyNative` | no   | yes           | no       | no         | no      |
-| `askUser`       | no   | no            | no       | no         | no      |
-| `toolDurations` | no   | no            | no       | yes        | no      |
-| `sessionStore`  | no   | yes           | no       | no         | no      |
-| `compact`       | no   | yes           | yes      | no         | no      |
-| `clear`         | no   | yes           | yes      | no         | no      |
-| `resume`        | no   | yes           | yes      | no         | no      |
-| `mcp`           | no   | yes           | yes      | no         | no      |
-| `skillListing`  | no   | yes           | no       | no         | no      |
-| `loadedReport`  | no   | yes           | no       | no         | no      |
-| `isolated`      | no   | yes           | no       | no         | no      |
-| `sandbox`       | no   | no            | no       | no         | no      |
+| Capability      | `claude-code` | `cursor` | `pi` | `opencode` | `codex` |
+| --------------- | ------------- | -------- | ---- | ---------- | ------- |
+| `subagents`     | yes           | yes      | no   | yes        | yes     |
+| `multiTurn`     | yes           | yes      | no   | no         | no      |
+| `userInvoke`    | yes           | no       | no   | no         | no      |
+| `toolOutputs`   | yes           | no       | yes  | yes        | yes     |
+| `assistantText` | yes           | yes      | yes  | yes        | yes     |
+| `turnGrouping`  | yes           | yes      | yes  | yes        | no      |
+| `childCalls`    | yes           | no       | no   | yes        | yes     |
+| `childText`     | yes           | no       | no   | yes        | yes     |
+| `rules`         | yes           | yes      | no   | no         | no      |
+| `rulesReport`   | no            | no       | no   | no         | no      |
+| `hooks`         | yes           | no       | no   | no         | no      |
+| `history`       | yes           | yes      | yes  | yes        | yes     |
+| `historyNative` | yes           | no       | no   | no         | no      |
+| `askUser`       | no            | no       | no   | no         | no      |
+| `toolDurations` | no            | no       | no   | yes        | no      |
+| `sessionStore`  | yes           | no       | no   | no         | no      |
+| `compact`       | yes           | yes      | no   | no         | no      |
+| `clear`         | yes           | yes      | no   | no         | no      |
+| `resume`        | yes           | yes      | no   | no         | no      |
+| `mcp`           | yes           | yes      | no   | no         | no      |
+| `skillListing`  | yes           | no       | no   | no         | no      |
+| `loadedReport`  | yes           | no       | no   | no         | no      |
+| `isolated`      | yes           | no       | no   | no         | no      |
+| `sandbox`       | no            | no       | no   | no         | no      |
 
-| Harness       | Status       | What the status says                                                                       |
-| ------------- | ------------ | ------------------------------------------------------------------------------------------ |
-| `pi`          | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
-| `claude-code` | `real-model` | A real model ran through the adapter, so its stream is a capture.                          |
-| `cursor`      | `real-model` | A real model ran through the adapter, so its stream is a capture.                          |
-| `opencode`    | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
-| `codex`       | `scripted`   | The real CLI ran through the adapter against a scripted model endpoint. No real model ran. |
+| Harness       | Status       | What the status says                                                                                   |
+| ------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| `claude-code` | `real-model` | A real model ran through the adapter, so its stream is a capture.                                      |
+| `cursor`      | `real-model` | A real model ran through the adapter, so its stream is a capture.                                      |
+| `pi`          | `limited`    | A few cases ran through the adapter with a real model. The rest ran against a scripted model endpoint. |
+| `opencode`    | `limited`    | A few cases ran through the adapter with a real model. The rest ran against a scripted model endpoint. |
+| `codex`       | `limited`    | A few cases ran through the adapter with a real model. The rest ran against a scripted model endpoint. |
 
 [What was verified](../agents/verified.md) says how each adapter was proven. [Write a case](../guides/write-a-case.md) shows the keys.

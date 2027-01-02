@@ -24,6 +24,8 @@ import { countCursorTurns, parseCursor } from "./stream.js";
 
 const worker = fileURLToPath(new URL("./worker.js", import.meta.url));
 
+const API_KEY = "CURSOR_API_KEY";
+
 const within = (child: string, parent: string): boolean =>
   !leaves(path.relative(parent, child));
 
@@ -75,7 +77,6 @@ export const cursorRuntimeDescriptor: HarnessRuntime = {
   judgeIdentity: (harness) => cursorJudgeIdentity(harness),
   modelError: CURSOR_MODEL_ERROR,
   judgeModelError: CURSOR_JUDGE_MODEL_ERROR,
-  pluginError: CURSOR_PLUGIN_ERROR,
   diagnoseSandboxFailure: (args, sandbox, stderr) => {
     const entry = args[0] ?? "";
     if (!entry || sandbox.backend !== "bwrap") return null;
@@ -96,7 +97,9 @@ const cursor: Harness = {
     ".config/cursor/auth.json",
     ".cursor/sdk/auth.json",
   ],
-  authEnv: ["CURSOR_API_KEY"],
+  authEnv: [API_KEY],
+  requiredEnv: [API_KEY],
+  pluginFault: () => CURSOR_PLUGIN_ERROR,
   capabilities: new Set([
     "subagents",
     "history",

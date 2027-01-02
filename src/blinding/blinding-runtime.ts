@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import type { Case } from "../cases/cases.js";
-import { OWN_NAME, childEnv } from "../env.js";
+import { OWN_NAME, childEnv, loginNames } from "../env.js";
 import type { ChildEnvInput } from "../env.js";
 import type { Located } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
@@ -60,7 +60,7 @@ export function requireBlindRun(input: {
       ) as Record<string, string>,
     },
     harnesses: input.chosen.map(({ harness, bin }) => ({
-      authEnv: harness.authEnv,
+      authEnv: loginNames(harness, process.env),
       withhold: input.withheldBy(harness),
       scrubEnv: harness.scrubEnv,
       bin,

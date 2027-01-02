@@ -171,7 +171,7 @@ test("with no harness installed, score names the ones it looked for", async () =
   });
   expect(none.status).toBe(USAGE_ERROR);
   expect(none.stderr).toMatch(
-    /no harness is installed; looked for pi, claude-code, cursor, opencode, codex/,
+    /no harness is installed; looked for claude-code, cursor, pi, opencode, codex/,
   );
 });
 

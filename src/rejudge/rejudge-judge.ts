@@ -1,5 +1,9 @@
 import { isJudged } from "../checks/index.js";
-import { findBin, requireIsolation } from "../harnesses/index.js";
+import {
+  findBin,
+  requireIsolation,
+  requireLogins,
+} from "../harnesses/index.js";
 import type { Located } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import type { JudgeApi } from "../judge/judge-api.js";
@@ -79,10 +83,9 @@ export function requireJudge(
   if (unique.length > 0) {
     if (source.results.meta.isolated)
       requireIsolation(unique, "the judge harness");
-    requireJudgeWithoutTools(
-      unique.map(({ harness }) => harness),
-      null,
-    );
+    const harnesses = unique.map(({ harness }) => harness);
+    requireJudgeWithoutTools(harnesses, null);
+    requireLogins(harnesses);
   }
   return judges;
 }

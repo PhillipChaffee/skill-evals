@@ -59,7 +59,7 @@ test("an adapter whose stream shows only the dispatch call records null metadata
       type: "item.completed",
       item: {
         type: "collab_tool_call",
-        tool: "spawn",
+        tool: "spawn_agent",
         prompt: "name: planner",
       },
     }),
@@ -180,7 +180,7 @@ test.each([
     "codex",
     {
       type: "item.completed",
-      item: { type: "collab_tool_call", tool: "spawn", prompt: "go" },
+      item: { type: "collab_tool_call", tool: "spawn_agent", prompt: "go" },
     },
   ],
   [

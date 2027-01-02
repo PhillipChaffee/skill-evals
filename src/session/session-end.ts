@@ -90,9 +90,14 @@ export function endOf(run: Ended): RunEnd {
   }
   if (stoppedBy === "agent") {
     // The harness's own message is the most specific one, but only when it produced a stream at all, and the whole of it:
-    // a failure after exit code 0 means that the end of the output was dropped.
+    // a failure after exit code 0 means that the end of the output was dropped. That the stream has no ending is not one
+    // either: a process that failed says why in its exit code and on standard error.
     const whole = run.stdout.trim() !== "" && run.exec.exit !== 0;
-    const error = (whole && parsed.error) || failure || parsed.error || null;
+    const own = whole ? parsed.error : null;
+    const error =
+      own && parsed.unfinished && failure
+        ? `${failure.replace(/: $/, "")} (${own})`
+        : own || failure || parsed.error || null;
     return { stoppedBy, error, parsed };
   }
   const error = stoppedError(run, stoppedBy);

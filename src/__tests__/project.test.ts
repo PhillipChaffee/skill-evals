@@ -83,7 +83,7 @@ test("list shows the harnesses in preference order, the default one, and the cas
   const box = sandbox();
   const empty = await box.cli(["list"]);
   expect(empty.status).toBe(0);
-  expect(empty.stdout).toMatch(/pi.*claude-code.*cursor.*opencode.*codex/s);
+  expect(empty.stdout).toMatch(/claude-code.*cursor.*pi.*opencode.*codex/s);
   expect(empty.stdout).toMatch(/^- pi: not installed \("pi" not found\)$/m);
   expect(empty.stdout).toMatch(
     /^- claude-code: installed \(.*fake-agent\.mjs\)$/m,

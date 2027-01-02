@@ -228,22 +228,44 @@ export const promptInput = (
     ? { args: [], stdin: prompt }
     : { args: ["--", prompt] };
 
-/** The variables that log in to Anthropic's API, to Bedrock and to Vertex. Names are exact, never a prefix. */
+/** The variables that log in to Anthropic's API. Names are exact, never a prefix. */
 export const ANTHROPIC_ENV = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_AUTH_TOKEN",
   "ANTHROPIC_BASE_URL",
-  "CLAUDE_CODE_USE_BEDROCK",
-  "CLAUDE_CODE_USE_VERTEX",
-  "AWS_REGION",
-  "AWS_PROFILE",
-  "AWS_ACCESS_KEY_ID",
-  "AWS_SECRET_ACCESS_KEY",
-  "AWS_SESSION_TOKEN",
 ];
+
+/**
+ * Claude Code's switches for Bedrock and Vertex, each with the variables that it then logs in with
+ * (https://code.claude.com/docs/en/amazon-bedrock, https://code.claude.com/docs/en/google-vertex-ai).
+ */
+export const CLOUD_ENV = {
+  CLAUDE_CODE_USE_BEDROCK: [
+    "AWS_REGION",
+    "AWS_PROFILE",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "AWS_BEARER_TOKEN_BEDROCK",
+  ],
+  CLAUDE_CODE_USE_VERTEX: [
+    "CLOUD_ML_REGION",
+    "ANTHROPIC_VERTEX_PROJECT_ID",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+  ],
+};
 
 /** The variables that log in to OpenAI's API. */
 export const OPENAI_ENV = ["OPENAI_API_KEY", "OPENAI_BASE_URL"];
+
+/**
+ * Words the refusal of a plugin that a harness loads nothing of.
+ * @param id - The harness.
+ * @param lack - What the plugin lacks, as the end of a sentence about it.
+ * @returns The message, which says how to test the plugin's skills instead.
+ */
+export const notPackaged = (id: string, lack: string): string =>
+  `${id} cannot load the subject as a plugin: it ${lack}. To test its skills alone, name their folder, such as --subject ./skills`;
 
 /**
  * Compares two paths that may reach one directory through different symlinks.

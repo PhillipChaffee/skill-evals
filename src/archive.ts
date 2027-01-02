@@ -38,6 +38,8 @@ export interface Archivable {
   authSources?: string[] | undefined;
   /** Additional login paths protected across both home and workspace roots without copying. */
   protectedAuthPaths?: string[] | undefined;
+  /** Directories of the home that hold only packages that were fetched. They never go into an archive. */
+  caches?: string[] | undefined;
 }
 
 /** A run's files, unpacked at the layout of the run. */
@@ -198,7 +200,7 @@ export function stageRun(source: Archivable): Staged {
     stage(source.workspace, path.join(area.dir, WORKSPACE), banned);
     stage(source.home, path.join(area.dir, HOME), {
       ...banned,
-      paths: homeAuth,
+      paths: [...homeAuth, ...(source.caches ?? [])],
     });
     const names = [WORKSPACE, HOME, HOME_SEED];
     if (source.seedDir !== null) {

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { childEnv } from "./env.js";
+import { childEnv, loginNames } from "./env.js";
 import { exec } from "./exec.js";
 import type { Harness, LoginCopy } from "./harnesses/harness.js";
 import { tempDir, UsageError } from "./scope.js";
@@ -140,7 +140,7 @@ export async function notReady(
         harnessEnv: dir
           ? { [dir.variable]: path.join(home.dir, dir.path) }
           : {},
-        authEnv: harness.authEnv,
+        authEnv: loginNames(harness, process.env),
         scrubEnv: harness.scrubEnv,
         pass: coming.pass ?? [],
         withhold: [],

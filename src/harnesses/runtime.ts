@@ -32,25 +32,3 @@ export const judgeIdentityOf = (harness: {
   id: string;
   argvRevision: number;
 }): string | undefined => RUNTIMES.get(harness.id)?.judgeIdentity(harness);
-
-/**
- * Validates subject and model prerequisites for a single probe run without launching the harness.
- * @param id - The harness id.
- * @param run - The probe subject and optional model.
- * @param run.subject - The subject being probed.
- * @param run.subject.kind - Whether the subject is a plugin, skill set, or none.
- * @param run.model - The model passed to `check`.
- * @returns Why the probe cannot start, or null when it can.
- */
-export function probePreflightError(
-  id: string,
-  run: { subject: { kind: string }; model: string | undefined },
-): string | null {
-  const runtime = RUNTIMES.get(id);
-  if (runtime === undefined) return null;
-  if (run.subject.kind === "plugin" && runtime.pluginError !== undefined)
-    return runtime.pluginError;
-  return !run.model?.trim() && runtime.modelError !== undefined
-    ? runtime.modelError
-    : null;
-}

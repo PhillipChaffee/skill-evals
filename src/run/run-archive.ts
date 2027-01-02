@@ -38,6 +38,7 @@ export function stageKept(plan: RunPlan, ran: SessionResult): Staged | null {
         loginSource(plan.harness, relative),
       ),
       protectedAuthPaths: plan.harness.protectedAuthPaths,
+      caches: plan.harness.caches,
     });
   } catch (error) {
     console.error(

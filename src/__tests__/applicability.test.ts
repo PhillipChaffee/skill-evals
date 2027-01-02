@@ -127,6 +127,7 @@ test("every capability has a one-sentence meaning, and the names are the fixed l
   expect(() => readNeeds(["bin:a b"], "f")).toThrow(UsageError);
 });
 
+const CHILD_CAPABILITIES = ["childCalls", "childText"];
 const CURSOR_CAPABILITIES = [
   "subagents",
   "history",
@@ -146,7 +147,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
   );
   expect(declared).toEqual({
     pi: [
-      "scripted",
+      "limited",
       ["toolOutputs", "assistantText", "turnGrouping", "history"],
     ],
     "claude-code": [
@@ -154,8 +155,7 @@ test("the adapters declare what their parsers and fixtures show today", () => {
       [
         "subagents",
         "turnGrouping",
-        "childCalls",
-        "childText",
+        ...CHILD_CAPABILITIES,
         "loadedReport",
         "skillListing",
         "isolated",
@@ -176,19 +176,26 @@ test("the adapters declare what their parsers and fixtures show today", () => {
     ],
     cursor: [REAL_MODEL, CURSOR_CAPABILITIES],
     opencode: [
-      "scripted",
+      "limited",
       [
         "subagents",
         "toolOutputs",
         "assistantText",
         "toolDurations",
         "turnGrouping",
+        ...CHILD_CAPABILITIES,
         "history",
       ],
     ],
     codex: [
-      "scripted",
-      ["subagents", "toolOutputs", "assistantText", "history"],
+      "limited",
+      [
+        "subagents",
+        "toolOutputs",
+        "assistantText",
+        ...CHILD_CAPABILITIES,
+        "history",
+      ],
     ],
   });
 });
@@ -255,7 +262,7 @@ test("the documented example case needs git, and skips its subagent check where 
   const [loaded] = loadCases(examples, "requires");
   const host = hostCapabilities(loaded ? [loaded] : []);
   expect(host.has("bin:git")).toBe(true);
-  const [pi] = HARNESSES;
+  const pi = HARNESSES.find(({ id }) => id === "pi");
   expect(loaded && pi && applicability(pi, loaded, host)).toEqual({
     applicable: true,
     skipped: [2],

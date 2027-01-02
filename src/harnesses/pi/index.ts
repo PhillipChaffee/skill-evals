@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { EventInput } from "../../transcript.js";
 import {
@@ -46,6 +48,8 @@ interface Message {
   };
   stopReason: string;
   errorMessage?: string;
+  provider?: string;
+  model?: string;
 }
 
 /** The events of `pi --mode json` that the adapter reads. */
@@ -113,8 +117,25 @@ function countTurns(line: unknown, state: TurnState): void {
   if ((Object(line) as Event).type === "turn_start") state.turns += 1;
 }
 
+/**
+ * Makes the settings of a run. Pi's own retries are off: it counts each one as a turn, and `--retries` is the one place
+ * that decides how often a run is tried.
+ * @returns The settings, with the default provider and model of the user's own.
+ */
+function settings(): object {
+  const file = path.join(os.homedir(), ".pi", "agent", "settings.json");
+  const own = fs.existsSync(file)
+    ? (JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>)
+    : {};
+  return {
+    defaultProvider: own["defaultProvider"],
+    defaultModel: own["defaultModel"],
+    retry: { enabled: false },
+  };
+}
+
 // The revision of the command line this adapter builds; raise it when a change to the arguments changes what a run does.
-const ARGV_REVISION = 1;
+const ARGV_REVISION = 2;
 
 const pi: Harness = {
   id: "pi",
@@ -131,15 +152,21 @@ const pi: Harness = {
     "history",
   ]),
   argvRevision: ARGV_REVISION,
-  status: "scripted",
+  status: "limited",
   reportsCost: true,
+  noTools: true,
   isRateLimit: looksRateLimited,
   isolationGap:
     "It is always started with discovery switched off (`-ne -ns -np`), whatever the flag says, and that stays its default. It reports nothing it loaded, so it cannot run `--isolated` until an adapter can prove what it loaded.",
 
-  invocation({ subject, home, prompt, model }) {
+  invocation({ subject, home, prompt, model, noTools }) {
     const agentDir = path.join(home, ".pi", "agent");
     const skills = placeSkills(subject, path.join(agentDir, "skills"));
+    fs.mkdirSync(agentDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(agentDir, "settings.json"),
+      JSON.stringify(settings()),
+    );
     return {
       placed: skills,
       args: [
@@ -154,6 +181,7 @@ const pi: Harness = {
         ...opt("-e", pluginDir(subject)),
         ...Object.values(skills).flatMap((dir) => ["--skill", dir]),
         ...opt("--model", model),
+        ...(noTools === true ? ["--no-tools"] : []),
       ],
       // Pi has no `--` separator and reads a leading `-` or `@` in a message argument as a flag or a file.
       stdin: prompt,
@@ -193,6 +221,9 @@ const pi: Harness = {
         ? usages.reduce((total, u) => total + (u.cost?.total ?? 0), 0)
         : null,
       loaded: NOT_REPORTED,
+      model: last?.model
+        ? [last.provider, last.model].filter(Boolean).join("/")
+        : null,
       error: last ? failure : "no turn_end event",
       unfinished: !last,
     };

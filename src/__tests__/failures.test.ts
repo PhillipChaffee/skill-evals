@@ -98,7 +98,7 @@ test("a harness executable that cannot start is a failed run, not a crash", asyn
   );
 });
 
-test("a plugin that an adapter cannot prepare, or whose setup command fails, is a failed run", async () => {
+test("a plugin that Codex cannot load says what it lacks, and one whose setup command fails is a failed run", async () => {
   const box = sandbox();
   const bare = plugin(box, "plugin-bare", {});
   const out = ["--out", path.join(box.root, "probe")];
@@ -110,7 +110,7 @@ test("a plugin that an adapter cannot prepare, or whose setup command fails, is 
   const unprepared = await check(bare);
   expect(unprepared.status).toBe(1);
   expect(unprepared.stdout).toMatch(
-    /^\| codex \| yes \| NO: could not prepare the run: ENOENT.*marketplace\.json/m,
+    /^\| codex \| yes \| NO: codex cannot load the subject as a plugin: it has no \.agents\/plugins\/marketplace\.json.*--subject \.\/skills/m,
   );
 
   // The fake harness is no Codex, so it fails the first `plugin marketplace add`.

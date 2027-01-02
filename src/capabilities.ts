@@ -17,9 +17,9 @@ export const CAPABILITIES = {
   turnGrouping:
     "The stream says which tool calls belong to one assistant turn, so a check can ask for calls in the same turn.",
   childCalls:
-    "The stream attributes each tool call to the agent that made it, so a check can tell a subagent's calls from the parent's.",
+    "The record has each subagent's tool calls and says which agent made each call, so a check can tell a subagent's calls from the parent's.",
   childText:
-    "The stream carries the text that a subagent wrote, apart from the parent's.",
+    "The record has the text that a subagent wrote, apart from the parent's.",
   rules:
     "The adapter installs the subject's rules and instruction file (the config's `rules` and `instructionFile`) the way the harness reads them, so a case can plant a rule and see it obeyed.",
   rulesReport:

@@ -120,6 +120,7 @@ test("--max-cost is refused when only the judge uses Cursor", async () => {
         MAX_COST,
         "1",
       ),
+      { CURSOR_API_KEY: "unused" },
     );
     expect(ran.status).toBe(USAGE);
     expect(ran.stderr).toContain(

@@ -15,7 +15,9 @@ import fs from "node:fs";
  * @param out - The output directory.
  * @returns The parsed lines.
  */
-const CRASHED: unknown = expect.objectContaining({ error: "no result event" });
+const CRASHED: unknown = expect.objectContaining({
+  error: "exit 1: segfault (no result event)",
+});
 const stored = (out: string) =>
   linesIn(out).map(
     (line) => JSON.parse(line) as { attempt: number; attempts?: unknown },
@@ -67,7 +69,7 @@ test("the retries run out: three crashes with --retries 2 leave an invalid run w
   expect(startsOf(box)).toBe(3);
   const [record] = readResults(out).records;
   expect(record?.attempts).toHaveLength(2);
-  expect(record?.error).toBe("no result event");
+  expect(record?.error).toBe("exit 1: segfault (no result event)");
   expect(stored(out)[0]?.attempt).toBe(3);
 });
 
@@ -244,7 +246,7 @@ test("by default a run is made up to two more times after a crash, and each retr
   expect(ran.status, ran.stderr).toBe(EXIT.ok);
   expect(startsOf(box)).toBe(3);
   expect(ran.stderr).toMatch(
-    /claude-code suite\/solo subject1: crash \(no result event\); trying again, 1 of 2\n/,
+    /claude-code suite\/solo subject1: crash \(.*segfault.*\(no result event\)\); trying again, 1 of 2\n/,
   );
   expect(ran.stderr).toContain("trying again, 2 of 2");
   expect(ran.stdout).toContain("1 of 1 runs were retried");

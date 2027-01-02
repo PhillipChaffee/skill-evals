@@ -76,6 +76,6 @@ The archive captures the files after the agent exits and before checks run. For 
 | `remotes/`   | The run's bare remotes and linked worktrees. It is there only when the run had that directory. |
 | `home/`      | The run's throwaway home, without the harness's login files.                                   |
 
-`home-seed.json` records the original home file hashes. The archive excludes the grader, the harness login files, and matching copies of login files of at least 32 bytes. It never follows links in the home directory.
+`home-seed.json` records the original home file hashes. The archive excludes the grader, the harness login files, matching copies of login files of at least 32 bytes, and the packages that OpenCode downloads into its home. It never follows links in the home directory.
 
 `results.json` records each archive’s path and size in `workspaceArchive`. `workspaceArchive.omitted` lists files that the archive skipped. Keep the archives for as long as you need to score those files again.

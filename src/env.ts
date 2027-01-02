@@ -105,6 +105,30 @@ function withoutOwnName(value: string, needs: string[]): string {
   return entries.filter((entry) => !named.includes(entry)).join(path.delimiter);
 }
 
+// The values that turn one of Claude Code's own switches on.
+const ON = /^(?:1|true|yes|on)$/i;
+
+/**
+ * Lists the login variables that a harness gets.
+ * @param harness - The adapter.
+ * @param harness.authEnv - The names it always gets.
+ * @param harness.authEnvWith - The names it gets while the variable that is their key is on.
+ * @param base - The environment to look for the switches in: this process's.
+ * @returns The names, whether or not `base` has them.
+ */
+export const loginNames = (
+  harness: {
+    authEnv: string[];
+    authEnvWith?: Readonly<Record<string, string[]>>;
+  },
+  base: NodeJS.ProcessEnv,
+): string[] => [
+  ...harness.authEnv,
+  ...Object.entries(harness.authEnvWith ?? {}).flatMap(([name, more]) =>
+    ON.test(base[name] ?? "") ? [name, ...more] : [],
+  ),
+];
+
 /** What decides the environment of a harness process. */
 export interface ChildEnvInput {
   /** The throwaway home. */

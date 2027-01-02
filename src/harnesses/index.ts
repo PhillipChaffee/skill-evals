@@ -9,14 +9,15 @@ import { overrideVar } from "./override.js";
 import pi from "./pi/index.js";
 import { runtimeOf } from "./runtime.js";
 import type { Harness } from "./shared.js";
+import type { Subject } from "../subject/subject.js";
 
 export { overrideVar };
 
 /**
  * The harness adapters in default-preference order: the first installed one runs when `--harness` is absent.
- * Pi leads because it has the smallest install, the fastest start, and reports tokens and cost.
+ * The order is how much of each was proven with a real model (see agents/verified).
  */
-export const HARNESSES: Harness[] = [pi, claudeCode, cursor, opencode, codex];
+export const HARNESSES: Harness[] = [claudeCode, cursor, pi, opencode, codex];
 
 /** A harness with the executable to spawn for it. */
 export interface Located {
@@ -142,6 +143,73 @@ export function selectHarnesses(
     chosen: [first],
     reason: `default, the first installed harness in the order ${order}`,
   };
+}
+
+/** A subject, as far as a harness may be unable to load it. */
+type Loads = Pick<Subject, "kind" | "exported">;
+
+/**
+ * Names a login variable that a harness cannot start without and that is not set.
+ * @param harness - The adapter.
+ * @returns What to set; null when nothing is missing.
+ */
+function loginFault(harness: Harness): string | null {
+  const missing = (harness.requiredEnv ?? []).filter(
+    (name) => !process.env[name]?.trim(),
+  );
+  return missing.length > 0
+    ? `${harness.id} needs ${missing.join(", ")}, which is not set in your shell`
+    : null;
+}
+
+/**
+ * Asks an adapter whether it loads a subject.
+ * @param harness - The adapter.
+ * @param loads - What a run would load.
+ * @returns What a plugin lacks for this harness; null for a subject that it loads.
+ */
+const pluginFault = (harness: Harness, loads: Loads): string | null =>
+  loads.kind === "plugin" && loads.exported !== null
+    ? (harness.pluginFault?.(loads.exported) ?? null)
+    : null;
+
+/**
+ * Finds why one run of a harness cannot start, without launching it.
+ * @param harness - The adapter.
+ * @param run - What the run would load, and its model.
+ * @param run.subject - What its home and command line name.
+ * @param run.model - The model; undefined for the harness's default, which not every harness has.
+ * @returns What to change; null when it can start.
+ */
+export const startFault = (
+  harness: Harness,
+  run: { subject: Loads; model: string | undefined },
+): string | null =>
+  pluginFault(harness, run.subject) ??
+  (run.model?.trim() ? undefined : runtimeOf(harness.id)?.modelError) ??
+  loginFault(harness);
+
+/**
+ * Refuses a command that would start a harness without a login variable that it needs.
+ * @param harnesses - The adapters that will start.
+ * @throws {UsageError} Naming the first harness that lacks one, and the variable.
+ */
+export function requireLogins(harnesses: Harness[]): void {
+  const fault = harnesses.map(loginFault).find((one) => one !== null);
+  if (fault) throw new UsageError(fault);
+}
+
+/**
+ * Refuses a plugin that a harness would load nothing of, which would score as if the plugin did not help.
+ * @param harness - The adapter.
+ * @param subjects - What the command loads.
+ * @throws {UsageError} What the plugin lacks.
+ */
+export function requireLoadable(harness: Harness, subjects: Loads[]): void {
+  const fault = subjects
+    .map((subject) => pluginFault(harness, subject))
+    .find((one) => one !== null);
+  if (fault) throw new UsageError(fault);
 }
 
 /**

@@ -1,8 +1,7 @@
 import path from "node:path";
-import { childEnv } from "../env.js";
+import { childEnv, loginNames } from "../env.js";
 import type { ExecResult } from "../exec.js";
 import { exec } from "../exec.js";
-import { runtimeOf } from "../harnesses/runtime.js";
 import type {
   Harness,
   Invocation,
@@ -15,12 +14,12 @@ import type { CanaryReport, CanarySpec } from "../canaries.js";
 import type { History, HistoryMode } from "../history/history-types.js";
 import { watchDirs } from "../isolate.js";
 import type { Confinement } from "../os-sandbox.js";
-import { confine } from "../os-sandbox.js";
 import { withQuestions } from "../question.js";
 import { messageOf } from "../scope.js";
 import type { ChangedFiles, Snapshot } from "../snapshot.js";
 import { mergeChanges, snapshot } from "../snapshot.js";
 import type { Ending } from "../retry.js";
+import { runHarness } from "./harness-process.js";
 import type { OnTimeout, StoppedBy } from "./session-end.js";
 import type { TurnRecord } from "../turns/turn-outcome.js";
 import type { Turn } from "../turns/turn-spec.js";
@@ -207,7 +206,7 @@ const environmentOf =
       home,
       base: process.env,
       harnessEnv,
-      authEnv: session.harness.authEnv,
+      authEnv: loginNames(session.harness, process.env),
       scrubEnv: session.harness.scrubEnv,
       pass: session.pass ?? [],
       withhold: session.withhold ?? [],
@@ -365,38 +364,20 @@ export async function attempt(
   const ready = prior ?? (await prepare(session, { input, invocation }));
   if (failed(ready)) return ready;
   const environment = environmentOf(session, input.home, invocation.env);
-  const started = Date.now();
   const watch = turnWatch(session.harness, session.maxTurns);
-  const inside = confine(
-    session.sandbox,
-    { bin: session.bin, args: invocation.args },
-    { workspace: input.workspace, home: input.home, mcp: input.mcpDir },
-  );
-  const result = await exec(inside.bin, inside.args, {
-    cwd: input.workspace,
-    env: environment({ ...session.env, ...inside.env }),
-    timeoutSeconds: session.timeoutSeconds,
-    stdin: invocation.stdin,
-    // Whatever the agent left running goes with it, so a background process cannot hold the run until its time limit.
-    reapOnExit: true,
+  const { result, ...left } = await runHarness({
+    ...session,
+    input,
+    invocation,
+    environment: (sandbox) => environment({ ...session.env, ...sandbox }),
     onStdout: watch?.onStdout,
   });
-  const failure =
-    (session.sandbox &&
-      result.failure !== null &&
-      runtimeOf(session.harness.id)?.diagnoseSandboxFailure?.(
-        invocation.args,
-        session.sandbox,
-        result.stderr,
-      )) ||
-    result.failure;
   return {
-    ...result,
-    failure,
+    ...left,
     exec: result,
+    firstOutputMs: result.firstOutputMs,
     turns: watch?.turns() ?? null,
     fault: watch?.fault() ?? null,
-    durationMs: Date.now() - started,
     placedChanges: ready.changes(),
     placed: ready.placed,
     homeSeed: ready.homeSeed,

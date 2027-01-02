@@ -1,0 +1,18 @@
+{"type":"thread.started","thread_id":"id-001"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"id-002","type":"collab_tool_call","tool":"spawn_agent","sender_thread_id":"id-001","receiver_thread_ids":["id-003"],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"id-002","type":"collab_tool_call","tool":"spawn_agent","sender_thread_id":"id-001","receiver_thread_ids":["id-003"],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"id-004","type":"collab_tool_call","tool":"wait","sender_thread_id":"id-001","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"in_progress"}}
+{"type":"item.started","item":{"id":"id-005","type":"sub_agent_activity","kind":"completed"}}
+{"type":"item.completed","item":{"id":"id-005","type":"sub_agent_activity","kind":"completed"}}
+{"type":"item.completed","item":{"id":"id-004","type":"collab_tool_call","tool":"wait","sender_thread_id":"id-001","receiver_thread_ids":[],"prompt":null,"agents_states":{},"status":"completed"}}
+{"type":"item.started","item":{"id":"id-006","type":"tool_call","tool":"view_image"}}
+{"type":"item.completed","item":{"id":"id-006","type":"tool_call","tool":"view_image"}}
+{"type":"item.started","item":{"id":"id-007","type":"tool_call","tool":"exec"}}
+{"type":"item.started","item":{"id":"id-008","type":"command_execution","command":"/bin/bash -lc 'echo main'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"id-008","type":"command_execution","command":"/bin/bash -lc 'echo main'","aggregated_output":"main\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"id-007","type":"tool_call","tool":"exec"}}
+{"type":"item.started","item":{"id":"id-009","type":"tool_call","tool":"exec"}}
+{"type":"item.completed","item":{"id":"id-009","type":"tool_call","tool":"exec"}}
+{"type":"item.completed","item":{"id":"id-010","type":"agent_message","text":"done"}}
+{"type":"turn.completed","usage":{"input_tokens":600,"cached_input_tokens":0,"cache_write_input_tokens":0,"output_tokens":60,"reasoning_output_tokens":24}}

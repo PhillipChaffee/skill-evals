@@ -8,6 +8,7 @@ import type { Harness, Tokens, ToolKind, TranscriptEvent } from "../shared.js";
 import {
   sumTokens,
   ANTHROPIC_ENV,
+  CLOUD_ENV,
   jsonLines,
   opt,
   placeSkills,
@@ -193,16 +194,8 @@ const claudeCode: Harness = {
   // `CLAUDE_CODE_OAUTH_TOKEN` (made by `claude setup-token`; the name is in the binary) carries a subscription login in
   // the environment, for a machine whose login is not a file the run copies, such as CI. Only Claude Code reads it, so
   // it is not in `ANTHROPIC_ENV`, which Pi and OpenCode also take.
-  // The rest choose and sign in to Vertex AI and Bedrock
-  // (https://code.claude.com/docs/en/google-vertex-ai, https://code.claude.com/docs/en/amazon-bedrock).
-  authEnv: [
-    ...ANTHROPIC_ENV,
-    "CLAUDE_CODE_OAUTH_TOKEN",
-    "CLOUD_ML_REGION",
-    "ANTHROPIC_VERTEX_PROJECT_ID",
-    "GOOGLE_APPLICATION_CREDENTIALS",
-    "AWS_BEARER_TOKEN_BEDROCK",
-  ],
+  authEnv: [...ANTHROPIC_ENV, "CLAUDE_CODE_OAUTH_TOKEN"],
+  authEnvWith: CLOUD_ENV,
   // https://code.claude.com/docs/en/authentication: in non-interactive mode (`-p`) the key is always used when present.
   keyOverLogin: { key: "ANTHROPIC_API_KEY", login: "CLAUDE_CODE_OAUTH_TOKEN" },
   capabilities: new Set([

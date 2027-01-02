@@ -62,7 +62,10 @@ test("the default harness is the first installed one in preference order", () =>
   expect(chosen(undefined, only("codex", "cursor", CLAUDE_CODE))).toEqual([
     CLAUDE_CODE,
   ]);
-  expect(chosen(undefined, only("codex", CLAUDE_CODE, "pi"))).toEqual(["pi"]);
+  // Pi came first before, although no real model had run on it and one had on Claude Code.
+  expect(chosen(undefined, only("codex", CLAUDE_CODE, "pi"))).toEqual([
+    CLAUDE_CODE,
+  ]);
   expect(chosen("all", only("codex", "pi"))).toEqual(["pi", "codex"]);
   expect(chosen("codex,pi", only("codex", "pi", "cursor"))).toEqual([
     "codex",
@@ -204,7 +207,7 @@ test("each adapter that loads a plugin directory points its harness at it", () =
   expect(after(CLAUDE_CODE, PLUGIN_DIR)).toBe(plugin.dir);
   expect(after("pi", "-e")).toBe(plugin.dir);
   const { home } = invoke("opencode", plugin);
-  const config = path.join(home, ".config/opencode/opencode.json");
+  const config = path.join(home, ".config/opencode/config.json");
   expect(JSON.parse(fs.readFileSync(config, "utf8"))).toEqual({
     plugin: [plugin.dir],
     plugins: [plugin.dir],

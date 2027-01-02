@@ -12,9 +12,9 @@ A harness runs a coding agent through a command-line program or a local SDK. `ru
 
 | Order | Id            | Executable | Variable that names another executable |
 | ----- | ------------- | ---------- | -------------------------------------- |
-| 1     | `pi`          | `pi`       | `SKILL_EVALS_BIN_PI`                   |
-| 2     | `claude-code` | `claude`   | `SKILL_EVALS_BIN_CLAUDE_CODE`          |
-| 3     | `cursor`      | `node`     | `SKILL_EVALS_BIN_CURSOR`               |
+| 1     | `claude-code` | `claude`   | `SKILL_EVALS_BIN_CLAUDE_CODE`          |
+| 2     | `cursor`      | `node`     | `SKILL_EVALS_BIN_CURSOR`               |
+| 3     | `pi`          | `pi`       | `SKILL_EVALS_BIN_PI`                   |
 | 4     | `opencode`    | `opencode` | `SKILL_EVALS_BIN_OPENCODE`             |
 | 5     | `codex`       | `codex`    | `SKILL_EVALS_BIN_CODEX`                |
 
@@ -27,10 +27,6 @@ A harness runs a coding agent through a command-line program or a local SDK. `ru
 | Harness       | Switches added by --isolated                                                                                                                              | What the report proves                                                                                                                                                      | Not proven                                                                                                                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `claude-code` | `--setting-sources user --strict-mcp-config` `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` `CLAUDE_CODE_DISABLE_POLICY_SKILLS=1` `CLAUDE_CODE_DISABLE_ORG_MEMORY=1` | Every plugin directory, plugin-prefixed skill and agent, and MCP server in the init event is the subject's. The report must list plugins and skills, or the run is invalid. | Managed policy settings (hooks, environment, permissions), a managed CLAUDE.md file, rules and hooks, and the organization's managed agents, which the init event does not tell from built-in agents. |
-
-### `pi`
-
-Cannot run with `--isolated`. It is always started with discovery switched off (`-ne -ns -np`), whatever the flag says, and that stays its default. It reports nothing it loaded, so it cannot run `--isolated` until an adapter can prove what it loaded.
 
 ### What `claude-code` does with these switches
 
@@ -47,6 +43,10 @@ Cannot run with `--isolated`. It is always started with discovery switched off (
 ### `cursor`
 
 Cannot run with `--isolated`. It has not been proven to load nothing but the subject.
+
+### `pi`
+
+Cannot run with `--isolated`. It is always started with discovery switched off (`-ne -ns -np`), whatever the flag says, and that stays its default. It reports nothing it loaded, so it cannot run `--isolated` until an adapter can prove what it loaded.
 
 ### `opencode`
 

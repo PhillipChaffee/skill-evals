@@ -15,7 +15,6 @@ export interface HarnessRuntime {
   }) => string | undefined;
   modelError?: string;
   judgeModelError?: string;
-  pluginError?: string;
   diagnoseSandboxFailure?: (
     args: readonly string[],
     sandbox: Confinement,

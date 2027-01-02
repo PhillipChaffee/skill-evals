@@ -4,8 +4,12 @@ import { EXIT } from "./exit-codes.js";
 import { exclusionsOf } from "./exclusions.js";
 import type { Case } from "./cases/cases.js";
 import { loadCases } from "./cases/cases.js";
-import { probePreflightError } from "./harnesses/runtime.js";
-import { findBin, installationOf, namedHarnesses } from "./harnesses/index.js";
+import {
+  findBin,
+  installationOf,
+  namedHarnesses,
+  startFault,
+} from "./harnesses/index.js";
 import type { Harness } from "./harnesses/shared.js";
 import { dirsOf, rootsOf } from "./cases/case-roots.js";
 import type { CaseLocations } from "./skill-cases.js";
@@ -237,7 +241,7 @@ async function probeAll(
   let failed = false;
   for (const { harness, bin } of located) {
     const error = bin
-      ? (probePreflightError(harness.id, run) ??
+      ? (startFault(harness, run) ??
         (await notReady({ harness, bin }, { pass: run.pass, homes: [] })))
       : null;
     if (!bin || error) {

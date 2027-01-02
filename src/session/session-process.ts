@@ -2,6 +2,7 @@ import type { RunInput } from "../harnesses/shared.js";
 import type { Ending } from "../retry.js";
 import type { RunEnd } from "./session-end.js";
 import { endOf } from "./session-end.js";
+import { loginHint } from "./login-hint.js";
 import type { Attempt, Prior, SessionInput } from "./session-attempt.js";
 import { attempt, notStarted, parseStream } from "./session-attempt.js";
 
@@ -34,7 +35,11 @@ export async function runProcess(
     parsed: parseStream(run.harness, made.stdout),
     onTimeout: run.onTimeout,
   });
-  return { attempt: made, end };
+  const hint = loginHint(run, end);
+  return {
+    attempt: made,
+    end: hint ? { ...end, error: `${String(end.error)}\n${hint}` } : end,
+  };
 }
 
 /**

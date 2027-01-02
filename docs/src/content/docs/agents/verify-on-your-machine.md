@@ -3,7 +3,7 @@ title: Verify harnesses on your machine
 description: Step-by-step instructions to run Codex, Cursor, OpenCode and Pi once with a real model, capture their streams, remove what is private, and send back what you saw.
 ---
 
-Claude Code and Cursor ran real models. [What was verified](verified.md) describes the evidence. Use the SDK procedure below to repeat the Cursor qualification. For Codex, OpenCode, and Pi, skip to [Verify CLI harnesses](#verify-cli-harnesses).
+Claude Code and Cursor ran real models. Codex, OpenCode, and Pi ran only a few cases with one. [What was verified](verified.md) describes the evidence. Use the SDK procedure below to repeat the Cursor qualification. For Codex, OpenCode, and Pi, skip to [Verify CLI harnesses](#verify-cli-harnesses).
 
 ## Verify the installed Cursor SDK
 
@@ -104,7 +104,7 @@ You need:
 
 - Node 22 or later, `git`, `tar`, and `bash`.
 - `codex`, `opencode`, and `pi` on your `PATH`, each able to answer one prompt in print mode.
-- A model name for each harness, and a way to log in that survives a new home directory. If a harness fails with a login error, set `OPENAI_API_KEY` for Codex or your provider's key for OpenCode or Pi. Record which harnesses needed the variable.
+- A model name for each harness, and a way to log in that survives a new home directory. If a harness fails with a login error, set `CODEX_API_KEY` for Codex. For OpenCode or Pi, set your provider's key and, unless it is an Anthropic or OpenAI key, add its name to `env` in `skill-evals.config.json`. Record which harnesses needed the variable.
 
 A harness that is not installed is skipped everywhere below. Write "not installed" for it and go on.
 

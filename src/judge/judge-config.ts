@@ -209,30 +209,39 @@ export function requireJudgeWithoutTools(
   );
 }
 
+/** What decides which harnesses judge the cases of a command. */
+interface Judging {
+  cases: Case[];
+  /** The harnesses under test, each of which judges for itself when no judge harness is named. */
+  chosen: Located[];
+  /** The judge harness that was named; undefined when each harness judges for itself. */
+  judgeHarness: Located | undefined;
+  /** The judge API; null when the judge is a harness session, or no case has a judge check. */
+  judgeApi: JudgeApi | null;
+}
+
+/**
+ * Lists the harnesses that a command starts as the judge.
+ * @param run - What the command settled.
+ * @returns The adapters; none for a suite with no judge check and for the judge API.
+ */
+export const judgesOf = (run: Judging): Harness[] =>
+  run.judgeApi === null && run.cases.some((one) => one.checks.some(isJudged))
+    ? (run.judgeHarness ? [run.judgeHarness] : run.chosen).map(
+        ({ harness }) => harness,
+      )
+    : [];
+
 /**
  * Refuses a command whose judged checks would be answered by a judge harness that keeps its tools, unless the judge is
  * sandboxed or asked over the API. A suite with no `judge` check is never refused: a `decision` check makes no
  * harness call.
  * @param run - What the command settled.
- * @param run.cases - The selected cases.
- * @param run.chosen - The harnesses under test, each of which judges for itself when no judge harness is named.
- * @param run.judgeHarness - The judge harness that was named; undefined when each harness judges for itself.
- * @param run.judgeApi - The judge API; null when the judge is a harness session, or no case has a judge check.
  * @param run.sandboxed - Whether `--sandbox` is set.
  * @throws {UsageError} As `requireJudgeWithoutTools` does.
  */
-export function requireSafeJudge(run: {
-  cases: Case[];
-  chosen: Located[];
-  judgeHarness: Located | undefined;
-  judgeApi: JudgeApi | null;
-  sandboxed: boolean;
-}): void {
-  if (run.judgeApi !== null) return;
-  if (!run.cases.some((one) => one.checks.some(isJudged))) return;
-  const judges = run.judgeHarness ? [run.judgeHarness] : run.chosen;
-  requireJudgeWithoutTools(
-    judges.map(({ harness }) => harness),
-    run.sandboxed,
-  );
-}
+export const requireSafeJudge = (
+  run: Judging & { sandboxed: boolean },
+): void => {
+  requireJudgeWithoutTools(judgesOf(run), run.sandboxed);
+};

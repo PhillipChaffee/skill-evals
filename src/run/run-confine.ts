@@ -1,3 +1,4 @@
+import { loginNames } from "../env.js";
 import os from "node:os";
 import { allChecks } from "../cases/case-checks.js";
 import { canariesOf } from "../canaries.js";
@@ -44,7 +45,10 @@ export function confinementOf(
         ...maskingOf({
           ...plan,
           // A login variable can name a file, as GOOGLE_APPLICATION_CREDENTIALS does.
-          pass: [...plan.harness.authEnv, ...(plan.pass ?? [])],
+          pass: [
+            ...loginNames(plan.harness, process.env),
+            ...(plan.pass ?? []),
+          ],
           expose: plan.sandboxExpose,
           subjectDir,
         }),

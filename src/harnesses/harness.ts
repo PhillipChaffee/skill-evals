@@ -81,6 +81,18 @@ export interface Harness extends HistoryAdapter {
    * carry that login besides `authFiles`. Absent: the harness has no such pair.
    */
   keyOverLogin?: { key: string; login: string };
+  /**
+   * More login variables, such as a cloud's keys, by the variable that makes the harness use them. They and that variable
+   * reach it only while that variable is on (`1`, `true`, `yes` or `on`).
+   */
+  authEnvWith?: Readonly<Record<string, string[]>>;
+  /** The variables of `authEnv` without which the harness cannot start at all. A command stops before any run when one is not set. */
+  requiredEnv?: string[];
+  /**
+   * The files, relative to the user's home, where a person sets up the harness's providers and that a run does not get.
+   * The message of a run that fails at the login names one that exists.
+   */
+  ownConfig?: string[];
   /** Variables that no process of the harness gets, whatever the config's `env` says, because they change where it looks. */
   scrubEnv?: string[];
   /** What the adapter can observe or do, each proven by a parser test on a stream. A case that needs more is not applicable. */
@@ -91,8 +103,16 @@ export interface Harness extends HistoryAdapter {
    * run key carries it for a revision above 1 only, so the keys of earlier runs stay what they were.
    */
   argvRevision: number;
-  /** How far the adapter is proven: a real model ran, a scripted endpoint ran, or neither (see agents/verified). */
-  status: "real-model" | "scripted" | "unverified";
+  /**
+   * Says why the harness would load nothing of a plugin subject. Absent: it loads any plugin directory.
+   * @param dir - The plugin directory.
+   * @returns What the plugin lacks; null for one that it loads.
+   */
+  pluginFault?: (dir: string) => string | null;
+  /** Directories of the run's home that the harness fills with packages, which `--keep-workspaces` leaves out. */
+  caches?: string[];
+  /** How far the adapter is proven: a real model ran the verification cases, or only a few of them, or no run confirmed it (see agents/verified). */
+  status: "real-model" | "limited" | "unverified";
   invocation: (input: RunInput) => Invocation;
   /**
    * True when `invocation` starts the harness with no tools at all when it is given `noTools`, which the judge session
@@ -114,7 +134,7 @@ export interface Harness extends HistoryAdapter {
   reportsCost: boolean;
   /**
    * Tells whether the error of a finished run is a rate limit, so that the run may be tried again after a wait
-   * (`--retries`). Absent: never. The patterns are not verified against real harnesses.
+   * (`--retries`). Absent: never. Seen from real runs: Pi's error on OpenRouter and OpenCode's usage limit.
    */
   isRateLimit?: (error: string) => boolean;
   /**
@@ -156,6 +176,20 @@ export interface Harness extends HistoryAdapter {
    * `complete`: requires per-prompt discovery receipts plus complete, admission-order-consistent stream evidence.
    */
   mcpEvidence?: "stream" | "complete";
+  /**
+   * Reads what the harness kept in the run's home and left out of its stream, such as what its subagents did, for a
+   * harness whose stream is not the whole run. Called after each process ends and before its stream is read. Absent:
+   * the stream is whole.
+   * @returns Values that the run adds to the end of the stream, one JSON line for each, where `parse` reads them. For a
+   *   part that cannot be read, a value that `parse` reports as the run's error: an incomplete record is never scored.
+   */
+  completeStream?: (run: EndedProcess) => unknown[] | Promise<unknown[]>;
+  /**
+   * Finds the last provider error in what the harness wrote to standard error, for a harness that logs it there and
+   * keeps trying, so that the stream shows nothing. A run that times out names it.
+   * @returns The error, and whether the harness would now only wait, which ends the run with that error; null for none.
+   */
+  loggedError?: (stderr: string) => { error: string; final: boolean } | null;
   /** May throw on a stream it does not understand; the caller reports that as a failed run. */
   parse: (stdout: string) => Parsed;
   /**
@@ -217,6 +251,24 @@ export interface Harness extends HistoryAdapter {
     home: string;
     placed: Record<string, string> | undefined;
   }) => string[];
+}
+
+/** A harness process that ended, for `completeStream`. */
+export interface EndedProcess {
+  /** What it wrote. */
+  stdout: string;
+  stderr: string;
+  /** The run's home, which still exists. */
+  home: string;
+  /** True when it did not end by itself with exit code 0: the stream may then lack what was still going on. */
+  cut: boolean;
+  /**
+   * Runs the harness again, in the same home and under the same sandbox, to print what it kept. It asks no model.
+   * @param args - The arguments.
+   * @returns What it wrote to standard output.
+   * @throws {Error} Why it failed.
+   */
+  ask: (args: string[]) => Promise<string>;
 }
 
 /** The switches that make a harness load nothing but the subject, and what the run record proves of that. */

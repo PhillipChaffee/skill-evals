@@ -7,8 +7,8 @@ import { FENCE, code, header, table } from "./markdown.js";
 const STATUS_MEANINGS = {
   "real-model":
     "A real model ran through the adapter, so its stream is a capture.",
-  scripted:
-    "The real CLI ran through the adapter against a scripted model endpoint. No real model ran.",
+  limited:
+    "A few cases ran through the adapter with a real model. The rest ran against a scripted model endpoint.",
   unverified:
     "The adapter was written from the CLI's documentation. No run confirmed it.",
 } as const;
