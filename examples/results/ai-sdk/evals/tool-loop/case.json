@@ -1,0 +1,17 @@
+{
+  "fixtures": ["../_shared/project"],
+  "checks": [
+    {
+      "type": "command",
+      "run": "cp \"$SKILL_EVALS_GRADER_DIR/tool-loop.test.ts\" . && node --test tool-loop.test.ts"
+    },
+    {
+      "type": "command",
+      "run": "node \"$SKILL_EVALS_GRADER_DIR/project-check.mjs\" types"
+    },
+    {
+      "type": "command",
+      "run": "node \"$SKILL_EVALS_GRADER_DIR/project-check.mjs\" deprecated"
+    }
+  ]
+}

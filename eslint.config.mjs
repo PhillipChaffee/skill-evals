@@ -33,6 +33,7 @@ export default defineConfig(
       "docs/.astro/",
       "examples/skills/*/evals/**/workspace/",
       "examples/skills/demo/evals/_shared/{sums,two-files}/",
+      "examples/results/*/evals/",
       "test/target/cases/**/workspace/",
     ],
   },
