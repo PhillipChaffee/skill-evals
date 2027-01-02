@@ -34,6 +34,7 @@ export function stageKept(plan: RunPlan, ran: SessionResult): Staged | null {
       ...ran,
       authFiles: plan.harness.authFiles,
       protectedAuthPaths: plan.harness.protectedAuthPaths,
+      caches: plan.harness.caches,
     });
   } catch (error) {
     console.error(

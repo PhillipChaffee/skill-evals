@@ -154,11 +154,12 @@ const pi: Harness = {
   argvRevision: ARGV_REVISION,
   status: "limited",
   reportsCost: true,
+  noTools: true,
   isRateLimit: looksRateLimited,
   isolationGap:
     "It is always started with discovery switched off (`-ne -ns -np`), whatever the flag says, and that stays its default. It reports nothing it loaded, so it cannot run `--isolated` until an adapter can prove what it loaded.",
 
-  invocation({ subject, home, prompt, model }) {
+  invocation({ subject, home, prompt, model, noTools }) {
     const agentDir = path.join(home, ".pi", "agent");
     const skills = placeSkills(subject, path.join(agentDir, "skills"));
     fs.mkdirSync(agentDir, { recursive: true });
@@ -180,6 +181,7 @@ const pi: Harness = {
         ...opt("-e", pluginDir(subject)),
         ...Object.values(skills).flatMap((dir) => ["--skill", dir]),
         ...opt("--model", model),
+        ...(noTools === true ? ["--no-tools"] : []),
       ],
       // Pi has no `--` separator and reads a leading `-` or `@` in a message argument as a flag or a file.
       stdin: prompt,

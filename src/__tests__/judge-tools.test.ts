@@ -15,31 +15,38 @@ const USAGE_ERROR = 2;
 const JUDGE = { type: "judge", rubric: "It says the fix." };
 const SCORE_ONE = '{"reason": "ok", "score": 1}';
 const PI = "pi";
+const CODEX = "codex";
+const KEEPS_TOOLS = "the judge harness codex";
 const JUDGE_HARNESS = "--judge-harness";
 
 /**
- * Plants a box with one case and the flags that make pi both the agent and, by default, the judge. Pi starts with no
- * tools only if its adapter says it can.
+ * Plants a box with one case and the flags that make one harness both the agent and, by default, the judge.
  * @param checks - The checks of the one case.
+ * @param id - The harness: pi starts with no tools, and codex cannot. Both run pi's stand-in.
  * @returns The sandbox, the command line, the environment, and the output directory.
  */
-function pied(checks: unknown[]) {
+function pied(checks: unknown[], id: string = PI) {
   const box = sandbox();
   const cases = plantCase(box, checks);
   box.write("fake/judge/replies.json", [SCORE_ONE]);
   const out = path.join(box.root, "results");
   const args = [
     ...["score", "--subject", "none", "--cases", cases, "--reps", "1"],
-    ...["--out", out, "--harness", PI],
+    ...["--out", out, "--harness", id],
   ];
-  return { box, args, env: { SKILL_EVALS_BIN_PI: box.pi }, out };
+  return {
+    box,
+    args,
+    env: { SKILL_EVALS_BIN_PI: box.pi, SKILL_EVALS_BIN_CODEX: box.pi },
+    out,
+  };
 }
 
 test("a judged check whose judge harness keeps its tools is a usage error, before any harness starts", async () => {
-  const { box, args, env } = pied([JUDGE]);
+  const { box, args, env } = pied([JUDGE], CODEX);
   const ran = await box.cli(args, env);
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toContain("the judge harness pi");
+  expect(ran.stderr).toContain(KEEPS_TOOLS);
   expect(ran.stderr).toContain("--sandbox");
   expect(ran.stderr).toContain("--judge-api");
   expect(fs.existsSync(box.started)).toBe(false);
@@ -50,12 +57,12 @@ test("a judge harness that --judge-harness names is the one the error names", as
   const cases = plantCase(box, [JUDGE]);
   const ran = await box.cli(
     [...["score", "--subject", "none", "--cases", cases, "--reps", "1"]].concat(
-      [JUDGE_HARNESS, "codex"],
+      [JUDGE_HARNESS, CODEX],
     ),
     { SKILL_EVALS_BIN_CODEX: box.pi },
   );
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toContain("the judge harness codex");
+  expect(ran.stderr).toContain(KEEPS_TOOLS);
   expect(fs.existsSync(box.started)).toBe(false);
 });
 
@@ -157,16 +164,16 @@ test("a decision check makes no harness call, so it is not refused", async () =>
 });
 
 test("a case with a decision check and a judged check is refused for the judged one", async () => {
-  const { box, args, env } = pied([
-    { type: "decision", question: "Is it plain?", expect: "yes" },
-    JUDGE,
-  ]);
+  const { box, args, env } = pied(
+    [{ type: "decision", question: "Is it plain?", expect: "yes" }, JUDGE],
+    CODEX,
+  );
   const server = await decisionServer([{ answers: { q1: yesNo(1) } }]);
   const ran = await box.cli(
     [...args, "--decision-model", "decider", "--decision-url", server.url],
     { ...env, BASETEN_API_KEY: "the-decision-key" },
   );
   expect(ran.status).toBe(USAGE_ERROR);
-  expect(ran.stderr).toContain("the judge harness pi");
+  expect(ran.stderr).toContain(KEEPS_TOOLS);
   expect(server.received).toHaveLength(0);
 });

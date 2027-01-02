@@ -69,9 +69,17 @@ const opencode: Harness = {
   argvRevision: ARGV_REVISION,
   status: "limited",
   reportsCost: true,
+  // 1.19.6 installs its plugin package into the config directory in the background of a run.
+  caches: [
+    ".npm/_cacache",
+    ".config/opencode/node_modules",
+    ".cache/opencode/node_modules",
+  ],
+  // With every permission denied, 1.19.6 offers the model no tool.
+  noTools: true,
   isRateLimit: looksRateLimited,
 
-  invocation({ subject, home, workspace, prompt, model }) {
+  invocation({ subject, home, workspace, prompt, model, noTools }) {
     const configDir = path.join(home, ".config", "opencode");
     fs.mkdirSync(configDir, { recursive: true });
     // V1 reads "plugin" and ignores "plugins" (seen on 1.19.6); V2 is documented to read "plugins".
@@ -79,7 +87,11 @@ const opencode: Harness = {
     const plugins = plugin ? [plugin] : [];
     fs.writeFileSync(
       path.join(configDir, "opencode.json"),
-      JSON.stringify({ plugin: plugins, plugins }),
+      JSON.stringify({
+        plugin: plugins,
+        plugins,
+        ...(noTools === true && { permission: "deny" }),
+      }),
     );
     const placed = placeSkills(subject, path.join(home, ".agents", "skills"));
     return {
