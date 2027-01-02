@@ -30,7 +30,7 @@ export function pathsUnder(dir: string | null): string[] {
  * @param place - The id of the case, and the area that the paths are in, such as "workspace/".
  * @param place.caseId - Names the case in each warning.
  * @param place.area - Names the area, such as "workspace/".
- * @param paths - The relative paths in it.
+ * @param paths - The relative paths in it. Those of installed dependencies are not looked at: any project has them.
  * @param words - The words to look for.
  * @returns One warning for each word, with up to three of the paths that hold it.
  */
@@ -40,7 +40,9 @@ export function pathLints(
   words: readonly string[],
 ): Lint[] {
   const { caseId, area } = place;
-  const hits = paths.map((one) => ({ one, found: textHits(one, words) }));
+  const hits = paths
+    .filter((one) => !one.split("/").includes("node_modules"))
+    .map((one) => ({ one, found: textHits(one, words) }));
   return words.flatMap((word): Lint[] => {
     const holding = hits
       .filter(({ found }) => found.includes(word))

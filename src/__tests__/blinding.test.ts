@@ -241,7 +241,11 @@ test("scanCase looks at the paths once for a case with variants, and a variant's
         },
       ],
     },
-    files: { "workspace/benchmark.txt": "x" },
+    files: {
+      "workspace/benchmark.txt": "x",
+      // Installed packages have such names in any project.
+      "workspace/node_modules/benchmark/index.js": "x",
+    },
   });
   const [first, second] = loadCases(`${box.root}/cases/evals`);
   if (!first || !second) throw new Error("two variants expected");

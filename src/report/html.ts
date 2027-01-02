@@ -11,10 +11,12 @@ import { caseTable, checkTable, suiteTable } from "./html-scores.js";
 import { escaped, htmlTable } from "./html-table.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
 
-const STYLE = `body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:70rem;padding:0 1rem;color:#1b1b1b;background:#fff;overflow-wrap:anywhere}
+const STYLE = `body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:70rem;padding:0 1rem;color:#1b1b1b;background:#fff;overflow-wrap:break-word}
 table{border-collapse:collapse;margin:1rem 0;width:100%}
 th,td{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}
-th{background:#eee;overflow-wrap:normal}
+th{background:#eee}
+td[data-label="Check"],td[data-label^="Why"]{overflow-wrap:anywhere}
+td[data-label="Flake"]{white-space:nowrap}
 .below,.invalid{color:#a40000}
 .partial,.not-run,.not-applicable{color:#6b5a00}
 @media (max-width:45rem){body{margin:1rem auto}thead{display:none}tr{display:block;border:1px solid #bbb;margin:0 0 .8rem;padding:.3rem 0}td{display:block;border:0;padding:.1rem .6rem}td:empty{display:none}td::before{content:attr(data-label) ": ";font-weight:600}}
@@ -112,11 +114,11 @@ export function renderHtml(evaluation: Evaluation): string {
       : `<p class="not-run">The command stopped early: ${escaped(evaluation.partial.reason)}. Scores cover finished runs only.</p>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skill scores</title><style>${STYLE}</style></head>
-<body><h1>Skill scores</h1>
+<body><main><h1>Skill scores</h1>
 <ul>${subjects}</ul>
 <p>Exit code ${String(evaluation.exit)}. Output: ${escaped(evaluation.outDir)}</p>${stopped}${missed}
 ${tablesHtml(evaluation)}
 ${triggerHtml(evaluation)}${comparisonHtml(evaluation)}
-</body></html>
+</main></body></html>
 `;
 }

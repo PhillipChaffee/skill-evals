@@ -6,7 +6,7 @@ import { resultsIn, scoredWith } from "../testing/rejudge.js";
 test("a grader directory that is a link to a shared one scores a run, and a rejudge of it", async () => {
   const check = {
     type: "command",
-    run: 'cat "$SKILL_EVALS_GRADER_DIR/answer.txt"',
+    run: '/bin/cat "$SKILL_EVALS_GRADER_DIR/answer.txt"',
     stdoutMatches: "^held out",
   };
   const scored = await scoredWith([check], {

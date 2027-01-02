@@ -163,6 +163,17 @@ test("a skills folder that links to another one keeps the link and the skills be
   expect(subject.skills).toEqual(["greet"]);
 });
 
+test("a project whose only SKILL.md is ignored by git is told so", () => {
+  const box = sandbox();
+  box.write(SKILL, HELLO);
+  box.write(`${GREET}/notes.md`, "x\n");
+  box.write(IGNORE, "SKILL.md\n");
+  gitRepo(box.root);
+  expect(() => exported(box)).toThrow(
+    `git ignores ${SKILL}: name it in the config key "subjectInclude"`,
+  );
+});
+
 test("an ignored file of a skill is named, and subjectInclude brings it in", () => {
   const { box } = plugin();
   box.write(BUILT, OUTPUT);

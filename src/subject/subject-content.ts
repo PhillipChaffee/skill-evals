@@ -107,7 +107,8 @@ export function contentOf(
   if (kind === "skills" && Object.keys(skillDirs).length === 0) {
     const ignored = named.leftOut?.find(
       (one) =>
-        path.basename(one) === "skills" || hasSkillFile(path.join(source, one)),
+        ["skills", "SKILL.md"].includes(path.basename(one)) ||
+        hasSkillFile(path.join(source, one)),
     );
     throw new NoSkillsError(
       `${named.flag}: no skills found in ${named.spec}; it needs its own SKILL.md, <name>/SKILL.md, skills/<name>/SKILL.md, a skill with cases in a folder named skills, or a plugin manifest${ignored === undefined ? "" : `; git ignores ${ignored}: name it in the config key "subjectInclude"`}`,
