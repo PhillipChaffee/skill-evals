@@ -5,7 +5,11 @@ description: What a run loads, which is a plugin, a folder of skills, or nothing
 
 A subject is the version you test. `score --subject ./skills` tests the skills in one folder.
 
-By default, `run` compares your local `main` branch (A) with your working tree (B). Use `--a` and `--b` to choose other versions.
+By default, `run` compares the default branch (A) with your working tree (B). Use `--a` and `--b` to choose other versions.
+
+- **The default branch** is the one that the remote `origin` calls its default, else `main` or `master`, else the only local branch. Your local copy of the branch is used first, then `origin/<branch>`.
+- **A new skill** that the default branch does not have is compared with no skill, and the command says so in one line. So is a project with no commit, or outside a git repository.
+- **Two versions with the same skills** are a usage error before any run, because the difference would only be chance. Edit the skill, pass `--a HEAD~1` or `--a none`, or pass `--allow-identical` to run them anyway.
 
 | You pass                                                             | Kind     | What the run loads                                                                                        |
 | -------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------- |

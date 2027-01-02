@@ -90,6 +90,7 @@ export async function compared(
   const ran = await box.cli([
     ...[
       "run",
+      "--allow-identical",
       "--subjects",
       subjects,
       "--cases",

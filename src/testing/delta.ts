@@ -50,7 +50,9 @@ export async function compared(box: Sandbox, comparing: Comparing) {
     plugin(box, "plugin-beta", comparing.behaviour ?? { skill: "bro" });
   const out = path.join(box.root, comparing.out ?? "results");
   const subjects =
-    command === "run" ? ["--a", first, "--b", second] : ["--subject", first];
+    command === "run"
+      ? ["--a", first, "--b", second, "--allow-identical"]
+      : ["--subject", first];
   const ran = await box.cli([
     command,
     ...subjects,

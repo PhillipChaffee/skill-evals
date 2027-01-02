@@ -43,7 +43,16 @@ test("a comparison whose sides finished different numbers of runs says so", asyn
   const box = sandbox();
   priced(box, ["only"], 0.3);
   const ran = await box.cli([
-    ...["run", "--a", "none", "--b", "none", "--reps", "2"],
+    ...[
+      "run",
+      "--allow-identical",
+      "--a",
+      "none",
+      "--b",
+      "none",
+      "--reps",
+      "2",
+    ],
     ...["--cases", path.join(box.root, "suite", "evals")],
     ...["--out", path.join(box.root, RESULTS), MAX_COST, "0.7"],
   ]);

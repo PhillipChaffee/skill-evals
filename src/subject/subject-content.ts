@@ -5,6 +5,9 @@ import { UsageError } from "../scope.js";
 import { isCache, isJunk } from "./subject-files.js";
 import { findSkills, hasSkillFile } from "./subject-skills.js";
 
+/** A subject that is no plugin and holds no skill. */
+export class NoSkillsError extends UsageError {}
+
 /** What a directory holds, as far as a harness is concerned. */
 export interface Content {
   kind: "plugin" | "skills";
@@ -106,7 +109,7 @@ export function contentOf(
       (one) =>
         path.basename(one) === "skills" || hasSkillFile(path.join(source, one)),
     );
-    throw new UsageError(
+    throw new NoSkillsError(
       `${named.flag}: no skills found in ${named.spec}; it needs its own SKILL.md, <name>/SKILL.md, skills/<name>/SKILL.md, a skill with cases in a folder named skills, or a plugin manifest${ignored === undefined ? "" : `; git ignores ${ignored}: name it in the config key "subjectInclude"`}`,
     );
   }

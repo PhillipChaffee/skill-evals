@@ -37,6 +37,7 @@ test("plan with two subjects counts both, and a case's own reps wins", async () 
   });
   const ran = await box.cli([
     "plan",
+    "--allow-identical",
     "--a",
     "none",
     "--cases",
@@ -77,6 +78,7 @@ test("--dry-run on score and run prints the plan and exits 0", async () => {
   expect(score.stdout).toBe(plain.stdout);
   const run = await box.cli([
     "run",
+    "--allow-identical",
     "--a",
     "none",
     "--b",

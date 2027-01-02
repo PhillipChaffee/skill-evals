@@ -60,6 +60,8 @@ jobs:
 
 Review the branch, skill, and cases before you start the workflow. `--yes` lets the agent run without a confirmation prompt. [Safety](../safety.md)
 
+A branch that does not change the skill has nothing to compare, so the command exits 2 and says that both sides hold the same skills. In a workflow that runs on every pull request, limit it to changes of the skill with a `paths` filter.
+
 ## Read the result
 
 Run the workflow on your branch. If `poll` improves but `failed` drops from 1.00 to 0.50, the command exits 1. Download `pipeline-report` to see which check failed. [Exit codes](../reference/exit-codes.md)

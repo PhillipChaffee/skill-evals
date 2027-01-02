@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { EvaluateOptions } from "../evaluate.js";
 import type { Context, Prepared } from "../prepare.js";
-import { basePlan, prepare, resolveAll } from "../prepare.js";
+import { basePlan, prepare } from "../prepare.js";
+import { resolveAll } from "../resolve-subjects.js";
 import type { Project } from "../project.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
@@ -155,7 +156,7 @@ function planText(given: PlanOptions, inspect: boolean): string {
     const { notApplicable } = context.parts;
     return [
       `Harnesses (${String(harnesses.length)}): ${harnesses.join(", ")} (${context.selection.reason})`,
-      `Subjects (${String(pairs.length)}): ${pairs.map(({ label, spec }) => `${label} = ${spec}`).join(", ")}`,
+      `Subjects (${String(pairs.length)}): ${pairs.map(({ label, spec }, index) => `${label} = ${subjects[index]?.kind === "none" ? "none" : spec}`).join(", ")}`,
       `Cases: ${String(context.cases.length)} loaded, ${String(context.reps)} reps each unless a case says its own`,
       "",
       "Matrix (harness x case x subject x reps):",

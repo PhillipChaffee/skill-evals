@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { basePlan, prepare, resolveAll } from "../prepare.js";
+import { basePlan, prepare } from "../prepare.js";
+import { resolveAll } from "../resolve-subjects.js";
 import { FLUSH_INTERVAL_MS, runAll } from "../run/run-loop.js";
 import { openStore } from "../store.js";
 import type { RunRecord } from "../run/run.js";

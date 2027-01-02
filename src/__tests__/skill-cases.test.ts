@@ -211,7 +211,13 @@ test("a comparison uses the current skill cases for both revisions and rejudge f
   const args = ["--case", ID, "--reps", "1"];
   const plan = await box.cli(["plan", ...args]);
   expect(plan.status, plan.stderr).toBe(0);
-  const ran = await box.cli(["run", ...args, "--out", "comparison"]);
+  const ran = await box.cli([
+    "run",
+    ...args,
+    "--allow-identical",
+    "--out",
+    "comparison",
+  ]);
   expect(ran.status, ran.stderr).toBe(0);
   expect(ran.stdout).toContain(ID);
   const again = await box.cli(["rejudge", "comparison", "--case", ID]);

@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { caseSkillDirs } from "./skill-cases.js";
 import { requireBlindRun } from "./blinding/blinding-runtime.js";
 import { DEFAULT_BLINDING_WORDS } from "./blinding/blinding.js";
 import type { Partition } from "./applicability.js";
@@ -22,10 +21,8 @@ import {
   requireUsable,
 } from "./evaluate-setup.js";
 import type { DeltaSetup } from "./evaluate-setup.js";
-import { exclusionsOf } from "./exclusions.js";
 import { requireLimits } from "./evaluate-limits.js";
 import type { Limits } from "./gate.js";
-import { runtimeOf } from "./harnesses/runtime.js";
 import type { Located } from "./harnesses/index.js";
 import type { HistoryMode } from "./history/history-types.js";
 import { requireIsolatedRun, selectHarnesses } from "./harnesses/index.js";
@@ -48,17 +45,22 @@ import { requireFresh } from "./store.js";
 import { modesOf } from "./run/run.js";
 import { withheld } from "./run/run-plan.js";
 import type { PlanBase } from "./run/run-loop.js";
-import { requireSupportedPlatform, UsageError } from "./scope.js";
+import { requireSupportedPlatform } from "./scope.js";
 import type { Label, Subject } from "./subject/subject.js";
 import { barSubjectOf, requireSubjectsFit } from "./subject/subject-labels.js";
-import { resolveSubject } from "./subject/subject.js";
-import { requireNoRulesClash } from "./rules-clash.js";
 
 /** What a command settles before it resolves any subject. */
 export interface Context {
   options: Omit<Config, "cases"> &
     CaseLocations &
-    Pick<EvaluateOptions, "outDir" | "useCache" | "rateLimitBackoffMs">;
+    Pick<
+      EvaluateOptions,
+      | "outDir"
+      | "useCache"
+      | "rateLimitBackoffMs"
+      | "defaultBase"
+      | "allowIdentical"
+    >;
   decision: DecisionService | null;
   decisionModel: string | undefined;
   selection: { chosen: Located[]; reason: string };
@@ -282,57 +284,6 @@ function requireUsableOut(
   if (dir === undefined || !fs.existsSync(dir)) return;
   requireUnlocked(dir);
   if (resumed === undefined) requireFresh(dir);
-}
-
-/**
- * Resolves the subjects of a command. Each is exported to a temp directory.
- * @param prepared - What `prepare` returned.
- * @param into - Receives each subject as it is resolved, so that the caller can dispose of those that were made when a
- *   later one fails.
- * @throws {UsageError} When a subject cannot be found or loaded, or the cases or output directory is, or contains, it.
- *   The output directory is the one the command writes to: with `resume`, that directory.
- */
-export function resolveAll(prepared: Prepared, into: Subject[]): void {
-  const { context, project, pairs } = prepared;
-  const { options, cwd } = context;
-  const left = exclusionsOf(
-    { ...options, outDir: context.resumed ?? options.outDir },
-    cwd,
-  );
-  for (const { label, spec } of pairs) {
-    const first = into[0];
-    // One export, two labels: the second subject is the first under another name, and removes nothing.
-    if (context.shared && first !== undefined) {
-      into.push({ ...first, label, dispose: () => undefined });
-      continue;
-    }
-    into.push(
-      resolveSubject(label, spec, {
-        ...project,
-        left,
-        rules: {
-          rules: options.rules,
-          instructionFile: options.instructionFile,
-        },
-        strippers: context.selection.chosen.map(({ harness }) => harness),
-        named: prepared.named,
-        caseSkills: caseSkillDirs(options.cases),
-      }),
-    );
-  }
-  if (into.some(({ kind }) => kind === "plugin")) {
-    for (const [id, cases] of Object.entries(context.parts.ran)) {
-      const error = cases.length > 0 ? runtimeOf(id)?.pluginError : undefined;
-      if (error !== undefined) throw new UsageError(error);
-    }
-  }
-  requireNoRulesClash(
-    context.selection.chosen.map(({ harness }) => ({
-      harness,
-      cases: context.parts.ran[harness.id] ?? [],
-    })),
-    into,
-  );
 }
 
 /**

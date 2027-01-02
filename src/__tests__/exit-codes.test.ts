@@ -308,7 +308,16 @@ test("a comparison whose baseline has no valid run exits 3 with --max-invalid 0.
   // The first start of the script crashes: that is the baseline's run, which goes first.
   scriptedCase(box, ALPHA, { before: CRASH_ONCE });
   const ran = await box.cli([
-    ...["run", "--a", "none", "--b", "none", "--reps", "1"],
+    ...[
+      "run",
+      "--allow-identical",
+      "--a",
+      "none",
+      "--b",
+      "none",
+      "--reps",
+      "1",
+    ],
     ...["--cases", path.join(box.root, "suite", "evals")],
     ...["--out", path.join(box.root, RESULTS), MAX_INVALID, "0.9"],
   ]);

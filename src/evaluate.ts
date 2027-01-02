@@ -16,7 +16,8 @@ import {
   writeLast,
 } from "./finish.js";
 import type { RunMeta } from "./meta.js";
-import { basePlan, prepare, resolveAll } from "./prepare.js";
+import { basePlan, prepare } from "./prepare.js";
+import { resolveAll } from "./resolve-subjects.js";
 import type { Prepared } from "./prepare.js";
 import { lockDir } from "./lock.js";
 import type { Progress } from "./progress.js";
@@ -41,6 +42,10 @@ export interface EvaluateOptions extends SelectionOptions {
   subjects: string[];
   /** One label for each of `subjects`, which `--subjects name=spec,...` sets: unique, lowercase letters, digits and hyphens, starting and ending with a letter. The first subject is the baseline. Default: "subject" for one subject, "a" and "b" for two. */
   labels?: string[] | undefined;
+  /** True when the caller named no baseline: a first subject that holds no skill then counts as "none", with a line that says so. Default: false. */
+  defaultBase?: boolean | undefined;
+  /** Compare subjects that hold the same skills, which is a usage error otherwise. Default: false. */
+  allowIdentical?: boolean | undefined;
   /** The label of the subject that `minScore`, `minDelta` and the cases' bars apply to. A usage error when it is not a label. Default: the last subject. */
   barSubject?: string | undefined;
   /** Comma-separated harness ids, or "all". Default: the first installed harness. */

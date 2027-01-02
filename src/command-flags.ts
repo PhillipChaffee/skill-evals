@@ -40,4 +40,9 @@ export const SUITE_FLAGS: Flag[] = [
 ];
 
 /** The flags that only a comparison of subjects uses. */
-export const COMPARE_FLAGS: Flag[] = ["min-delta", "noise", "seed"];
+export const COMPARE_FLAGS: Flag[] = [
+  "allow-identical",
+  "min-delta",
+  "noise",
+  "seed",
+];
