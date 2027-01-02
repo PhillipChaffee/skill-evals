@@ -81,7 +81,7 @@ const commandLine = (command: string[] | string = ""): string =>
         .map((word) =>
           /^[\w@%+=:,./-]+$/.test(word)
             ? word
-            : `'${word.replaceAll("'", String.raw`'\\''`)}'`,
+            : `'${word.replaceAll("'", String.raw`'\''`)}'`,
         )
         .join(" ");
 

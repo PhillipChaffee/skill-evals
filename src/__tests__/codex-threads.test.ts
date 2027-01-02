@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { expect, test } from "vitest";
+import { codex, meta } from "../testing/codex.js";
 import { ranBy } from "../testing/harness-run.js";
 import { fixture } from "../testing/sandbox.js";
 import { lines, parseText } from "../testing/streams.js";
@@ -18,37 +19,8 @@ const ENDED = {
   usage: { input_tokens: 7, output_tokens: 1 },
 };
 
-/**
- * Makes a stand-in for Codex that prints one stream and keeps some rollouts.
- * @param stream - What it prints.
- * @param rollouts - What each rollout file holds.
- * @returns The body of the stand-in.
- */
-const codex = (stream: string, ...rollouts: string[]): string =>
-  [
-    'dir="$CODEX_HOME/sessions/2027/01/02"; mkdir -p "$dir"',
-    ...rollouts.map(
-      (text, at) =>
-        `cat > "$dir/rollout-${String(at)}.jsonl" <<'END'\n${text}\nEND`,
-    ),
-    `cat <<'END'\n${stream}\nEND`,
-  ].join("\n");
-
 const textOf = (name: string): string =>
   fs.readFileSync(fixture(name), "utf8").trimEnd();
-const meta = (
-  id: string,
-  parent: string | null,
-  role: string | null = null,
-) => ({
-  type: "session_meta",
-  payload: {
-    id,
-    parent_thread_id: parent,
-    source: { subagent: { thread_spawn: { agent_role: role } } },
-  },
-});
-
 test("what a Codex subagent did is read from its rollout, each call once, after the call that started it", async () => {
   const { parsed, error, stdout } = await ranBy(
     "codex",
