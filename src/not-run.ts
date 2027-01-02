@@ -1,5 +1,6 @@
 import type { Case } from "./cases/cases.js";
 import type { RunRecord } from "./run/run.js";
+import { runId } from "./run-id.js";
 import { slotsOf } from "./slots.js";
 
 /** A run of the plan that has no valid finished record: it was not started, or it was started and its graders were skipped. */
@@ -45,12 +46,7 @@ export const plannedRuns = (plan: {
  */
 export function notRunOf(planned: NotRun[], records: RunRecord[]): NotRun[] {
   const finished = new Set(
-    records
-      .filter((record) => record.skippedGraders !== true)
-      .map((record) => slotOf(record)),
+    records.filter((record) => record.skippedGraders !== true).map(runId),
   );
-  return planned.filter((each) => !finished.has(slotOf(each)));
+  return planned.filter((each) => !finished.has(runId(each)));
 }
-
-const slotOf = (run: NotRun | RunRecord): string =>
-  [run.harness, run.caseId, run.subject, run.rep].join("\n");

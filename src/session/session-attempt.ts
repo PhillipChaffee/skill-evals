@@ -298,7 +298,7 @@ export const notStarted = (failure: string, home: string): Attempt => ({
  * @param run.invocation - What the adapter built.
  * @returns What later turns reuse; or the result of a run that cannot start.
  */
-async function prepare(
+async function setUpHarness(
   session: SessionInput,
   run: { input: RunInput; invocation: Invocation },
 ): Promise<Prior | Attempt> {
@@ -334,10 +334,11 @@ async function prepare(
 
 /**
  * Tells a prepared run from one that could not start.
- * @param ready - What `prepare` returned.
+ * @param ready - What `setUpHarness` returned.
  * @returns True for the result of a run that could not start.
  */
-const failed = (ready: Prior | Attempt): ready is Attempt => "failure" in ready;
+const couldNotStart = (ready: Prior | Attempt): ready is Attempt =>
+  "failure" in ready;
 
 /**
  * Prepares the harness and runs the prompt. For a later turn of a run, `prior` is what the first turn set up, and
@@ -361,8 +362,8 @@ export async function attempt(
       input.home,
     );
   }
-  const ready = prior ?? (await prepare(session, { input, invocation }));
-  if (failed(ready)) return ready;
+  const ready = prior ?? (await setUpHarness(session, { input, invocation }));
+  if (couldNotStart(ready)) return ready;
   const environment = environmentOf(session, input.home, invocation.env);
   const watch = turnWatch(session.harness, session.maxTurns);
   const { result, ...left } = await runHarness({

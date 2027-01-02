@@ -3,7 +3,7 @@ import type { Case } from "../cases/cases.js";
 import type { Lint } from "../lint.js";
 import type { Snapshot } from "../snapshot.js";
 import { messageOf, tempDir } from "../scope.js";
-import { prepareRun } from "../workspace.js";
+import { prepareWorkspace } from "../workspace.js";
 
 /**
  * Writes the warnings for the paths that a run's setup made.
@@ -47,7 +47,7 @@ export async function deepLints(
     const workspace = tempDir("proj-");
     const home = tempDir("home-");
     try {
-      const prepared = await prepareRun(caseDef, {
+      const prepared = await prepareWorkspace(caseDef, {
         workspace: workspace.dir,
         home: home.dir,
       });

@@ -15,6 +15,7 @@ import { slotsOf } from "../slots.js";
 import { onInterrupt } from "../scope.js";
 import { throttled } from "../throttle.js";
 import type { Store } from "../store.js";
+import { runName } from "../run-id.js";
 import { slotName } from "../store.js";
 import type { Subject } from "../subject/subject.js";
 import { redact } from "../secrets.js";
@@ -65,7 +66,7 @@ export interface Plan extends PlanBase {
 }
 
 /** What `runAll` returns. */
-export interface Ran {
+export interface PlanRun {
   /** The finished runs in plan order. A run that never started, because a limit was reached, is not here. */
   records: RunRecord[];
   /** Why the command stopped before the end, or ended with graders skipped; null when it ran to the end. "rejected": the judge or the decision model would reject every request. */
@@ -181,7 +182,12 @@ const jobsOf = (
                   gate: tally.gate,
                   backoffMs: plan.rateLimitBackoffMs,
                   onRetry: (failed) => {
-                    const name = `${run.harness.id} ${run.caseDef.id} ${subject.label}${String(run.rep)}`;
+                    const name = runName({
+                      harness: run.harness.id,
+                      caseId: run.caseDef.id,
+                      subject: subject.label,
+                      rep: run.rep,
+                    });
                     console.error(
                       redact(
                         `skill-evals: ${name}: ${retryText(failed)}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
@@ -210,7 +216,7 @@ const jobsOf = (
  * @returns The records, and why the command stopped early, if it did: the reason that `check` said "stop" with, or the
  *   reached limit when a run in flight had its graders skipped. Warns once when a budget counted runs with no cost.
  */
-function ended(plan: Plan, tally: Tally): Ran {
+function ended(plan: Plan, tally: Tally): PlanRun {
   const missing = tally.gate.unreported();
   if (plan.limits.maxCost !== undefined && missing > 0) {
     console.error(
@@ -248,7 +254,7 @@ function ended(plan: Plan, tally: Tally): Ran {
 export async function runAll(
   plan: Plan,
   clock: () => number = Date.now,
-): Promise<Ran> {
+): Promise<PlanRun> {
   const planned = runsOf(plan);
   const tally: Tally = {
     planned,

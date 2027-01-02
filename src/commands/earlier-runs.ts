@@ -4,6 +4,7 @@ import { stateDir } from "../approval.js";
 import type { Results } from "../evaluate.js";
 import { RUN_DIR_NAME } from "../output-dir.js";
 import type { PlannedSpend } from "../planned-spend.js";
+import { runId } from "../run-id.js";
 import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 
@@ -18,12 +19,7 @@ const MOST_DIRS = 20;
  */
 export function validOnes(all: RunRecord[]): RunRecord[] {
   const last = new Map<string, RunRecord>();
-  for (const record of all) {
-    last.set(
-      `${record.harness}\n${record.caseId}\n${record.subject}\n${String(record.rep)}`,
-      record,
-    );
-  }
+  for (const record of all) last.set(runId(record), record);
   return [...last.values()].filter(
     (record) => Array.isArray(record.checks) && invalidReason(record) === null,
   );

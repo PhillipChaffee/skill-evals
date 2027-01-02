@@ -2,7 +2,7 @@ import type { Parsed } from "../harnesses/shared.js";
 import type { Ending } from "../retry.js";
 import type { RunEnd } from "../session/session-end.js";
 import type { Attempt, Prior } from "../session/session-attempt.js";
-import type { Ran } from "../session/session-process.js";
+import type { ProcessRun } from "../session/session-process.js";
 import { endingOf } from "../session/session-process.js";
 import type { ChangedFiles, Snapshot } from "../snapshot.js";
 import { mergeTurns } from "./turn-merge.js";
@@ -20,7 +20,7 @@ export interface Step {
   /** The turn's own parse; empty for a turn that sent nothing. */
   parsed: Parsed;
   /** The harness process of the turn; null when no process ran. */
-  ran: Ran | null;
+  ran: ProcessRun | null;
   changes: ChangedFiles;
 }
 
@@ -111,7 +111,7 @@ const prefixed = (error: string, turn: number): string =>
  * @param ran - The process.
  * @returns The run's stream, usage and end, with no per-turn records.
  */
-export const unnumbered = (ran: Ran): TurnsRun => ({
+export const unnumbered = (ran: ProcessRun): TurnsRun => ({
   ...ran.attempt,
   placed: ran.attempt.placed,
   end: ran.end,

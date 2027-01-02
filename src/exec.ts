@@ -116,7 +116,7 @@ function start(bin: string, args: string[], run: ExecOptions) {
 }
 
 /** How a command ended. */
-interface Ending {
+interface ProcessEnd {
   code: number | null;
   signal: string | null;
   /** The message of an error that stopped it from starting. */
@@ -144,7 +144,7 @@ function concluded(
     truncated: boolean;
     firstOutputMs: number | null;
   },
-  how: Ending,
+  how: ProcessEnd,
 ): ExecResult {
   const { code, signal } = how;
   const base = { ...kept, exit: code, signal, stopped: how.stopped };
@@ -297,7 +297,7 @@ function readers(
     firstOutputMs: first,
   });
   return {
-    concluded: (how: Omit<Ending, "stopped">): ExecResult => {
+    concluded: (how: Omit<ProcessEnd, "stopped">): ExecResult => {
       // A stop counts only when the runner's kill ended the command: it died of SIGKILL, the signal that kill sends.
       // An exit with a code, or another signal such as a crash's SIGSEGV, means it ended by itself, first. An external
       // SIGKILL in the same window is the accepted residual.

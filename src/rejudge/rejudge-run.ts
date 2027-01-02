@@ -21,11 +21,12 @@ import type { Plan } from "./rejudge-plan.js";
 import type { Source } from "./rejudge-source.js";
 import { NO_ARCHIVE, NO_MATCH, rescore } from "../rescore.js";
 import type { Config } from "../project.js";
+import { runId, runName } from "../run-id.js";
 import type { RunRecord } from "../run/run.js";
 import type { Judge } from "../run/run-plan.js";
 import { UsageError, messageOf } from "../scope.js";
 import { formatScore } from "../score/score.js";
-import { slotName, stemOf } from "../store.js";
+import { slotName } from "../store.js";
 import type { Options } from "../usage.js";
 
 /** What re-scoring made. */
@@ -56,9 +57,6 @@ interface Judging {
   judgeHarness: Located | undefined;
   decision: DecisionService | null;
 }
-
-const runName = (record: RunRecord): string =>
-  `${record.harness} ${record.caseId} ${record.subject}${String(record.rep)}`;
 
 /**
  * Finds the adapter of a harness that an earlier command ran.
@@ -352,7 +350,7 @@ export async function rescoreAll(
       if (verdict?.note) notes.push(`${runName(record)}: ${verdict.note}`);
       continue;
     }
-    const key = source.keys.get(stemOf(record)) ?? "";
+    const key = source.keys.get(runId(record)) ?? "";
     if (key === "" && keyless.size === 0) {
       keyless.add(record.caseId);
       console.error(

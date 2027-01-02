@@ -213,7 +213,7 @@ function guardedBy(plan: RunPlan, agentCost: number | null): RunPlan {
  * @param agentCost - What the agent cost; null when the harness stated none.
  * @returns The record, with a score unless the run is invalid, and the spend.
  */
-export function assemble(
+export function assembleRecord(
   base: Omit<
     RunRecord,
     "judgeProblem" | "checks" | "preconditions" | "score" | "judge" | "decision"
@@ -317,7 +317,7 @@ async function record(
   );
   const kept = keptArchive(plan, staged, transcript.stem);
   const archived = kept === null ? {} : { workspaceArchive: kept };
-  return assemble({ ...base, ...archived }, scored, parsed.costUsd);
+  return assembleRecord({ ...base, ...archived }, scored, parsed.costUsd);
 }
 
 /** One attempt at a run: its record, and whether the failure that it shows is worth another attempt. */

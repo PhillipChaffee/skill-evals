@@ -5,7 +5,7 @@ import { MS_PER_SECOND } from "../seconds.js";
 import type { RunEnd } from "../session/session-end.js";
 import { inputOf } from "../session/session-attempt.js";
 import type { Dirs, SessionInput } from "../session/session-attempt.js";
-import type { Ran } from "../session/session-process.js";
+import type { ProcessRun } from "../session/session-process.js";
 import { runProcess } from "../session/session-process.js";
 import type { Snapshot } from "../snapshot.js";
 import { diffSnapshots, snapshot } from "../snapshot.js";
@@ -49,7 +49,7 @@ interface Place {
  * @param index - The turn's place, from 0.
  * @returns The record of the turn, before it has run.
  */
-function recordOf(turn: Turn, index: number): TurnRecord {
+function startRecord(turn: Turn, index: number): TurnRecord {
   const base = {
     turn: index + 1,
     skipped: null,
@@ -183,7 +183,7 @@ function secondsLeft(run: SessionInput, state: State): number {
  * @param state - Where the run stands; updated with the session and any stop.
  * @param turn - The turn's number, from 1.
  */
-function settle(ran: Ran, state: State, turn: number): void {
+function settle(ran: ProcessRun, state: State, turn: number): void {
   const { end } = ran;
   state.spent += ran.attempt.durationMs;
   state.prior ??= ran.attempt.prior;
@@ -289,7 +289,7 @@ function blocked(
  */
 async function runTurn(run: SessionInput, place: Place): Promise<Step> {
   const { turn, index, state } = place;
-  const record = recordOf(turn, index);
+  const record = startRecord(turn, index);
   // A reply that is not asked needs no process, so a time limit does not stop it; a stopped run still does.
   const why =
     state.stop === null && "reply" in turn

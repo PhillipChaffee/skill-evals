@@ -17,15 +17,15 @@ import type { Snapshot } from "../snapshot.js";
 import { snapshot } from "../snapshot.js";
 import type { TurnsRun } from "../turns/turn-result.js";
 import { runTurns, sentPromptIndices } from "../turns/turns.js";
-import type { PreparedRun } from "../workspace.js";
-import { prepareRun } from "../workspace.js";
+import type { PreparedWorkspace } from "../workspace.js";
+import { prepareWorkspace } from "../workspace.js";
 import { noteLogin } from "../secrets.js";
 
 export type { SessionInput, SessionResult } from "./session-attempt.js";
 
-/** What `prepareOf` produced before the harness starts. */
-interface Preparation {
-  prepared: PreparedRun | null;
+/** What `prepareDirs` produced before the harness starts. */
+interface PreparedDirs {
+  prepared: PreparedWorkspace | null;
   failure: string | null;
   rules: RulesInstalled | null;
 }
@@ -36,12 +36,15 @@ interface Preparation {
  * @param dirs - The run's empty workspace and throwaway home.
  * @param dirs.workspace - The directory that the case's files are copied into.
  * @param dirs.home - The throwaway home that the setup steps get as `HOME`.
- * @returns Preparation, which has no case copies when there are no layers, and any installed rules.
+ * @returns What was prepared, which has no case copies when there are no layers, and any installed rules.
  */
-async function prepareOf(run: SessionInput, dirs: Dirs): Promise<Preparation> {
+async function prepareDirs(
+  run: SessionInput,
+  dirs: Dirs,
+): Promise<PreparedDirs> {
   const { harness, rules } = run;
   if (run.layers) {
-    const prepared = await prepareRun(run.layers, dirs, {
+    const prepared = await prepareWorkspace(run.layers, dirs, {
       keepSeed: run.keepSeed ?? false,
       ...(rules && {
         beforeSeed: () => installRulesFor(harness, rules, dirs),
@@ -65,7 +68,7 @@ interface Made {
   read: MockLogRead;
   dirs: Dirs;
   seed: Snapshot;
-  prepared: PreparedRun | null;
+  prepared: PreparedWorkspace | null;
   graderDir: string | null;
   rules: RulesInstalled | null;
   canaryChanges: CanaryReport | null;
@@ -124,7 +127,7 @@ function confined(
   input: SessionInput,
   made: {
     tmp: string;
-    prepared: PreparedRun | null;
+    prepared: PreparedWorkspace | null;
     mcp: McpStarted | null;
     rules: RulesInstalled | null;
   },
@@ -186,7 +189,7 @@ const readMockLog = (
 function primed(
   run: SessionInput,
   dirs: Dirs,
-  before: { preparation: Preparation; mcp: McpStarted | null },
+  before: { preparation: PreparedDirs; mcp: McpStarted | null },
 ) {
   const { failure: setupFailure, rules } = before.preparation;
   const seeded = setupFailure === null ? plantHistory(run, dirs) : UNSEEDED;
@@ -214,11 +217,11 @@ export async function session<T>(
   // Every run gets a temp directory of its own as TMPDIR, sandboxed or not, so that the agent finds no other run's files
   // and none of this tool's there. Under the sandbox it is the only one it may write to besides the two above.
   const tmp = tempDir("tmp-");
-  let prepared: PreparedRun | null = null;
+  let prepared: PreparedWorkspace | null = null;
   let mcp: McpStarted | null = null;
   try {
     const place = { home: home.dir, workspace: workspace.dir };
-    const preparation = await prepareOf(input, place);
+    const preparation = await prepareDirs(input, place);
     prepared = preparation.prepared;
     const seed = prepared?.seed ?? snapshot(workspace.dir);
     // Setup runs before the login files are in the home, so no step can read them.

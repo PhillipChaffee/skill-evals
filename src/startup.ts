@@ -40,7 +40,7 @@ export interface StartupRecord {
 }
 
 /** What a finished session says of its start. */
-type Ran = Pick<
+type Started = Pick<
   SessionResult,
   | "home"
   | "placed"
@@ -64,7 +64,7 @@ const CASE_SETTINGS = /^\.claude\/settings(\.local)?\.json$/;
  * @returns The names, each once. A skill or an agent of the harness itself may share a name with a removed one, so only
  *   what carries the plugin's name, or what the run placed, counts.
  */
-function stillLoaded(copy: Copy, ran: Ran, reported: Loaded[]): string[] {
+function stillLoaded(copy: Copy, ran: Started, reported: Loaded[]): string[] {
   const { stripped, loaded } = copy;
   const prefix =
     loaded.kind === "plugin" ? `${String(loaded.pluginName)}:` : "";
@@ -104,7 +104,7 @@ function stillLoaded(copy: Copy, ran: Ran, reported: Loaded[]): string[] {
  */
 export function startupRecord(
   run: { harness: Harness; isolated?: boolean | undefined },
-  ran: Ran,
+  ran: Started,
   copy: Copy | null,
 ): StartupRecord {
   const { loaded } = ran.parsed;
