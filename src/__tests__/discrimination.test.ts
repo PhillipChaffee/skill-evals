@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { expect, test } from "vitest";
 import type { Discrimination } from "../comparison.js";
+import { htmlRows } from "../testing/html.js";
 import { plugin } from "../testing/plant.js";
 import { sandbox } from "../testing/sandbox.js";
 import {
@@ -149,7 +150,7 @@ test(
     const html = fs.readFileSync(`${out}/report.html`, "utf8");
     const table =
       html.split("<h2>Discrimination</h2>")[1]?.split("<h2>")[0] ?? "";
-    expect(table).toContain("<td>cases/helped</td>");
+    expect(htmlRows(table).join("\n")).toContain("| cases/helped |");
     expect(table).not.toContain("guarded");
   },
   SLOW,

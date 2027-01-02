@@ -13,6 +13,7 @@ import type { RunsOf } from "../run-cells.js";
 import { runsByCell } from "../run-cells.js";
 import type { CaseScore, SuiteScore } from "../score/score.js";
 import { formatScore, missesBar } from "../score/score.js";
+import { reasonsByRep } from "./text.js";
 
 /** How a case went for one harness and subject. */
 type CaseStatus = "pass" | "below" | "invalid" | "not-applicable" | "not-run";
@@ -75,7 +76,8 @@ interface Slot {
 /**
  * Words why the runs of a case are invalid.
  * @param slot - The harness, case and subject.
- * @returns One entry for each invalid run that ran. A run whose graders a limit skipped did not run and is left out.
+ * @returns One entry for each different reason, with the reps that share it. A run whose graders a limit skipped did not
+ *   run and is left out.
  */
 function invalidReasons(slot: Slot): string[] {
   const runs = slot.runsOf({
@@ -83,12 +85,14 @@ function invalidReasons(slot: Slot): string[] {
     caseId: slot.scored.id,
     subject: slot.label,
   });
-  return runs.flatMap((record) => {
-    const reason = invalidReason(record);
-    return reason === null || record.skippedGraders === true
-      ? []
-      : [`rep ${String(record.rep)}: ${reason}`];
-  });
+  return reasonsByRep(
+    runs.flatMap((record) => {
+      const reason = invalidReason(record);
+      return reason === null || record.skippedGraders === true
+        ? []
+        : [{ rep: record.rep, reason }];
+    }),
+  );
 }
 
 const NO_DELTA: CaseDelta = {
@@ -113,7 +117,7 @@ const NO_DELTA: CaseDelta = {
  * @returns The subject's own comparison, or for two subjects the one comparison, which both rows show; undefined for
  *   the baseline's row when there are more, and with one subject.
  */
-export const ownComparison = (
+const ownComparison = (
   comparisons: SubjectComparison[],
   label: string,
 ): SubjectComparison | undefined =>

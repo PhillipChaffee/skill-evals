@@ -4,55 +4,21 @@ import { formatScore } from "../score/score.js";
 import {
   discriminationRows,
   discriminationRule,
-  flakeRows,
-  flakeText,
   PASS_AT,
   footnote,
-  suiteVerdictCell,
-  verdictCell,
 } from "./delta.js";
-import { caseRows, ownComparison } from "./rows.js";
+import { caseTable, checkTable, suiteTable } from "./html-scores.js";
+import { escaped, htmlTable } from "./html-table.js";
 import { triggerHeading, triggerTable } from "./trigger.js";
-import { escapeXml } from "./xml.js";
 
-const STYLE = `body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:60rem;padding:0 1rem;color:#1b1b1b;background:#fff}
+const STYLE = `body{font:14px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:70rem;padding:0 1rem;color:#1b1b1b;background:#fff;overflow-wrap:anywhere}
 table{border-collapse:collapse;margin:1rem 0;width:100%}
 th,td{border:1px solid #bbb;padding:.3rem .6rem;text-align:left;vertical-align:top}
-th{background:#eee}
+th{background:#eee;overflow-wrap:normal}
 .below,.invalid{color:#a40000}
-.not-run,.not-applicable{color:#6b5a00}
-@media (prefers-color-scheme:dark){body{color:#e6e6e6;background:#161616}th{background:#2a2a2a}td,th{border-color:#555}.below,.invalid{color:#ff8080}.not-run,.not-applicable{color:#e6c84d}}`;
-
-const e = escapeXml;
-
-// What a suite cell shows when a harness has no comparison entry.
-const NO_SUITE = {
-  delta: null,
-  low: null,
-  high: null,
-  verdict: null,
-  noise: null,
-  cases: 0,
-  fewest: null,
-};
-
-/**
- * Writes one table.
- * @param head - The column titles.
- * @param rows - The rows; each cell is text and is escaped, and a cell may name a class for its row's status.
- * @returns The `table` element.
- */
-function table(
-  head: string[],
-  rows: { cells: string[]; status?: string }[],
-): string {
-  const header = head.map((title) => `<th>${e(title)}</th>`).join("");
-  const body = rows.map(
-    ({ cells, status }) =>
-      `<tr${status === undefined ? "" : ` class="${e(status)}"`}>${cells.map((cell) => `<td>${e(cell)}</td>`).join("")}</tr>`,
-  );
-  return `<table><thead><tr>${header}</tr></thead><tbody>${body.join("")}</tbody></table>`;
-}
+.partial,.not-run,.not-applicable{color:#6b5a00}
+@media (max-width:45rem){body{margin:1rem auto}thead{display:none}tr{display:block;border:1px solid #bbb;margin:0 0 .8rem;padding:.3rem 0}td{display:block;border:0;padding:.1rem .6rem}td:empty{display:none}td::before{content:attr(data-label) ": ";font-weight:600}}
+@media (prefers-color-scheme:dark){body{color:#e6e6e6;background:#161616}th{background:#2a2a2a}td,th,tr{border-color:#555}.below,.invalid{color:#ff8080}.partial,.not-run,.not-applicable{color:#e6c84d}}`;
 
 /**
  * Writes the sections that a comparison adds: the verdicts, the discrimination, and the footnote.
@@ -68,7 +34,7 @@ function comparisonHtml(evaluation: Evaluation): string {
   const discrimination =
     found.length === 0
       ? ""
-      : `<h2>Discrimination</h2><p>${e(discriminationRule())}</p>${table(
+      : `<h2>Discrimination</h2><p>${escaped(discriminationRule())}</p>${htmlTable(
           [
             "Harness",
             "Case",
@@ -89,89 +55,22 @@ function comparisonHtml(evaluation: Evaluation): string {
           })),
         )}`;
   return `${discrimination}
-<p>${e(note)}</p>
+<p>${escaped(note)}</p>
 `;
 }
 
 /**
- * Words the flake of each check of a case, for one cell.
- * @param rows - Every flake row of the evaluation.
- * @param row - The case row the cell is for.
- * @param row.harness - Which harness ran the case.
- * @param row.subject - The label of the subject on the row.
- * @param row.caseId - Which case the row sums up.
- * @returns The rates of the case's checks, in order: "0%, 33%".
- */
-const flakeCell = (
-  rows: ReturnType<typeof flakeRows>,
-  row: { harness: string; subject: string; caseId: string },
-): string =>
-  rows
-    .filter(
-      (one) =>
-        one.harness === row.harness &&
-        one.subject === row.subject &&
-        one.caseId === row.caseId,
-    )
-    .map((one) => flakeText(one.rate, one.counts))
-    .join(", ");
-
-/**
- * Writes the suite table and the case table, which a comparison gives a verdict column, and every table a flake column.
+ * Writes the suite table, the case table and the check table.
  * @param evaluation - What `evaluate` returned.
- * @returns The HTML of both tables and the note on flake.
+ * @returns The HTML of the tables, and what the words in them mean.
  */
-function tablesHtml(evaluation: Evaluation): string {
-  const runs = (valid: number, planned: number): string =>
-    `${String(valid)} of ${String(planned)} runs`;
-  const { comparisons } = evaluation;
-  const verdict = (cells: string[]): string[] =>
-    comparisons.length === 0 ? [] : cells;
-  const ownOf = (label: string) => ownComparison(comparisons, label);
-  const suites = evaluation.suites.flatMap((suite) =>
-    evaluation.subjects.map(({ label }) => ({
-      cells: [
-        suite.harness,
-        label,
-        formatScore(suite.suite[label] ?? null),
-        ...verdict([
-          suiteVerdictCell(
-            ownOf(label)?.harnesses.find((one) => one.harness === suite.harness)
-              ?.suite ?? NO_SUITE,
-          ),
-        ]),
-        `${String(suite.applicable)} of ${String(suite.total)} cases`,
-        runs(suite.runs[label]?.valid ?? 0, suite.runs[label]?.planned ?? 0),
-      ],
-    })),
-  );
-  const flakes = flakeRows(evaluation);
-  const cases = caseRows(evaluation).map((row) => ({
-    status: row.status,
-    cells: [
-      row.harness,
-      row.subject,
-      row.caseId,
-      formatScore(row.score),
-      ...verdict([
-        verdictCell(
-          ownOf(row.subject)
-            ?.harnesses.find((one) => one.harness === row.harness)
-            ?.cases.find((one) => one.id === row.caseId),
-        ),
-      ]),
-      runs(row.validRuns, row.plannedRuns),
-      flakeCell(flakes, row),
-      row.status,
-      row.reason,
-    ],
-  }));
-  return `<h2>Suite scores</h2>
-${table(["Harness", "Subject", "Score", ...verdict(["Verdict"]), "Cases", "Runs"], suites)}
+const tablesHtml = (evaluation: Evaluation): string => `<h2>Suite scores</h2>
+${suiteTable(evaluation)}
 <h2>Cases</h2>
-${table(["Harness", "Subject", "Case", "Score", ...verdict(["Verdict"]), "Runs", "Flake", "Status", "Reason"], cases)}
-<p>A rep passes a check at a score of ${String(PASS_AT)} or more. Flake is the share of valid reps that disagree with the majority outcome, for each check in order; an even split is 50%.</p>`;
-}
+${caseTable(evaluation)}
+<h2>Checks</h2>
+${checkTable(evaluation)}
+<p>A rep passes a check at a score of ${String(PASS_AT)} or more. Flake is the share of valid reps that disagree with the majority outcome; an even split is 50%.</p>`;
 
 /**
  * Writes the trigger table: for each target skill, recall and the false-trigger rate.
@@ -181,8 +80,8 @@ ${table(["Harness", "Subject", "Case", "Score", ...verdict(["Verdict"]), "Runs",
 function triggerHtml(evaluation: Evaluation): string {
   const found = triggerTable(evaluation);
   if (found === null) return "";
-  return `<h2>${e(triggerHeading(evaluation))}</h2>
-${table(
+  return `<h2>${escaped(triggerHeading(evaluation))}</h2>
+${htmlTable(
   found.head.map((title) => title.charAt(0).toUpperCase() + title.slice(1)),
   found.body.map((cells) => ({ cells })),
 )}
@@ -199,23 +98,25 @@ export function renderHtml(evaluation: Evaluation): string {
   const subjects = evaluation.subjects
     .map(
       (subject) =>
-        `<li>${e(subject.label)}: ${e(describeSubject(subject))}</li>`,
+        `<li>${escaped(subject.label)}: ${escaped(describeSubject(subject))}</li>`,
     )
     .join("");
   const bars = evaluation.belowBar
-    .map((line) => `<li class="below">${e(line)}</li>`)
+    .map((line) => `<li class="below">${escaped(line)}</li>`)
     .join("");
+  const missed =
+    bars === "" ? "" : `<h2>Below the pass bar</h2><ul>${bars}</ul>`;
   const stopped =
     evaluation.partial === null
       ? ""
-      : `<p class="not-run">The command stopped early: ${e(evaluation.partial.reason)}. Scores cover finished runs only.</p>`;
+      : `<p class="not-run">The command stopped early: ${escaped(evaluation.partial.reason)}. Scores cover finished runs only.</p>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skill scores</title><style>${STYLE}</style></head>
 <body><h1>Skill scores</h1>
 <ul>${subjects}</ul>
-<p>Exit code ${String(evaluation.exit)}. Output: ${e(evaluation.outDir)}</p>${stopped}
+<p>Exit code ${String(evaluation.exit)}. Output: ${escaped(evaluation.outDir)}</p>${stopped}${missed}
 ${tablesHtml(evaluation)}
-${triggerHtml(evaluation)}${comparisonHtml(evaluation)}${bars === "" ? "" : `<h2>Below the pass bar</h2><ul>${bars}</ul>`}
+${triggerHtml(evaluation)}${comparisonHtml(evaluation)}
 </body></html>
 `;
 }

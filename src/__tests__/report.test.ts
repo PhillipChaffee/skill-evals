@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { priced, scoreArgs, scriptedCase } from "../testing/budget.js";
+import { htmlRows } from "../testing/html.js";
 import { readResults, sandbox } from "../testing/sandbox.js";
 import type { Sandbox } from "../testing/sandbox.js";
 import { parseXml, testNamed } from "../testing/xml.js";
@@ -163,7 +164,11 @@ test("the valid-run count is beside every score", async () => {
   for (const bar of bars)
     expect(bar).toMatch(/score \d\.\d\d \(\d+ of \d+ runs\)/);
   const html = read(path.join(box.root, RESULTS), "report.html");
-  expect(html).toContain("<td>0.50</td><td>1 of 1 runs</td>");
+  expect(htmlRows(html)).toContainEqual(
+    expect.stringMatching(
+      /^suite\/weak \| claude-code \| 0\.50 \| 1 of 1 runs/,
+    ),
+  );
 });
 
 test("html has no external reference", async () => {
