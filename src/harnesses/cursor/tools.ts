@@ -6,6 +6,9 @@ import type { Dispatch, ToolKind } from "../shared.js";
 import { TOOL_KINDS, toolCall } from "../shared.js";
 import type { CursorToolCallEvent, CursorToolResultEvent } from "./end.js";
 
+/** An update that cannot be evidence. Its message holds fixed words and names, and never what a tool got or gave. */
+export class CursorToolError extends TypeError {}
+
 const KINDS: Record<string, ToolKind> = {
   read: "read",
   shell: "shell",
@@ -127,7 +130,7 @@ function dispatchOf(args: Record<string, unknown>): Dispatch {
  * Reads both output streams from a completed shell call, including an empty reply.
  * @param value - The SDK's shell success payload, also used for nonzero exits.
  * @returns The output and failure bit, with the time reported by the shell.
- * @throws {TypeError} When the completion does not report its exit and output.
+ * @throws {CursorToolError} When the completion does not report its exit and output.
  */
 function shellResult(value: Record<string, unknown>) {
   const { stdout, stderr, exitCode, signal, executionTime } = value;
@@ -136,7 +139,7 @@ function shellResult(value: Record<string, unknown>) {
     typeof stderr !== "string" ||
     !Number.isSafeInteger(exitCode)
   ) {
-    throw new TypeError("incomplete Cursor shell result");
+    throw new CursorToolError("incomplete Cursor shell result");
   }
   const separator = stdout && stderr && !stdout.endsWith("\n") ? "\n" : "";
   return {
@@ -152,7 +155,7 @@ function shellResult(value: Record<string, unknown>) {
  * @param name - The SDK tool's discriminator.
  * @param value - The nested success payload.
  * @returns Tool output, absent where the SDK gives no public text or searched files.
- * @throws {TypeError} For a read completion without observed content.
+ * @throws {CursorToolError} For a read completion without observed content.
  */
 function outputOf(
   name: string,
@@ -161,7 +164,7 @@ function outputOf(
   switch (name) {
     case "read":
       if (typeof value["content"] !== "string") {
-        throw new TypeError("incomplete Cursor read result");
+        throw new CursorToolError("incomplete Cursor read result");
       }
       return value["content"];
     case "edit":
@@ -187,14 +190,15 @@ function outputOf(
  * @param name - The SDK tool's discriminator.
  * @param result - The SDK's nested status envelope.
  * @returns The fields that can safely be promoted to transcript evidence.
- * @throws {TypeError} For a completion without a readable outcome.
+ * @throws {CursorToolError} For a completion without a readable outcome.
  */
 function completion(name: string, result: unknown) {
-  if (!isObject(result)) throw new TypeError("missing Cursor tool result");
+  if (!isObject(result))
+    throw new CursorToolError("missing Cursor tool result");
   const { status, value } = result;
   if (status === "error") return { isError: true };
   if (status !== "success" || !isObject(value)) {
-    throw new TypeError("invalid Cursor tool result");
+    throw new CursorToolError("invalid Cursor tool result");
   }
   if (value["status"] === "error" || value["isError"] === true) {
     return { isError: true };
@@ -217,7 +221,7 @@ type ToolContext = {
  * Reads the SDK's MCP success wrapper, including tool-reported failures.
  * @param result - The SDK's completion envelope.
  * @returns The complete text and tool error bit.
- * @throws {TypeError} When there is no complete textual MCP result.
+ * @throws {CursorToolError} When there is no complete textual MCP result.
  */
 function mcpResult(result: unknown): { output: string; isError: boolean } {
   const value =
@@ -229,17 +233,17 @@ function mcpResult(result: unknown): { output: string; isError: boolean } {
     typeof value["isError"] !== "boolean" ||
     !Array.isArray(value["content"])
   )
-    throw new TypeError("incomplete Cursor MCP result");
+    throw new CursorToolError("incomplete Cursor MCP result");
   const parts: string[] = [];
   for (const item of value["content"] as unknown[]) {
     if (!isObject(item) || Object.keys(item).some((key) => key !== "text"))
-      throw new TypeError("invalid Cursor MCP content");
+      throw new CursorToolError("invalid Cursor MCP content");
     const { text } = item;
     if (!isObject(text) || typeof text["text"] !== "string")
-      throw new TypeError("invalid Cursor MCP content");
+      throw new CursorToolError("invalid Cursor MCP content");
     parts.push(text["text"]);
   }
-  if (!parts.length) throw new TypeError("missing Cursor MCP text");
+  if (!parts.length) throw new CursorToolError("missing Cursor MCP text");
   return { output: parts.join(""), isError: value["isError"] };
 }
 
@@ -248,7 +252,7 @@ function mcpResult(result: unknown): { output: string; isError: boolean } {
  * @param args - The SDK MCP invocation envelope.
  * @param context - The open call and allowed servers.
  * @returns The canonical tool name and observed input.
- * @throws {TypeError} For a foreign, malformed or contradictory invocation.
+ * @throws {CursorToolError} For a foreign, malformed or contradictory invocation.
  */
 function mcpInvocation(args: Record<string, unknown>, context: ToolContext) {
   const { call, servers } = context;
@@ -261,9 +265,9 @@ function mcpInvocation(args: Record<string, unknown>, context: ToolContext) {
     !MCP_NAME.test(tool) ||
     !isObject(input)
   )
-    throw new TypeError("invalid Cursor MCP invocation");
+    throw new CursorToolError("invalid Cursor MCP invocation");
   if (call && canonical(input) !== canonical(call.input))
-    throw new TypeError("contradictory Cursor MCP input");
+    throw new CursorToolError("contradictory Cursor MCP input");
   return { name: toolKey(provider, tool), input };
 }
 
@@ -314,7 +318,7 @@ function mcpToolEvent(
  * @param callId - The already namespaced ID used by both events.
  * @param context - The one-based requesting step, allowed servers and open call.
  * @returns The claim or outcome to pass to `numbered`.
- * @throws {TypeError} When the update cannot establish the call or its outcome.
+ * @throws {CursorToolError} When the update cannot establish the call or its outcome.
  */
 export function cursorTool(
   delta: unknown,
@@ -322,14 +326,14 @@ export function cursorTool(
   context: ToolContext,
 ): CursorToolCallEvent | CursorToolResultEvent {
   if (!isObject(delta) || !isObject(delta["toolCall"])) {
-    throw new TypeError("missing Cursor tool call");
+    throw new CursorToolError("missing Cursor tool call");
   }
   const { type: name, args, result } = delta["toolCall"];
   if (typeof name !== "string" || !name || !isObject(args)) {
-    throw new TypeError("invalid Cursor tool call");
+    throw new CursorToolError("invalid Cursor tool call");
   }
   if (!hasRequiredArg(name, args)) {
-    throw new TypeError(`missing Cursor ${name} identifying argument`);
+    throw new CursorToolError("missing Cursor identifying argument");
   }
   if (name === "mcp") return mcpToolEvent(delta, callId, context);
   const { turn } = context;
@@ -347,7 +351,7 @@ export function cursorTool(
     };
   }
   if (delta["type"] !== "tool-call-completed") {
-    throw new TypeError("uncommitted Cursor tool update");
+    throw new CursorToolError("uncommitted Cursor tool update");
   }
   const { output, isError, durationMs } = completion(name, result);
   return {

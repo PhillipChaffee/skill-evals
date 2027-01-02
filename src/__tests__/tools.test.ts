@@ -178,7 +178,9 @@ test("cursor rejects legacy CLI MCP frames and arguments that are not objects", 
         lines({ v: 1, type: "step", step: 1 }, frame, cursorEnd),
       ),
     ).toMatchObject({
-      error: "invalid or incomplete Cursor SDK evidence",
+      error: expect.stringContaining(
+        "invalid or incomplete Cursor SDK evidence: ",
+      ) as string,
       toolCalls: [],
     });
   }

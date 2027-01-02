@@ -55,7 +55,7 @@ test.each([
 ])("the $name prompt ending cannot score without a main step", ({ wire }) => {
   const parsed = parseCursor(lines(wire));
   expect(parsed).toMatchObject({
-    error: BAD,
+    error: expect.stringContaining(BAD) as string,
     unfinished: false,
     transcript: [],
     finalText: "",
@@ -131,7 +131,7 @@ test.each([false, true])(
       ...(terminal ? frames : frames.filter((f) => f.type !== "end")),
     );
     const parsed = terminal ? parseCursor(stdout) : timeout(stdout).parsed;
-    expect(parsed.error).toBe(BAD);
+    expect(parsed.error).toContain(BAD);
     expect(parsed.unfinished).toBe(false);
     expect(resultsByCall(parsed.transcript).size).toBe(0);
     expect(timeout(stdout).error).not.toBeNull();
@@ -272,6 +272,6 @@ test.each([
       toolCall: { type: name, args: endArgs, result },
     });
     capture.finish({ status: "finished", result: "done" }, "a1");
-    expect(parseCursor(lines(...frames)).error).toBe(BAD);
+    expect(parseCursor(lines(...frames)).error).toContain(BAD);
   },
 );

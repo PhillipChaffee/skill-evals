@@ -4,6 +4,7 @@ import { jsonLine } from "../shared.js";
 import type {
   CursorFrame,
   CursorToolCallEvent,
+  CursorToolResultEvent,
   CursorWireEvent,
 } from "./end.js";
 import { count, isEnd, nonempty, stepNumber } from "./end.js";
@@ -44,8 +45,34 @@ export type CompactRequest = {
 
 export type CursorRequest = PromptRequest | JudgeRequest | CompactRequest;
 
-export const BAD_STREAM = "invalid or incomplete Cursor SDK evidence";
+const BAD_STREAM = "invalid or incomplete Cursor SDK evidence";
 export const CURSOR_RATE_LIMIT = "Cursor SDK HTTP 429: rate limit reached";
+
+/**
+ * Writes the error of a stream that cannot be scored.
+ * @param rule - The rule that failed, in fixed words and the names of tools. It never quotes what a tool got or gave.
+ * @returns The error.
+ */
+export const badStream = (rule: string): string => `${BAD_STREAM}: ${rule}`;
+/**
+ * Reads the rule out of an error of `badStream`.
+ * @param error - The error of an end frame.
+ * @returns The rule; undefined for another error.
+ */
+export const brokenRule = (
+  error: string | null | undefined,
+): string | undefined => error?.split(`${BAD_STREAM}: `)[1];
+
+const PLAIN_NAME = /^[\w.-]{1,64}$/;
+/**
+ * Names a tool in an error.
+ * @param name - The name that the SDK or a frame gives the tool.
+ * @returns The name in quotes; no text that is not a plain name, because it could be anything.
+ */
+export const toolNamed = (name: unknown): string =>
+  typeof name === "string" && PLAIN_NAME.test(name)
+    ? `tool "${name}"`
+    : "an unnamed tool";
 
 const PROMPT_KEYS = [
   "v",
@@ -131,37 +158,52 @@ export const evidence = () => ({
 export type Evidence = ReturnType<typeof evidence>;
 
 /**
- * Advances the ledger for one valid event, without letting results invent or move calls.
- * @param state - The latest step and the IDs seen in this worker stream.
- * @param part - A validated private wire event.
- * @returns False for contradictory call identities or incomplete evidence.
+ * Closes the call that a result answers.
+ * @param state - The calls that are still open.
+ * @param part - A validated result.
+ * @returns The rule that the result breaks; null when it breaks none.
  */
-export function accept(state: Evidence, part: CursorWireEvent): boolean {
-  if (part.type === "text") return part.turn === state.step;
-  if (part.type === "lifecycle") return state.step === 0;
-  if (!nonempty(part.callId)) return false;
-  if (part.type === "tool_call") {
-    if (part.turn !== state.step || state.seen.has(part.callId)) return false;
-    state.seen.add(part.callId);
-    state.open.set(part.callId, part);
-    return true;
-  }
+function acceptResult(
+  state: Evidence,
+  part: CursorToolResultEvent,
+): string | null {
   const call = state.open.get(part.callId);
+  if (!call) return `a result of ${toolNamed(part.name)} answers no open call`;
+  const tool = toolNamed(call.name);
   if (
-    !call ||
     (part.kind !== undefined && part.kind !== call.kind) ||
     (part.name !== undefined && part.name !== call.name) ||
     (part.turn !== undefined && part.turn !== call.turn)
   )
-    return false;
+    return `a result contradicts the kind, name or step of its call of ${tool}`;
   if (
     part.output === undefined &&
     (call.kind === "mcp" ||
       (!part.isError && (call.kind === "read" || call.kind === "shell")))
   )
-    return false;
+    return `a result of ${tool} has no output`;
   state.open.delete(part.callId);
-  return true;
+  return null;
+}
+
+/**
+ * Advances the ledger for one valid event, without letting results invent or move calls.
+ * @param state - The latest step and the IDs seen in this worker stream.
+ * @param part - A validated private wire event.
+ * @returns The rule that the event breaks: contradictory call identities or incomplete evidence. Null when it breaks none.
+ */
+export function accept(state: Evidence, part: CursorWireEvent): string | null {
+  if (part.type === "text")
+    return part.turn === state.step ? null : "a text is not of the latest step";
+  if (part.type === "lifecycle")
+    return state.step === 0 ? null : "a compaction follows a step";
+  if (part.type === "tool_result") return acceptResult(state, part);
+  const call = `a call of ${toolNamed(part.name)}`;
+  if (part.turn !== state.step) return `${call} is not of the latest step`;
+  if (state.seen.has(part.callId)) return `${call} repeats an earlier call ID`;
+  state.seen.add(part.callId);
+  state.open.set(part.callId, part);
+  return null;
 }
 
 /**
@@ -206,12 +248,18 @@ function isPart(value: unknown): value is CursorWireEvent {
 /**
  * Validates a whole line before it can enter the evidence ledger.
  * @param line - One nonempty line from protocol stdout.
- * @returns The decoded frame, or null for a malformed line.
+ * @returns The decoded frame, or the rule that a malformed line breaks.
  */
-export function readFrame(line: string): CursorFrame | null {
+export function readFrame(line: string): CursorFrame | string {
   const frame = jsonLine(line);
-  if (!isObject(frame) || frame["v"] !== 1) return null;
+  if (!isObject(frame) || frame["v"] !== 1)
+    return "a line is not a version 1 JSON frame";
   const { type, event } = frame;
   if (isStep(frame) || isEnd(frame)) return frame;
-  return type === "event" && isPart(event) ? { v: 1, type, event } : null;
+  if (type !== "event") return "a step, end or unknown frame is malformed";
+  if (isPart(event)) return { v: 1, type, event };
+  const name = isObject(event) ? event["name"] : undefined;
+  return name === undefined
+    ? "an event is malformed"
+    : `an event of ${toolNamed(name)} is malformed`;
 }

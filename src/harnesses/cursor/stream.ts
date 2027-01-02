@@ -3,42 +3,93 @@ import type { Parsed, TurnState } from "../shared.js";
 import { NOT_REPORTED } from "../shared.js";
 import type { End } from "./end.js";
 import { coherentEnding } from "./end.js";
-import type { CursorWireEvent } from "./protocol.js";
-import { BAD_STREAM, accept, evidence, isStep, readFrame } from "./protocol.js";
+import type { CursorWireEvent, Evidence } from "./protocol.js";
+import {
+  accept,
+  badStream,
+  brokenRule,
+  evidence,
+  isStep,
+  readFrame,
+  toolNamed,
+} from "./protocol.js";
 
 export type { CursorFrame } from "./protocol.js";
+
+/** What the lines of a stream left so far. */
+interface Stream {
+  ledger: Evidence;
+  parts: CursorWireEvent[];
+  end: End | null;
+}
+
+const compacted = ({ parts }: Stream): boolean =>
+  parts[0]?.type === "lifecycle";
+
+/**
+ * Adds one line to the prefix of a stream.
+ * @param line - One line of the worker's protocol output.
+ * @param state - The ledger, the events so far and the end frame.
+ * @returns The rule that the line breaks; null when it breaks none.
+ */
+function take(line: string, state: Stream): string | null {
+  const frame = readFrame(line);
+  if (typeof frame === "string") return frame;
+  if (state.end) return "a frame follows the end frame";
+  if (frame.type === "end") {
+    state.end = frame;
+    return null;
+  }
+  if (compacted(state)) return "a frame follows a compaction";
+  if (frame.type === "step") {
+    if (frame.step !== state.ledger.step + 1) return "a step is out of order";
+    state.ledger.step = frame.step;
+    return null;
+  }
+  const broken = accept(state.ledger, frame.event);
+  if (broken === null) state.parts.push(frame.event);
+  return broken;
+}
+
+/**
+ * Checks that a whole stream holds together.
+ * @param state - What the lines of the stream left.
+ * @returns The rule that it breaks, which is the worker's own when it stopped for one; null when it breaks none.
+ */
+function incomplete(state: Stream): string | null {
+  const { end, ledger } = state;
+  const [open] = ledger.open.values();
+  if (!open && coherentEnding(end, compacted(state), ledger.step)) return null;
+  return (
+    brokenRule(end?.error) ??
+    (open
+      ? `a call of ${toolNamed(open.name)} has no result`
+      : "the end frame does not fit the steps before it")
+  );
+}
 
 /**
  * Reads the stream until the first contradiction. A complete prefix remains available for diagnostics.
  * @param stdout - The worker's protocol output.
- * @returns The valid prefix, witnessed step count, and coherent ending when valid.
+ * @returns The valid prefix, witnessed step count, and coherent ending when valid; else the error, which names the rule.
  */
 function readStream(stdout: string) {
-  const state = evidence();
-  const parts: CursorWireEvent[] = [];
-  const lifecycle = () => parts[0]?.type === "lifecycle";
-  const invalid = () => ({
-    parts: lifecycle() ? [] : parts,
-    end: null,
-    steps: 0,
-    invalid: true,
-  });
-  let end: End | null = null;
+  const state: Stream = { ledger: evidence(), parts: [], end: null };
+  let broken: string | null = null;
   for (const line of stdout.split("\n")) {
     if (line === "") continue;
-    const frame = readFrame(line);
-    if (!frame || end) return invalid();
-    if (frame.type === "end") end = frame;
-    else if (lifecycle()) return invalid();
-    else if (frame.type === "step" && frame.step === state.step + 1)
-      state.step = frame.step;
-    else if (frame.type === "event" && accept(state, frame.event))
-      parts.push(frame.event);
-    else return invalid();
+    broken = take(line, state);
+    if (broken !== null) break;
   }
-  return state.open.size > 0 || !coherentEnding(end, lifecycle(), state.step)
-    ? invalid()
-    : { parts, end, steps: state.step, invalid: false };
+  broken ??= incomplete(state);
+  return broken === null
+    ? { ...state, steps: state.ledger.step, error: null }
+    : {
+        parts: compacted(state) ? [] : state.parts,
+        end: null,
+        steps: 0,
+        error: badStream(broken),
+      };
 }
 
 /**
@@ -47,7 +98,7 @@ function readStream(stdout: string) {
  * @returns The ordered transcript and terminal values, or a non-scoreable protocol error.
  */
 export function parseCursor(stdout: string): Parsed {
-  const { parts, end, steps, invalid } = readStream(stdout);
+  const { parts, end, steps, error } = readStream(stdout);
   const transcript = numbered(parts);
   return {
     finalText: end?.finalText ?? "",
@@ -57,10 +108,10 @@ export function parseCursor(stdout: string): Parsed {
     tokens: end?.tokens ?? null,
     costUsd: null,
     loaded: NOT_REPORTED,
-    error: invalid ? BAD_STREAM : end ? end.error : "no Cursor SDK end frame",
+    error: error ?? (end ? end.error : "no Cursor SDK end frame"),
     hitMaxTurns: end?.hitMaxTurns ?? false,
-    unfinished: !invalid && !end,
-    ...(!invalid && steps > 0 && { steps }),
+    unfinished: error === null && !end,
+    ...(steps > 0 && { steps }),
   };
 }
 

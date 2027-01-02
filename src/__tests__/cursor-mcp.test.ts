@@ -247,7 +247,7 @@ test.each(CORRUPTIONS)(
   "%s is not usable Cursor MCP evidence",
   async (field) => {
     const { parsed, mcpLog } = await exercise(`mcp:single:${field}`);
-    expect(parsed.error).toBe(BAD_STREAM);
+    expect(parsed.error).toContain(BAD_STREAM);
     expect(mcpLog?.trim()).not.toBe("");
   },
 );
@@ -276,7 +276,7 @@ test.each([
       ? { ...frame, event: { ...frame.event, name } }
       : frame,
   );
-  expect(parseCursor(lines(...changed)).error).toBe(BAD_STREAM);
+  expect(parseCursor(lines(...changed)).error).toContain(BAD_STREAM);
 });
 
 test("a well-shaped foreign provider on the private wire still contradicts discovery", async () => {

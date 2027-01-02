@@ -122,7 +122,8 @@ test.each([
   { prompt: "dispose-error", error: FAILED, waitCount: 1, disposed: false },
   {
     prompt: "bad-delta",
-    error: "invalid or incomplete Cursor SDK evidence",
+    error:
+      "invalid or incomplete Cursor SDK evidence: a text has no text or precedes the first step",
     waitCount: 0,
     disposed: true,
   },
