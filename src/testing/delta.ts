@@ -8,8 +8,11 @@ import type { Sandbox } from "./sandbox.js";
 
 /** Passes for every plugin: the fake harness writes `out/summary.txt` on every run. */
 export const WRITES_SUMMARY = { type: "file_exists", path: "out/summary.txt" };
-/** Passes only for a plugin whose agent loads the skill `bro`. */
-export const LOADS_BRO = { type: "skill_loaded", skill: "bro" };
+/**
+ * Passes only for a plugin whose agent loads the skill `bro`: the fake harness writes `out/bro.txt` then. It looks at the
+ * work and not at the loading, which does not count against a subject without the skill.
+ */
+export const LOADS_BRO = { type: "file_exists", path: "out/bro.txt" };
 /** Fails for every plugin. */
 export const NEVER = { type: "file_exists", path: "out/missing.txt" };
 

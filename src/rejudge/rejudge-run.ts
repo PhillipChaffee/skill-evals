@@ -347,7 +347,8 @@ export async function rescoreAll(
     const verdict = plan.verdicts[index];
     if (verdict?.kind !== "rescore") {
       records.push(record);
-      if (verdict?.note) notes.push(`${runName(record)}: ${verdict.note}`);
+      if (verdict?.kind === "keep" && verdict.note)
+        notes.push(`${runName(record)}: ${verdict.note}`);
       continue;
     }
     const key = source.keys.get(runId(record)) ?? "";

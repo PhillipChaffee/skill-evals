@@ -5,10 +5,11 @@
 ### Scores that 0.1.0 got wrong
 
 - **A no-skill side that got credit for a skill.** `skill_loaded` counted a call for a skill that was not there and was refused. It also counted a skill of the same name that the agent ships itself. So a comparison with `--a none` could show too small a gain, or none.
+- **A skill that got credit for being there.** With `--a none`, a passing `skill_loaded` raised the score of the skill's side, so a case could read `helped` when both sides gave the same right answer. A check that only one side can pass, or that one side cannot fail, is now left out of the score of both sides. The report still shows its counts, and says `not counted` and why.
 - **Work in subagents, on Codex and OpenCode.** The calls of a subagent were missing. `tool_not_called` could pass for a tool that a subagent called, and the tokens and the cost left that work out.
 - **The cost of multi-turn cases on Claude Code.** It was too high, because each turn's running total was added up. At six turns it was 4.8 times the real cost.
 
-`npx skill-evals rejudge <results>` scores saved runs again under the new rules and runs no agent. That corrects `skill_loaded` and `skill_not_loaded`. It cannot bring back what 0.1.0 did not record, so run multi-turn cases, and subagent cases on Codex and OpenCode, again.
+`npx skill-evals rejudge <results>` scores saved runs again under the new rules and runs no agent. That corrects `skill_loaded` and `skill_not_loaded`, and leaves out the checks that only one side can pass. It cannot bring back what 0.1.0 did not record, so run multi-turn cases, and subagent cases on Codex and OpenCode, again.
 
 ### Breaking changes
 
@@ -16,6 +17,7 @@
 - **`rejudge` and `validate --deep` ask before they run the scripts of a case.** In CI, add `--yes`.
 - **Everyone is asked for approval once more.** An approval now covers the code files of the skill, as well as the cases.
 - **The skill under test is what Git would ship.** In a Git repository that is the tracked files, and new files that are not ignored. Ignored files are left out with a warning. To bring one back, list it under `subjectInclude` in the config file. Outside Git, dependency folders and `.env` files are left out. The stored hashes changed, so `--resume` runs older results again.
+- **A comparison leaves out cases with nothing to compare.** A case whose only check is that the skill loads is not run against `none`, or against a version without the skill. It is listed with the cases that are not applicable. `run` exits 2 when no other case is left. Measure loading with `score`.
 - **`run` exits 2 when both sides hold the same skills.** It used to pay for a comparison of a skill with itself. In CI, run it only when a skill changed, or pass `--allow-identical`.
 - **The default agent changed when several are installed.** The order is now Claude Code, Cursor, Pi, OpenCode, Codex. If you have Pi and Claude Code and want Pi, pass `--harness pi`.
 - **`--retries` is 2 by default.** It was 0. Only a rate limit, a crash of the agent or a start that stalled is tried again, never a low score. Each retry is paid for. Pass `--retries 0` for the old behavior.

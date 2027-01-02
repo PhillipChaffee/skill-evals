@@ -9,7 +9,7 @@ import type { RunRecord } from "../run/run.js";
 import { scriptedCase } from "../testing/budget.js";
 import { htmlRows } from "../testing/html.js";
 import { sandbox } from "../testing/sandbox.js";
-import { compared, readJson } from "../testing/delta.js";
+import { LOADS_BRO, compared, readJson } from "../testing/delta.js";
 
 const CLAUDE_CODE = "claude-code";
 const PROMPT_SEEN = { type: "output_contains", text: "prompt" };
@@ -217,7 +217,7 @@ test("deltas are written with their sign, and a delta that rounds to zero is not
 test("the html report shows the verdicts, the footnote and a suite row", async () => {
   const box = sandbox();
   const { out } = await compared(box, {
-    checks: [{ type: "skill_loaded", skill: "bro" }],
+    checks: [LOADS_BRO],
     flags: ["--report", "html"],
   });
   const html = fs.readFileSync(path.join(out, "report.html"), "utf8");

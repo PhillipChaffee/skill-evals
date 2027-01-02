@@ -105,6 +105,38 @@ export function checkRate(
 }
 
 /**
+ * Says that a check has no part in the score, and why.
+ * @param runs - The runs of one case, of every subject.
+ * @param index - The check's place among the case's checks.
+ * @returns The words to put after the check's rates; empty for a check that counts.
+ */
+export function notCountedNote(runs: RunRecord[], index: number): string {
+  const why = runs.find((run) => run.checks[index]?.notCounted !== undefined)
+    ?.checks[index]?.notCounted;
+  return why === undefined ? "" : ` (not counted: ${why})`;
+}
+
+/**
+ * Sums up how one check went for every subject.
+ * @param check - Decides the form, as for `checkRate`.
+ * @param index - Its place among the case's checks.
+ * @param sides - For each subject, the words before its rate, its valid runs and how many the plan holds.
+ * @returns The rate of each subject, and why the check does not count when it does not.
+ */
+export const checkRates = (
+  check: Check,
+  index: number,
+  sides: { tag: string; valid: RunRecord[]; planned: number }[],
+): string =>
+  sides
+    .map(({ tag, ...runs }) => tag + checkRate(check, index, runs))
+    .join(", ") +
+  notCountedNote(
+    sides.flatMap(({ valid }) => valid),
+    index,
+  );
+
+/**
  * Reports what a scoring model cost, which the table leaves out.
  * @param title - Names the model's role: the judge, or the decision model.
  * @param judged - What the model cost each run that it scored.

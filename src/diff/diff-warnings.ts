@@ -1,3 +1,4 @@
+import { describeCheck } from "../checks/index.js";
 import type { Results } from "../evaluate.js";
 import { modelsRan } from "../models-ran.js";
 
@@ -49,6 +50,35 @@ function caseWarnings(a: Hashes, b: Hashes): string[] {
 }
 
 /**
+ * Says which checks have a part in the scores of only one of two results, so that a score that moved because a check
+ * stopped counting is not read as a change of the skill.
+ * @param a - The earlier results.
+ * @param b - The later results.
+ * @returns One line for each side that leaves checks out which the other counts; none when both count the same.
+ */
+function countWarnings(a: Results, b: Results): string[] {
+  const named = (results: Results, counted: boolean): Set<string> =>
+    new Set(
+      results.records.flatMap(({ harness, caseId, checks }) =>
+        checks
+          .filter((check) => (check.notCounted === undefined) === counted)
+          .map((check) => `${harness} ${caseId} ${describeCheck(check)}`),
+      ),
+    );
+  return [
+    { name: "A", left: named(a, false), other: named(b, true) },
+    { name: "B", left: named(b, false), other: named(a, true) },
+  ].flatMap(({ name, left, other }) => {
+    const only = [...left].filter((one) => other.has(one));
+    return only.length === 0
+      ? []
+      : [
+          `the scores of ${name} leave out checks that the other side counts, because one subject there could not be held to them: ${only.join("; ")}`,
+        ];
+  });
+}
+
+/**
  * Says what differs between the settings of two results.
  * @param a - The earlier results.
  * @param b - The later results.
@@ -88,7 +118,11 @@ export function warningsOf(a: Results, b: Results): string[] {
       `the tool version differs: A ${metaA.toolVersion}; B ${metaB.toolVersion}`,
     );
   }
-  return [...warnings, ...caseWarnings(metaA.caseHashes, metaB.caseHashes)];
+  return [
+    ...warnings,
+    ...caseWarnings(metaA.caseHashes, metaB.caseHashes),
+    ...countWarnings(a, b),
+  ];
 }
 
 /**

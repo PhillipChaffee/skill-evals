@@ -12,6 +12,7 @@ const ADDED_BY_A_RUN: Record<Exclude<keyof CheckResult, keyof Check>, true> = {
   probabilities: true,
   command: true,
   notScored: true,
+  notCounted: true,
 };
 
 /** The fields of a check result that are not the check's own. */

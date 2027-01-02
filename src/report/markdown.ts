@@ -4,13 +4,18 @@ import type { Case } from "../cases/cases.js";
 import type { HarnessDelta } from "../comparison.js";
 import { describeCheck, isJudged } from "../checks/index.js";
 import type { Evaluation } from "../evaluate.js";
-import { METRICS, checkRate, medianOf, scorerLine, versus } from "./metrics.js";
+import {
+  METRICS,
+  checkRates,
+  medianOf,
+  scorerLine,
+  versus,
+} from "./metrics.js";
 import { isPair, runsText } from "./counts.js";
 import type { DiscriminationRow } from "./delta.js";
 import {
   discriminationRows,
-  flakeRate,
-  flakeText,
+  flakeCell,
   footnote,
   suiteVerdictCell,
   verdictCell,
@@ -67,28 +72,17 @@ function caseRow(caseDef: Case, section: Section): string {
     }).filter((record) => !invalidReason(record)),
   }));
   const scored = suite.cases.find((one) => one.id === caseDef.id);
-  const checks = allChecks(caseDef).map((check, index) => {
-    const rates = valid.map(
-      ({ label, runs }) =>
-        tag(label) +
-        checkRate(check, index, {
-          valid: runs,
-          planned: scored?.runs[label]?.planned ?? 0,
-        }),
-    );
-    return `${codeSpan(describeCheck(check))} ${rates.join(", ")}`;
-  });
+  const sides = valid.map((side) => ({
+    tag: tag(side.label),
+    valid: side.runs,
+    planned: scored?.runs[side.label]?.planned ?? 0,
+  }));
+  const checks = allChecks(caseDef).map(
+    (check, index) =>
+      `${codeSpan(describeCheck(check))} ${checkRates(check, index, sides)}`,
+  );
   const flakes = allChecks(caseDef).map((_check, index) =>
-    valid
-      .map(
-        ({ label, runs }) =>
-          tag(label) +
-          flakeText(flakeRate(runs, index), {
-            valid: runs.length,
-            planned: scored?.runs[label]?.planned ?? 0,
-          }),
-      )
-      .join(", "),
+    sides.map((side) => side.tag + flakeCell(index, side)).join(", "),
   );
   const cells = [
     caseDef.id,

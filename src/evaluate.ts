@@ -40,6 +40,7 @@ import type { Code } from "./subject/subject-code.js";
 import { codeOf } from "./subject/subject-code.js";
 import type { Subject, SubjectSummary } from "./subject/subject.js";
 import type { Partition } from "./applicability.js";
+import { comparable } from "./fair/fair-cases.js";
 import type { NotRun } from "./not-run.js";
 
 /** What `evaluate` takes. An option that is not set takes its value from the project's config file. */
@@ -393,14 +394,15 @@ async function runSuite(
 export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
   const began = Date.now();
   const { onRun, onFinal, approve, ...rest } = given;
-  const prepared = prepare(rest);
-  await requireReady(startedBy(prepared.context), {
-    pass: prepared.context.options.env,
-    homes: prepared.context.cases.map(({ homeDir }) => homeDir),
+  const settled = prepare(rest);
+  await requireReady(startedBy(settled.context), {
+    pass: settled.context.options.env,
+    homes: settled.context.cases.map(({ homeDir }) => homeDir),
   });
   const subjects: Subject[] = [];
   try {
-    resolveAll(prepared, subjects);
+    resolveAll(settled, subjects);
+    const prepared = comparable(settled, subjects);
     await approve?.({
       casesDirs: dirsOf(rootsOf(prepared.context.options)),
       count: prepared.context.cases.length,

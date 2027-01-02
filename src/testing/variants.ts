@@ -6,8 +6,8 @@ import { resolveSubject } from "../subject/subject.js";
 import { plugin } from "./plant.js";
 import type { Sandbox } from "./sandbox.js";
 
-/** A check that a run passes only when the plugin's skill `bro` loaded. */
-export const BRO_LOADED = { type: "skill_loaded", skill: "bro" };
+/** A check that a run passes only when the plugin's skill `bro` loaded, by the file that the fake harness then writes. */
+export const BRO_LOADED = { type: "file_exists", path: "out/bro.txt" };
 
 /** A check that every run of the fake harness passes: it writes `out/summary.txt`. */
 export const SUMMARY_CHECK = {

@@ -11,7 +11,7 @@ import type { CheckResult, RunRecord } from "./run-plan.js";
 import type { RetryKind } from "../retry.js";
 import { retryKind } from "../retry.js";
 import type { RunPlan, Usage } from "./run-plan.js";
-import { withheld } from "./run-plan.js";
+import { counts, withheld } from "./run-plan.js";
 import { failedRecord } from "./run-failed.js";
 import { limitFields } from "./run-limits.js";
 import { messageOf } from "../scope.js";
@@ -68,12 +68,14 @@ function checkKind(check: Check): string {
 /**
  * Tells whether a run has no check left to score.
  * @param checks - The run's check results.
- * @returns The reason when there are checks and every one is on a reply turn that was not asked, naming those turns;
- *   null otherwise.
+ * @returns The reason when there are checks and none counts, naming the reply turns that were not asked; null
+ *   otherwise.
  */
 function nothingScored(checks: CheckResult[]): string | null {
-  if (checks.length === 0 || checks.some((check) => !check.notScored)) {
-    return null;
+  if (checks.length === 0 || checks.some(counts)) return null;
+  const left = checks.find((check) => check.notCounted !== undefined);
+  if (left !== undefined) {
+    return `nothing was scored: no check that counts was reached (${String(left.notCounted)})`;
   }
   const turns = checks.flatMap((check) => check.turn ?? []);
   if (turns.length < checks.length) {
@@ -123,10 +125,12 @@ export function invalidReason(
     return `loaded outside the subject: ${record.unexpected.join(", ")}`;
   }
   if (record.isolated && record.judgeProblem) return record.judgeProblem;
-  const unmet = record.preconditions?.find((check) => !check.score);
+  const unmet = record.preconditions?.find(
+    (check) => !check.score && counts(check),
+  );
   if (unmet) return `precondition not met: ${describeCheck(unmet)}`;
   const unscored = record.checks.find(
-    (check) => check.score === null && check.notScored === undefined,
+    (check) => check.score === null && counts(check),
   );
   if (unscored) {
     return `${checkKind(unscored)} check has no score: ${String(unscored.reason)}`;
@@ -232,9 +236,7 @@ export function assembleRecord(
   return {
     record: {
       ...judged,
-      score: invalidReason(judged)
-        ? null
-        : weightedMean(checks.filter((check) => check.notScored === undefined)),
+      score: invalidReason(judged) ? null : weightedMean(checks.filter(counts)),
       judge: judgeUsage(replies, hits),
       decision: requests.length ? totalUsage(requests) : null,
       ...(skippedGraders ? { skippedGraders } : {}),

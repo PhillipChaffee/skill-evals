@@ -261,7 +261,6 @@ test("target case 10, bootstrap-ablation: the full kit routes both skills and ev
     `full=${KIT}`,
     `no-hook=${KIT}:hooks=off`,
     `one-skill=${KIT}:skills=only:bug-fix`,
-    "none=none",
   ].join(",");
   const ran = await box.cli([
     ...[
@@ -285,5 +284,4 @@ test("target case 10, bootstrap-ablation: the full kit routes both skills and ev
   expect(by("full")).toEqual([1, 1]);
   expect(by("no-hook")).toEqual([0, 0]);
   expect(by("one-skill")).toEqual([1, 0]);
-  expect(by("none")).toEqual([0, 0]);
 });

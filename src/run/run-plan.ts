@@ -44,7 +44,22 @@ export type CheckResult = Check & {
    * validity leave it out. Absent otherwise.
    */
   notScored?: true;
+  /**
+   * Why the check is left out of the run's score in a comparison: one of the subjects lacks what the check asks for,
+   * such as the skill that a `skill_loaded` names, so it could not be held to it. The check is scored all the same, and
+   * it is left out of the score of every subject. Absent for a check that counts.
+   */
+  notCounted?: string;
 };
+
+/**
+ * Tells whether a check has a part in its run's score and in whether the run is valid.
+ * @param result - A check result.
+ * @returns False for a check of a turn that was not asked, and for one that does not count in the comparison.
+ */
+export const counts = (
+  result: Pick<CheckResult, "notScored" | "notCounted">,
+): boolean => result.notScored === undefined && result.notCounted === undefined;
 
 /** The harness and model that score judged checks. */
 export interface Judge {
