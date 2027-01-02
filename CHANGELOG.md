@@ -53,6 +53,7 @@
 - `run` and `score` print how many agent runs they will start, and what they will cost when earlier results can tell.
 - The model that answered is in every record, in the report and in `diff`.
 - The checks of each case are in `report.html`, with the reason for each failure. It can be read on a phone.
+- `validate` reports each placeholder that `init` wrote and you did not replace. `run`, `score` and `plan` refuse such a case before anything is paid for.
 - A run without the skill whose agent found the skill on your computer and read it is counted in the report. Before a comparison without `--sandbox`, one line says that the agent can find it.
 - `diff` compares the cost and the time of one run, lists cases that only one side has, and names the harness.
 - `validate` checks the values in the config file. It warns about skills named like one of the agent's own, and about patterns that cannot match.

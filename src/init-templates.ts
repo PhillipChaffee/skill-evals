@@ -1,3 +1,9 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { Case } from "./cases/cases.js";
+import type { Lint } from "./lint.js";
+import { UsageError } from "./scope.js";
+
 /** One kind of case that `init` writes: the prompt and the case file, with placeholders to replace. */
 export interface Template {
   /** The text of `prompt.md`. */
@@ -9,10 +15,19 @@ export interface Template {
 }
 
 const CHECKED = "Replace every placeholder, then run `skill-evals validate`.";
+// Nothing in such a case can differ between two subjects of which one lacks the skill.
+const LOADING = `${CHECKED} \`skill-evals score\` measures how often it passes. A comparison with no skill leaves it out.`;
+
+/** The names in the checks of a template that stand for the author's own. */
+const YOURS = {
+  command: "your-command",
+  agent: "your-agent",
+  pattern: "your-pattern",
+};
 
 /**
- * The kinds of case `init` can start from, each a case that loads and passes `validate`. The placeholders are the prompt,
- * the rubric and the names that start with `your-`: edit them before the first run.
+ * The kinds of case `init` can start from. The placeholders are the prompt and the names of `YOURS`. Until they are
+ * replaced, `validate` reports them and no command runs the case.
  */
 export const TEMPLATES: Record<string, Template> = {
   trigger: {
@@ -23,7 +38,7 @@ export const TEMPLATES: Record<string, Template> = {
       targets: [skill],
       checks: [{ type: "skill_loaded", skill }],
     }),
-    next: CHECKED,
+    next: LOADING,
   },
   negative: {
     prompt:
@@ -35,7 +50,7 @@ export const TEMPLATES: Record<string, Template> = {
       targets: [skill],
       checks: [{ type: "skill_not_loaded", skill }],
     }),
-    next: CHECKED,
+    next: LOADING,
   },
   behaviour: {
     prompt: "Write here the task the skill changes how the agent does.\n",
@@ -45,7 +60,7 @@ export const TEMPLATES: Record<string, Template> = {
       targets: [skill],
       checks: [
         { type: "skill_loaded", skill },
-        { type: "tool_called", kind: "shell", inputMatches: "your-command" },
+        { type: "tool_called", kind: "shell", inputMatches: YOURS.command },
         { type: "file_exists", path: "result.md" },
       ],
     }),
@@ -76,7 +91,7 @@ export const TEMPLATES: Record<string, Template> = {
       kind: "agent",
       description: "The agent dispatches the subagent the skill names.",
       targets: [skill],
-      checks: [{ type: "agent_dispatched", agent: "your-agent", min: 1 }],
+      checks: [{ type: "agent_dispatched", agent: YOURS.agent, min: 1 }],
     }),
     next: `${CHECKED} agent_dispatched needs a harness that reports subagents; elsewhere the case is not applicable.`,
   },
@@ -88,7 +103,7 @@ export const TEMPLATES: Record<string, Template> = {
       targets: [skill],
       checks: [
         { type: "skill_loaded", skill },
-        { type: "output_matches", pattern: "your-pattern", flags: "i" },
+        { type: "output_matches", pattern: YOURS.pattern, flags: "i" },
       ],
     }),
     next: CHECKED,
@@ -130,3 +145,46 @@ export const TEMPLATES: Record<string, Template> = {
     next: `${CHECKED} For sentence length, see examples/graders/text-metrics.mjs and the prose-checks guide.`,
   },
 };
+
+/**
+ * Finds the texts that `init` wrote for the author to replace and that are still in a case's files.
+ * @param cases - The loaded cases; the variants of one case share its files, and the first stands for them.
+ * @returns One problem for each such text, which names the file.
+ */
+export function leftovers(cases: readonly Case[]): Lint[] {
+  const texts: [string, string[]][] = [
+    ["prompt.md", Object.values(TEMPLATES).map(({ prompt }) => prompt.trim())],
+    ["case.json", Object.values(YOURS).map((name) => JSON.stringify(name))],
+  ];
+  // The variants of a case are loaded apart and share its directory.
+  const own = cases.filter(
+    ({ dir }, at) => cases.findIndex((one) => one.dir === dir) === at,
+  );
+  return own.flatMap(({ dir, id }) =>
+    texts.flatMap(([name, placeholders]) => {
+      const file = path.join(dir ?? "", name);
+      if (dir === undefined || !fs.existsSync(file)) return [];
+      const content = fs.readFileSync(file, "utf8");
+      return placeholders
+        .filter((text) => content.includes(text))
+        .map((text): Lint => ({
+          level: "problem",
+          caseId: id,
+          text: `${file} still has the placeholder ${text.startsWith('"') ? text : JSON.stringify(text)} that init wrote`,
+        }));
+    }),
+  );
+}
+
+/**
+ * Refuses a case that is still as `init` wrote it, whose runs would say nothing.
+ * @param cases - The cases that a command is about to run.
+ * @throws {UsageError} Naming the file of the first placeholder, and how many more there are.
+ */
+export function requireFilledIn(cases: readonly Case[]): void {
+  const [one, ...more] = leftovers(cases);
+  if (one === undefined) return;
+  throw new UsageError(
+    `${one.text}; replace it before you run the case${more.length === 0 ? "" : ` (${String(more.length)} more: see \`skill-evals validate\`)`}`,
+  );
+}
