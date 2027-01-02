@@ -174,6 +174,22 @@ export function summarize(finished: Finished): Results {
 }
 
 /**
+ * Lists the harnesses that a command will start.
+ * @param context - What `prepare` settled.
+ * @returns The chosen harnesses that have cases, and the judge's when a session of it judges.
+ */
+export function startedBy(context: Context): Located[] {
+  const judged = context.cases.some((one) => one.checks.some(isJudged));
+  const { judgeHarness } = context;
+  return [
+    ...context.selection.chosen.filter(
+      ({ harness }) => (context.parts.ran[harness.id]?.length ?? 0) > 0,
+    ),
+    ...(judged && !context.judgeApi && judgeHarness ? [judgeHarness] : []),
+  ];
+}
+
+/**
  * Gathers what a command records about how its runs are made. It asks each harness that will start for its version, all
  * at once, and waits for the answers.
  * @param context - What `prepare` settled.
@@ -184,14 +200,8 @@ export async function metaOfCommand(
   context: Context,
   subjects: Subject[],
 ): Promise<RunMeta> {
-  const runs = (located: Located): boolean =>
-    (context.parts.ran[located.harness.id]?.length ?? 0) > 0;
-  const judged = context.cases.some((one) => one.checks.some(isJudged));
   return runMetaOf({
-    versions: await harnessVersions([
-      ...context.selection.chosen.filter(runs),
-      ...(judged && !context.judgeApi ? [context.judgeHarness] : []),
-    ]),
+    versions: await harnessVersions(startedBy(context)),
     models: {
       agent: context.model,
       judge: context.judgeModel,

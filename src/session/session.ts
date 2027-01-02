@@ -1,8 +1,6 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import type { CanaryReport } from "../canaries.js";
 import { watchCanaries } from "../canaries.js";
+import { copyLogin } from "../login.js";
 import { tempDir } from "../scope.js";
 import type { RunEnd } from "./session-end.js";
 import { inputOf } from "./session-attempt.js";
@@ -24,25 +22,6 @@ import type { PreparedRun } from "../workspace.js";
 import { prepareRun } from "../workspace.js";
 
 export type { SessionInput, SessionResult } from "./session-attempt.js";
-
-// Login files hold secrets, so only the owner may read the copies.
-const OWNER_READ_WRITE = 0o600;
-
-/**
- * Gives the harness its login in the throwaway home.
- * @param authFiles - Paths relative to a home directory; one that the user's home lacks is skipped.
- * @param home - The throwaway home.
- */
-function copyAuthFiles(authFiles: string[], home: string): void {
-  for (const relative of authFiles) {
-    const source = path.join(os.homedir(), relative);
-    if (!fs.existsSync(source)) continue;
-    const target = path.join(home, relative);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(source, target);
-    fs.chmodSync(target, OWNER_READ_WRITE);
-  }
-}
 
 /** What `prepareOf` produced before the harness starts. */
 interface Preparation {
@@ -293,7 +272,8 @@ export async function session<T>(
     prepared = preparation.prepared;
     const seed = prepared?.seed ?? snapshot(workspace.dir);
     // Setup runs before the login files are in the home, so no step can read them.
-    copyAuthFiles(harness.authFiles, home.dir);
+    const ended = await copyLogin(input, home.dir);
+    preparation.failure ??= ended;
     mcp =
       preparation.failure === null && input.mcp
         ? startMcp(harness, input.mcp, place)

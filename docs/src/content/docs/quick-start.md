@@ -7,6 +7,8 @@ Your `greet` skill must reply with one sentence. Ask Claude Code for a greeting 
 
 You need Node.js 22 or later on macOS or Linux. Sign in to Claude Code with access to `sonnet`.
 
+On macOS, Claude Code keeps its sign-in in the Keychain, which a run cannot use. Run `claude setup-token` and export the token it prints as `CLAUDE_CODE_OAUTH_TOKEN`, or export an `ANTHROPIC_API_KEY`. [How a run signs in](agents/how-they-run.md#how-a-run-signs-in) says what each one bills.
+
 <span id="install"></span>
 
 <details>

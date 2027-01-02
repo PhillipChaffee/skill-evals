@@ -34,6 +34,8 @@ export interface Archivable {
   homeSeed: Snapshot;
   /** The harness's login files, relative to the home. They never go into an archive. */
   authFiles: string[];
+  /** The user's own login files that lie outside their home, where a variable moved them. */
+  authSources?: string[] | undefined;
   /** Additional login paths protected across both home and workspace roots without copying. */
   protectedAuthPaths?: string[] | undefined;
 }
@@ -77,29 +79,22 @@ interface Banned {
 
 /**
  * Hashes the login files that exist, in the user's home and in the run's home.
- * @param authFiles - The login files, relative to a home.
- * @param homes - The directories that may hold them.
+ * @param files - Where they may be.
  * @returns The content hashes of the regular files found, by size.
  */
-function loginHashes(
-  authFiles: string[],
-  homes: string[],
-): Map<number, Set<string>> {
+function loginHashes(files: string[]): Map<number, Set<string>> {
   const found = new Map<number, Set<string>>();
-  for (const home of homes) {
-    for (const relative of authFiles) {
-      const file = path.join(home, relative);
-      try {
-        if (!fs.lstatSync(file).isFile()) continue;
-        const content = fs.readFileSync(file);
-        // A short or generic file, such as `{}`, says nothing about a login: ordinary files hold the same.
-        if (content.length < MIN_SECRET_BYTES) continue;
-        const sums = found.get(content.length) ?? new Set<string>();
-        sums.add(createHash("sha256").update(content).digest("hex"));
-        found.set(content.length, sums);
-      } catch {
-        // A login file that is not there has nothing to leave out.
-      }
+  for (const file of files) {
+    try {
+      if (!fs.lstatSync(file).isFile()) continue;
+      const content = fs.readFileSync(file);
+      // A short or generic file, such as `{}`, says nothing about a login: ordinary files hold the same.
+      if (content.length < MIN_SECRET_BYTES) continue;
+      const sums = found.get(content.length) ?? new Set<string>();
+      sums.add(createHash("sha256").update(content).digest("hex"));
+      found.set(content.length, sums);
+    } catch {
+      // A login file that is not there has nothing to leave out.
     }
   }
   return found;
@@ -195,7 +190,12 @@ export function stageRun(source: Archivable): Staged {
     const banned: Banned = {
       omitted: [],
       paths: protectedPaths,
-      hashes: loginHashes(homeAuth, [os.homedir(), source.home]),
+      hashes: loginHashes([
+        ...[os.homedir(), source.home].flatMap((home) =>
+          homeAuth.map((relative) => path.join(home, relative)),
+        ),
+        ...(source.authSources ?? []),
+      ]),
     };
     stage(source.workspace, path.join(area.dir, WORKSPACE), banned);
     stage(source.home, path.join(area.dir, HOME), {

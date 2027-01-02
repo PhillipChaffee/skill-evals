@@ -8,7 +8,8 @@ import { existsSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { setTimeout } from "node:timers";
 
-// A question about the version is answered at once, and starts nothing.
+// A question about the login is not understood, and one about the version is answered at once. Neither starts anything.
+if (process.argv[2] === "auth") process.exit(0);
 if (process.argv.includes("--version")) {
   process.stdout.write("slow-harness 1.0.0\n");
   process.exit(0);

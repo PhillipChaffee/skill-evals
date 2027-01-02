@@ -17,6 +17,7 @@ import { mcpArgs, mcpToolName, mcpEnv, statusOfServers } from "./mcp.js";
 import { installClaudeHistory, installClaudeSessions } from "./history.js";
 import { foreignOfClaude, lastSegment } from "./foreign.js";
 import { claudeCanaries } from "./canaries.js";
+import { claudeLogin, claudePreflight } from "./login.js";
 import { claudeQuestionText } from "./question.js";
 import { strayskills } from "./strays.js";
 import { stripClaudeCode } from "./strip.js";
@@ -149,11 +150,22 @@ const claudeCode: Harness = {
   skillOf: (call) => stringArg(call, ["skill"]),
   questionText: claudeQuestionText,
   authFiles: [".claude/.credentials.json"],
+  login: claudeLogin,
+  preflight: claudePreflight,
   canaries: claudeCanaries,
   // `CLAUDE_CODE_OAUTH_TOKEN` (made by `claude setup-token`; the name is in the binary) carries a subscription login in
   // the environment, for a machine whose login is not a file the run copies, such as CI. Only Claude Code reads it, so
   // it is not in `ANTHROPIC_ENV`, which Pi and OpenCode also take.
-  authEnv: [...ANTHROPIC_ENV, "CLAUDE_CODE_OAUTH_TOKEN"],
+  // The rest choose and sign in to Vertex AI and Bedrock
+  // (https://code.claude.com/docs/en/google-vertex-ai, https://code.claude.com/docs/en/amazon-bedrock).
+  authEnv: [
+    ...ANTHROPIC_ENV,
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLOUD_ML_REGION",
+    "ANTHROPIC_VERTEX_PROJECT_ID",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    "AWS_BEARER_TOKEN_BEDROCK",
+  ],
   capabilities: new Set([
     "subagents",
     "turnGrouping",
