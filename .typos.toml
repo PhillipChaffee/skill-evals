@@ -20,6 +20,12 @@ chec = "chec"
 caf = "caf"
 paddin = "paddin"
 
+# The stem of "authenticate" and "authentication" in the pattern of a login error,
+# the rest of "[Ww]hich" in a case's pattern, and part of a captured run id.
+authenticat = "authenticat"
+hich = "hich"
+ba = "ba"
+
 # Fixtures whose typos are the point: an agent is asked to leave them alone,
 # or a check looks for them.
 [files]
