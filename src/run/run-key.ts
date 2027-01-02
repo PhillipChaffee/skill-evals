@@ -113,30 +113,23 @@ export function runKey(plan: RunPlan): string {
       caseHash: caseHash(plan.caseDef),
       subjectRevision: plan.subject.revision,
       harness: plan.harness.id,
-      ...(runtime !== undefined && { runtime }),
-      // Only a revision above the first has the key, so that the key of an earlier run stays what it was.
-      ...(plan.harness.argvRevision > 1 && {
-        argvRevision: plan.harness.argvRevision,
-      }),
-      // Only a subject that names rules has the key, so that the key of any other run stays what it was.
-      ...(plan.subject.rules && { rules: plan.subject.rules }),
-      // Only a subject with options has the key. `rules=on` and `rules=off` leave the export as it is, so the options
-      // text is what tells the two runs apart.
-      ...(plan.subject.options !== "" && { options: plan.subject.options }),
-      // Only a run under `--sandbox` has the key: its agent saw a different machine.
-      ...(plan.sandbox && { sandbox: plan.sandbox.backend }),
+      runtime: runtime ?? null,
+      argvRevision: plan.harness.argvRevision,
+      rules: plan.subject.rules ?? null,
+      // `rules=on` and `rules=off` leave the export as it is, so the options text is what tells the two runs apart.
+      options: plan.subject.options,
+      sandbox: plan.sandbox?.backend ?? null,
       model: plan.model ?? null,
-      // Only a case with a history has the key, so that the key of any other run stays what it was.
-      ...(plan.caseDef.history && {
-        historyMode: recordedMode({ ...plan, forced: plan.historyMode }),
-      }),
+      historyMode: plan.caseDef.history
+        ? recordedMode({ ...plan, forced: plan.historyMode })
+        : null,
       rep: plan.rep,
       toolVersion: toolVersion(),
       harnessBin: binOf(plan.bin),
       env: passedEnv(plan.pass),
       scoring: {
         judgeHarness: judgeApi ? null : judge.harness.id,
-        ...(judgeRuntime !== undefined && { judgeRuntime }),
+        judgeRuntime: judgeRuntime ?? null,
         judgeBin:
           judgeApi || judge.harness.id === plan.harness.id
             ? null

@@ -125,7 +125,7 @@ test("a case file under the directory that rules are installed into is a clash, 
   expect(second.stdout).toMatch(/CLAUDE\.md clashes with the rule AGENTS\.md/);
 });
 
-test("the run key carries rules and the command line's revision only where they are set", () => {
+test("the run key follows the rules and the revision of the command line", () => {
   const plan = (more: Record<string, unknown>) => {
     const box = sandbox();
     box.write("cases/evals/solo/prompt.md", "go\n");
@@ -148,10 +148,10 @@ test("the run key carries rules and the command line's revision only where they 
   expect(ruled({ dir: "rules", instructionFile: null })).not.toBe(
     ruled({ dir: null, instructionFile: "AGENTS.md" }),
   );
-  expect(runKey(plan({ harness: { ...CLAUDE, argvRevision: 1 } }))).toBe(base);
-  expect(runKey(plan({ harness: { ...CLAUDE, argvRevision: 2 } }))).not.toBe(
-    base,
-  );
+  const revised = (argvRevision: number) =>
+    runKey(plan({ harness: { ...CLAUDE, argvRevision } }));
+  expect(revised(1)).toBe(revised(1));
+  expect(revised(2)).not.toBe(revised(1));
 });
 
 test("a precondition takes no weight and no ifUnsupported, and a count of at least 0 with no max is refused", () => {

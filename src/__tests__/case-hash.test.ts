@@ -10,7 +10,7 @@ import { sandbox } from "../testing/sandbox.js";
 const PINNED_CASE_HASH =
   "5edc22f9a89f5538415b09744528f0c32f49bb8ed9cf0de66dbb02c8112977a4";
 const PINNED_RUN_KEY =
-  "8f6530455ff59ee6893f12cb9e00e76243d32364de6d1e049c61ebabeaaeb693";
+  "31b6e663370136930d461ef4b609a665f9b727ad9909cd89119a406755f13ad6";
 
 test("a single-prompt case keeps a pinned case hash and run key", () => {
   const box = sandbox();
