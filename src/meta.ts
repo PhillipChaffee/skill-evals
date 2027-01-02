@@ -51,9 +51,9 @@ export interface RunMeta {
   sandbox?: SandboxCapability;
   /**
    * How the judged checks were scored: through the API or a harness session, which harness (null: the harness under
-   * test), and which model. Absent from earlier results, which say it in `results.json`'s `judge` text.
+   * test), and which model.
    */
-  judge?: {
+  judge: {
     via: "api" | "harness";
     harness: string | null;
     model: string | null;
@@ -164,7 +164,7 @@ interface MetaInput {
   /** The capability `--sandbox` found; null when the option was off. */
   sandbox: SandboxCapability | null;
   /** How the judged checks are scored. */
-  judge: NonNullable<RunMeta["judge"]>;
+  judge: RunMeta["judge"];
 }
 
 /**

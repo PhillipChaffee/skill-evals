@@ -64,6 +64,7 @@ export function results(
   return {
     schemaVersion: 1,
     subjects: [{ label: "subject" }],
+    barSubject: (more.subjects ?? [{ label: "subject" }]).at(-1)?.label,
     harnesses: ["h"],
     meta: {
       toolVersion: "1",

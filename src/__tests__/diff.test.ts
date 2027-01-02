@@ -89,6 +89,11 @@ test("diff takes two results and refuses what is not one", async () => {
   const odd = await box.cli(["diff", a, path.join(box.root, "odd")]);
   expect(odd.status).toBe(EXIT.usage);
   expect(odd.stderr).toContain("not the results of skill-evals");
+  // No published version wrote results without meta.
+  box.write("bare/results.json", { schemaVersion: 1, records: [] });
+  const bare = await box.cli(["diff", a, path.join(box.root, "bare")]);
+  expect(bare.status).toBe(EXIT.usage);
+  expect(bare.stderr).toContain("expected schemaVersion 1, meta");
 });
 
 test("diff matches equal checks by position", () => {
@@ -139,13 +144,8 @@ test("a check passes at a mean of 0.5 over the valid runs, and invalid runs do n
   expect(one?.newlyFailing[0]).toMatchObject({ from: 0.5, to: 0 });
 });
 
-test("diff warns about a missing meta, other harnesses, tool versions and case hashes", () => {
+test("diff warns about other harnesses, tool versions and case hashes", () => {
   const base = results([record([1])]);
-  const noMeta = { ...base, meta: undefined } as unknown as Results;
-  expect(diffResults(noMeta, base).warnings).toEqual([
-    "A has no meta, so its models, versions and case hashes cannot be compared",
-  ]);
-  expect(diffResults(noMeta, noMeta).warnings).toHaveLength(2);
   const other = results([record([1], { caseId: "d" })], {
     harnesses: ["h", "g"],
     meta: {

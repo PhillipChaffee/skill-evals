@@ -8,9 +8,6 @@ import { inputHash } from "../input-hash.js";
 import { planRejudge } from "../rejudge/rejudge-plan.js";
 import type { RunPlan } from "../run/run-plan.js";
 import { seenFields } from "../run/run-seen.js";
-import { plantLookup } from "../testing/mcp.js";
-import { scoreSubject } from "../testing/runs.js";
-import { sandbox } from "../testing/sandbox.js";
 import {
   FIXED,
   NEVER,
@@ -53,56 +50,22 @@ test("legacy Cursor records with or without a hash stay unchanged", async () => 
     }).inputHash,
   ).toBe(sdkHash);
   const record = { ...original, harness: cursor.id, caseId: caseDef.id };
-  delete record.inputHash;
-  const verdict = (hash: string | undefined, caseId = caseDef.id, live = all) =>
+  const verdict = (hash: string, caseId = caseDef.id, live = all) =>
     planRejudge(
       {
         ...stored,
         model,
-        records: [
-          {
-            ...record,
-            caseId,
-            ...(hash !== undefined && { inputHash: hash }),
-          },
-        ],
+        records: [{ ...record, caseId, inputHash: hash }],
       },
       { all: live, harnesses: [{ harness: cursor }], selection: {} },
     ).verdicts[0];
   expect(verdict(oldHash)?.kind).toBe("keep");
-  expect(verdict(undefined)?.kind).toBe("keep");
   expect(verdict(sdkHash)?.kind).toBe("rescore");
   expect(verdict(sdkHash, "trigger")?.kind).toBe("keep");
   box.write("greet/evals/trigger/case.json", { checks: [NEVER] });
   expect(verdict(sdkHash, caseDef.id, load())?.kind).toBe("rescore");
   box.write("greet/evals/trigger/prompt.md", "say goodbye");
   expect(verdict(sdkHash, caseDef.id, load())?.kind).toBe("keep");
-});
-
-test("rejudge preserves an MCP recording whose playback inputs cannot be verified", async () => {
-  const box = sandbox();
-  const cases = plantLookup(box);
-  const out = path.join(box.root, "results");
-  const scored = await scoreSubject(box, { subject: "none", cases, out });
-  expect(scored.status, scored.stderr).toBe(EXIT.ok);
-  const stored = resultsIn(out);
-  const [record] = stored.records;
-  expect(record?.score).toBe(1);
-  box.write(STORED, {
-    ...stored,
-    records: [{ ...record, inputHash: undefined }],
-  });
-  box.write("cases/evals/lookup/case.json", {
-    mcp: ["./mcp/tracker"],
-    mcpResponses: { "tracker.get_issue": [{ text: "different" }] },
-    checks: [NEVER],
-  });
-  const ran = await box.cli(["rejudge", out, "--cases", cases]);
-  expect(ran.status, ran.stderr).toBe(EXIT.ok);
-  expect(ran.stderr).toContain(
-    "not re-scored: the case changed beyond its checks",
-  );
-  expect(resultsIn(out, REJUDGED).records[0]?.score).toBe(1);
 });
 
 test("a case missing from the cases directory keeps its records and is listed", async () => {
@@ -179,7 +142,7 @@ test("rejudge refuses results without meta", async () => {
   scored.box.write(STORED, { ...stored, meta: undefined });
   const ran = await scored.rejudge();
   expect(ran.status).toBe(EXIT.usage);
-  expect(ran.stderr).toContain("lack the meta");
+  expect(ran.stderr).toContain("not the results of skill-evals");
 });
 
 test("a judged check needs the harness or a judge to ask", async () => {

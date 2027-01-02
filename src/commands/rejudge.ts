@@ -119,11 +119,6 @@ async function rejudgeIn(
       harness: harnessOf(id),
     })),
   });
-  if (plan.unhashed > 0) {
-    console.error(
-      `skill-evals: warning: ${String(plan.unhashed)} runs have no inputHash, because they were stored before it existed; whether their case changed beyond its checks could not be told, so they were re-scored`,
-    );
-  }
   const rescored = await rescoreAll(source, plan, options);
   const made = rejudged({
     source: source.results,

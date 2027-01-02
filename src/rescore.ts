@@ -178,7 +178,6 @@ function storedOutcome(
     {
       ...state,
       turns: storedSlices(record, parts.transcript.events).turns,
-      preQuestion: record.askedUser === undefined,
       skillEvents: record.skillEvents,
       legacySkillLoads: context.lenient,
       subject: subjectOf(record),

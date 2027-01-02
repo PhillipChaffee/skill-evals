@@ -19,7 +19,7 @@ For each case, `diff` shows the change in score, cost, and duration. It lists va
 - `diff` compares subjects with matching labels. If no labels match, it compares the last subject from each run and warns you.
 - Two checks match only when every field is the same, with each default written out, so an edited check counts as a new one and a field set to its default value does not. Equal checks match by position. Only checks in both results count. A mean score of 0.50 or more counts as a pass for this list.
 
-After a skill edit, expect a warning that the revision differs. Other warnings cover changes to models, harnesses, tool versions, case hashes, subject labels, or subject options. A missing `meta` also triggers a warning.
+After a skill edit, expect a warning that the revision differs. Other warnings cover changes to models, harnesses, tool versions, case hashes, subject labels, or subject options.
 
 Use `--strict` when you expect both runs to use the same revision.
 
@@ -49,13 +49,13 @@ Keep the original directory. The new reports still use its transcripts and archi
 
 `rejudge` uses the original judge by default. It starts a judge only when `judge-cache.jsonl` has no answer. It can add entries to this cache. If you use a custom API endpoint, set `judgeUrl` again.
 
-The original `meta` supplies `lenient`, `isolated`, and the decision model. If the record lacks the decision model, the configuration supplies it. Results from 0.0.1 lack `meta`. Run those cases again.
+The original `meta` supplies `lenient`, `isolated`, and the decision model. If the record lacks the decision model, the configuration supplies it. Results from 0.0.1 cannot be read. Run those cases again.
 
 The [exit code](../reference/exit-codes.md) reflects the new scores. `rejudge` can finish skipped checks after a budget stop. Harness errors, isolation breaches, and changes to the source still count.
 
 ### What is not re-scored
 
-- If the prompt or another input changes, `rejudge` keeps the whole case and reports `the case changed beyond its checks`. The `inputHash` excludes checks, rubrics, and `grader/`. If the original record lacks this hash, `rejudge` warns once and scores the run again.
+- If the prompt or another input changes, `rejudge` keeps the whole case and reports `the case changed beyond its checks`. The `inputHash` excludes checks, rubrics, and `grader/`.
 - If the case disappears, no longer applies to the harness, or has an unreadable transcript or archive, `rejudge` keeps the original scores.
 - If a check needs files and the run has no workspace archive, `rejudge` keeps the old score only when every field of the check is the same. A change to any field, even `weight`, makes it a new check. Writing out a field's default, such as `"expectExit": 0`, is no change. A new check has no score, with the reason that it is new or changed since the run, which makes the run invalid and gives exit code 3.
 

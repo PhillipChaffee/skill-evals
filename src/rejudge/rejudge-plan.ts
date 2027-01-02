@@ -27,8 +27,6 @@ export interface Plan {
   ran: Record<string, Map<string, Case>>;
   /** The hash of each re-scored case, by harness id and case id. */
   hashes: Record<string, Record<string, string>>;
-  /** How many re-scored runs were stored before `inputHash` existed. */
-  unhashed: number;
 }
 
 /** What the plan reads besides the earlier results. */
@@ -80,7 +78,6 @@ const hashNow = (
  * @param given - The cases now, which of them the user selected, and the harnesses.
  * @returns A verdict for each run. A run is kept as it was when its case is not in the cases directory, was not
  *   selected, does not apply to the harness now, or changed beyond its checks: its `inputHash` differs from the case's.
- *   A run with no `inputHash` is re-scored only when it has no mock servers to verify and did not use Cursor.
  */
 export function planRejudge(source: Results, given: Given): Plan {
   const byId = new Map(given.all.map((one) => [one.id, one]));
@@ -91,7 +88,6 @@ export function planRejudge(source: Results, given: Given): Plan {
   const current = (record: RunRecord): Case | undefined =>
     applied[record.harness]?.find((one) => one.id === record.caseId);
   const changed = new Set<string>();
-  let unhashed = 0;
   const verdicts = source.records.map((record): Verdict => {
     if (!byId.has(record.caseId)) {
       return {
@@ -107,16 +103,10 @@ export function planRejudge(source: Results, given: Given): Plan {
         note: `kept unchanged: the case does not apply to ${record.harness} now`,
       };
     }
-    const sameInput =
-      record.inputHash === undefined
-        ? caseDef.mcp === undefined &&
-          actorIdentityOf(record.harness) === undefined
-        : record.inputHash === hashNow(record, caseDef, source.model);
-    if (!sameInput) {
+    if (record.inputHash !== hashNow(record, caseDef, source.model)) {
       changed.add(record.caseId);
       return { kind: "keep", note: CHANGED_BEYOND_CHECKS };
     }
-    if (record.inputHash === undefined) unhashed += 1;
     return { kind: "rescore", caseDef };
   });
   // A case with any run whose question changed keeps all its runs, so that no summary mixes two questions.
@@ -137,5 +127,5 @@ export function planRejudge(source: Results, given: Given): Plan {
     (ran[record.harness] ??= new Map()).set(caseDef.id, caseDef);
     (hashes[record.harness] ??= {})[caseDef.id] = caseHash(caseDef);
   }
-  return { verdicts, live, ran, hashes, unhashed };
+  return { verdicts, live, ran, hashes };
 }

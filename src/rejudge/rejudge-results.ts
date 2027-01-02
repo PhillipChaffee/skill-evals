@@ -63,10 +63,7 @@ function stubCase(id: string, source: Results): Case {
     .flatMap((suite) => suite.cases)
     .find((one) => one.id === id) ?? { weight: 1, minScore: undefined };
   // The case's own bar is kept in the comparison, which the stand-in must not lose.
-  // Every comparison carries the case's bar; results from before `comparisons` have `comparison` only.
-  const compared = (source as { comparisons?: Results["comparisons"] })
-    .comparisons ?? [source.comparison ?? { harnesses: [] }];
-  const minDelta = compared
+  const minDelta = source.comparisons
     .flatMap((one) => one.harnesses)
     .flatMap((one) => one.cases)
     .find((one) => one.id === id)?.minDelta;
@@ -175,8 +172,7 @@ const finishedOf = (
     decisionModel: source.decisionModel ?? undefined,
     model: source.model ?? undefined,
     minScore: source.minScore ?? undefined,
-    // Results written before comparisons of more than two subjects have no bar subject: the bars were on the last.
-    ...(source.barSubject ? { barSubject: source.barSubject } : {}),
+    barSubject: source.barSubject,
     delta: deltaOf(source),
     reps: source.reps,
     cases,

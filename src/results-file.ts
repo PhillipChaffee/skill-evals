@@ -11,7 +11,7 @@ const RESULTS_FILE = "results.json";
  * @param where - An output directory, or the path of a `results.json`.
  * @returns The parsed results and the directory that holds them.
  * @throws {UsageError} When there is no such file, it is not JSON, or it is not results of this tool: `schemaVersion` 1
- *   with a `records` list.
+ *   with `meta` and a `records` list.
  */
 export function readResultsFile(where: string): {
   results: Results;
@@ -34,10 +34,11 @@ export function readResultsFile(where: string): {
   if (
     !isObject(parsed) ||
     parsed["schemaVersion"] !== 1 ||
+    !isObject(parsed["meta"]) ||
     !Array.isArray(parsed["records"])
   ) {
     throw new UsageError(
-      `${file}: not the results of skill-evals: expected schemaVersion 1 and a list of records`,
+      `${file}: not the results of skill-evals: expected schemaVersion 1, meta and a list of records`,
     );
   }
   return {

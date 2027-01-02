@@ -1,5 +1,4 @@
 import type { Results } from "../evaluate.js";
-import type { RunMeta } from "../meta.js";
 
 /**
  * Finds the cases whose hash differs between two sides.
@@ -28,24 +27,12 @@ function changedHashes(
  * Says what differs between the settings of two results.
  * @param a - The earlier results.
  * @param b - The later results.
- * @returns One line for each difference; a line for each side that has no meta, which says nothing else about it. The
- *   harness sets are compared sorted.
+ * @returns One line for each difference. The harness sets are compared sorted.
  */
 export function warningsOf(a: Results, b: Results): string[] {
   const warnings: string[] = [];
-  // Results written before `meta` existed lack it.
-  const metaA = a.meta as RunMeta | undefined;
-  const metaB = b.meta as RunMeta | undefined;
-  for (const [name, meta] of [
-    ["A", metaA],
-    ["B", metaB],
-  ] as const) {
-    if (meta === undefined) {
-      warnings.push(
-        `${name} has no meta, so its models, versions and case hashes cannot be compared`,
-      );
-    }
-  }
+  const { meta: metaA } = a;
+  const { meta: metaB } = b;
   const setA = [...a.harnesses].sort();
   const setB = [...b.harnesses].sort();
   if (setA.join(",") !== setB.join(",")) {
@@ -53,7 +40,6 @@ export function warningsOf(a: Results, b: Results): string[] {
       `the harnesses differ: A ${setA.join(", ")}; B ${setB.join(", ")}`,
     );
   }
-  if (metaA === undefined || metaB === undefined) return warnings;
   for (const kind of ["agent", "judge", "decision"] as const) {
     if (metaA.models[kind] !== metaB.models[kind]) {
       warnings.push(
@@ -84,9 +70,7 @@ export function warningsOf(a: Results, b: Results): string[] {
  */
 export function subjectWarnings(a: Results, b: Results): string[] {
   const revisionOf = (results: Results, label: string): string | undefined =>
-    (results.meta as RunMeta | undefined)?.subjects.find(
-      (one) => one.label === label,
-    )?.revision;
+    results.meta.subjects.find((one) => one.label === label)?.revision;
   const optionsOf = (results: Results, label: string): string =>
     results.subjects.find((one) => one.label === label)?.options ?? "";
   const shared = a.subjects
@@ -123,17 +107,10 @@ export function labelPairs(
   const labelsB = b.subjects.map((one) => one.label);
   const common = labelsA.filter((label) => labelsB.includes(label));
   if (common.length === 0) {
-    // Results from before comparisons of more than two subjects have no bar subject: the bars were on the last.
-    const barOf = (results: Results, labels: string[]): string =>
-      (results as { barSubject?: string }).barSubject ??
-      labels.at(-1) ??
-      "subject";
-    const lastA = barOf(a, labelsA);
-    const lastB = barOf(b, labelsB);
     return {
-      pairs: [{ a: lastA, b: lastB }],
+      pairs: [{ a: a.barSubject, b: b.barSubject }],
       warnings: [
-        `the two have no subject label in common, so A's ${lastA} is compared with B's ${lastB}`,
+        `the two have no subject label in common, so A's ${a.barSubject} is compared with B's ${b.barSubject}`,
       ],
     };
   }

@@ -292,19 +292,10 @@ test("a stopped command that also has an unscored case still exits 4", () => {
   expect(exitCodeOf({ ...unscored, partial: null }, 1)).toBe(EXIT.invalid);
 });
 
-test("exitCodeOf refuses a fraction that is not from 0 to 1, and results without run counts", () => {
+test("exitCodeOf refuses a fraction that is not from 0 to 1", () => {
   for (const bad of [Number.NaN, -0.1, 1.5]) {
     expect(() => exitCodeOf(exiting(), bad)).toThrow(UsageError);
   }
-  const old = exiting({
-    suites: [
-      { harness: "h", cases: [], suite: {}, applicable: 0, total: 0 },
-    ] as never,
-  });
-  expect(() => exitCodeOf(old)).toThrow(/run counts.*schemaVersion none/);
-  expect(() => exitCodeOf({ ...old, schemaVersion: 0 })).toThrow(
-    /schemaVersion 0/,
-  );
 });
 
 test("a comparison whose baseline has no valid run exits 3 with --max-invalid 0.9", async () => {

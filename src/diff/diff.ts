@@ -173,7 +173,7 @@ function sectionOf(
  * @param a - The earlier results.
  * @param b - The later results.
  * @returns The differences, and the warnings that say the two may not be a fair pair: a different model, harness set,
- *   tool version or case hash, no `meta` on a side, or a subject label that only one has.
+ *   tool version or case hash, or a subject label that only one has.
  */
 export function diffResults(a: Results, b: Results): Diff {
   const { pairs, warnings } = labelPairs(a, b);
