@@ -179,6 +179,15 @@ test("a precondition takes no weight and no ifUnsupported, and a count of at lea
   expect(
     loads({ checks: [{ type: "tool_called", kind: "shell", min: 0 }] }),
   ).toMatch(/"min" 0 with no "max" passes every run/);
+  for (const counted of [
+    { type: "file_count", path: "*.md" },
+    { type: "agent_dispatched", agent: "planner" },
+    { type: "asked_user" },
+  ]) {
+    expect(loads({ checks: [{ ...counted, min: 0 }] }), counted.type).toMatch(
+      /"min" 0 with no "max" passes every run/,
+    );
+  }
   expect(
     loads({ checks: [{ type: "tool_called", kind: "shell", min: 0, max: 2 }] }),
   ).toBe("");

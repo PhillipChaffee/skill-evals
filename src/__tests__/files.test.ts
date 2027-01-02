@@ -201,7 +201,7 @@ test("ten thousand matches hit the cap with the glob named", async () => {
   const record = await ran(
     "many",
     [
-      { type: "file_count", path: "many/*.txt", min: 0 },
+      { type: "file_count", path: "many/*.txt" },
       { type: "file_exists", path: NOTES },
     ],
     ["mkdir many && cd many && seq 1 10000 | sed 's/$/.txt/' | xargs touch"],

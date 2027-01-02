@@ -164,6 +164,8 @@ test("file_count counts files, with min 1 by default", () => {
     reason: '2 files match "src/*", fewer than min 3: src/a.ts, src/b.ts',
   });
   expect(count({ max: 1 }).reason).toMatch(/more than max 1/);
+  expect(count({ max: 0 }).reason).toMatch(/more than max 0/);
+  expect(count({ path: "src/*.py", max: 0 }).score).toBe(1);
   expect(
     score({ type: "file_count", path: "src", min: 2, max: 2 }, out).score,
   ).toBe(1);

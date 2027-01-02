@@ -84,10 +84,10 @@ export const CALL_FIELDS: Record<string, FieldDef> = {
         tool_called: minOf,
         agent_dispatched: minOf,
         asked_user: minOf,
-        file_count: 1,
+        file_count: minOf,
         hook_fired: minOf,
       },
-      note: "0 for `tool_called`, `agent_dispatched`, `asked_user` and `hook_fired` when `max` is 0",
+      note: "0 when `max` is 0",
     },
   },
   max: {

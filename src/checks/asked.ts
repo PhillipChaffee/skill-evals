@@ -1,7 +1,7 @@
 import { describeBy, fitsBy } from "../agents.js";
 import { endsAwaiting, questionText } from "../question.js";
 import { minOf } from "./defaults.js";
-import { checkBounds } from "./bounds.js";
+import { checkCount } from "./bounds.js";
 import { byNeeds, unseenAgent } from "./by-needs.js";
 import type { Spec } from "./index.js";
 import { regex } from "./pattern.js";
@@ -16,7 +16,7 @@ export const ASKED_CHECKS = {
       "The number of question calls the agent made, of those whose question fits `pattern`, is from `min` to `max`.",
     note: "Not supported yet: it needs a harness with `askUser`, and no shipped harness declares it, so the check is not applicable on any of them. It counts calls of the tool kind `question` (`AskUserQuestion` in Claude Code), and nothing else: an answer that ends with a question mark is not asking. The question is what the harness's adapter reads from the call (for Claude Code, the `questions[].question` texts joined with newlines), or the call's whole input as JSON where the adapter reads none. `pattern` is a regular expression for that text, case-sensitive. `min` defaults to 1, and to 0 when `max` is 0. `by` counts the calls of those agents.",
     needs: (check) => ["askUser", ...byNeeds(check)],
-    validate: checkBounds,
+    validate: checkCount,
     rule: (check, outcome) => {
       const min = check.min ?? minOf(check);
       const max = check.max ?? Infinity;

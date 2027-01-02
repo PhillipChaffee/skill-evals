@@ -12,7 +12,7 @@ import {
   quoteCalls,
 } from "../matchers.js";
 import type { Outcome, RuledCheck, Spec, Verdict } from "./index.js";
-import { checkBounds, checkLineBounds, checkOpenMin } from "./bounds.js";
+import { checkLineBounds, checkCount } from "./bounds.js";
 import { PASS, ruled } from "./rules.js";
 import { callNeeds, unseenAgent } from "./by-needs.js";
 
@@ -191,8 +191,7 @@ export const TOOL_CHECKS = {
       ...callNeeds(check),
     ],
     validate: (given, where) => {
-      checkBounds(given, where);
-      checkOpenMin(given, where);
+      checkCount(given, where);
       checkLineBounds(given, where);
     },
     rule: (check, outcome) =>
