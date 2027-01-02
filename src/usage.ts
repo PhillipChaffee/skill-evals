@@ -2,9 +2,8 @@ import type { EvaluateOptions } from "./evaluate.js";
 import type { ProbeOptions } from "./probe.js";
 import type { Flag, FlagSpec } from "./flags/flags.js";
 import { FLAGS } from "./flags/flags.js";
+import { DOCS_URL } from "./docs-url.js";
 import { CONFIG_FILE, CONFIG_KEYS } from "./project.js";
-
-const DOCS_URL = "https://phillipchaffee.github.io/skill-evals/docs/";
 
 /** Every option a command line can set, under the name the code uses for it. */
 export type Options = Omit<

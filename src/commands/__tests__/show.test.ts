@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import type { Results } from "../../evaluate.js";
+import { LOADS_BRO, compared } from "../../testing/delta.js";
 import { plantCase, script, skillsFolder } from "../../testing/plant.js";
 import { readResults, sandbox } from "../../testing/sandbox.js";
 import type { Sandbox } from "../../testing/sandbox.js";
@@ -232,4 +233,20 @@ test("clean escapes C1 and bidirectional controls, and names are cut", () => {
     /\[cut at 200 of 502 characters\]$/,
   );
   expect(quoted("ok", "-")).toBe('"ok"');
+});
+
+test("show prints both subjects of a comparison, and one of them with --subject", async () => {
+  const box = sandbox();
+  const { out } = await compared(box, { checks: [LOADS_BRO], reps: 1 });
+  const both = await box.cli(["show", out, RESTATE]);
+  const heads = both.stdout.match(/^claude-code cases\/restate .*$/gm);
+  expect(heads).toEqual([
+    "claude-code cases/restate a, rep 1",
+    "claude-code cases/restate b, rep 1",
+  ]);
+  const one = await box.cli(["show", out, RESTATE, "--subject", "b"]);
+  expect(one.stdout).toContain("restate b, rep 1");
+  expect(one.stdout).not.toContain("restate a, rep 1");
+  const none = await box.cli(["show", out, RESTATE, "--rep", "7"]);
+  expect(none.stderr).toContain("no rep 7 of cases/restate; reps: 1");
 });

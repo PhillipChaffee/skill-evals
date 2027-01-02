@@ -8,6 +8,9 @@ export const FORMATS = {
   html: "report.html",
 } as const;
 
+/** Where the `md` report goes when standard output is a terminal, which gets a short form of it. */
+export const MARKDOWN_FILE = "report.md";
+
 /** One of `md`, `json`, `junit` and `html`. */
 export type Format = keyof typeof FORMATS;
 

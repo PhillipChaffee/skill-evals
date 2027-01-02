@@ -35,6 +35,6 @@ export const SUBJECT_FLAGS = {
     description:
       "The subject to score, to probe, or to check the skill names of. For show, the label of a subject in the results.",
     default: PROJECT,
-    defaultIn: { show: "the first subject of the results" },
+    defaultIn: { show: "every subject of the results" },
   },
 };

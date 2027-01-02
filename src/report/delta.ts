@@ -9,11 +9,13 @@ import {
 import { verdictText } from "../delta-format.js";
 import type { Evaluation } from "../evaluate.js";
 import type { RunRecord } from "../run/run.js";
-import { CONFIDENCE, RESAMPLES } from "../stats.js";
+import { CONFIDENCE } from "../stats.js";
+import { DOCS_URL } from "../docs-url.js";
 
 /** A rep passes a check when the check's score is at least this. A flake is a rep that disagrees with the majority. */
 export const PASS_AT = 0.5;
 const PERCENT = 100;
+const METHOD_URL = `${DOCS_URL}guides/read-the-report/#verdicts-flake-and-discrimination`;
 
 /**
  * Measures how much one check flips between reps.
@@ -96,12 +98,12 @@ function unlisted(evaluation: Evaluation): string[] {
 /**
  * Words what the noise file does and does not cover.
  * @param evaluation - What `evaluate` returned.
- * @returns A sentence or two; the one that says no file was given when there is none.
+ * @returns A sentence or two, after a space; empty when no file was given.
  */
 function noiseNote(evaluation: Evaluation): string {
   const { noiseFile, noiseMeta } = evaluation;
   if (noiseFile === null || noiseMeta === null) {
-    return "No noise file was given, so the interval alone decides.";
+    return "";
   }
   const others = evaluation.harnesses.filter((id) => id !== noiseMeta.harness);
   const missing = unlisted(evaluation);
@@ -109,7 +111,8 @@ function noiseNote(evaluation: Evaluation): string {
     .flatMap((one) => one.harnesses)
     .flatMap(({ cases }) => cases.map((one) => one.id));
   return [
-    `Noise file: ${noiseFile}, calibrated on ${noiseMeta.harness} at ${String(noiseMeta.reps)} reps; a case is judged against its perCase p95AbsDelta there and the suite against suite.p95AbsDelta.`,
+    "",
+    `A change that is no larger than the noise bound is within noise too. Noise file: ${noiseFile}, calibrated on ${noiseMeta.harness} at ${String(noiseMeta.reps)} reps; a case is judged against its perCase p95AbsDelta there and the suite against suite.p95AbsDelta.`,
     ...(others.length === 0
       ? []
       : [
@@ -135,14 +138,14 @@ function noiseNote(evaluation: Evaluation): string {
 }
 
 /**
- * Words the method behind every verdict, in one footnote.
+ * Words what the verdicts mean, in one footnote.
  * @param evaluation - What `evaluate` returned.
- * @returns The footnote: the method, the number of resamples, the seed, the stratification, the runs a verdict needs
- *   and the noise file used; null for one subject, which has no delta.
+ * @returns What each verdict says, which way it reads, where the method is explained, and the noise file used; null for
+ *   one subject, which has no delta.
  */
 export function footnote(evaluation: Evaluation): string | null {
   if (evaluation.comparisons.length === 0) return null;
-  return `Verdicts: percentile bootstrap over run scores (valid runs only), ${String(CONFIDENCE * PERCENT)}% interval, ${String(RESAMPLES)} resamples, seed ${String(evaluation.seed)}, resampled within each case (stratified); the suite delta is the mean of the case deltas by weight over the cases scored on both subjects. A case needs at least ${String(MIN_RUNS_FOR_VERDICT)} valid runs on each side (MIN_RUNS_FOR_VERDICT) and the suite the same in every case it covers; below that the verdict is "too few runs". Where every run of a side has the same score, resampling shows no spread, so the interval is widened by the Wilson interval of that side. Percentile intervals under-cover at small n, so an interval from few runs that differ can be narrower than its 95% says. A delta reads "within noise" when its interval holds 0 or it is no larger than the noise bound.${orientationOf(evaluation)} ${noiseNote(evaluation)}`;
+  return `How to read a verdict: the numbers are the change in score and its ${String(CONFIDENCE * PERCENT)}% interval. "helped" and "hurt" mean that the interval leaves out 0. "within noise" means that it holds 0, so the runs show no clear change. "too few runs" means that a side has fewer than ${String(MIN_RUNS_FOR_VERDICT)} valid runs.${orientationOf(evaluation)} The method: ${METHOD_URL}${noiseNote(evaluation)}`;
 }
 
 /**
@@ -234,4 +237,4 @@ export function discriminationRows(
  * @returns One paragraph; the labels are given in the order they are tried.
  */
 export const discriminationRule = (): string =>
-  `Each case gets the first label that fits: non-discriminating when the none arm scores at least ${String(NON_DISCRIMINATING_FLOOR)} (NON_DISCRIMINATING_FLOOR), failing with the subject when the subject scores below ${String(FAILING_CEILING)} (FAILING_CEILING), discriminating when the verdict is that the subject helped, else no evidence. Guard cases are left out.`;
+  `Each case gets the first label that fits: non-discriminating when the none arm scores at least ${String(NON_DISCRIMINATING_FLOOR)}, failing with the subject when the subject scores below ${String(FAILING_CEILING)}, discriminating when the verdict is that the subject helped, else no evidence. Guard cases are left out.`;

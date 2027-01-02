@@ -7,7 +7,7 @@ import { progressText } from "../progress.js";
 import type { Project } from "../project.js";
 import { withConfig } from "../project.js";
 import { oneLine } from "../report/text.js";
-import { emitReports } from "../report/emit.js";
+import { emitReports, printSummary } from "../report/emit.js";
 import { reportFormats } from "../report/formats.js";
 import { runName } from "../run-id.js";
 import type { RunRecord } from "../run/run.js";
@@ -42,8 +42,8 @@ function stoppedMessage(
 }
 
 /**
- * Makes the runs of a command, prints its report to standard output, and prints one line for each finished run to
- * standard error.
+ * Makes the runs of a command, prints one line for each finished run to standard error, and prints its report to standard
+ * output.
  * @param given - What to evaluate.
  * @param project - Where the config file and the default cases directory are.
  * @returns What `evaluate` returned. Its files are written, and the line that names `summary.json` is printed.
@@ -93,11 +93,14 @@ export async function execute(
       `skill-evals: warning: ${sourceChangedMessage(evaluation.sourceChanged)}`,
     );
   }
-  for (const line of evaluation.belowBar) {
-    console.error(`skill-evals: below the pass bar: ${line}`);
-  }
   const stopped = stoppedMessage(evaluation);
   if (stopped !== null) console.error(stopped);
+  // Last, because the end of the output is what a person at a terminal sees. It names the missed bars itself.
+  if (!printSummary(evaluation, formats, project)) {
+    for (const line of evaluation.belowBar) {
+      console.error(`skill-evals: below the pass bar: ${line}`);
+    }
+  }
   return evaluation;
 }
 

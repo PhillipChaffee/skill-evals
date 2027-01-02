@@ -169,39 +169,40 @@ function checkLines(record: RunRecord): string[] {
  * @param records - Every record of the results.
  * @param wanted - The case, and the subject label and rep when given.
  * @param wanted.caseId - The id of the case whose run is printed.
- * @param wanted.subject - The subject's label; absent for the first label of the results.
+ * @param wanted.subject - The subject's label; absent for every subject of the results.
  * @param wanted.rep - The number of the run among the case's reps, counted from 1.
- * @param labels - The subject labels of the results, in order.
- * @returns The records of that case, subject and rep, one for each harness.
+ * @returns The records of that case, subject and rep, one for each harness and subject.
  * @throws {UsageError} For a case, subject or rep that the results do not hold; the message lists what they hold.
  */
 function chosen(
   records: RunRecord[],
   wanted: { caseId: string; subject: string | undefined; rep: number },
-  labels: string[],
 ): RunRecord[] {
-  const ofCase = records.filter(({ caseId }) => caseId === wanted.caseId);
+  const { caseId, subject, rep } = wanted;
+  const ofCase = records.filter((record) => record.caseId === caseId);
   if (ofCase.length === 0) {
-    const ids = [...new Set(records.map(({ caseId }) => caseId))].sort();
+    const ids = [...new Set(records.map((record) => record.caseId))].sort();
     throw new UsageError(
-      `no case "${clean(wanted.caseId)}" in the results; cases: ${clean(ids.join(", ")) || "none"}`,
+      `no case "${clean(caseId)}" in the results; cases: ${clean(ids.join(", ")) || "none"}`,
     );
   }
-  const subject = wanted.subject ?? labels[0];
-  const ofSubject = ofCase.filter((record) => record.subject === subject);
+  const ofSubject = ofCase.filter(
+    (record) => subject === undefined || record.subject === subject,
+  );
   if (ofSubject.length === 0) {
     const held = [...new Set(ofCase.map((record) => record.subject))];
     throw new UsageError(
-      `no subject "${clean(String(subject))}" for ${clean(wanted.caseId)}; subjects: ${clean(held.join(", "))}`,
+      `no subject "${clean(String(subject))}" for ${clean(caseId)}; subjects: ${clean(held.join(", "))}`,
     );
   }
-  const found = ofSubject.filter(({ rep }) => rep === wanted.rep);
+  const found = ofSubject.filter((record) => record.rep === rep);
   if (found.length === 0) {
-    const reps = [...new Set(ofSubject.map(({ rep }) => rep))].sort(
+    const reps = [...new Set(ofSubject.map((record) => record.rep))].sort(
       (x, y) => x - y,
     );
+    const whose = subject === undefined ? "" : ` for ${clean(subject)}`;
     throw new UsageError(
-      `no rep ${String(wanted.rep)} of ${clean(wanted.caseId)} for ${clean(String(subject))}; reps: ${reps.join(", ")}`,
+      `no rep ${String(rep)} of ${clean(caseId)}${whose}; reps: ${reps.join(", ")}`,
     );
   }
   return found;
@@ -224,16 +225,11 @@ export function show(
   const { results, dir } = readResultsFile(
     path.resolve(project.cwd, String(args[0])),
   );
-  const labels = results.subjects.map(({ label }) => label);
-  const records = chosen(
-    results.records,
-    {
-      caseId: String(args[1]),
-      subject: options.subject,
-      rep: options.rep ?? DEFAULT_REP,
-    },
-    labels,
-  );
+  const records = chosen(results.records, {
+    caseId: String(args[1]),
+    subject: options.subject,
+    rep: options.rep ?? DEFAULT_REP,
+  });
   console.log(
     records
       .flatMap((record) => [

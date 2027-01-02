@@ -44,14 +44,15 @@ test("the suite needs 5 valid runs on each side of every case, like a case does,
   );
 });
 
-test("the footnote prints the constant and says that percentile intervals under-cover", async () => {
+test("the footnote says in short what each verdict means, and links to the method", async () => {
   const box = sandbox();
   const { ran } = await compared(box, { checks: WEIGHTED, reps: 1 });
-  expect(ran.stdout).toContain(
-    "at least 5 valid runs on each side (MIN_RUNS_FOR_VERDICT)",
-  );
-  expect(ran.stdout).toContain("Percentile intervals under-cover at small n");
-  expect(ran.stdout).toContain("widened by the Wilson interval of that side");
+  const note = ran.stdout.split("\n").find((line) => line.startsWith("> "));
+  expect(note).toContain('"helped" and "hurt" mean that the interval leaves');
+  expect(note).toContain("fewer than 5 valid runs");
+  expect(note).toContain("/guides/read-the-report/#verdicts");
+  expect(note).not.toMatch(/bootstrap|_RUNS_|noise file/i);
+  expect(note?.length).toBeLessThan(500);
 });
 
 test("bars and exit codes ignore the run count", async () => {

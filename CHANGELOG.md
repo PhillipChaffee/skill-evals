@@ -46,6 +46,8 @@
 
 ### Added
 
+- A short report on a terminal. It has the scores, the verdicts and the command that shows why. The full report goes to `report.md` in the output folder. A pipe and a CI log still get the Markdown report.
+- `show` prints both sides of a comparison. `--subject b` prints one.
 - `--version`, `-v` and `-h`. A mistyped command or flag gets the closest name.
 - `init --kind answer`, for a skill whose result is its text. `init` writes a case that names your skill.
 - `run` and `score` print how many agent runs they will start, and what they will cost when earlier results can tell.

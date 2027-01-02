@@ -103,7 +103,7 @@ test('a delta inside the noise floor reads "within noise"', async () => {
   const box = sandbox();
   const without = await compared(box, { checks: WEIGHTED });
   expect(tableRow(without.ran.stdout, RESTATE)).toContain(HELPED);
-  expect(without.ran.stdout).toContain("No noise file was given");
+  expect(without.ran.stdout).not.toContain("Noise file:");
   expect(without.results?.noiseFile).toBeNull();
 
   const bound = noiseFile(box, {
