@@ -283,6 +283,9 @@ test("a suite with a decision check does not start without the model, its key, a
   expect(noModel.stderr).toMatch(
     /no decision model is set: pass --decision-model or set decisionModel/,
   );
+  expect(noModel.stderr).toMatch(
+    /the case \S+ has a decision check, .* --not-case '\S+'/,
+  );
   const noKey = await score([...model, URL_FLAG, server.url], {});
   expect(noKey.status).toBe(USAGE_ERROR);
   expect(noKey.stderr).toMatch(/API key is not set: set BASETEN_API_KEY/);

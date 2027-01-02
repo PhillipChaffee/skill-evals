@@ -114,12 +114,18 @@ export function decisionFor(
   cases: Case[],
   options: Config,
 ): DecisionService | null {
-  if (!cases.some((caseDef) => caseDef.checks.some(isDecision))) return null;
+  const deciding = cases.filter((one) => one.checks.some(isDecision));
+  const [first] = deciding;
+  if (first === undefined) return null;
   const { decisionModel: model, decisionUrl: url } = options;
   const { decisionTimeout: seconds } = options;
   if (!model) {
+    const named =
+      deciding.length === 1
+        ? `the case ${first.id} has`
+        : `${String(deciding.length)} cases have`;
     throw new UsageError(
-      "a case has a decision check, but no decision model is set: pass --decision-model or set decisionModel in the config file",
+      `${named} a decision check, but no decision model is set: pass --decision-model or set decisionModel in the config file, or leave ${deciding.length === 1 ? "the case" : "them"} out with --not-case '${deciding.map(({ id }) => id).join(",")}'`,
     );
   }
   const timeoutMs = seconds === undefined ? undefined : seconds * MS_PER_SECOND;
