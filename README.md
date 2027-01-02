@@ -92,7 +92,7 @@ Five runs show a large change, such as a skill that the agent never loads. They 
 
 Each run gets a fresh workspace and a fresh home, with a copy of your agent's login. That keeps runs apart. It does not hold the agent in: without a sandbox it can reach everything you can.
 
-- **Linux.** `--sandbox` runs the agent in [bubblewrap](https://github.com/containers/bubblewrap). The agent cannot see your home, your project or the cases, and it can write only to its own folders. It keeps its login and the network. We ran it against escape attempts, and they failed. Ubuntu 24.04 needs [one more step](https://phillipchaffee.github.io/skill-evals/docs/safety/#when-bwrap-cannot-start).
+- **Linux.** `--sandbox` runs the agent in [bubblewrap](https://github.com/containers/bubblewrap). The agent cannot see your project, the cases or your home, apart from the programs on your `PATH`, and it can write only to its own folders. It keeps its login and the network. We ran it against escape attempts, and they failed. Ubuntu 24.04 needs [one more step](https://phillipchaffee.github.io/skill-evals/docs/safety/#when-bwrap-cannot-start).
 - **macOS.** `--sandbox` only blocks writes, and nobody has tested it on a Mac yet. Use a container or a virtual machine for anything you do not trust.
 - **Scripts in a case** always run as you, outside the sandbox. The command shows them and asks before the first run.
 
