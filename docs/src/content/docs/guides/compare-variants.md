@@ -37,7 +37,7 @@ The first subject is the baseline. Every other subject has a delta, an interval 
 
 ```text
 | Case | Score, FULL / NO-HOOK / ONE-SKILL / NONE | Verdict no-hook | Verdict one-skill | Verdict none |
-| bootstrap-ablation | 1.00 / 0.00 / 0.50 / 0.00 (...) | hurt (−1.00, 95% −1.00..−1.00) | hurt (−0.50, ...) | hurt (−1.00, ...) |
+| bootstrap-ablation | 1.00 / 0.00 / 0.50 / 0.00 (...) | hurt (−1.00, 95% −1.00..−0.39) | hurt (−0.50, ...) | hurt (−1.00, ...) |
 ```
 
 Here the hook is worth the whole score, one skill is worth half of it, and the kit is worth more than nothing. A [noise file](jobs-resume-plan.md) from `calibrate` says which of these deltas are real: a delta no larger than the noise bound reads `within noise`.

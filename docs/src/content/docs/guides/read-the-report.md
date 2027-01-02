@@ -61,6 +61,8 @@ A is your local `main`. B is your working tree. The report subtracts A’s score
 
 If you mark a case with `"guard": true`, the report lists it under `Guard cases`. It still counts toward the average.
 
+The interval comes from resampling the runs (a percentile bootstrap). Five runs that all pass do not prove that the sixth will, so where every run of a side has the same score, the report widens the interval by the [Wilson interval](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval) of that side, on the scale of the scores that the case got. Five passes against five passes give `+0.00, 95% −0.43..+0.43`, and five failures against five passes give `+1.00, 95% +0.39..+1.00`. To narrow an interval, raise `--reps`.
+
 Flake shows how often a check disagreed with its most common pass or fail result. When one side is `none`, discrimination shows whether the case distinguishes the skill from that baseline.
 
 To fail a CI job when a case gets worse, [set a minimum for that case](pass-bars.md).

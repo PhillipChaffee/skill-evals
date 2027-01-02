@@ -8,6 +8,7 @@ import {
   mulberry32,
   pooledSd,
   quantile,
+  resampledDeltas,
   seedFor,
   verdict,
 } from "../stats.js";
@@ -31,12 +32,46 @@ test("bootstrapDelta is reproducible for a seed and brackets a known shift", () 
   expect(first?.high).toBeLessThan(SHIFT * 1.5);
 });
 
-test("bootstrapDelta has no answer when a side has no run, and no width when every run agrees", () => {
+test("bootstrapDelta has no answer when a side has no run", () => {
   expect(bootstrapDelta([], B, options(1))).toBeNull();
   expect(bootstrapDelta(A, [], options(1))).toBeNull();
-  const flat = bootstrapDelta([0.5, 0.5], [0.7, 0.7], options(1));
-  expect(flat?.low).toBeCloseTo(0.2, 10);
-  expect(flat?.high).toBeCloseTo(0.2, 10);
+});
+
+test("runs that all agree are no proof of certainty: the interval has the width of a Wilson interval", () => {
+  const ones = [1, 1, 1, 1, 1];
+  const zeros = [0, 0, 0, 0, 0];
+  const same = bootstrapDelta(ones, ones, options(1));
+  // Five passes of five put the pass rate between 0.57 and 1, so the two sides may differ by 0.43 either way.
+  expect(same?.delta).toBe(0);
+  expect(same?.low).toBeCloseTo(-0.43, 2);
+  expect(same?.high).toBeCloseTo(0.43, 2);
+  const apart = bootstrapDelta(zeros, ones, options(1));
+  expect(apart?.delta).toBe(1);
+  expect(apart?.low).toBeCloseTo(0.39, 2);
+  expect(apart?.high).toBe(1);
+  // The side whose runs agree sets its margin beside the bootstrap of the other, whose runs do not.
+  const mixed = bootstrapDelta([0, 1, 0, 1, 0], ones, options(1));
+  expect(mixed?.low).toBeGreaterThan(0);
+  expect(mixed?.low).toBeLessThan(0.2);
+});
+
+test("the margin follows the scale of the scores, and more runs narrow it", () => {
+  const graded = bootstrapDelta(
+    Array.from({ length: 5 }, () => 0.5),
+    Array.from({ length: 5 }, () => 0.7),
+    options(1),
+  );
+  expect(graded?.delta).toBeCloseTo(0.2, 10);
+  expect(graded?.low).toBeCloseTo(0.2 * 0.39, 2);
+  const width = (n: number): number => {
+    const runs = Array.from({ length: n }, () => 1);
+    const found = bootstrapDelta(runs, runs, options(1));
+    return Number(found?.high) - Number(found?.low);
+  };
+  expect(width(20)).toBeLessThan(width(5) / 2);
+  // Scores that differ by a hair are no scale to measure doubt on.
+  const close = bootstrapDelta([0.5, 0.5], [0.51, 0.51], options(1));
+  expect(Number(close?.high) - Number(close?.low)).toBeGreaterThan(0.05);
 });
 
 test("the suite bootstrap resamples within each case and weighs the case deltas", () => {
@@ -49,7 +84,32 @@ test("the suite bootstrap resamples within each case and weighs the case deltas"
     options(1),
   );
   // (3 * 1 + 1 * 0) / 4, and a case never borrows runs from another.
-  expect(suite).toEqual({ delta: 0.75, low: 0.75, high: 0.75 });
+  expect(suite?.delta).toBe(0.75);
+  expect(suite?.low).toBeLessThan(0.75);
+  expect(suite?.high).toBeGreaterThan(0.75);
+  // Ten cases that each say the same leave less doubt than one.
+  const agreeing = { a: [0, 0, 0, 0, 0], b: [1, 1, 1, 1, 1], weight: 1 };
+  const many = bootstrapSuite(
+    Array.from({ length: 10 }, () => agreeing),
+    options(1),
+  );
+  expect(many?.low).toBeGreaterThan(0.8);
+});
+
+test("the interval never calls a difference that the plain bootstrap would not", () => {
+  const sides = Array.from({ length: 6 }, (_, passes) =>
+    Array.from({ length: 5 }, (_unused, at) => (at < passes ? 1 : 0)),
+  );
+  for (const a of sides) {
+    for (const b of sides) {
+      const found = bootstrapDelta(a, b, options(3));
+      const plain = percentileBounds(
+        resampledDeltas([{ a, b, weight: 1 }], options(3)),
+      );
+      expect(found?.low).toBeLessThanOrEqual(plain.low + 1e-9);
+      expect(found?.high).toBeGreaterThanOrEqual(plain.high - 1e-9);
+    }
+  }
 });
 
 test("the generator is seeded, stays in [0, 1), and each name gets its own seed", () => {

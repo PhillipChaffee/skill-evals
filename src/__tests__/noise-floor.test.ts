@@ -22,8 +22,8 @@ const WEIGHTED = [
 ];
 const SAME = "plugin-same";
 const NOISE_JSON = "noise.json";
-const HELPED = "helped (+0.20, 95% +0.20..+0.20)";
-const WITHIN = "within noise (+0.20, 95% +0.20..+0.20)";
+const HELPED = "helped (+0.20, 95% +0.08..+0.20)";
+const WITHIN = "within noise (+0.20, 95% +0.08..+0.20)";
 
 test("A/A calibrate writes a noise file with zero spread for a deterministic fake", async () => {
   const box = sandbox();
@@ -57,7 +57,7 @@ test("A/A calibrate writes a noise file with zero spread for a deterministic fak
   for (const file of ["results.json", "summary.json", "results.jsonl"]) {
     expect(fs.existsSync(path.join(out, file)), file).toBe(true);
   }
-  expect(ran.stdout).toContain("within noise (+0.00, 95% +0.00..+0.00)");
+  expect(ran.stdout).toContain("within noise (+0.00, 95% −0.43..+0.43)");
 });
 
 test("calibrate takes its reps from the flag, then the config, then 5, and measures one harness", async () => {
@@ -145,7 +145,7 @@ test("the noise file can be set in the config, and a verdict never changes the e
     flags: ["--noise", noiseFile(box, { cases: {}, suite: 0 })],
   });
   expect(hurt.ran.stdout).toContain(
-    "hurt (\u22120.20, 95% \u22120.20..\u22120.20)",
+    "hurt (\u22120.20, 95% \u22120.20..\u22120.08)",
   );
   expect(hurt.ran.status).toBe(0);
 });
