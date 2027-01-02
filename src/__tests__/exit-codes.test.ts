@@ -18,6 +18,8 @@ const MAX_INVALID = "--max-invalid";
 const SUMMARY_FILE = "summary.json";
 const MIN_SCORE = "--min-score";
 const CRASH_ONCE = [{ onStart: [1], step: { crash: "segfault" } }];
+// The run that crashed is not made again, so it stays invalid.
+const ONCE = ["--retries", "0"];
 const NEVER = { type: "output_contains", text: "never said" };
 
 /**
@@ -69,7 +71,7 @@ test("exit 2: a wrong command line is a usage error, and writes no summary", asy
 test("exit 3: an invalid run", async () => {
   const box = sandbox();
   scriptedCase(box, ALPHA, { before: CRASH_ONCE });
-  const ran = await box.cli(scoreArgs(box, RESULTS));
+  const ran = await box.cli(scoreArgs(box, RESULTS, ...ONCE));
   expect(ran.status, ran.stderr).toBe(EXIT.invalid);
   expect(summaryOf(path.join(box.root, RESULTS))).toMatchObject({
     exit: 3,
@@ -160,7 +162,7 @@ test("--max-invalid 0.5 tolerates one of three", async () => {
     scriptedCase(box, id, id === "bravo" ? { before: CRASH_ONCE } : {});
   }
   const out = path.join(box.root, RESULTS);
-  const strict = await box.cli(scoreArgs(box, RESULTS));
+  const strict = await box.cli(scoreArgs(box, RESULTS, ...ONCE));
   expect(strict.status, strict.stderr).toBe(EXIT.invalid);
   fs.rmSync(path.join(out, "results.jsonl"));
   const tolerant = await box.cli(scoreArgs(box, RESULTS, MAX_INVALID, "0.5"));
@@ -249,7 +251,9 @@ test("a run that did not run is not invalid, and the share is over the planned r
 test("a case that lost every run exits 3 whatever --max-invalid says", async () => {
   const one = sandbox();
   scriptedCase(one, ALPHA, { before: CRASH_ONCE });
-  const alone = await one.cli(scoreArgs(one, RESULTS, MAX_INVALID, "1"));
+  const alone = await one.cli(
+    scoreArgs(one, RESULTS, MAX_INVALID, "1", ...ONCE),
+  );
   expect(alone.status, alone.stderr).toBe(EXIT.invalid);
   expect(alone.stdout).toContain(
     "Suite score: n/a (1 of 1 cases, 0 of 1 runs)",
@@ -259,7 +263,9 @@ test("a case that lost every run exits 3 whatever --max-invalid says", async () 
   for (const id of [ALPHA, "bravo", "charlie"]) {
     scriptedCase(three, id, id === "bravo" ? { before: CRASH_ONCE } : {});
   }
-  const some = await three.cli(scoreArgs(three, RESULTS, MAX_INVALID, "0.5"));
+  const some = await three.cli(
+    scoreArgs(three, RESULTS, MAX_INVALID, "0.5", ...ONCE),
+  );
   expect(some.status, some.stderr).toBe(EXIT.invalid);
   // One run in three is within 0.5, but the case has no score.
   expect(summaryOf(path.join(three.root, RESULTS))).toMatchObject({
@@ -315,6 +321,7 @@ test("a comparison whose baseline has no valid run exits 3 with --max-invalid 0.
     ...["run", "--a", "none", "--b", "none", "--reps", "1"],
     ...["--cases", path.join(box.root, "suite", "evals")],
     ...["--out", path.join(box.root, RESULTS), MAX_INVALID, "0.9"],
+    ...ONCE,
   ]);
   expect(ran.status, ran.stderr).toBe(EXIT.invalid);
   const summary = summaryOf(path.join(box.root, RESULTS));

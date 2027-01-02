@@ -42,13 +42,13 @@ test("a crash is retried once and both attempts are recorded", async () => {
   expect(lines[0]?.attempts).toEqual([CRASHED]);
 });
 
-test("a crash is not retried without --retries, and the run is invalid", async () => {
+test("--retries 0 makes a run that crashed once, and it is invalid", async () => {
   const box = sandbox();
   scriptedCase(box, "solo", {
     before: [{ onStart: [1], step: { crash: "segfault" } }],
   });
   const out = path.join(box.root, "results");
-  const ran = await box.cli(scoreArgs(box, "results"));
+  const ran = await box.cli(scoreArgs(box, "results", "--retries", "0"));
   expect(ran.status).toBe(EXIT.invalid);
   expect(startsOf(box)).toBe(1);
   const [record] = readResults(out).records;
@@ -225,13 +225,27 @@ test("retries in the config file apply, and the flag wins", async () => {
   expect(off.status, off.stderr).toBe(EXIT.invalid);
 });
 
-test("a run that reports a rate limit is not retried without retries", async () => {
+test("a run that reports a rate limit is made once with --retries 0", async () => {
   const box = sandbox();
   scriptedCase(box, "limited", {
     before: [{ step: { fail: "429 Too Many Requests" }, onStart: [1] }],
   });
-  // Without retries the run is made once, whatever its error says.
-  const ran = await box.cli(scoreArgs(box, "results"));
+  const ran = await box.cli(scoreArgs(box, "results", "--retries", "0"));
   expect(ran.status).toBe(EXIT.invalid);
   expect(startsOf(box)).toBe(1);
+});
+
+test("by default a run is made up to two more times after a crash, and each retry is announced", async () => {
+  const box = sandbox();
+  scriptedCase(box, "solo", {
+    before: [{ onStart: [1, 2], step: { crash: "segfault" } }],
+  });
+  const ran = await box.cli(scoreArgs(box, RESULTS));
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+  expect(startsOf(box)).toBe(3);
+  expect(ran.stderr).toMatch(
+    /claude-code suite\/solo subject1: crash \(no result event\); trying again, 1 of 2\n/,
+  );
+  expect(ran.stderr).toContain("trying again, 2 of 2");
+  expect(ran.stdout).toContain("1 of 1 runs were retried");
 });

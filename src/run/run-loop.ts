@@ -9,7 +9,7 @@ import type { Progress } from "../progress.js";
 import { etaOf } from "../progress.js";
 import type { Judge, RunPlan, RunRecord } from "./run.js";
 import type { RunSettings } from "./run-plan.js";
-import { runWithRetries } from "./run-retry.js";
+import { retryText, runWithRetries } from "./run-retry.js";
 import { pool } from "../schedule.js";
 import { slotsOf } from "../slots.js";
 import { onInterrupt } from "../scope.js";
@@ -176,6 +176,12 @@ const jobsOf = (
                 retries: plan.limits.retries,
                 gate: tally.gate,
                 backoffMs: plan.rateLimitBackoffMs,
+                onRetry: (failed) => {
+                  const name = `${run.harness.id} ${run.caseDef.id} ${subject.label}${String(run.rep)}`;
+                  console.error(
+                    `skill-evals: ${name}: ${retryText(failed)}, ${String(failed.attempt)} of ${String(plan.limits.retries)}`,
+                  );
+                },
               },
             );
             tally.durations.push(shared.clock() - began);

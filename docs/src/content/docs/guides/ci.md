@@ -68,4 +68,4 @@ Run the workflow on your branch. If `poll` improves but `failed` drops from 1.00
 
 To continue an interrupted job, save the full output folder between jobs. Restore it and replace `--out results` with `--resume results`. Keep the same model and case. [Run in parallel, resume and plan](jobs-resume-plan.md)
 
-`--max-duration 15` stops new runs after 15 minutes. A budget stop returns exit code 4. Use `--retries` for a temporary failure such as a rate limit. A low score does not trigger a retry.
+`--max-duration 15` stops new runs after 15 minutes. A budget stop returns exit code 4. A run that a rate limit, a crash of the harness or a stalled start ended is made again, up to twice by default (`--retries`). Each retry is paid for, and `--max-cost` counts it. A low score does not trigger a retry.

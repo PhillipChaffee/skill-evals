@@ -127,7 +127,7 @@ export interface EvaluateOptions extends SelectionOptions {
   outDir?: string | undefined;
   /** How many runs may be in flight at once, a positive integer. Default: 1. */
   jobs?: number | undefined;
-  /** Tries after the first for a run that failed for a reason that is not the agent's: a harness crash, a rate limit, or a timeout before the harness produced any agent event (its opening init event does not count). The record's `attempts` lists the error, cost and duration of each earlier attempt. A non-negative integer. Default: 0. */
+  /** Tries after the first for a run that failed for a reason that is not the agent's: a harness crash, a rate limit, or a timeout before the harness produced any agent event (its opening init event does not count). The record's `attempts` lists the error, cost and duration of each earlier attempt, and `maxCost` counts each. A non-negative integer. Default: 2. */
   retries?: number | undefined;
   /** Stop starting runs once the command has spent this many US dollars, summing agent, judge and decision costs of this command's attempts; a positive number. In-flight runs finish with their judged and decision checks skipped. A usage error when a harness, the judge or a decision check reports no cost. Default: no limit. */
   maxCost?: number | undefined;

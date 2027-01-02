@@ -149,7 +149,13 @@ export function assemble(steps: Step[], state: State): TurnsRun {
       error,
       parsed: { ...parsed, error, finalText: speaker?.parsed.finalText ?? "" },
     },
-    ending: endingOf({ error, stoppedBy }, decisive?.ran ?? null),
+    ending: {
+      ...endingOf({ error, stoppedBy }, decisive?.ran ?? null),
+      // A run whose first turn did something is not one that never started.
+      agentEvents: processes
+        .map((one) => one.end.parsed.transcript.length)
+        .reduce((a, b) => a + b, 0),
+    },
     userTurns: steps.map((step) => step.record),
     turnChanges: steps.map((step) => step.changes),
   };

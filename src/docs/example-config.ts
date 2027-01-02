@@ -10,7 +10,7 @@ export const EXAMPLE_CONFIG: Record<
   harness: CLAUDE_CODE,
   reps: 3,
   jobs: 4,
-  retries: 1,
+  retries: 3,
   maxCost: 25,
   maxDuration: 90,
   model: "<model-id>",

@@ -76,15 +76,21 @@ function positive(
 }
 
 /**
+ * The default reps are as few as a verdict needs, so one run lost to a rate limit would cost the case and the suite
+ * their verdict.
+ */
+export const DEFAULT_RETRIES = 2;
+
+/**
  * Reads the retries and the cost and time limits of a command.
  * @param options - The options after the config file was applied.
  * @param spending - The harnesses, the judge path and the cases, which `maxCost` needs to count.
- * @returns The limits; `retries` is 0 when it is not set, and a limit that is not set is undefined.
+ * @returns The limits; `retries` is 2 when it is not set, and a limit that is not set is undefined.
  * @throws {UsageError} When `retries` is not a non-negative integer, `maxCost` or `maxDuration` is not a positive number,
  *   or `maxCost` is set and part of the command reports no cost.
  */
 export function requireLimits(options: Config, spending: Spending): Limits {
-  const { retries = 0 } = options;
+  const { retries = DEFAULT_RETRIES } = options;
   if (!Number.isInteger(retries) || retries < 0) {
     throw new UsageError("retries must be a non-negative integer");
   }

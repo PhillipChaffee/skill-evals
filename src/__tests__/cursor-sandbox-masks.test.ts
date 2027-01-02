@@ -62,7 +62,15 @@ process.exitCode = 1;
 `,
       { mode: EXECUTABLE },
     );
-    const flags = ["--model", "m", "--reps", "1", "--sandbox"];
+    const flags = [
+      "--model",
+      "m",
+      "--reps",
+      "1",
+      "--retries",
+      "0",
+      "--sandbox",
+    ];
     const result = await box.cli(
       ["score", "--subject", "none", "--harness", "cursor", ...flags],
       { CURSOR_API_KEY: "fixture-key", SKILL_EVALS_BIN_CURSOR: launcher },

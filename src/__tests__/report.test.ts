@@ -44,7 +44,13 @@ async function scoredKinds(...extra: string[]) {
   plantKinds(box);
   const out = path.join(box.root, RESULTS);
   const ran = await box.cli(
-    scoreArgs(box, RESULTS, "--max-invalid", "1", ...ALL, ...extra),
+    scoreArgs(
+      box,
+      RESULTS,
+      ...["--max-invalid", "1", "--retries", "0"],
+      ...ALL,
+      ...extra,
+    ),
   );
   return { box, ran, out };
 }

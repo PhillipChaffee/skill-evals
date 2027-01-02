@@ -266,4 +266,6 @@ test("the whole run has a time cap of its own", async () => {
   const [record] = results.records;
   expect(record?.stoppedBy).toBe("timeout");
   expect(record?.error).toMatch(/^turn 2: /);
+  // The first turn did something, so this is no stalled start, and the run is not made again.
+  expect(record).not.toHaveProperty("attempts");
 });
