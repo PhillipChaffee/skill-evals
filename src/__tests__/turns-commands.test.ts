@@ -147,9 +147,15 @@ test("the last total of a session is its cost, and a clear starts another sessio
   // A turn that was cut states no cost; the next total of its session covers it.
   const cut = [turn("a", 1), turn("a", null), turn("a", 2)];
   expect(mergeTurns(cut, [true, true, true]).costUsd).toBe(2);
-  expect(
-    mergeTurns([turn("a", 1), turn("a", null)], [true, true]).costUsd,
-  ).toBeNull();
+  // Without one, what the session had cost before still is a lower bound, and is counted once.
+  const died = [turn("b", 4), turn("a", 1), turn("a", 1.5), turn("a", null)];
+  expect(mergeTurns(died, [true, true, true, true])).toMatchObject({
+    costUsd: null,
+    costAtLeastUsd: 5.5,
+  });
+  const unknown = mergeTurns([turn("a", null)], [true]);
+  expect(unknown.costUsd).toBeNull();
+  expect("costAtLeastUsd" in unknown).toBe(false);
 });
 
 test("a cost that one turn does not state leaves the sum unstated, and no turn's usage is null", () => {

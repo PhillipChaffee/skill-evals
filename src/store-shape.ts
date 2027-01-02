@@ -55,6 +55,7 @@ const OPTIONAL_FIELDS: Record<string, Shape> = {
           count(each["durationMs"]),
       ),
   ),
+  costAtLeastUsd: optional(count),
   skippedGraders: optional((value) => value === true),
   inputHash: optional(text),
   canaryChanges: optional(

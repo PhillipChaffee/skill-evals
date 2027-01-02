@@ -3,6 +3,7 @@ import { childEnv, loginNames } from "../env.js";
 import type { ExecResult } from "../exec.js";
 import { exec } from "../exec.js";
 import type {
+  AgentCost,
   Harness,
   Invocation,
   Parsed,
@@ -67,8 +68,8 @@ export interface SessionInput {
   historyMode?: HistoryMode | undefined;
   /** What the case puts in the workspace and the home, and the steps that set it up; absent for an empty workspace. */
   layers?: Layers | undefined;
-  /** Told what the agent cost as soon as it has ended, null when the harness stated none: what follows may still fail. */
-  onPaid?: ((costUsd: number | null) => void) | undefined;
+  /** Told what the agent cost as soon as it has ended: what follows may still fail. */
+  onPaid?: ((cost: AgentCost) => void) | undefined;
   /** Environment variables the harness must not get, such as the key of the model that scores its answer. */
   withhold?: string[] | undefined;
   /** Names of this process's variables the project's config passes to the harness. */

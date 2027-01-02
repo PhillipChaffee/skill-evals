@@ -114,8 +114,36 @@ export interface Tokens {
 /** What a stream states of one agent's tokens. The output is not stated until the end, and then only for the run. */
 export type AgentTokens = Pick<Tokens, "input">;
 
+/** What is known of the cost of an agent's work, in US dollars. */
+export interface AgentCost {
+  /** All of it; null when a part was not stated. */
+  costUsd: number | null;
+  /** When `costUsd` is null: what the parts that did state a cost add up to. Absent: none did. */
+  costAtLeastUsd?: number;
+}
+
+/**
+ * Takes the cost out of what holds it.
+ * @param held - A parse or a record.
+ * @returns Its cost, with `costAtLeastUsd` only where there is one.
+ */
+export function costOnly(held: AgentCost): AgentCost {
+  const { costUsd, costAtLeastUsd } = held;
+  return costAtLeastUsd === undefined
+    ? { costUsd }
+    : { costUsd, costAtLeastUsd };
+}
+
+/**
+ * Takes what is known of a cost.
+ * @param cost - The cost of an agent.
+ * @returns All of it, else the part that was stated; null when nothing was.
+ */
+export const knownCost = (cost: AgentCost): number | null =>
+  cost.costUsd ?? cost.costAtLeastUsd ?? null;
+
 /** A harness's output stream in the one shape every harness shares. Null means the harness does not report the field. */
-export interface Parsed {
+export interface Parsed extends AgentCost {
   finalText: string;
   /** Always `callsOf(transcript)`: an adapter never builds it. */
   toolCalls: ToolCall[];
@@ -131,7 +159,6 @@ export interface Parsed {
    * Absent: null.
    */
   agentTokens?: Record<string, AgentTokens> | null;
-  costUsd: number | null;
   /** True when `costUsd` is the whole session's so far, earlier processes of it included. Absent: this process's own. */
   costOfSession?: boolean;
   /** What the harness says it loaded at startup: its plugin directories, skills, agents, rules, hooks and MCP servers. */

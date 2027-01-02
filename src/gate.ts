@@ -1,3 +1,4 @@
+import type { AgentCost } from "./harnesses/shared.js";
 import type { Usage } from "./run/run-plan.js";
 
 /** Which limit of the command was reached. */
@@ -25,20 +26,24 @@ export interface Spend {
 
 /**
  * Adds up what an attempt cost, reply by reply: one reply with no cost does not hide the others.
- * @param agent - The agent's cost; null when the harness stated none.
+ * @param agent - What is known of the agent's cost. A part that was stated counts, and so does the gap beside it.
  * @param replies - Every reply of the judge, and every request to the decision model.
  * @returns The sum of the costs that were reported, and how many were not.
  */
 export function spendOf(
-  agent: number | null,
+  agent: AgentCost,
   replies: Pick<Usage, "costUsd">[],
 ): Spend {
-  const costs = [agent, ...replies.map((reply) => reply.costUsd)];
-  const known = costs.filter((cost) => cost !== null);
+  const costs = [agent.costUsd, ...replies.map((reply) => reply.costUsd)];
+  const whole = costs.filter((cost) => cost !== null);
+  const known =
+    agent.costAtLeastUsd === undefined
+      ? whole
+      : [...whole, agent.costAtLeastUsd];
   return {
     costUsd: known.reduce((sum, cost) => sum + cost, 0),
     reported: known.length > 0,
-    unreported: costs.length - known.length,
+    unreported: costs.length - whole.length,
   };
 }
 

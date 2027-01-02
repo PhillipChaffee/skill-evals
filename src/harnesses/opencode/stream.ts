@@ -242,7 +242,7 @@ export function parse(stdout: string): Parsed {
     transcript,
     sessionId: main || null,
     ...sessionTokens(usages, agents),
-    costUsd: finished
+    costUsd: steps.length
       ? steps.reduce((total, step) => total + (step.part.cost ?? 0), 0)
       : null,
     loaded: NOT_REPORTED,

@@ -1,10 +1,16 @@
 import type {
+  AgentCost,
   AgentTokens,
   Loaded,
   Parsed,
   TranscriptEvent,
 } from "../harnesses/shared.js";
-import { NOT_REPORTED, sumTokens, withIndexes } from "../harnesses/shared.js";
+import {
+  NOT_REPORTED,
+  knownCost,
+  sumTokens,
+  withIndexes,
+} from "../harnesses/shared.js";
 import { callsOf } from "../transcript.js";
 
 /**
@@ -44,19 +50,43 @@ function sumAgents(
 }
 
 /**
+ * Puts down a cost.
+ * @param costUsd - The whole of it; null when a part was not stated.
+ * @param known - What was stated.
+ * @returns The cost, with the known part only where the whole is not known.
+ */
+const billOf = (costUsd: number | null, known: number | null): AgentCost =>
+  costUsd === null && known !== null
+    ? { costUsd, costAtLeastUsd: known }
+    : { costUsd };
+
+/**
  * Sums the cost of the turns that ran a process.
  * @param parts - The parse of each such turn, in order.
- * @returns The sum; null when a cost that counts was not stated, since a partial sum would read as the whole cost. A
- *   cost that the next process of the same session states again, as part of its own, does not count.
+ * @returns The sum as `costUsd`; null when a cost that counts was not stated, since a partial sum would read as the
+ *   whole cost. `costAtLeastUsd` then has the partial sum, when any cost was stated. A cost that the next process of the
+ *   same session states again, as part of its own, does not count.
  */
-function sumCosts(parts: Parsed[]): number | null {
-  const costs = parts.flatMap(({ costUsd, sessionId }, index) => {
-    const next = parts[index + 1];
-    return next?.costOfSession && next.sessionId === sessionId ? [] : [costUsd];
-  });
-  return costs.length > 0 && costs.every((cost) => cost !== null)
-    ? costs.reduce((total, cost) => total + cost, 0)
-    : null;
+function sumCosts(parts: Parsed[]): AgentCost {
+  const bills: AgentCost[] = [];
+  for (const [index, part] of parts.entries()) {
+    const { costUsd } = part;
+    const before = bills.at(-1);
+    if (
+      before !== undefined &&
+      part.costOfSession &&
+      part.sessionId === parts[index - 1]?.sessionId
+    ) {
+      // A process that died states nothing, so what the session had cost before it still stands.
+      bills.pop();
+      bills.push(billOf(costUsd, knownCost(part) ?? knownCost(before)));
+    } else bills.push(billOf(costUsd, knownCost(part)));
+  }
+  const stated = bills.flatMap((bill) => knownCost(bill) ?? []);
+  const sum = stated.reduce((total, cost) => total + cost, 0);
+  const whole =
+    bills.length > 0 && bills.every(({ costUsd }) => costUsd !== null);
+  return billOf(whole ? sum : null, stated.length > 0 ? sum : null);
 }
 
 /**
@@ -175,7 +205,7 @@ export function mergeTurns(parts: Parsed[], ran: boolean[]): Parsed {
     model: last?.model ?? null,
     tokens: sumTokens(processes.flatMap((part) => part.tokens ?? [])),
     agentTokens: sumAgents(processes.map((part) => part.agentTokens)),
-    costUsd: sumCosts(processes),
+    ...sumCosts(processes),
     loaded: unionLoaded(processes.map((part) => part.loaded)),
     mcpStatus: worstStatus(processes.map((part) => part.mcpStatus)),
     askedUser: last?.askedUser ?? null,

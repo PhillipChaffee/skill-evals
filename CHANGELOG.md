@@ -7,6 +7,7 @@
 - **A no-skill side that got credit for a skill.** `skill_loaded` counted a call for a skill that was not there and was refused. It also counted a skill of the same name that the agent ships itself. So a comparison with `--a none` could show too small a gain, or none.
 - **Work in subagents, on Codex and OpenCode.** The calls of a subagent were missing. `tool_not_called` could pass for a tool that a subagent called, and the tokens and the cost left that work out.
 - **The cost of multi-turn cases on Claude Code.** It was too high, because each turn's running total was added up. At six turns it was 4.8 times the real cost.
+- **The cost of a multi-turn run that broke off.** The turns before the break counted nothing toward `--max-cost`, so the limit was never reached. They count now, and `costAtLeastUsd` in `results.json` has their sum.
 
 `npx skill-evals rejudge <results>` scores saved runs again under the new rules and runs no agent. That corrects `skill_loaded` and `skill_not_loaded`. It cannot bring back what 0.1.0 did not record, so run multi-turn cases, and subagent cases on Codex and OpenCode, again.
 

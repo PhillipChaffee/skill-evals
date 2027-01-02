@@ -5,7 +5,12 @@ import type { Cache } from "../cache.js";
 import type { CanaryReport } from "../canaries.js";
 import type { DecisionService } from "../decision.js";
 import type { StopReason } from "../gate.js";
-import type { AgentTokens, Harness, Tokens } from "../harnesses/shared.js";
+import type {
+  AgentCost,
+  AgentTokens,
+  Harness,
+  Tokens,
+} from "../harnesses/shared.js";
 import type { HistoryMode } from "../history/history-types.js";
 import type { JudgeApi } from "../judge/judge-api.js";
 import type { SandboxCapability } from "../os-sandbox.js";
@@ -150,7 +155,7 @@ export const withheld = (
 ];
 
 /** Everything kept about one run. */
-export interface RunRecord extends Usage, LimitFields {
+export interface RunRecord extends Usage, AgentCost, LimitFields {
   harness: string;
   /** The subject's label. */
   subject: string;

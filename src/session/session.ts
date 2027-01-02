@@ -240,7 +240,7 @@ export async function session<T>(
     const { seeded, rules, failure } = primed(run, dirs, { preparation, mcp });
     const watched = run.canaries ? watchCanaries(run.canaries) : null;
     const done = await runTurns(run, { dirs, seed, failure, seeded });
-    run.onPaid?.(done.end.parsed.costUsd);
+    run.onPaid?.(done.end.parsed);
     const canaryChanges = watched?.() ?? null;
     noteLogin(harness.authFiles, home.dir);
     // Only now, with the agent gone, does the held-out directory exist anywhere the agent's tools could reach: in this
