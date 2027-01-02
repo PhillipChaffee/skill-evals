@@ -10,7 +10,7 @@ description: How each harness loads a plugin, takes the prompt, and what it repo
 | `claude-code` | `claude`   | `--plugin-dir <dir>`                                                          | after `--`               | tokens, cost, loaded plugins, skills, agents and MCP servers |
 | `cursor`      | `node`     | Not supported. Skills subjects go in the temporary home's `.cursor/skills`.   | JSON on standard input   | tokens when supplied by the SDK; no cost or loading report   |
 | `pi`          | `pi`       | `-e <dir>` with discovery switched off (`-ne -ns -np`)                        | on standard input        | tokens, cost                                                 |
-| `opencode`    | `opencode` | a `plugin` entry in the new home's `opencode.json`                            | after `--`               | tokens, cost                                                 |
+| `opencode`    | `opencode` | a `plugin` entry in the new home's OpenCode configuration                     | after `--`               | tokens, cost                                                 |
 | `codex`       | `codex`    | `codex plugin marketplace add <dir>` and `codex plugin add` into the new home | after `--`               | tokens                                                       |
 
 To use a different executable, set `SKILL_EVALS_BIN_<ID>` (for example `SKILL_EVALS_BIN_CLAUDE_CODE=/opt/bin/claude`). Use it when a version-manager shim needs your real home directory to find the binary.
@@ -43,19 +43,19 @@ On Amazon Bedrock, Pi and OpenCode need the `AWS_*` variables in `env` too.
 
 The `pi` package is [`@earendil-works/pi-coding-agent`](https://www.npmjs.com/package/@earendil-works/pi-coding-agent). The older `@mariozechner/pi-coding-agent` is deprecated.
 
-A run takes your default provider and model from `~/.pi/agent/settings.json`, and nothing else of that file. The run record names the model that answered. Pi's own retries are off, because a request that it repeats counts as a turn. Use `--retries` instead, which starts the run again after a rate limit. A case whose `home/` folder brings its own `.pi/agent/settings.json` is refused, since the run writes that file.
+A run takes your default provider and model from `~/.pi/agent/settings.json`, and nothing else of that file. The run record names the model that answered. Pi's own retries are off, because a request that it repeats counts as a turn. Use `--retries` instead, which starts the run again after a rate limit. The run writes that file, so a case cannot bring its own in its `home` directory.
 
 ## Codex
 
 Codex 0.180.0 leaves the skills' descriptions out of what the model sees by default. A run turns the descriptions back on (`features.omit_skill_descriptions=false`), since a skill's description is what makes an agent load it. So a skill may load in a run and not in your own Codex, unless you set the same feature there.
 
-Your `~/.codex/config.toml` is not used, so a run does not see a model provider that you configured in it. A case can bring its own in `home/.codex/config.toml`. Name the variable that the provider reads its key from in `env`.
+Your `~/.codex/config.toml` is not used, so a run does not see a model provider that you configured in it. A case can bring its own in its `home` directory, as `.codex/config.toml`. Name the variable that the provider reads its key from in `env`.
 
 Codex cannot start with no tools, so it can judge only under `--sandbox`.
 
 ## OpenCode
 
-Your `~/.config/opencode/opencode.json` is not used. Name the variable that holds your provider's key in `env`.
+Your `~/.config/opencode/opencode.json` is not used, so a run does not see a provider that you configured in it. A case can bring its own in its `home` directory. Name the variable that holds your provider's key in `env`.
 
 When a usage limit is reached, OpenCode waits and prints nothing. A run reads its log and ends at once with the limit as its error.
 

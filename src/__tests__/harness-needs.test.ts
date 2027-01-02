@@ -118,6 +118,25 @@ test("an archive of an OpenCode run leaves out the packages it fetched, and keep
   for (const dir of fetched) expect(names).not.toContain(`${dir}/`);
 });
 
+test("a case can bring its own OpenCode configuration in its home", async () => {
+  const box = sandbox();
+  const own = ".config/opencode/opencode.json";
+  const { env } = openCode(
+    box,
+    `[ "$(< "$HOME/${own}")" = mine ] || { echo "no file of the case" >&2; exit 1; }`,
+  );
+  const cases = plantCase(box, CHECKS, { home: "home" });
+  box.write(`cases/evals/restate/home/${own}`, "mine");
+  const ran = await box.cli(
+    [
+      ...["score", "--subject", "none", "--cases", cases, "--reps", "1"],
+      ...["--harness", "opencode"],
+    ],
+    env,
+  );
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
+});
+
 test.each([["--dry-run", EXIT.ok] as const, ["--yes", EXIT.usage] as const])(
   "Cursor without its key: %s ends with exit code %i",
   async (flag, status) => {
@@ -150,7 +169,7 @@ test.each([["--dry-run", EXIT.ok] as const, ["--yes", EXIT.usage] as const])(
  * @returns Both, as one text.
  */
 const startOf = async (id: string, noTools: boolean): Promise<string> => {
-  const show = 'cat "$HOME/.config/opencode/opencode.json" 2>/dev/null';
+  const show = 'cat "$HOME/.config/opencode/config.json" 2>/dev/null';
   const script = `{ echo "$*"; ${show}; } >&2; exit 1`;
   return (await ranBy(id, script, { noTools })).error ?? "";
 };

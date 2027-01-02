@@ -85,8 +85,9 @@ const opencode: Harness = {
     // V1 reads "plugin" and ignores "plugins" (seen on 1.19.6); V2 is documented to read "plugins".
     const plugin = pluginDir(subject);
     const plugins = plugin ? [plugin] : [];
+    // OpenCode reads config.json too, and merges opencode.json over it, which leaves that name for a case's own file.
     fs.writeFileSync(
-      path.join(configDir, "opencode.json"),
+      path.join(configDir, "config.json"),
       JSON.stringify({
         plugin: plugins,
         plugins,

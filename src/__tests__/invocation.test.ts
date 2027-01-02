@@ -207,7 +207,7 @@ test("each adapter that loads a plugin directory points its harness at it", () =
   expect(after(CLAUDE_CODE, PLUGIN_DIR)).toBe(plugin.dir);
   expect(after("pi", "-e")).toBe(plugin.dir);
   const { home } = invoke("opencode", plugin);
-  const config = path.join(home, ".config/opencode/opencode.json");
+  const config = path.join(home, ".config/opencode/config.json");
   expect(JSON.parse(fs.readFileSync(config, "utf8"))).toEqual({
     plugin: [plugin.dir],
     plugins: [plugin.dir],
