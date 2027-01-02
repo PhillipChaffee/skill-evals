@@ -20,8 +20,8 @@ export interface SubjectOptions {
 
 /** What an export lost to the options of its spec. */
 export interface Stripped {
-  /** Present under `hooks=off`: whether there was any hook configuration to remove. */
-  hooks?: boolean;
+  /** Present under `hooks=off`: the events that the removed hooks were for. */
+  hooks?: string[];
   /** The names of agents, as the harness lists them. */
   agents: string[];
   skills: string[];

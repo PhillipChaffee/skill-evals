@@ -72,13 +72,14 @@ function stillLoaded(copy: Copy, ran: Ran, reported: Loaded[]): string[] {
     .filter((name) => prefix !== "" || ran.placed?.[name] !== undefined)
     .map((name) => prefix + name);
   const files = [...ran.seed.keys(), ...ran.homeSeed.keys()];
-  const hooks =
-    stripped.hooks === undefined ||
-    files.some((file) => CASE_SETTINGS.test(file))
-      ? []
-      : ran.parsed.transcript.flatMap((event) =>
-          event.type === "hook" ? [`a ${event.name ?? ""} hook`] : [],
-        );
+  // A hook of another event is not the subject's: an organization's managed settings can have hooks too.
+  const hooks = files.some((file) => CASE_SETTINGS.test(file))
+    ? []
+    : ran.parsed.transcript.flatMap(({ type, name = "" }) =>
+        type === "hook" && stripped.hooks?.includes(name)
+          ? [`a ${name} hook`]
+          : [],
+      );
   return [
     ...new Set([
       ...reported.flatMap((each) => [

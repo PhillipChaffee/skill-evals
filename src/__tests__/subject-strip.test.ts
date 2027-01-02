@@ -11,6 +11,7 @@ import type { Sandbox } from "../testing/sandbox.js";
 const agent = (name: string): string => `---\nname: ${name}\n---\nbody\n`;
 const SPEAKS = { type: "output_matches", pattern: "ok" };
 const PASSING = [[{ final: "ok" }]];
+const MANIFEST = "kit/.claude-plugin/plugin.json";
 const SCRIPT = "fake/scripts/plain.json";
 const HOOKED = `---
 name: beacon
@@ -33,7 +34,7 @@ hooks: this line is text
  * @returns The plugin's directory.
  */
 function kitOf(box: Sandbox): string {
-  box.write("kit/.claude-plugin/plugin.json", { name: "kit" });
+  box.write(MANIFEST, { name: "kit" });
   box.write("kit/agents/file-name.md", agent("real-name"));
   box.write("kit/agents/review/agent.md", agent('"critic" # quoted'));
   box.write("kit/agents/plain.md", "no front matter\n");
@@ -87,7 +88,7 @@ test("an agent that the manifest names by file goes from the manifest and the di
   const box = sandbox();
   const kit = kitOf(box);
   box.write("kit/one/single.md", agent("lone"));
-  box.write("kit/.claude-plugin/plugin.json", {
+  box.write(MANIFEST, {
     name: "kit",
     agents: ["./one/single.md", "./agents/plain.md"],
   });
@@ -102,14 +103,26 @@ test("an agent that the manifest names by file goes from the manifest and the di
 });
 
 test("hooks=off takes the hooks out of a skill's front matter and leaves the rest", () => {
-  const kit = kitOf(sandbox());
-  expect(stripClaudeCode(kit, { hooks: "off" }).hooks).toBe(true);
+  const box = sandbox();
+  const kit = kitOf(box);
+  box.write("kit/hooks/hooks.json", {
+    hooks: { SessionStart: [{ hooks: [{ type: "command", command: "x" }] }] },
+  });
+  // A manifest may name the standard file too.
+  box.write(MANIFEST, {
+    name: "kit",
+    hooks: "./hooks/hooks.json",
+  });
+  expect(stripClaudeCode(kit, { hooks: "off" }).hooks).toEqual([
+    "PostToolUse",
+    "SessionStart",
+  ]);
   expect(
     fs.readFileSync(path.join(kit, "skills/beacon/SKILL.md"), "utf8"),
   ).toBe(
     "---\nname: beacon\nallowed-tools: Bash\n---\n# Beacon\nhooks: this line is text\n",
   );
-  expect(stripClaudeCode(kit, { hooks: "off" }).hooks).toBe(false);
+  expect(stripClaudeCode(kit, { hooks: "off" }).hooks).toEqual([]);
 });
 
 test("front matter is read only at the top of a file", () => {
@@ -119,9 +132,10 @@ test("front matter is read only at the top of a file", () => {
     "a b",
   );
   expect(withoutFrontMatterKey("hooks: x\n", "hooks")).toBeNull();
-  expect(withoutFrontMatterKey("---\nhooks: {a: 1}\n---\nx", "hooks")).toBe(
-    "---\n\n---\nx",
-  );
+  expect(withoutFrontMatterKey("---\nhooks: {a: 1}\n---\nx", "hooks")).toEqual({
+    left: "---\n\n---\nx",
+    cut: "hooks: {a: 1}",
+  });
 });
 
 test.each([
@@ -157,6 +171,12 @@ test("a hook that runs under hooks=off invalidates the run", async () => {
   });
   expect(ran.status).toBe(EXIT.invalid);
   expect(less?.strippedLoaded).toEqual(["a PostToolUse hook"]);
+  // An organization's own hook, of an event that the kit has no hook for.
+  const other = { hook: { event: "SessionStart", command: "x", exit: 0 } };
+  const managed = await variant("hooks=off", {
+    turns: [[other, { final: "ok" }]],
+  });
+  expect(managed.ran.status).toBe(EXIT.ok);
 });
 
 test("a nested agent of the plugin is the plugin's own under --isolated", async () => {

@@ -65,61 +65,65 @@ function insideRoot(root: string, named: string): string | null {
 }
 
 /**
- * Removes a file that a manifest names, when it lies inside the export.
- * @param root - The export.
- * @param named - The path as the manifest writes it.
- */
-function removeNamed(root: string, named: string): void {
-  const file = insideRoot(root, named);
-  if (file !== null) fs.rmSync(file, { force: true });
-}
-
-/**
  * Removes the hooks that skills, commands and agents declare in their front matter, which Claude Code runs like any
  * other (https://code.claude.com/docs/en/hooks#hooks-in-skills-and-agents).
  * @param root - The export.
- * @returns Whether any file declared one.
+ * @returns The text that was removed, one for each file that declared any.
  */
-function removeDeclaredHooks(root: string): boolean {
-  let found = false;
+function removeDeclaredHooks(root: string): string[] {
+  const removed: string[] = [];
   walkTree(root, {
     visit: ({ file, dirent }) => {
       if (!dirent.isFile() || !/\.md$/i.test(file)) return undefined;
-      const left = withoutFrontMatterKey(
+      const parted = withoutFrontMatterKey(
         fs.readFileSync(file, "utf8"),
         "hooks",
       );
-      if (left === null) return undefined;
-      found = true;
-      fs.writeFileSync(file, left);
+      if (parted === null) return undefined;
+      removed.push(parted.cut);
+      fs.writeFileSync(file, parted.left);
       return undefined;
     },
   });
-  return found;
+  return removed;
 }
 
 /**
  * Removes the hook configuration: `hooks/hooks.json`, the files that the manifest's `hooks` names, and the `hooks`
  * key of the manifest, of the settings files, and of the front matter of Markdown files.
  * @param root - The export.
- * @returns Whether there was any.
+ * @returns The events that it named, such as `PreToolUse`, sorted.
  */
-function removeHooks(root: string): boolean {
-  const standard = path.join(root, "hooks/hooks.json");
-  let found = fs.existsSync(standard);
-  fs.rmSync(standard, { force: true });
+function removeHooks(root: string): string[] {
+  const removed: string[] = [];
+  const files = new Set([path.resolve(root, "hooks/hooks.json")]);
   for (const name of [MANIFEST, ...SETTINGS]) {
     const file = path.join(root, name);
     const object = readObject(file);
     if (object === null || !("hooks" in object)) continue;
-    found = true;
+    removed.push(JSON.stringify(object["hooks"]));
     if (name === MANIFEST) {
-      for (const named of pathsOf(object["hooks"])) removeNamed(root, named);
+      for (const named of pathsOf(object["hooks"])) {
+        const other = insideRoot(root, named);
+        if (other !== null) files.add(other);
+      }
     }
     delete object["hooks"];
     fs.writeFileSync(file, `${JSON.stringify(object, null, INDENT)}\n`);
   }
-  return removeDeclaredHooks(root) || found;
+  for (const file of files) {
+    if (!fs.existsSync(file)) continue;
+    removed.push(fs.readFileSync(file, "utf8"));
+    fs.rmSync(file);
+  }
+  removed.push(...removeDeclaredHooks(root));
+  // Every event is a key in capitals, which no other key of a hook is.
+  const events = removed.flatMap((text) =>
+    [...text.matchAll(/\b([A-Z][A-Za-z]+)["']?\s*:/g)].map(([, name]) =>
+      String(name),
+    ),
+  );
+  return [...new Set(events)].sort();
 }
 
 /**

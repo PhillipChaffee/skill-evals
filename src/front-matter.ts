@@ -32,12 +32,12 @@ export function frontMatterValue(text: string, key: string): string | null {
  * Takes a key out of a file's front matter, with everything that belongs to it.
  * @param text - The file.
  * @param key - A key at its top level.
- * @returns The file without the lines from the key to the next key; null when it has no such key.
+ * @returns The file without the lines from the key to the next key, and those lines; null when it has no such key.
  */
 export function withoutFrontMatterKey(
   text: string,
   key: string,
-): string | null {
+): { left: string; cut: string } | null {
   const block = BLOCK.exec(text)?.[1];
   if (block === undefined) return null;
   const line = keyLine(key);
@@ -45,9 +45,9 @@ export function withoutFrontMatterKey(
   const from = lines.findIndex((each) => line.test(each.trimEnd()));
   if (from < 0) return null;
   const next = lines.findIndex((each, at) => at > from && ANY_KEY.test(each));
-  const left = [
-    ...lines.slice(0, from),
-    ...(next < 0 ? [] : lines.slice(next)),
-  ];
-  return text.replace(block, () => left.join("\n"));
+  const cut = lines.splice(from, (next < 0 ? lines.length : next) - from);
+  return {
+    left: text.replace(block, () => lines.join("\n")),
+    cut: cut.join("\n"),
+  };
 }

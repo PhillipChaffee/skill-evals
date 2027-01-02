@@ -66,7 +66,9 @@ export function applyOptions(root: string, variant: Variant): Stripped {
     (one) => one.strip?.(root, options) ?? { agents: [], skills: [] },
   );
   const gone: Stripped = {
-    ...(options.hooks && { hooks: stripped.some(({ hooks }) => hooks) }),
+    ...(options.hooks && {
+      hooks: [...new Set(stripped.flatMap(({ hooks }) => hooks ?? []))],
+    }),
     agents: [...new Set(stripped.flatMap((one) => one.agents))],
     skills: [...new Set([...skills, ...stripped.flatMap((one) => one.skills)])],
   };
@@ -91,7 +93,7 @@ function requireEffect(
     );
   }
   const idle = [
-    ...(gone.hooks === false ? ["hooks=off"] : []),
+    ...(gone.hooks?.length === 0 ? ["hooks=off"] : []),
     ...(options.agents === "off" && gone.agents.length === 0
       ? ["agents=off"]
       : []),
