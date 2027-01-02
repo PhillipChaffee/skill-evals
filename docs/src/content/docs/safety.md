@@ -136,6 +136,10 @@ The prompts of a suite are code in all but name: they run with full permissions.
 - Without a terminal the command exits 2, unless you pass `--yes`. `--yes` runs without asking and without remembering, which is what a CI job wants.
 - A change to any file of the directory or of the config file, or moving the directory, asks again.
 
+The skills under test are part of the question, because the agent can run what they hold. Each file of a subject that is code is approved on its own, by its path and its content: scripts, hooks, the JSON that names them, everything else that is not text or an image, and any file that may be executed. When one is new or has changed, the command names it and asks again. A version you approved before is not asked about again.
+
+A change to the text of a skill, such as `SKILL.md`, does not ask. You edit it all the time, and a question for each edit would teach you to answer without reading. So read the text of a skill you did not write before the first run and after each update: it can tell the agent to run anything.
+
 `--dry-run` and `plan` start nothing, so they do not ask.
 
 ## Canaries

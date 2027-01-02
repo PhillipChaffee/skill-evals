@@ -30,6 +30,8 @@ import type { CommonSet, SuiteScore } from "./score/score.js";
 import type { SelectionOptions } from "./select.js";
 import { outputDir } from "./output-dir.js";
 import { warnNoiseSubject } from "./noise-subject.js";
+import type { Code } from "./subject/subject-code.js";
+import { codeOf } from "./subject/subject-code.js";
 import type { Subject, SubjectSummary } from "./subject/subject.js";
 import type { Partition } from "./applicability.js";
 import type { NotRun } from "./not-run.js";
@@ -96,12 +98,13 @@ export interface EvaluateOptions extends SelectionOptions {
   sandbox?: boolean | undefined;
   /** `--yes`: run a cases directory that was not approved, without asking. `evaluate` itself never asks; the command line does, through `approve`. */
   yes?: boolean | undefined;
-  /** Where the cases directories are asked about before a run. Called once, after the options are checked and before any harness starts; a rejection ends the command. `--yes` is handled by the caller. */
+  /** Where the cases directories, and the code that the subjects hold, are asked about before a run. Called once, after the options are checked and the subjects resolved, and before any harness starts; a rejection ends the command. `--yes` is handled by the caller. */
   approve?:
     | ((what: {
         casesDirs: string[];
         count: number;
         configFile: string;
+        code: Code;
       }) => Promise<void>)
     | undefined;
   /** How a case's `history.json` reaches the agent: "native" or "preamble". A usage error for any other word. Default: each harness's own, which is "preamble". */
@@ -380,15 +383,15 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
   const began = Date.now();
   const { onRun, onFinal, approve, ...rest } = given;
   const prepared = prepare(rest);
-  const roots = rootsOf(prepared.context.options);
-  await approve?.({
-    casesDirs: dirsOf(roots),
-    count: prepared.context.cases.length,
-    configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
-  });
   const subjects: Subject[] = [];
   try {
     resolveAll(prepared, subjects);
+    await approve?.({
+      casesDirs: dirsOf(rootsOf(prepared.context.options)),
+      count: prepared.context.cases.length,
+      configFile: path.join(prepared.context.projectRoot, CONFIG_FILE),
+      code: codeOf(subjects),
+    });
     const { results, outDir } = await runSuite(prepared, subjects, {
       onRun,
       onFinal,
