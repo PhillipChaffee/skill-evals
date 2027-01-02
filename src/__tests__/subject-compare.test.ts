@@ -83,7 +83,7 @@ test("the four-subject report has a verdict column for each subject after the ba
     suites: { label: string }[];
   };
   for (const label of LABELS) {
-    expect(read("report.html")).toContain(`<td>${label}</td>`);
+    expect(read("report.html")).toContain(`<th>${label.toUpperCase()}</th>`);
     expect(read("report.xml")).toContain(`name="claude-code ${label}"`);
     expect(json.cases.some((row) => row.subject === label)).toBe(true);
   }
