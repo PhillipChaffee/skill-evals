@@ -1,5 +1,5 @@
 import { metaOf } from "./cases/case-meta.js";
-import { failedDeltaBars } from "./comparison.js";
+import { missedBars } from "./missed-bars.js";
 import { comparisonsOf, deltaFields } from "./finish-delta.js";
 import type { DeltaSetup } from "./evaluate-setup.js";
 import type { Case } from "./cases/cases.js";
@@ -21,7 +21,7 @@ import type { RunRecord } from "./run/run.js";
 import { invalidReason, modesOf } from "./run/run.js";
 import type { StopReason } from "./gate.js";
 import { UsageError, onInterrupt } from "./scope.js";
-import { commonSet, failedBars, scoreSuites } from "./score/score.js";
+import { commonSet, scoreSuites } from "./score/score.js";
 import type { Store } from "./store.js";
 import type { Subject, SubjectSummary } from "./subject/subject.js";
 import { changedAtSource } from "./subject/subject.js";
@@ -128,10 +128,11 @@ export function summarize(finished: Finished): Results {
   const comparisons = comparisonsOf(finished, harnesses);
   const barSubject = finished.barSubject ?? labels.at(-1) ?? "subject";
   const fields = deltaFields(finished.delta, comparisons, barSubject);
+  const minScore = finished.minScore ?? null;
   return {
     schemaVersion: 1,
     meta: finished.meta,
-    minScore: finished.minScore ?? null,
+    minScore,
     ...fields,
     maxInvalid: finished.maxInvalid,
     subjects: subjects.map(summaryOfSubject),
@@ -143,10 +144,9 @@ export function summarize(finished: Finished): Results {
     reps: finished.reps,
     caseMeta: Object.fromEntries(cases.map((one) => [one.id, metaOf(one)])),
     suites,
-    belowBar: [
-      ...failedBars(suites, barSubject, finished.minScore),
-      ...failedDeltaBars(fields.comparison, finished.delta.minDelta ?? null),
-    ],
+    belowBar: missedBars({ suites, minScore, ...fields }).map(
+      ({ harness, message }) => `${harness}: ${message}`,
+    ),
     notApplicable: parts.notApplicable,
     skippedChecks: parts.skippedChecks,
     commonSet: commonSet({

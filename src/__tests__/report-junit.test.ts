@@ -62,6 +62,18 @@ test("junit has an error testcase when the subject directory changed", () => {
   );
 });
 
+test("junit has an error testcase when a limit stopped the command", () => {
+  const root = parseXml(
+    renderJunit({ ...hostileLike(), partial: { reason: "budget" } }),
+  );
+  const [error] = testNamed(root, "command finished")?.children ?? [];
+  expect(error?.name).toBe("error");
+  expect(error?.attributes["message"]).toContain("stopped early: budget");
+  expect(
+    testNamed(parseXml(renderJunit(hostileLike())), "command finished"),
+  ).toBeUndefined();
+});
+
 test("junit files a case with tolerated invalid runs by its score, and one over the budget as an error", async () => {
   const box = sandbox();
   scriptedCase(box, "flaky", { before: CRASH_ONCE });
@@ -136,6 +148,8 @@ function hostileLike(): Evaluation {
     sourceChanged: [],
     subjects: [{ label: "subject" }],
     barSubject: "subject",
+    minDelta: null,
+    comparison: null,
     comparisons: [],
     suites: [
       {

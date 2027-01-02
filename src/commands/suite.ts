@@ -84,6 +84,9 @@ export async function execute(
       `skill-evals: ${sourceChangedMessage(evaluation.sourceChanged)}`,
     );
   }
+  for (const line of evaluation.belowBar) {
+    console.error(`skill-evals: below the pass bar: ${line}`);
+  }
   if (evaluation.partial !== null) console.error(stoppedMessage(evaluation));
   return evaluation;
 }
