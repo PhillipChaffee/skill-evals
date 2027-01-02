@@ -3,7 +3,9 @@ title: Migrate from 0.0.1
 description: What changes for a suite written for 0.0.1, and what stays unproven on real harnesses.
 ---
 
-A suite written for 0.0.1 still loads in 0.1.0, and most of its scores do not move. Eight changes can make a command fail or a score change. Read them first. Items 2, 3 and 7 change what a 0.0.1 suite scores; the others make a command fail or exit with a different code.
+First move your cases. 0.0.1 kept them in `evals/cases`. Now each case lives in the `evals/` folder beside the `SKILL.md` of its skill, such as `skills/greet/evals/morning/`, and its ID starts with the skill's name: `greet/morning`. The old folder is no longer read.
+
+After that, most scores do not move. Eight more changes can make a command fail or a score change. Read them first. The next version has more breaking changes, which the [changelog](../project/changelog.md) lists first. Items 2, 3 and 7 change what a 0.0.1 suite scores; the others make a command fail or exit with a different code.
 
 ## Cursor SDK changes
 
@@ -23,11 +25,12 @@ A suite written for 0.0.1 still loads in 0.1.0, and most of its scores do not mo
 
 ## Also changed
 
-These do not need a change in most suites. The [changelog](../project/changelog.md) has the full text of each.
+These do not need a change in most suites. The [changelog](../project/changelog.md) has the whole list.
 
 - Exit codes 4 (a cost or time budget stopped the command), 5 (an internal failure) and 130 (interrupted).
 - Claude Code's `AskUserQuestion` maps to the new tool kind `question`, and MCP tools map to `mcp` (see items 7 and 8).
 - `min: 0` with no `max` on `tool_called` and `hook_fired` is a load error, because it passes every run.
+- Five runs of each side are the default. It was three. Pass `--reps 3` for the old number; a verdict then reads `too few runs`.
 - Numeric flags such as `--reps` and `--jobs` read a decimal literal only.
 - `run`, `score` and `calibrate` ask before they run a cases directory they have not seen, and exit 2 without a terminal unless you pass `--yes`.
 - Blinding lint: a word that hints at a test is a warning in `validate`, and a hard error in a few places. A missing `why` in `x-unblinded` is a load error, and `run` and `score` exit 2 when the temp directory or an environment variable name holds such a word.

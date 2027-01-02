@@ -1,9 +1,9 @@
 ---
 title: Verify harnesses on your machine
-description: Step-by-step instructions to run Codex, Cursor, OpenCode and Pi once with a real model, capture their streams, remove what is private, and send back what you saw.
+description: Step-by-step instructions to run Codex, Cursor, OpenCode and Pi once with a real model, capture their streams, remove what is private, and report what you saw.
 ---
 
-Claude Code and Cursor ran real models. Codex, OpenCode, and Pi ran only a few cases with one. [What was verified](verified.md) describes the evidence. Use the SDK procedure below to repeat the Cursor qualification. For Codex, OpenCode, and Pi, skip to [Verify CLI harnesses](#verify-cli-harnesses).
+Claude Code and Cursor ran real models. Codex, OpenCode, and Pi ran only a few cases with one, so a report from your machine is a real help. [What was verified](verified.md) describes the evidence. Use the SDK procedure below to repeat the Cursor qualification. For Codex, OpenCode, and Pi, skip to [Verify CLI harnesses](#verify-cli-harnesses).
 
 ## Verify the installed Cursor SDK
 
@@ -110,12 +110,11 @@ A harness that is not installed is skipped everywhere below. Write "not installe
 
 ### Step 0: set up
 
-Clone the repository, check out the branch you were given, and build it:
+Clone the repository and build it:
 
 ```bash
 git clone https://github.com/PhillipChaffee/skill-evals.git
 cd skill-evals
-git checkout <the branch you were given>
 npm ci
 npm run build
 ```
@@ -147,7 +146,7 @@ Check that the three cases load, which costs nothing:
 skill_evals validate --cases test/real/skills/greet/evals --subject test/real/skills
 ```
 
-It must print `3 cases, 0 problems, 0 warnings`. If it does not, stop and send back its output.
+It must print `3 cases, 0 problems, 0 warnings`. If it does not, stop and [open an issue](https://github.com/PhillipChaffee/skill-evals/issues) with its output.
 
 ### What the three cases are
 
@@ -308,13 +307,13 @@ Second, one row for each capability. The "Declared today" column is the value in
 
 Do not guess. When a row says `not exercised`, leave it so. It is an honest answer, and a later run can fill it in.
 
-### Step 6: send it back
+### Step 6: report it
 
-Send these, and nothing else:
+[Open an issue](https://github.com/PhillipChaffee/skill-evals/issues) named after the harness and its version. Anyone can read an issue, so attach these and nothing else:
 
 1. The folder `$OUT/send`, which you made in step 3 and sanitized in step 4. Zip it with `cd "$OUT" && tar -czf send.tar.gz send`, and attach `send.tar.gz`.
-2. Your filled tables, as a text file or in the message.
+2. Your filled tables, in the text of the issue.
 3. For each harness that failed, or that you could not run, the exact command, the exit code, and the last 20 lines of what it printed.
 4. Anything that surprised you: a prompt that the harness asked for, a file it wrote outside the workspace, a case that took far longer than the others.
 
-Do not send `$OUT/*/run` or `$OUT/*/check-run`: they hold your unsanitized originals. Do not send an API key, a login file, or the contents of your real home directory. If you are unsure about a file, leave it out and say so.
+Do not attach `$OUT/*/run` or `$OUT/*/check-run`: they hold your unsanitized originals. Do not attach an API key, a login file, or the contents of your real home directory. If you are unsure about a file, leave it out and say so.

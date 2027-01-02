@@ -13,6 +13,7 @@ on:
       - "site/**"
       - "docs/**"
       - "src/**"
+      - "schema/**"
       - "CHANGELOG.md"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
@@ -21,6 +22,7 @@ on:
       - "site/**"
       - "docs/**"
       - "src/**"
+      - "schema/**"
       - "CHANGELOG.md"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
@@ -54,6 +56,8 @@ jobs:
       # beside them in docs/dist/, and fails on a broken link or asset.
       - run: npm run build
         working-directory: docs
+      # The `$id` of each schema is its address on the site.
+      - run: mkdir -p docs/dist/schema && cp schema/*.json docs/dist/schema/
       # A reference page that the build rewrote was committed stale. `npm test`
       # in CI fails on that too; this keeps a stale page off the site.
       - run: git diff --exit-code -- docs/src/content/docs

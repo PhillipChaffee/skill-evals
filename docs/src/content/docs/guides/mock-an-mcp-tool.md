@@ -139,21 +139,23 @@ npx skill-evals score --subject ./skills/pipeline-status \
   --harness claude-code --model sonnet --reps 1 --out pipeline-results
 ```
 
-If `main` contains the earlier skill, compare it with your edits in the working tree.
+If `main` has an earlier version of the skill, compare it with your edits in the working tree. Here the first draft on `main` called `get_pipeline` once and had no line about a running pipeline.
 
 ```sh
 npx skill-evals run --case 'pipeline-status/*' \
-  --harness claude-code --model sonnet --reps 5 --out comparison
+  --harness claude-code --model haiku --reps 5 --out comparison
 ```
 
-Suppose the new version checks again but reports `success` for every finished pipeline.
+On 2027-01-02 this gave the following scores with `claude-haiku-5-5`, five runs of each version.
 
-| Case                     | `main` | Your edits |
-| ------------------------ | -----: | ---------: |
-| `pipeline-status/poll`   |   0.25 |       1.00 |
-| `pipeline-status/failed` |   1.00 |       0.67 |
+| Case                     | `main` | Your edits | Verdict      |
+| ------------------------ | -----: | ---------: | ------------ |
+| `pipeline-status/poll`   |   0.25 |       1.00 | helped       |
+| `pipeline-status/failed` |   1.00 |       1.00 | within noise |
 
-The average rose from 0.63 to 0.83. In `failed`, the tool returned `failed`, but the answer said `success`. Only two of the three checks passed. [Protect this case in CI](ci.md).
+The draft answered `running` in all five runs of `poll`, so only its `skill_loaded` check passed. [Results](../results.md) has the whole report.
+
+The `failed` case is there for a later edit that goes wrong. If a version answered `success` for a pipeline whose status is `failed`, two of its three checks would still pass, and the run would score 0.67. [Protect this case in CI](ci.md).
 
 The repository has both cases: [`poll`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/poll/case.json) and [`failed`](https://github.com/PhillipChaffee/skill-evals/blob/main/examples/skills/pipeline-status/evals/failed/case.json). Each also has a `skill_loaded` check, so a run that answers without the skill scores lower.
 

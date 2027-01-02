@@ -116,7 +116,7 @@ ${keyTable(VARIANT_KEYS)}
 
 ## Turn keys
 
-The keys of an object in the ${code("turns")} list of a case or of a variant. A turn needs exactly one of ${code("prompt")}, ${code("invoke")} and ${code("event")}; the first turn may not be an ${code("event")}. Any other key is a load error, except a key that starts with ${code("x-")}. See [Multi-turn cases](../guides/multi-turn.md).
+The keys of an object in the ${code("turns")} list of a case or of a variant. A turn needs exactly one of ${code("prompt")}, ${code("invoke")}, ${code("reply")} and ${code("event")}; the first turn must be a ${code("prompt")} or an ${code("invoke")}. Any other key is a load error, except a key that starts with ${code("x-")}. See [Multi-turn cases](../guides/multi-turn.md).
 
 ${keyTable(TURN_KEYS)}
 

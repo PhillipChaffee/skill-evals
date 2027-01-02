@@ -12,7 +12,7 @@ A case has a `prompt.md` or a `turns` list, never both. A case needs one check a
 | Turn                                                    | What the user does                                                                                                                          |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `{ "prompt": "<file>" }`                                | Sends a message. The file is in the case's directory, such as `fix.md`.                                                                     |
-| `{ "invoke": { "skill": "<name>", "args": "…" }`        | Types the harness's own command for a skill, such as `/release-notes v2.1` in Claude Code.                                                  |
+| `{ "invoke": { "skill": "<name>", "args": "…" } }`      | Types the harness's own command for a skill, such as `/release-notes v2.1` in Claude Code.                                                  |
 | `{ "reply": { "whenAsked": "…", "prompt": "<file>" } }` | Answers a question of the agent, if it asked one: see [Ask the user and reply](#ask-the-user-and-reply). The first turn may not be a reply. |
 | `{ "event": "compact" }`                                | A lifecycle event between messages: `compact`, `clear` or `resume`. The first turn may not be an event.                                     |
 

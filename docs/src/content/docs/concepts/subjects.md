@@ -86,4 +86,4 @@ With `none`, and with every other subject, the harness still loads what it ships
 
 ## A subject may have options
 
-`<spec>:hooks=off` is the same subject with its hook configuration removed from the copy. The options are `hooks=off`, `rules=on`, `rules=off`, `agents=off`, `agents=except:<glob>`, `skills=only:<glob>` and `skills=except:<glob>`. They change the export that every run copies, never your source, and the subject's revision is the hash of the export after them. [Compare variants of a subject](../guides/compare-variants.md) shows how to run several variants in one command.
+`<spec>:hooks=off` is the same subject with its hook configuration removed from the copy. The options are `hooks=off`, `rules=on`, `rules=off`, `agents=off`, `agents=except:<glob>`, `agents=only:<glob>`, `skills=only:<glob>` and `skills=except:<glob>`. They change the export that every run copies, never your source, and the subject's revision is the hash of the export after them. [Compare variants of a subject](../guides/compare-variants.md) shows how to run several variants in one command.

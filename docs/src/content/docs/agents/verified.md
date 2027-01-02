@@ -96,12 +96,32 @@ The decision model:
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Baseten System One client | Written from the [System One API reference](https://docs.baseten.co/reference/inference-api/system-one) and the [decision models guide](https://docs.baseten.co/inference/model-apis/decision-models) as they were on 2026-11-21. The tests run the client against a local HTTP server that answers in the documented response shape: the request body, the `Authorization` header, the scoring, the retry, and every unusable reply. The client was also run against bison-1, self-hosted on Modal with the runtime that Baseten publishes for its sibling models. Yes, no, and options checks scored, the options with labels that hold spaces. The reply reported token usage. A warm request took about 1.2 seconds. Repeated gradings of a fixed answer gave identical scores. | Baseten's hosted API itself, including its auth scheme. No request from this client has reached it. |
 
-Two limits apply across harnesses. A login stored in the operating system's keychain does not follow the new home; see [How a run signs in](how-they-run.md#how-a-run-signs-in). The stop for Claude Code on macOS was exercised on Linux with the platform name replaced, and never on a Mac. Only Claude Code reports what it loaded, as [What one run does](../concepts/one-run.md) says.
+Two limits apply across harnesses. A login stored in the operating system's keychain does not follow the new home; see [How a run signs in](how-they-run.md#how-a-run-signs-in). Only Claude Code reports what it loaded, as [What one run does](../concepts/one-run.md) says.
+
+## The sandbox, on Linux
+
+On 2027-01-02, with bubblewrap 0.9.0, as root, a stand-in agent that runs shell commands went through `score --sandbox`:
+
+| Attempt                                                                              | With `--sandbox`         |
+| ------------------------------------------------------------------------------------ | ------------------------ |
+| Read a file in the real `~/.ssh`, or see the real home's `.bashrc`                   | Not there.               |
+| Read the project folder, where the skill and its cases are                           | Not there.               |
+| Write to `/etc`, `/usr` and `/var/tmp`                                               | Refused.                 |
+| `umount` what hides the home, a remount of `/` as writable, and a nested `unshare`   | All failed.              |
+| Read a keyring, a login or a key with Node installed in `~/.local/bin` or in `~/bin` | Not there, and Node ran. |
+| Read `/etc/passwd`                                                                   | Allowed, as documented.  |
+| Write to the run's own workspace                                                     | Allowed.                 |
+
+Without `--sandbox`, the same agent read the home and the project. On the same day the real Claude Code 2.1.358 made 30 runs under `--sandbox` on that machine.
+
+`src/__tests__/os-sandbox.test.ts` repeats the core of it wherever a real `bwrap` can start. [Safety](../safety.md#the-sandbox) says what the sandbox does not cover.
 
 ## Not verified
 
-Three things were not run against the real thing. Treat them as unproven until someone does.
+Treat these as unproven until someone runs them against the real thing.
 
-- **The OS sandbox.** No test ran the real `bwrap` or the real `sandbox-exec`. The tests use a stand-in `bwrap` that logs its arguments and runs the command unconfined, so they show how a run is wrapped, not that the wrap confines it. Run `--sandbox` on your own machine and check what the agent can reach before you rely on it.
-- **The `todo` tool kind.** The design brief asks for a `todo` kind, for checks such as "a todo list was opened". It is not built: no adapter maps a todo tool, and a check cannot name the kind. It waits for Task 29, which reads each harness's tools from real streams.
-- **The unfinished-stream excuses**, for every harness but Claude Code. When the runner stops a run at its turn limit or its time limit, the stream has no ending event, and each adapter reports only that error (`Parsed.unfinished`), which the runner then excuses so that the run is scored. Claude Code 2.1.335 was seen stopped mid-stream (above), and Cursor enforces `maxTurns` through the SDK's own `limits.maxSteps` (`run_limit_reached`) rather than a mid-stream kill. For the remaining CLI adapters, the tests use the fake harness's streams, and a real stream that ends in another way can make such a run invalid instead.
+- **The sandbox on macOS.** Nobody has run the real `sandbox-exec` through this tool. The tests check the profile text. Run `--sandbox` on your own machine and check what the agent can reach before you rely on it.
+- **A run that a limit stopped**, for every harness but Claude Code and Cursor. When the runner stops a run at its turn limit or its time limit, the stream has no ending event. Each adapter then reports only that error (`Parsed.unfinished`), and the runner scores the run anyway. Claude Code 2.1.335 was seen stopped mid-stream (above), and Cursor stops by the SDK's own `limits.maxSteps` (`run_limit_reached`). For Pi, OpenCode and Codex the tests use the fake harness's streams. A real stream that ends in another way would make such a run invalid.
+- **Claude Code on a Mac.** The check that stops a command when the login is in the Keychain was exercised on Linux with the platform name replaced.
+
+No adapter maps a tool that keeps a todo list, so no check can ask whether the agent used one.

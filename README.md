@@ -1,65 +1,37 @@
 # skill-evals
 
-Run your skills in a real coding agent and check what the agent does. When you edit a skill, run the same cases again to see what improved and what broke.
+A skill is a folder with a `SKILL.md`: instructions that a coding agent loads when a task fits them. skill-evals runs your skills in a real coding agent, checks what the agent did, and tells you whether an edit helped or hurt.
+
+[Documentation](https://phillipchaffee.github.io/skill-evals/docs/) · [Results](https://phillipchaffee.github.io/skill-evals/docs/results/) · [Safety](https://phillipchaffee.github.io/skill-evals/docs/safety/) · [Changelog](CHANGELOG.md)
 
 > [!WARNING]
-> Each run is unattended and has full permissions in its harness. The agent can run commands and write files without asking, so only run prompts you wrote or read. Add `--sandbox` to run each agent in an OS sandbox.
-
-[Install the CLI and test your first skill](docs/src/content/docs/quick-start.md) with Node.js 22 or later on macOS or Linux. These examples use skill-evals 0.1.0 and Claude Code.
+> The agent runs unattended, as you, with full permissions. It can run commands and change files without asking. Only run skills and cases that you wrote or read. See [Safety](#safety).
 
 ## Quick start
 
-Put each skill’s cases in `evals/` beside its `SKILL.md`, in `skills/`, `.claude/skills/`, `.cursor/skills/` or any other folder named `skills`.
+You need Node.js 22 or later on macOS or Linux, and [Claude Code](https://code.claude.com/docs/en/setup), signed in. On macOS, first run `claude setup-token` and export the token as `CLAUDE_CODE_OAUTH_TOKEN`, or export an `ANTHROPIC_API_KEY`. The login in the macOS Keychain does not reach a run.
 
-```text
-skills/
-  greet/
-    SKILL.md
-    evals/
-      morning/
-        prompt.md
-        case.json
-```
-
-The CLI finds the cases automatically. [Choose a model](#configure) and run one case. `--case` filters by ID. `--cases skills/greet/evals` selects that skill's folder instead of auto-discovery; the ID is still `greet/morning`.
+In an empty Git repository, make a skill and one case. A case is a prompt and the checks that its answer must pass.
 
 ```sh
-npx skill-evals list
-npx skill-evals score --case greet/morning
-```
+mkdir -p skills/greet/evals/morning
 
-If your Git repository has the skill on `main`, compare that version with your working tree.
+cat > skills/greet/SKILL.md <<'EOF'
+---
+name: greet
+description: Use when someone asks for a greeting to start their day.
+---
 
-```sh
-npx skill-evals run
-```
+Reply with exactly this sentence.
 
-For example, you teach a skill to check a running pipeline again. These two cases use [one mock MCP tool](docs/src/content/docs/guides/mock-an-mcp-tool.md).
+Good morning, and welcome to the day.
+EOF
 
-| Case                     | `main` | Your edits | What the agent did after the edit          |
-| ------------------------ | -----: | ---------: | ------------------------------------------ |
-| `pipeline-status/poll`   |   0.00 |       1.00 | Checked again and reported `success`.      |
-| `pipeline-status/failed` |   1.00 |       0.50 | Read `failed` but told the user `success`. |
-
-The average rose from 0.50 to 0.75. To catch the regression, [set a minimum for the failure case](docs/src/content/docs/guides/ci.md#protect-one-case).
-
-## Write cases
-
-A case pairs a prompt with checks. Create the `morning` case for the [greet skill](examples/skills/greet).
-
-```sh
-npx skill-evals init greet/morning --kind outcome
-```
-
-Save the request in `skills/greet/evals/morning/prompt.md`.
-
-```text
+cat > skills/greet/evals/morning/prompt.md <<'EOF'
 Use the greet skill to give me a greeting to start my day.
-```
+EOF
 
-Save the check in `skills/greet/evals/morning/case.json`.
-
-```json
+cat > skills/greet/evals/morning/case.json <<'EOF'
 {
   "checks": [
     {
@@ -68,73 +40,97 @@ Save the check in `skills/greet/evals/morning/case.json`.
     }
   ]
 }
+EOF
 ```
 
-`Good morning, and welcome to the day.` scores 1. Extra words or a missing period score 0.
-
-| Task                            | Example                                                             |
-| ------------------------------- | ------------------------------------------------------------------- |
-| Write the right file            | [Check the contents](examples/skills/demo/evals/file_matches)       |
-| Leave the tests alone           | [Check for edits](examples/skills/demo/evals/file_unchanged)        |
-| Produce code that passes a test | [Run a command](examples/skills/demo/evals/command)                 |
-| Call tools in order             | [Check the sequence](examples/skills/demo/evals/tool_order)         |
-| Choose a skill from the prompt  | [Check which skill loaded](examples/skills/demo/evals/skill_loaded) |
-
-[Browse example skills](examples/skills) · [Write a case](docs/src/content/docs/guides/write-a-case.md) · [Check types](docs/src/content/docs/reference/checks.md)
-
-<a id="run"></a>
-
-## Compare saved runs
-
-Save a result before you change the skill.
+Run the case once. The command shows what it will run and asks first. Answer `y`.
 
 ```sh
-npx skill-evals score --subject ./skills --out before
+npx skill-evals score --model haiku --reps 1
 ```
 
-After the edit, use the same cases, model, and harness.
+Now find out what the skill adds. This runs the case five times without the skill and five times with it.
 
 ```sh
-npx skill-evals score --subject ./skills --out after
-npx skill-evals diff before after
-npx skill-evals show after greet/morning
+npx skill-evals run --a none --model haiku
 ```
 
-`diff` shows which scores changed. Expect a revision warning when you edit the skill. `show` explains one run. [Read the report](docs/src/content/docs/guides/read-the-report.md)
-
-### What does the skill add?
-
-Compare the same tasks with and without the skill.
+Then commit the skill, change it, and compare. Without `--a`, `run` compares your default branch with the files on disk.
 
 ```sh
-npx skill-evals run --a none --b ./skills
+git add skills && git commit -m "Add the greet skill"
+echo "Then add a second sentence with a tip for the day." >> skills/greet/SKILL.md
+npx skill-evals run --model haiku
 ```
 
-## Configure
+The edit breaks the exact answer that the case asks for, so expect the verdict `hurt`.
 
-Set defaults in `skill-evals.config.json`. Each case runs five times per version in this example.
+To test your own skill, run `npx skill-evals init <skill>/<case> --kind answer` in its project and edit the two files it writes. The CLI finds cases in `evals/` beside each `SKILL.md`, in any folder named `skills`, such as `.claude/skills/`.
 
-```json
-{ "harness": "claude-code", "model": "sonnet", "reps": 5 }
-```
+## What you get
 
-[Configuration](docs/src/content/docs/reference/config.md) · [Commands and flags](docs/src/content/docs/reference/commands.md) · [Exit codes](docs/src/content/docs/reference/exit-codes.md)
+This is from a real comparison on `claude-haiku-5-5`. The first draft of [`pipeline-status`](examples/skills/pipeline-status) looked up a pipeline once. The edit tells it to look again when the pipeline is still running. A is the draft, B is the edit, and some columns are left out.
 
-## Harnesses
+| Case                   | Score, A / B (B - A) | Verdict                                |
+| ---------------------- | -------------------- | -------------------------------------- |
+| pipeline-status/poll   | 0.25 / 1.00 (+0.75)  | helped (+0.75, 95% +0.29..+0.75)       |
+| pipeline-status/failed | 1.00 / 1.00 (+0.00)  | within noise (+0.00, 95% −0.43..+0.43) |
 
-Use `--harness` to choose Pi (`pi`), Claude Code (`claude-code`), Cursor (`cursor`), OpenCode (`opencode`), or Codex (`codex`).
+`Suite delta: helped (+0.38, 95% +0.06..+0.59) over 2 cases`
 
-For Cursor, install `@cursor/sdk@1.6.0` alongside `skill-evals`. This optional peer needs Node 22.13 or later. Set `CURSOR_API_KEY` and pass `--harness cursor --model <model-id>`. Cursor uses the local SDK, not the Cursor CLI.
+The draft answered `running` in all five runs of `poll`, and the edit answered `success` in all five. A score is the share of checks that passed, from 0 to 1. `within noise` means that the runs could not tell the two apart. The report also shows each check, the time, the tokens and the cost. [Results](https://phillipchaffee.github.io/skill-evals/docs/results/) has this run and a second one, of the AI SDK's public skill, where five runs could not tell.
 
-Cursor supports skill directories, `none`, local mock MCP, workspace rules, multi-turn cases, and tool-free judging. It has no startup load report or cost, so it refuses `--isolated` and `--max-cost`. Its tracker example checks a lookup, not skill activation. Both pipeline-status cases need full tool outputs and do not apply on Cursor.
+## What it costs
 
-The installed Cursor SDK adapter ran `gemini-4-neon` for one repetition per case and arm. See the [live verification results](docs/src/content/docs/agents/verified.md#cursor-sdk-160-with-a-real-model) or [repeat the installed SDK checks](docs/src/content/docs/agents/verify-on-your-machine.md#verify-the-installed-cursor-sdk).
+`run` makes five runs of each version of each case, so one case is 10 agent runs, and ten cases are 100. Each is a real session, billed to your login or API key. On `claude-haiku-5-5`, the comparison above was 20 runs and cost $0.048, and 30 runs on small coding tasks cost $0.47. Larger tasks and models cost more.
 
-If a harness cannot observe a check, the report marks it as `not applicable`. [See what we tested with a real model](docs/src/content/docs/agents/verified.md).
+Before it starts, `run` prints the number of runs, and a cost estimate when it has earlier results for the same cases and model. `--dry-run` prints the plan and starts nothing. `--max-cost 2` starts no new run after two dollars. `--reps` sets the number of runs of each version.
+
+Five runs show a large change, such as a skill that the agent never loads. They often miss a smaller one: a case that drops from passing always to passing 60% of the time reads `hurt` in 32% of comparisons, and in 87% with `--reps 20`. [What `within noise` means](https://phillipchaffee.github.io/skill-evals/docs/guides/read-the-report/#what-within-noise-means)
+
+## Safety
+
+Each run gets a fresh workspace and a fresh home, with a copy of your agent's login. That keeps runs apart. It does not hold the agent in: without a sandbox it can reach everything you can.
+
+- **Linux.** `--sandbox` runs the agent in [bubblewrap](https://github.com/containers/bubblewrap). The agent cannot see your project, the cases or your home, apart from the programs on your `PATH`, and it can write only to its own folders. It keeps its login and the network. We ran it against escape attempts, and they failed. Ubuntu 24.04 needs [one more step](https://phillipchaffee.github.io/skill-evals/docs/safety/#when-bwrap-cannot-start).
+- **macOS.** `--sandbox` only blocks writes, and nobody has tested it on a Mac yet. Use a container or a virtual machine for anything you do not trust.
+- **Scripts in a case** always run as you, outside the sandbox. The command shows them and asks before the first run.
+
+[Safety](https://phillipchaffee.github.io/skill-evals/docs/safety/) has the details. [Report a vulnerability](SECURITY.md) in private.
+
+## Which agents it runs
+
+| Agent       | Tested with                                                                   |
+| ----------- | ----------------------------------------------------------------------------- |
+| Claude Code | Real models. It is the default, and it was tested most.                       |
+| Cursor      | A real model, one run of each case, through the optional `@cursor/sdk@1.6.0`. |
+| Codex       | A few cases with a free model.                                                |
+| OpenCode    | A few cases with a free model.                                                |
+| Pi          | A few cases with a free model.                                                |
+
+Choose one with `--harness`. Not every agent reports everything, and a check that an agent cannot answer is marked `not applicable`, never passed. [What was verified](https://phillipchaffee.github.io/skill-evals/docs/agents/verified/) has every run behind this table, and [Supported agents](https://phillipchaffee.github.io/skill-evals/docs/agents/how-they-run/) has the setup of each.
+
+## When to use something else
+
+Other tools test skills too. This is what their own documentation said on 2027-01-02.
+
+| Use                                                                                                 | When                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals)                                | You ship a Claude Code plugin and only need Claude Code. It is built in, compares runs with and without the plugin, can mock MCP servers and sandboxes shell commands. It has no graders that run your own code.                                                                                                                                                                            |
+| [skill-creator](https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md)       | You are writing a skill and want Claude to draft it, try it and improve it with you in one conversation. It compares with no skill or the old version, and can tune the description.                                                                                                                                                                                                        |
+| [promptfoo](https://github.com/promptfoo/promptfoo/blob/main/site/docs/guides/test-agent-skills.md) | You already test prompts or models with it, or need red teaming. It can compare copies of a skill through the SDKs of Claude, Codex and OpenCode.                                                                                                                                                                                                                                           |
+| skill-evals                                                                                         | You keep skills in Git and want every edit compared with the default branch, on your machine or [in CI](https://phillipchaffee.github.io/skill-evals/docs/guides/ci/). Checks can look at files, commands, tool calls and [your own test scripts](https://phillipchaffee.github.io/skill-evals/docs/reference/case-files/#commands-after-the-run), and each verdict comes with an interval. |
+
+The [`skill-evals` package on PyPI](https://pypi.org/project/skill-evals/) is a different tool by another author. This one is on npm.
 
 ## More
 
-[Documentation](docs/src/content/docs/index.md) · [Migrate from 0.0.1](docs/src/content/docs/guides/migrate-from-0-0-1.md) · [Safety](docs/src/content/docs/safety.md)
+- [Write a case](https://phillipchaffee.github.io/skill-evals/docs/guides/write-a-case/) and [every check type](https://phillipchaffee.github.io/skill-evals/docs/reference/checks/)
+- [Read the report](https://phillipchaffee.github.io/skill-evals/docs/guides/read-the-report/) and [compare saved runs](https://phillipchaffee.github.io/skill-evals/docs/guides/rejudge-and-diff/)
+- [Mock an MCP tool](https://phillipchaffee.github.io/skill-evals/docs/guides/mock-an-mcp-tool/)
+- [Commands and flags](https://phillipchaffee.github.io/skill-evals/docs/reference/commands/) and the [config file](https://phillipchaffee.github.io/skill-evals/docs/reference/config/)
+- [Example skills](examples/skills)
+- [Contributing](CONTRIBUTING.md)
 
 ## License
 

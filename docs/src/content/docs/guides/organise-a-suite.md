@@ -149,7 +149,9 @@ Each cell shows how many valid runs stand behind it. Recall is a mean over check
 
 A name outside that set is a load error, so a case cannot set the key of the decision model, which stays out of every harness's environment. A value may not hold a NUL character. A model set in a case does not change the judge's default: the judge still falls back to `--model`, unless the case also sets `judgeModel`. `results.json` records each case's overrides, tags and targets under `caseMeta`.
 
-`env` applies to the agent only. `minDelta`, a number from -1 to 1, is read and kept for the comparison bar that a later release adds. A negative value means that B may score lower than A by at most that much.
+`env` applies to the agent only.
+
+`minScore` and `minDelta` fail the command when the case scores too low or drops too far. [Set a pass bar](pass-bars.md)
 
 ## Variants
 
