@@ -313,8 +313,7 @@ export async function check(
     );
     const changed = changedAtSource([subject]);
     if (changed.length > 0) {
-      console.error(`skill-evals: ${sourceChangedMessage(changed)}`);
-      return EXIT.invalid;
+      console.error(`skill-evals: warning: ${sourceChangedMessage(changed)}`);
     }
     return failed ? EXIT.bar : EXIT.ok;
   } finally {

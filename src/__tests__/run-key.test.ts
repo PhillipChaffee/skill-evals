@@ -8,6 +8,7 @@ import * as runtime from "../harnesses/cursor/runtime.js";
 import { caseHash, runKey, toolVersion } from "../run/run-key.js";
 import type { RunPlan } from "../run/run-plan.js";
 import { seenFields } from "../run/run-seen.js";
+import { NO_EXCLUSIONS } from "../exclusions.js";
 import { resolveSubject } from "../subject/subject.js";
 import { gitRepo, sandbox } from "../testing/sandbox.js";
 import { SUMMARY } from "../testing/suite.js";
@@ -269,16 +270,19 @@ test("the tool version is the package version", () => {
   expect(toolVersion()).toBe(version);
 });
 
+const NOTES = ["one/notes/**"];
+const EXTRA = "one/notes/extra.txt";
+
 test("the revision is the content hash of the export for a directory and a ref alike, and none for none", () => {
   const box = sandbox();
   box.write("one/SKILL.md", "first\n");
-  box.write("notes/extra.txt", "extra\n");
+  box.write(EXTRA, "extra\n");
   const git = gitRepo(box.root);
   const project = { root: box.root, isGitRepo: true, cwd: box.root };
   const revisionOf = (spec: string, globs: string[] = []): string => {
     const subject = resolveSubject("subject", spec, {
       ...project,
-      left: { globs, cases: [], out: null },
+      left: { ...NO_EXCLUSIONS, globs },
     });
     onTestFinished(subject.dispose);
     return subject.revision;
@@ -290,8 +294,16 @@ test("the revision is the content hash of the export for a directory and a ref a
   git("commit", "-q", "-m", "kit");
   expect(revisionOf("HEAD")).toBe(dir);
   // What the subject excludes is not part of what the agent gets, so it is not part of the revision.
-  expect(revisionOf("HEAD", ["notes/**"])).not.toBe(dir);
-  expect(revisionOf("HEAD", ["notes/**"])).toBe(revisionOf(".", ["notes/**"]));
+  expect(revisionOf("HEAD", NOTES)).not.toBe(dir);
+  expect(revisionOf("HEAD", NOTES)).toBe(revisionOf(".", NOTES));
+  // A file beside the skills is not what the agent gets either.
+  box.write("run.txt", "output\n");
+  expect(revisionOf(".")).toBe(dir);
+  const script = path.join(box.root, EXTRA);
+  fs.chmodSync(script, 0o755);
+  expect(revisionOf(".")).not.toBe(dir);
+  fs.chmodSync(script, 0o644);
+  expect(revisionOf(".")).toBe(dir);
   box.write("one/SKILL.md", "second\n");
   expect(revisionOf(".")).not.toBe(dir);
 });

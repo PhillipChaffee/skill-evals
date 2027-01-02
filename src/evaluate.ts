@@ -51,6 +51,8 @@ export interface EvaluateOptions extends SelectionOptions {
   env?: string[] | undefined;
   /** Globs, relative to the subject, of what a run never gets. Default: `subjectExclude` of the config file. */
   subjectExclude?: string[] | undefined;
+  /** Globs, relative to the subject, of what a run gets although git ignores it. Default: `subjectInclude` of the config file. */
+  subjectInclude?: string[] | undefined;
   /** A directory of the subject whose files are its rules. Default: `rules` of the config file. */
   rules?: string | undefined;
   /** A file of the subject that the harness reads as its instructions. Default: `instructionFile` of the config file. */
@@ -211,7 +213,7 @@ export interface Results {
   commonSet: CommonSet | null;
   /** The runs that do not count, each with its reason. */
   invalid: string[];
-  /** The paths of a subject directory that changed while the command ran, each as the user would type it. */
+  /** The files of a subject that changed on disk while the command ran, each as the user would type it. No run saw the change. */
   sourceChanged: string[];
   /**
    * Set while the command runs: `results.json` is then a snapshot, rewritten at most every 10 seconds, and `reason` is
@@ -231,7 +233,7 @@ export interface Results {
   records: RunRecord[];
 }
 
-/** What `evaluate` returns. The evaluation succeeded when `exit` is 0, that is when `belowBar`, `sourceChanged` and `invalid` (within `maxInvalid`) are clear, every case has a valid run, and `partial` is null: a command that stopped early (`partial` set, `notRun` listing what did not run) scored only the runs that finished. */
+/** What `evaluate` returns. The evaluation succeeded when `exit` is 0, that is when `belowBar` and `invalid` (within `maxInvalid`) are clear, every case has a valid run, and `partial` is null: a command that stopped early (`partial` set, `notRun` listing what did not run) scored only the runs that finished. */
 export interface Evaluation extends Results {
   /** The exit code the command line gives: 0, 1, 3 or 4. A failure rejects, and a signal ends the process, so 5 and 130 are never returned. `summary.json` holds the same number. */
   exit: ExitCode;
@@ -288,6 +290,8 @@ async function runLocked(
     meta: await metaOfCommand(context, subjects),
   };
   clearStale(outDir);
+  // Each run writes its own copy from memory. On disk, an export would show every version to every run.
+  for (const subject of subjects) subject.dispose();
   const { records, stopped } = await runAll({
     ...basePlan(context, subjects, outDir),
     useCache: resumed !== undefined || (options.useCache ?? false),

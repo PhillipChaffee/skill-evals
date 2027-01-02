@@ -64,7 +64,7 @@ test("a link in the subject that points outside it is a load error", async () =>
   expect(stderr).toMatch(/links outside the subject/);
 });
 
-test("the subject directory changing during the run fails the command", async () => {
+test("every run gets the subject as it was at the start, although a run edits the source", async () => {
   const box = sandbox();
   const kit = plugin(box, KIT, {});
   const skill = box.write(SKILL, "original\n");
@@ -80,10 +80,13 @@ test("the subject directory changing during the run fails the command", async ()
   const { status, stderr } = await scoreSubject(box, {
     subject: kit,
     cases: path.join(box.root, "cases", "evals"),
+    reps: 2,
   });
-  expect(status).toBe(EXIT.invalid);
+  // The second run would have loaded the edit of the first, had it read the source.
+  expect(status, stderr).toBe(EXIT.ok);
+  expect(fs.readFileSync(skill, "utf8")).toBe("original\nmore\nmore\n");
   expect(stderr).toContain(
-    `skill-evals: the subject directory changed during the run: ${path.join(kit, "skills/x/SKILL.md")}`,
+    `skill-evals: warning: the subject changed during the run, and every run used it as it was at the start: ${path.join(kit, "skills/x/SKILL.md")}`,
   );
 });
 

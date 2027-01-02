@@ -4,9 +4,12 @@ import path from "node:path";
 import { expect, test, vi } from "vitest";
 import { loadCases } from "../cases/cases.js";
 import { copyForRun, exportSubject } from "../isolate.js";
+import { imageOf } from "../image.js";
 import { NO_EXCLUSIONS } from "../exclusions.js";
 import { resolveSubject } from "../subject/subject.js";
 import { gitRepo, sandbox, writeRaw } from "../testing/sandbox.js";
+
+const NOTHING_PICKED = { exclude: [], include: [], caseSkills: [] };
 
 /**
  * Exports a directory.
@@ -14,8 +17,14 @@ import { gitRepo, sandbox, writeRaw } from "../testing/sandbox.js";
  * @param exclude - Globs to leave out.
  * @returns The export directory, and its `dispose`.
  */
-const exportDir = (dir: string, exclude: string[] = []) =>
-  exportSubject({ dir, commit: null, repoRoot: dir }, exclude);
+const exportDir = (dir: string, exclude: string[] = []) => {
+  const exported = exportSubject(
+    { dir, commit: null, repoRoot: dir },
+    { ...NOTHING_PICKED, exclude },
+  );
+  exported.settle(null);
+  return exported;
+};
 
 test("exportSubject leaves out .git, node_modules and the given globs", () => {
   const box = sandbox();
@@ -68,10 +77,10 @@ test("copyForRun makes a fresh copy that reports what was changed in it", () => 
   const box = sandbox();
   box.write("src/a.txt", "a");
   const exported = exportDir(path.join(box.root, "src"));
-  const first = copyForRun(exported.dir);
+  const first = copyForRun(imageOf(exported.dir));
   fs.writeFileSync(path.join(first.dir, "a.txt"), "edited");
   expect(first.changes().modified).toEqual(["a.txt"]);
-  const second = copyForRun(exported.dir);
+  const second = copyForRun(imageOf(exported.dir));
   expect(second.changes()).toEqual({ created: [], modified: [], deleted: [] });
   expect(path.basename(second.dir)).toMatch(/^kit-/);
   first.dispose();
@@ -97,7 +106,7 @@ test("a missing tar is a usage error that says so", () => {
   vi.stubEnv("PATH", bare);
   try {
     expect(() =>
-      exportSubject({ dir: repo, commit, repoRoot: repo }, []),
+      exportSubject({ dir: repo, commit, repoRoot: repo }, NOTHING_PICKED),
     ).toThrow(/tar is needed/);
   } finally {
     vi.unstubAllEnvs();
@@ -110,7 +119,10 @@ test("a commit that does not exist is a usage error from git", () => {
   fs.mkdirSync(repo);
   gitRepo(repo);
   expect(() =>
-    exportSubject({ dir: repo, commit: "0".repeat(40), repoRoot: repo }, []),
+    exportSubject(
+      { dir: repo, commit: "0".repeat(40), repoRoot: repo },
+      NOTHING_PICKED,
+    ),
   ).toThrow(/git archive failed/);
 });
 
@@ -121,7 +133,10 @@ test("a git program that cannot start is a usage error that names it", () => {
   vi.stubEnv("PATH", box.root);
   try {
     expect(() =>
-      exportSubject({ dir: repo, commit: "a".repeat(40), repoRoot: repo }, []),
+      exportSubject(
+        { dir: repo, commit: "a".repeat(40), repoRoot: repo },
+        NOTHING_PICKED,
+      ),
     ).toThrow(/git is needed/);
   } finally {
     vi.unstubAllEnvs();
@@ -152,7 +167,7 @@ test.each([
   expect(listed.stderr).toMatch(message);
 });
 
-test("a directory that is empty only because of an exclusion is not left behind, and one that was empty stays", () => {
+test("a directory that is empty only because of an exclusion is not left behind, nor one that was empty, which git would not ship", () => {
   const box = sandbox();
   writeRaw(box, "src/evals/cases/one/case.json", "{}");
   box.write("src/a/b/c/secret.txt", "s");
@@ -164,7 +179,7 @@ test("a directory that is empty only because of an exclusion is not left behind,
   ]);
   expect(
     fs.readdirSync(exported.dir, { recursive: true }).map(String).sort(),
-  ).toEqual(["keep.txt", "was-empty"]);
+  ).toEqual(["keep.txt"]);
   exported.dispose();
 });
 
@@ -179,7 +194,7 @@ test("a commit export drops the directories that its exclusions emptied", () => 
   git("commit", "-q", "-m", "files");
   const exported = exportSubject(
     { dir: repo, commit: git("rev-parse", "HEAD"), repoRoot: repo },
-    ["evals/cases"],
+    { ...NOTHING_PICKED, exclude: ["evals/cases"] },
   );
   expect(fs.readdirSync(exported.dir)).toEqual(["keep.txt"]);
   exported.dispose();
@@ -241,7 +256,7 @@ test("a socket in the subject is a usage error that names it", async () => {
 test("a copy that fails for another reason is a usage error that says what could not be copied", () => {
   const box = sandbox();
   box.write("src/a.txt", "a");
-  vi.spyOn(fs, "cpSync").mockImplementation(() => {
+  vi.spyOn(fs, "copyFileSync").mockImplementation(() => {
     throw new Error("EACCES: permission denied, open 'a.txt'");
   });
   try {
@@ -251,16 +266,6 @@ test("a copy that fails for another reason is a usage error that says what could
   } finally {
     vi.restoreAllMocks();
   }
-});
-
-test("an edit of the export is reported by changed", () => {
-  const box = sandbox();
-  box.write("src/a.txt", "a");
-  const exported = exportDir(path.join(box.root, "src"));
-  expect(exported.changed()).toEqual([]);
-  fs.writeFileSync(path.join(exported.dir, "a.txt"), "edited");
-  expect(exported.changed()).toEqual(["a.txt"]);
-  exported.dispose();
 });
 
 test("a cases directory that is or contains the subject, and an output directory that is the subject, are usage errors", () => {

@@ -5,10 +5,12 @@ import { leaves } from "./paths.js";
 import { CONFIG_FILE } from "./project.js";
 import { UsageError } from "./scope.js";
 
-/** What an export leaves out, besides `.git` and `node_modules`. */
+/** What an export leaves out, and what it takes although git ignores it. */
 export interface Exclusions {
   /** Globs relative to the root of the subject, from the config key `subjectExclude`. */
   globs: string[];
+  /** Globs relative to the root of the subject, from the config key `subjectInclude`. */
+  include: string[];
   /** The cases directories. None may be, or contain, a subject. Empty when no command has one. */
   cases: string[];
   /** The output directory. It may not be a subject. Null when it is a temp directory, which is never inside one. */
@@ -16,13 +18,19 @@ export interface Exclusions {
 }
 
 /** No exclusion beyond the built-in ones. */
-export const NO_EXCLUSIONS: Exclusions = { globs: [], cases: [], out: null };
+export const NO_EXCLUSIONS: Exclusions = {
+  globs: [],
+  include: [],
+  cases: [],
+  out: null,
+};
 
 /**
  * Gathers what the export of every subject of a command leaves out.
  * @param options - The command's options after the config file was applied.
  * @param options.cases - The absolute paths of the cases directories.
  * @param options.subjectExclude - The config key of the same name.
+ * @param options.subjectInclude - The config key of the same name.
  * @param options.outDir - The output directory as the user gave it; absent for a temp directory.
  * @param cwd - What a relative output directory resolves against.
  * @returns The globs of the config, every cases directory, and the output directory.
@@ -31,12 +39,14 @@ export function exclusionsOf(
   options: {
     cases: string[];
     subjectExclude?: string[] | undefined;
+    subjectInclude?: string[] | undefined;
     outDir?: string | undefined;
   },
   cwd: string,
 ): Exclusions {
   return {
     globs: options.subjectExclude ?? [],
+    include: options.subjectInclude ?? [],
     cases: options.cases,
     out: options.outDir ? path.resolve(cwd, options.outDir) : null,
   };

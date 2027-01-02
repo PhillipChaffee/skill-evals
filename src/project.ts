@@ -103,6 +103,7 @@ export const CONFIG_KEYS: Record<
   keepWorkspaces: "boolean",
   env: "string[]",
   subjectExclude: "string[]",
+  subjectInclude: "string[]",
   rules: "string",
   instructionFile: "string",
   blindingWords: "string[]",
@@ -166,6 +167,8 @@ export interface Config {
   env?: string[];
   /** Globs, relative to the subject, of paths that a run never gets: they are left out of its copy. */
   subjectExclude?: string[];
+  /** Globs, relative to the subject, of paths that a run gets although git ignores them, such as a built script. */
+  subjectInclude?: string[];
   /** A directory of the subject whose files are its rules, which an adapter with the `rules` capability installs. */
   rules?: string;
   /** A file of the subject that the harness reads as its instructions; its text counts as rule text. */
@@ -195,13 +198,13 @@ function checkRange(file: string, key: string, value: number): void {
 /**
  * Checks a list of globs or of paths.
  * @param file - The config file, for the message.
- * @param key - `subjectExclude`, whose entries are globs, or `sandboxExpose`, whose entries are absolute paths.
+ * @param key - `subjectExclude` or `subjectInclude`, whose entries are globs, or `sandboxExpose`, whose entries are absolute paths.
  * @param list - The entries.
  * @throws {UsageError} For an empty or invalid glob, or a path that is not absolute.
  */
 function checkPaths(file: string, key: string, list: string[]): void {
   for (const one of list) {
-    if (key === "subjectExclude") {
+    if (key !== "sandboxExpose") {
       if (one === "")
         throw new UsageError(`${file}: "${key}" has an empty glob`);
       globToRegExp(one);
@@ -244,7 +247,7 @@ function checkScalar(file: string, key: string, value: unknown): void {
  */
 function checkEntries(file: string, key: string, list: string[]): void {
   const at = `${file}: "${key}"`;
-  if (key === "subjectExclude" || key === "sandboxExpose") {
+  if (key.startsWith("subject") || key === "sandboxExpose") {
     checkPaths(file, key, list);
   } else if (key === "report") {
     reportFormats({ report: list }, at);

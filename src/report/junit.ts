@@ -4,7 +4,6 @@ import type { RunsOf } from "../run-cells.js";
 import { runsByCell } from "../run-cells.js";
 import { formatScore, missesBar } from "../score/score.js";
 import { MS_PER_SECOND } from "../seconds.js";
-import { sourceChangedMessage } from "../subject/subject.js";
 import type { CaseRow } from "./rows.js";
 import { caseRows } from "./rows.js";
 import { escapeXml } from "./xml.js";
@@ -77,13 +76,11 @@ function testOf(runsOf: RunsOf<RunRecord>, row: CaseRow): Test {
 }
 
 /**
- * Makes the testcases that stand for the suite as a whole: its score against `--min-score`, and the subject staying as
- * it was.
+ * Makes the testcases that stand for the suite as a whole: its score against `--min-score`.
  * @param evaluation - What `evaluate` returned.
  * @param harness - The harness of the testsuite.
  * @param label - The subject of the testsuite.
- * @returns A "suite score" testcase, a failure when the suite is under `--min-score`, and a "subject unchanged"
- *   testcase, an error, when the subject directory changed.
+ * @returns A "suite score" testcase, a failure when the suite is under `--min-score`; none without a suite score.
  */
 function suiteTests(
   evaluation: Evaluation,
@@ -110,16 +107,6 @@ function suiteTests(
             },
           }
         : {}),
-    });
-  }
-  if (evaluation.sourceChanged.length > 0) {
-    tests.push({
-      name: "subject unchanged",
-      time: (0).toFixed(TIME_DECIMALS),
-      problem: {
-        kind: "error",
-        message: sourceChangedMessage(evaluation.sourceChanged),
-      },
     });
   }
   return tests;
@@ -165,7 +152,7 @@ const countsOf = (tests: Test[]): string => {
  *   `failure`, a case with no valid run, or with invalid runs above `--max-invalid`, an `error`, and a case that is not
  *   applicable, or did not run, `skipped`. A case whose invalid runs are within the budget is scored by its score and
  *   names them in `system-err`. Each testsuite also has a "suite score" testcase, a `failure` when the suite is under
- *   `--min-score`, and, when the subject directory changed, a "subject unchanged" `error`.
+ *   `--min-score`.
  */
 export function renderJunit(evaluation: Evaluation): string {
   const rows = caseRows(evaluation);

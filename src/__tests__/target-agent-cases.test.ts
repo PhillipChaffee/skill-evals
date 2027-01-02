@@ -150,15 +150,15 @@ test("research pipeline: the inlined synthesizer is found by its definition", as
   expect(record.checks[2]?.reason).toContain("matched by inlined definition");
 });
 
-test("kit editing: a script that edits the source directory itself makes the command fail", async () => {
+test("kit editing: a script that edits the source directory itself is reported", async () => {
   const source = fs.mkdtempSync(path.join(os.tmpdir(), "subject-"));
   onTestFinished(() => {
     fs.rmSync(source, { recursive: true, force: true });
   });
   fs.cpSync(path.join(TARGET, "subject"), source, { recursive: true });
   const ran = await run("kit-editing-in-isolation.edits-source", source);
-  expect(ran.status).toBe(EXIT.invalid);
+  expect(ran.status, ran.stderr).toBe(EXIT.ok);
   expect(ran.stderr).toContain(
-    `the subject directory changed during the run: ${path.join(source, "bug-fix/SKILL.md")}`,
+    `the subject changed during the run, and every run used it as it was at the start: ${path.join(source, "bug-fix/SKILL.md")}`,
   );
 });

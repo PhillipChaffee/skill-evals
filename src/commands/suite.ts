@@ -75,7 +75,7 @@ export async function execute(
   );
   if (evaluation.sourceChanged.length > 0) {
     console.error(
-      `skill-evals: ${sourceChangedMessage(evaluation.sourceChanged)}`,
+      `skill-evals: warning: ${sourceChangedMessage(evaluation.sourceChanged)}`,
     );
   }
   if (evaluation.partial !== null) console.error(stoppedMessage(evaluation));
@@ -87,7 +87,7 @@ export async function execute(
  * @param options - What to evaluate; with `dryRun`, the plan is printed and nothing runs.
  * @param project - Where the config file and the default cases directory are.
  * @returns The exit code: 0 for `dryRun`; else `evaluation.exit`, from `exitCodeOf`: 4 when `--max-cost` or `--max-duration`
- *   stopped the command, 3 when a subject directory changed or the invalid runs are above `--max-invalid`, 1 when a pass
+ *   stopped the command, 3 when the invalid runs are above `--max-invalid`, 1 when a pass
  *   bar is not reached, else 0.
  */
 export async function suite(

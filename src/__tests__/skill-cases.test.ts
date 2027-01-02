@@ -142,7 +142,7 @@ test("skill tests stay out of directory and git exports even with no configured 
   for (const commit of [null, git("rev-parse", "HEAD").trim()]) {
     const exported = exportSubject(
       { dir: box.root, repoRoot: box.root, commit },
-      [],
+      { exclude: [], include: [], caseSkills: [] },
     );
     try {
       expect(fs.readdirSync(path.join(exported.dir, GREET)).sort()).toEqual([
