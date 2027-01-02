@@ -6,8 +6,7 @@ import { UsageError } from "./scope.js";
 import { caseSkillDirs } from "./skill-cases.js";
 import { NoSkillsError } from "./subject/subject-content.js";
 import type { Label, Subject, SubjectScope } from "./subject/subject.js";
-import { resolveSubject } from "./subject/subject.js";
-import { canonical } from "./tree-hash.js";
+import { loadsOf, resolveSubject } from "./subject/subject.js";
 
 /**
  * Resolves a baseline that no flag named. A new skill is not on the default branch yet, so a branch with no skill is
@@ -36,9 +35,7 @@ function resolveBase(label: Label, spec: string, scope: SubjectScope): Subject {
  */
 function requireDistinct(subjects: Subject[]): void {
   const [base, ...others] = subjects;
-  const loads = ({ revision, skills, rules }: Subject): string =>
-    canonical([revision, skills, rules]);
-  const same = others.find((one) => base && loads(one) === loads(base));
+  const same = others.find((one) => base && loadsOf(one) === loadsOf(base));
   if (base === undefined || same === undefined) return;
   throw new UsageError(
     `${base.label} (${base.spec}) and ${same.label} (${same.spec}) hold the same skills, so the comparison would measure only chance; edit the skill, compare with an earlier version (--a HEAD~1) or with no skill (--a none), or pass --allow-identical to run it anyway`,

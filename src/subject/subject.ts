@@ -18,7 +18,7 @@ import {
 import type { Project } from "../project.js";
 import { UsageError } from "../scope.js";
 import { leaves } from "../paths.js";
-import { hashTree } from "../tree-hash.js";
+import { canonical, hashTree } from "../tree-hash.js";
 import type { RulesOptions, SubjectRules } from "./subject-rules.js";
 import type { Content } from "./subject-content.js";
 import { contentOf, warnLeftOut } from "./subject-content.js";
@@ -95,6 +95,18 @@ type WithContent = Pick<Content, "kind" | "dir">;
 export const hasContent = <S extends Pick<SubjectSummary, "kind" | "dir">>(
   subject: S,
 ): subject is S & WithContent => subject.kind !== "none";
+
+/**
+ * Names what a run of a subject loads, whatever the subject is called.
+ * @param subject - One side of a comparison.
+ * @returns A text that two subjects share when their files, skills and rules are the same.
+ */
+export const loadsOf = (subject: Subject): string =>
+  canonical([
+    subject.revision,
+    subject.skills,
+    subject.rulesOption === "off" ? null : subject.rules,
+  ]);
 
 /** Where a subject's files are, before they are exported. */
 interface Located {

@@ -13,7 +13,8 @@ A large suite takes a long time and costs money. This page shows how to run seve
 skill-evals score --jobs 8 --out results
 ```
 
-- Each run has its own home directory, workspace and copy of the subject, so one run cannot see another.
+- Each run has its own home directory, workspace and copy of the subject.
+- Runs of two different versions of a skill are never in flight together. The versions take turns, so an agent that looks through the temp directory finds no other version there. This holds for one command: a second command that runs at the same time has its own copies. [What an agent can still reach](../safety.md)
 - `results.json` lists the records in plan order: for each harness, each case, each repetition, each subject. The order does not depend on which run ended first. `results.jsonl` and the progress lines on standard error follow the order the runs end in.
 - Parallel runs share your rate limits. If the harness answers with rate limit errors, lower `--jobs`.
 

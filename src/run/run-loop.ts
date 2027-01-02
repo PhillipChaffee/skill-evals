@@ -10,13 +10,14 @@ import { etaOf } from "../progress.js";
 import type { Judge, RunPlan, RunRecord } from "./run.js";
 import type { RunSettings } from "./run-plan.js";
 import { runWithRetries } from "./run-retry.js";
-import { pool } from "../schedule.js";
+import { pool, turnsOf } from "../schedule.js";
 import { slotsOf } from "../slots.js";
 import { onInterrupt } from "../scope.js";
 import { throttled } from "../throttle.js";
 import type { Store } from "../store.js";
 import { slotName } from "../store.js";
 import type { Subject } from "../subject/subject.js";
+import { loadsOf } from "../subject/subject.js";
 
 /** What the runs of a plan are made from. */
 export interface PlanBase {
@@ -143,7 +144,7 @@ const progressOf = (
  * @param shared.cache - The judge cache, read at the start.
  * @param shared.flushSoon - Rewrites `results.json` when the interval has passed.
  * @param shared.clock - The time in milliseconds.
- * @returns The jobs, in plan order.
+ * @returns The jobs, in plan order, each with the subject that it puts in the temp directory.
  */
 const jobsOf = (
   plan: Plan,
@@ -153,34 +154,37 @@ const jobsOf = (
     flushSoon: (records: RunRecord[]) => void;
     clock: () => number;
   },
-): (() => Promise<void>)[] =>
+): { subject: Subject; start: () => Promise<void> }[] =>
   tally.planned.flatMap(({ run, key, subject }, index) =>
     tally.finished[index] !== undefined
       ? []
       : [
-          async (): Promise<void> => {
-            const slot = slotName(key, subject.label);
-            const began = shared.clock();
-            const { record, attempt } = await runWithRetries(
-              {
-                ...run,
-                cache: scopedCache(shared.cache, slot),
-                breached: tally.gate.reached,
-              },
-              {
-                retries: plan.limits.retries,
-                gate: tally.gate,
-                backoffMs: plan.rateLimitBackoffMs,
-              },
-            );
-            tally.durations.push(shared.clock() - began);
-            plan.store.append({ ...record, key, attempt });
-            tally.finished[index] = record;
-            shared.flushSoon(sofar(tally));
-            plan.onRun?.(record, {
-              reused: false,
-              progress: progressOf(tally, plan.jobs),
-            });
+          {
+            subject,
+            start: async (): Promise<void> => {
+              const slot = slotName(key, subject.label);
+              const began = shared.clock();
+              const { record, attempt } = await runWithRetries(
+                {
+                  ...run,
+                  cache: scopedCache(shared.cache, slot),
+                  breached: tally.gate.reached,
+                },
+                {
+                  retries: plan.limits.retries,
+                  gate: tally.gate,
+                  backoffMs: plan.rateLimitBackoffMs,
+                },
+              );
+              tally.durations.push(shared.clock() - began);
+              plan.store.append({ ...record, key, attempt });
+              tally.finished[index] = record;
+              shared.flushSoon(sofar(tally));
+              plan.onRun?.(record, {
+                reused: false,
+                progress: progressOf(tally, plan.jobs),
+              });
+            },
           },
         ],
   );
@@ -209,7 +213,7 @@ function ended(plan: Plan, tally: Tally): Ran {
 }
 
 /**
- * Makes every run of a plan, `jobs` at a time. Each run has its own home, workspace and copy of the subject; the
+ * Makes every run of a plan, `jobs` at a time, and only runs of one version of the skills at the same time. Each run has its own home, workspace and copy of the subject; the
  * records, the judge cache and the results files are written from this process only. `flush` is called once after
  * the reused records are placed, then at most every `FLUSH_INTERVAL_MS`; the caller writes the last one. Before each
  * launch and each retry the gate of `plan.limits` is asked: after it says "stop" no run starts, and those in flight
@@ -258,7 +262,16 @@ export async function runAll(
     );
   });
   try {
-    await pool(jobsOf(plan, tally, shared), plan.jobs, tally.gate.check);
+    // An agent can read the temp directory, so no other version may be in it while the agent runs.
+    for (const turn of turnsOf(jobsOf(plan, tally, shared), plan.jobs, (job) =>
+      loadsOf(job.subject),
+    )) {
+      await pool(
+        turn.map(({ start }) => start),
+        plan.jobs,
+        tally.gate.check,
+      );
+    }
   } catch (error) {
     // The file must not go on saying "running" for a command that has ended.
     plan.flush(sofar(tally), "error");

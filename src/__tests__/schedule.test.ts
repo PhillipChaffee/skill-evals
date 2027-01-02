@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { pool } from "../schedule.js";
+import { pool, turnsOf } from "../schedule.js";
 
 const later = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -64,4 +64,23 @@ test("a job that throws rejects the pool only after every job in flight has sett
   ];
   await expect(pool(jobs, 2, go)).rejects.toThrow("boom");
   expect(settled).toEqual(["slow"]);
+});
+
+test("with several jobs at once, turns keep groups apart and let each advance", () => {
+  const jobs = Array.from({ length: 20 }, (_, index) =>
+    index % 2 === 0 ? `a${String(index)}` : `b${String(index)}`,
+  );
+  const turns = turnsOf(jobs, 2, (job) => job.charAt(0));
+  expect(turns.map((turn) => new Set(turn.map((job) => job[0])).size)).toEqual(
+    turns.map(() => 1),
+  );
+  expect(turns.map((turn) => turn.length)).toEqual([6, 6, 4, 4]);
+  expect(turns.flat().sort()).toEqual([...jobs].sort());
+});
+
+test("one job at a time keeps the order, and one group is one turn", () => {
+  const jobs = ["a1", "b1", "a2", "b2"];
+  expect(turnsOf(jobs, 1, (job) => job.charAt(0)).flat()).toEqual(jobs);
+  expect(turnsOf(jobs, 4, () => "same")).toEqual([jobs]);
+  expect(turnsOf([], 4, () => "same")).toEqual([]);
 });

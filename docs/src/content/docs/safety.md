@@ -24,6 +24,12 @@ The command does not get your shell's environment. It gets `PATH`, `TMPDIR` and 
 
 A held-out `grader/` folder is copied out only after the agent has exited, into the run's own temp directory, so the agent cannot read it from the workspace, and the agent of another run does not find it in its `TMPDIR`. Each run gets a temp directory of its own as `TMPDIR`, with or without `--sandbox`, and the default output directory is in the state directory, not in the system's temp directory. That only keeps this tool's own files out of the agent's `TMPDIR`. Without `--sandbox` the agent runs as you and can read what you can, the system's temp directory and the output directory included. Use `--sandbox` to confine it. The `grader/` folder is still in the case's own folder on your disk, which an agent that runs with full permissions can search, read and change: that includes the `grader/` folder and `case.json`, so an agent can in principle edit its own grader. A background process the agent leaves can outlive the run, and a command can leave one that escapes its process group.
 
+### What one version can see of another
+
+In a comparison, the copies of one version of a skill are in the temp directory only while runs of that version are in flight, also with `--jobs` above 1. An agent that searches the temp directory finds no other version there, and with `--a none` it finds no skill.
+
+Without `--sandbox`, that is all it covers. The agent can still read your project folder, which holds the skill you are testing, and the output folder of this command. Pass `--sandbox` on Linux to hide both, above all with `--a none`. Two commands that run at the same time do not hide their copies from each other.
+
 ### The judge
 
 A `judge` check can read instructions in the agent's answer, files, or transcript. Claude Code gets `--tools ""` and `--max-turns 1`. Cursor starts a fresh local SDK session with an empty tool allowlist, no settings, no subject, and no MCP servers. It runs at most one main model step. A tool event, extra step, step-limit stop, or unusable result cannot count as a vote.
