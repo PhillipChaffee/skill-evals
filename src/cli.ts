@@ -115,6 +115,7 @@ export const COMMANDS: Record<string, Command> = {
       "case",
       "judge-model",
       "judge-api",
+      "judge-url",
       "judge-harness",
       "lenient",
       "out",

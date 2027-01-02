@@ -66,8 +66,8 @@ export interface Plan extends PlanBase {
 export interface Ran {
   /** The finished runs in plan order. A run that never started, because a limit was reached, is not here. */
   records: RunRecord[];
-  /** Why the command stopped before the end, or ended with graders skipped; null when it ran to the end. */
-  stopped: StopReason | null;
+  /** Why the command stopped before the end, or ended with graders skipped; null when it ran to the end. "rejected": the judge or the decision model would reject every request. */
+  stopped: StopReason | "rejected" | null;
 }
 
 /** One run of a plan with its key. */
@@ -106,6 +106,8 @@ interface Tally {
   gate: Gate;
   /** The wall time of each run that this command finished, retries included. */
   durations: number[];
+  /** Why the judge or the decision model would reject every further request; null while none has said so. */
+  rejected: string | null;
 }
 
 /**
@@ -166,6 +168,9 @@ const jobsOf = (
                 ...run,
                 cache: scopedCache(shared.cache, slot),
                 breached: tally.gate.reached,
+                onRejected: (reason) => {
+                  tally.rejected ??= reason;
+                },
               },
               {
                 retries: plan.limits.retries,
@@ -200,6 +205,13 @@ function ended(plan: Plan, tally: Tally): Ran {
     );
   }
   const records = sofar(tally);
+  if (tally.rejected !== null) {
+    const { outDir } = plan.settings;
+    console.error(
+      `skill-evals: stopped after ${String(records.length)} of ${String(tally.planned.length)} runs, because no further run could be scored: ${tally.rejected}. Fix the key, the credit or the model. Then \`skill-evals rejudge ${outDir}\` scores the finished runs without starting the agent again, and --resume ${outDir} makes the runs that are left, and the unscored ones again`,
+    );
+    return { records, stopped: "rejected" };
+  }
   const skipped = records.some((record) => record.skippedGraders === true);
   const { gate } = tally;
   return {
@@ -213,7 +225,8 @@ function ended(plan: Plan, tally: Tally): Ran {
  * records, the judge cache and the results files are written from this process only. `flush` is called once after
  * the reused records are placed, then at most every `FLUSH_INTERVAL_MS`; the caller writes the last one. Before each
  * launch and each retry the gate of `plan.limits` is asked: after it says "stop" no run starts, and those in flight
- * finish, with their judged and decision checks skipped. On a signal the harness processes are killed and
+ * finish, with their judged and decision checks skipped. No run starts either once the judge or the decision model has
+ * rejected a request that it would reject for every run. On a signal the harness processes are killed and
  * `flush` is called with "interrupted" before the process exits.
  * @param plan - What to run.
  * @param clock - The time in milliseconds, for the rate of `flush`, the time limit and the estimate. Default: the system clock.
@@ -231,6 +244,7 @@ export async function runAll(
     ),
     gate: createGate(plan.limits, clock, plan.began),
     durations: [],
+    rejected: null,
   };
   plan.flush(sofar(tally));
   for (const [index, record] of sofar(tally).entries()) {
@@ -258,7 +272,9 @@ export async function runAll(
     );
   });
   try {
-    await pool(jobsOf(plan, tally, shared), plan.jobs, tally.gate.check);
+    await pool(jobsOf(plan, tally, shared), plan.jobs, () =>
+      tally.rejected === null ? tally.gate.check() : "stop",
+    );
   } catch (error) {
     // The file must not go on saying "running" for a command that has ended.
     plan.flush(sofar(tally), "error");

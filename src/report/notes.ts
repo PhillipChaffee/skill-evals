@@ -4,26 +4,29 @@ import type { RunRecord } from "../run/run.js";
 import { invalidReason } from "../run/run.js";
 import { plannedRuns } from "../not-run.js";
 import { MS_PER_SECOND } from "../seconds.js";
+import { judgedBySection } from "./judged-by.js";
 
-// The flag that each reason of a stopped command names; the other reasons are not stops by a limit.
-const LIMIT_FLAGS: Record<string, string | undefined> = {
-  budget: "--max-cost",
-  duration: "--max-duration",
+// How the report words each reason that a command stopped for; the other reasons have no section.
+const STOPPED_AT: Record<string, string | undefined> = {
+  budget: "at --max-cost (budget)",
+  duration: "at --max-duration (duration)",
+  rejected:
+    "because the judge or the decision model rejects every request (rejected)",
 };
 const COST_DECIMALS = 4;
 
 /**
  * Says that the command stopped before the end, and how many runs did not run.
  * @param evaluation - What `evaluate` returned.
- * @returns The section, or nothing for a command that ran to the end. It names the limit, says for each harness and
+ * @returns The section, or nothing for a command that ran to the end. It names the reason, says for each harness and
  *   subject how many runs did not run, and says when the two subjects of a comparison finished different numbers of
  *   runs, so that their scores are not over the same sample.
  */
 function partialSection(evaluation: Evaluation): string[] {
   const { partial, notRun } = evaluation;
   if (partial === null) return [];
-  const limit = LIMIT_FLAGS[partial.reason];
-  if (limit === undefined) return [];
+  const why = STOPPED_AT[partial.reason];
+  if (why === undefined) return [];
   const labels = evaluation.subjects.map((subject) => subject.label);
   const planned = plannedRuns({
     harnesses: evaluation.harnesses,
@@ -49,7 +52,7 @@ function partialSection(evaluation: Evaluation): string[] {
     "",
     "## Stopped early",
     "",
-    `The command stopped at ${limit} (${partial.reason}). Scores cover finished runs only; \`results.json\` lists the runs that did not run under \`notRun\`. Continue with \`--resume\`.`,
+    `The command stopped ${why}. Scores cover finished runs only; \`results.json\` lists the runs that did not run under \`notRun\`. Continue with \`--resume\`.`,
     "",
     ...rows
       .filter((row) => row.missing > 0)
@@ -253,6 +256,7 @@ function unblindedSection(evaluation: Evaluation): string[] {
 export const noteSections = (evaluation: Evaluation): string[] => [
   ...partialSection(evaluation),
   ...retriedSection(evaluation),
+  ...judgedBySection(evaluation),
   ...skippedSection(evaluation),
   ...limitsSection(evaluation),
   ...stoppedSection(evaluation),

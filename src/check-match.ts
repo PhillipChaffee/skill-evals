@@ -7,6 +7,7 @@ import type { CheckResult } from "./run/run-plan.js";
 const ADDED_BY_A_RUN: Record<Exclude<keyof CheckResult, keyof Check>, true> = {
   score: true,
   reason: true,
+  judgedBy: true,
   ballots: true,
   probabilities: true,
   command: true,

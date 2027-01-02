@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { post } from "../http.js";
+import { send } from "../http.js";
 
 const SECRET = "sk-secret-123";
 const request = { headers: {}, body: "{}", timeoutMs: 1000, secret: SECRET };
@@ -7,11 +7,11 @@ const request = { headers: {}, body: "{}", timeoutMs: 1000, secret: SECRET };
 /**
  * Sends a request that fails.
  * @param endpoint - The URL.
- * @returns The error that `post` threw.
+ * @returns The error that `send` threw.
  */
 const failure = async (endpoint: string): Promise<Error> => {
   try {
-    await post(endpoint, request);
+    await send(endpoint, request);
   } catch (error) {
     return error as Error;
   }

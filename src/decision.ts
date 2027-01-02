@@ -1,10 +1,11 @@
+import type { Answered } from "./attempts.js";
+import { ProviderError, askUntil } from "./attempts.js";
 import type { DecisionCheck } from "./checks/index.js";
 import type { Tokens } from "./harnesses/shared.js";
 import type { Seen } from "./judge/judge-render.js";
-import { tagged } from "./judge/judge-render.js";
+import { fenced } from "./judge/fence.js";
 import { messageOf } from "./scope.js";
 
-const ATTEMPTS = 2;
 // A provider may round each probability before it sends it; the published runtime keeps 6 decimals.
 const ROUNDING_STEP = 1e-6;
 // Rounding moves a number by half a step at most.
@@ -93,14 +94,14 @@ const answerValues = (check: DecisionCheck): Record<string, number> =>
  */
 function decisionState(task: string, answer: string, seen?: Seen): string {
   // A blank line comes before each part after the task, which is the state 0.0.1 sent.
-  const part = (tag: string, text: string | undefined): string[] =>
-    text === undefined ? [] : ["", ...tagged(tag, text)];
-  return [
-    ...tagged("task", task),
-    ...part("answer", seen?.final === false ? undefined : answer),
-    ...part("transcript", seen?.transcript),
-    ...part("files", seen?.files),
-  ].join("\n");
+  return fenced({
+    task,
+    answer: seen?.final === false ? undefined : answer,
+    transcript: seen?.transcript,
+    files: seen?.files,
+  })
+    .map((lines) => lines.join("\n"))
+    .join("\n\n");
 }
 
 /**
@@ -146,22 +147,29 @@ function expectedValue(
   return { score: Math.min(score, 1), probabilities };
 }
 
+/** One request and what came back. */
+interface Attempt extends Answered {
+  probabilities: DecisionReply["probabilities"];
+  call: DecisionCall;
+}
+
 /**
  * Sends one request and times it.
  * @param model - The decision model.
  * @param request - The state and the questions.
- * @returns The reply, or why there is none, and what the request cost. A failed request reports no tokens.
+ * @returns The probabilities, or why there are none, and what the request cost. A failed request reports no tokens.
  */
 async function attempt(
   model: DecisionModel,
   request: DecisionRequest,
-): Promise<{ reply: DecisionReply | string; call: DecisionCall }> {
+): Promise<Attempt> {
   const started = Date.now();
   try {
     const reply = await model.decide(request);
-    const { tokens, costUsd } = reply;
+    const { tokens, costUsd, probabilities } = reply;
     return {
-      reply,
+      error: null,
+      probabilities,
       call: { durationMs: Date.now() - started, tokens, costUsd },
     };
   } catch (error) {
@@ -170,20 +178,28 @@ async function attempt(
       tokens: null,
       costUsd: null,
     };
-    return { reply: messageOf(error), call };
+    return {
+      error: messageOf(error),
+      probabilities: {},
+      call,
+      ...(error instanceof ProviderError
+        ? { rejected: error.rejected, busy: error.busy }
+        : {}),
+    };
   }
 }
 
 /**
- * Scores every decision check of one run with one request, sent once more when the first answer is unusable.
+ * Scores every decision check of one run with one request, sent again as `askUntil` says when the answer is unusable.
  * @param model - The decision model.
  * @param run - What to decide about.
  * @param run.task - The prompt the agent got.
  * @param run.answer - The agent's final message.
  * @param run.checks - The decision checks of the case; each becomes one question of the request.
  * @param run.seen - What the model sees besides the task; absent for the final answer only.
- * @returns One result for each check, in order, and what every request cost. After two unusable answers no check
- *   has a score: one question without usable probabilities fails the whole request.
+ * @returns One result for each check, in order, what every request cost, and, when the provider would reject every other
+ *   request too, why. Without a usable answer no check has a score: one question without usable probabilities fails
+ *   the whole request.
  */
 export async function decide(
   model: DecisionModel,
@@ -193,7 +209,11 @@ export async function decide(
     checks: DecisionCheck[];
     seen?: Seen;
   },
-): Promise<{ results: DecisionResult[]; calls: DecisionCall[] }> {
+): Promise<{
+  results: DecisionResult[];
+  calls: DecisionCall[];
+  rejected: string | null;
+}> {
   const names = run.checks.map((_, index) => `q${String(index + 1)}`);
   const request = {
     state: decisionState(run.task, run.answer, run.seen),
@@ -208,24 +228,17 @@ export async function decide(
       ),
     ),
   };
-  const calls: DecisionCall[] = [];
-  let failure = "";
-  while (calls.length < ATTEMPTS) {
-    const { reply, call } = await attempt(model, request);
-    calls.push(call);
-    try {
-      if (typeof reply === "string") throw new Error(reply);
-      const results = run.checks.map((check, index) =>
-        expectedValue(
-          answerValues(check),
-          reply.probabilities[String(names[index])],
-        ),
-      );
-      return { results, calls };
-    } catch (error) {
-      failure = messageOf(error);
-    }
-  }
+  const { replies, result, failure } = await askUntil(
+    () => attempt(model, request),
+    ({ probabilities }) =>
+      run.checks.map((check, index) =>
+        expectedValue(answerValues(check), probabilities[String(names[index])]),
+      ),
+  );
   const reason = `the decision model gave no usable answer: ${failure}`;
-  return { results: run.checks.map(() => ({ score: null, reason })), calls };
+  return {
+    results: result ?? run.checks.map(() => ({ score: null, reason })),
+    calls: replies.map(({ call }) => call),
+    rejected: replies.at(-1)?.rejected ? failure : null,
+  };
 }

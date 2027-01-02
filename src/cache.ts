@@ -14,6 +14,8 @@ const CACHE_FILE = "judge-cache.jsonl";
 interface JudgeAnswer {
   score: number;
   reason: string;
+  /** The model that answered, as the API named it; absent when it named none. */
+  model?: string | undefined;
   /** What the call cost when it was made. A hit costs nothing. */
   usage: Usage;
   decision?: never;
@@ -145,7 +147,7 @@ export const scopedCache = (cache: Cache, slot: string): Cache => ({
 export function memoOf(
   cache: Cache,
   fixed: Omit<Question, "prompt" | "vote"> & { attachments: Attachment[] },
-): Memo<Usage> {
+): Memo<Usage & { model?: string }> {
   const keyOf = (spot: Spot): string => cacheKey({ ...fixed, ...spot });
   return {
     recall(spot) {
@@ -153,9 +155,10 @@ export function memoOf(
       return hit?.decision ? undefined : hit;
     },
     remember(spot, given, reply) {
-      const { durationMs, tokens, costUsd } = reply;
+      const { durationMs, tokens, costUsd, model } = reply;
       cache.set(keyOf(spot), {
         ...given,
+        ...(model === undefined ? {} : { model }),
         usage: { durationMs, tokens, costUsd },
       });
     },

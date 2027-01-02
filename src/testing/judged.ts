@@ -72,6 +72,7 @@ export const API_KEY = "skill-evals-judge-key";
  * @param more - Extra files and configuration.
  * @param more.plant - Plants more files in the sandbox.
  * @param more.config - The project's config file.
+ * @param more.lookup - What the API answers when it is asked for the judge's model. Default: that it exists.
  * @param more.answer - What the agent says; null for the fake's report of what it saw. Default: a fixed sentence.
  * @returns The sandbox, the API's received requests, a function that scores the case through the command line, and one
  *   that calls `evaluate` with more options.
@@ -83,10 +84,11 @@ export async function apiCase(
     plant?: (box: ReturnType<typeof sandbox>) => void;
     config?: Record<string, unknown>;
     answer?: string | null;
+    lookup?: Canned;
   } = {},
 ) {
   const box = sandbox();
-  const server = await judgeServer(script);
+  const server = await judgeServer(script, more.lookup);
   const owned = plugin(box, "plugin-owned", said(more.answer));
   const cases = plantCase(box, [{ type: "judge", ...judged }]);
   more.plant?.(box);
@@ -111,10 +113,9 @@ export async function apiCase(
       ],
       env,
     );
-    const file = path.join(out, "results.json");
-    const record = fs.existsSync(file)
-      ? readResults(out).records[0]
-      : undefined;
+    const [record] = fs.existsSync(path.join(out, "results.json"))
+      ? readResults(out).records
+      : [];
     return { ran, record, check: record?.checks[0] };
   };
   const evaluated = (more: Partial<EvaluateOptions> = {}) =>

@@ -134,25 +134,29 @@ test("a 2 MB output is whole on disk and cut in forRecord, with its original siz
   expect(onDisk[0]?.truncated).toBeUndefined();
 
   const cut = forRecord(events, 1001);
-  // The cut falls inside a two-byte character, so it steps back to the character before.
-  expect(cut[0]?.output).toBe("é".repeat(500));
+  // Half of the cap is inside a two-byte character at neither end.
+  expect(cut[0]?.output).toBe(
+    `${"é".repeat(250)}[… ${String(2 * MIB - 1000)} bytes cut …]${"é".repeat(250)}`,
+  );
   expect(cut[0]).toMatchObject({ truncated: true, bytes: 2 * MIB });
   expect(cut[1]).toEqual(events[1]);
   expect(events[0]?.output).toHaveLength(MIB);
   const defaulted = forRecord(events);
-  expect(Buffer.byteLength(defaulted[0]?.output ?? "")).toBeLessThanOrEqual(
-    20_000,
-  );
+  expect(Buffer.byteLength(defaulted[0]?.output ?? "")).toBeLessThan(20_100);
   const exact = forRecord(events, 2 * MIB);
   expect(exact[0]?.truncated).toBeUndefined();
 });
 
-test("forRecord cuts text as well as output", () => {
+test("forRecord cuts text as well as output, and never splits a character", () => {
   const [one] = forRecord(
-    numbered([{ role: "assistant", type: "text", text: "abcdef" }]),
-    3,
+    numbered([{ role: "assistant", type: "text", text: "aébcdéf" }]),
+    4,
   );
-  expect(one).toMatchObject({ text: "abc", truncated: true, bytes: 6 });
+  expect(one).toMatchObject({
+    text: "a[… 7 bytes cut …]f",
+    truncated: true,
+    bytes: 9,
+  });
 });
 
 test("the transcript file is written beside the stream file, relative in the record, absolute in the command", async () => {

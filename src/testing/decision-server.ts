@@ -78,6 +78,8 @@ export async function decisionServer(
       if (scripted?.hang) return;
       response.writeHead(scripted?.status ?? OK, {
         "Content-Type": "application/json",
+        // No test waits out the backoff after a 429 or a 5xx.
+        ...(scripted?.status === undefined ? {} : { "retry-after": "0" }),
       });
       response.end(
         scripted?.body ??

@@ -155,6 +155,8 @@ const claudeCode: Harness = {
   // the environment, for a machine whose login is not a file the run copies, such as CI. Only Claude Code reads it, so
   // it is not in `ANTHROPIC_ENV`, which Pi and OpenCode also take.
   authEnv: [...ANTHROPIC_ENV, "CLAUDE_CODE_OAUTH_TOKEN"],
+  // https://code.claude.com/docs/en/authentication: in non-interactive mode (`-p`) the key is always used when present.
+  keyOverLogin: { key: "ANTHROPIC_API_KEY", login: "CLAUDE_CODE_OAUTH_TOKEN" },
   capabilities: new Set([
     "subagents",
     "turnGrouping",

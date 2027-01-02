@@ -69,12 +69,12 @@
     },
     "judgeUrl": {
       "title": "judgeUrl",
-      "description": "The base URL of the judge API.",
+      "description": "The base URL of the judge API. It gets the judge's key. rejudge asks for it when the earlier command used another one than the default.",
       "type": "string"
     },
     "judgeKeyVar": {
       "title": "judgeKeyVar",
-      "description": "The variable that holds the key of the judge API. The agent under test never gets it, unless it is one of that harness's own login variables. Default: `ANTHROPIC_API_KEY`.",
+      "description": "The variable that holds the key of the judge API. The agent under test never gets it, unless it is one of that harness's own login variables. Default: `SKILL_EVALS_JUDGE_API_KEY` when it is set, which no agent ever gets, else `ANTHROPIC_API_KEY`, which Claude Code also uses and bills.",
       "type": "string"
     },
     "judgeTimeout": {

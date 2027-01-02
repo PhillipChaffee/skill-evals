@@ -1,6 +1,6 @@
 import type { Usage } from "./run/run-plan.js";
 
-/** Why a command stopped starting runs: its cost limit or its time limit. */
+/** Which limit of the command was reached. */
 export type StopReason = "budget" | "duration";
 
 /** The limits of one command. A limit that is not set is undefined. */

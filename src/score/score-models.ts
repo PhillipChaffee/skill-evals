@@ -1,3 +1,4 @@
+import type { Answered } from "../attempts.js";
 import { valueOf } from "../checks/defaults.js";
 import type { Scale } from "../checks/judge-fields.js";
 import type { DecisionCheck, JudgedCheck, Outcome } from "../checks/index.js";
@@ -106,12 +107,32 @@ function storedDecision(
 }
 
 /**
+ * Groups the decision checks that see the same thing, which one request can carry.
+ * @param checks - The case's decision checks.
+ * @returns The groups, in the order of their first check.
+ */
+function groupedBySight(checks: DecisionCheck[]): DecisionCheck[][] {
+  const groups = new Map<string, DecisionCheck[]>();
+  for (const check of checks) {
+    // No `sees` and `["final"]` see the same thing, so they share a request.
+    const key = JSON.stringify([
+      valueOf(check, "sees"),
+      check.files,
+      check.maxChars,
+    ]);
+    groups.set(key, [...(groups.get(key) ?? []), check]);
+  }
+  return [...groups.values()];
+}
+
+/**
  * Sends the decision checks of a case to the decision model: one request for each distinct thing to see, so a check
  * that sees only the final answer never gets the transcript another check asked for.
  * @param run - The decision model and what to decide about.
  * @param run.model - The decision model.
  * @param checks - The case's decision checks.
- * @returns Each check's result, and every request's cost.
+ * @returns Each check's result, every request's cost, and why the provider would reject every other request too, or
+ *   null.
  */
 export async function decideAll(
   run: Material & {
@@ -125,20 +146,12 @@ export async function decideAll(
 ): Promise<{
   results: Map<DecisionCheck, DecisionResult>;
   calls: DecisionCall[];
+  rejected: string | null;
 }> {
   const results = new Map<DecisionCheck, DecisionResult>();
   const calls: DecisionCall[] = [];
-  const groups = new Map<string, DecisionCheck[]>();
-  for (const check of checks) {
-    // No `sees` and `["final"]` see the same thing, so they share a request.
-    const key = JSON.stringify([
-      valueOf(check, "sees"),
-      check.files,
-      check.maxChars,
-    ]);
-    groups.set(key, [...(groups.get(key) ?? []), check]);
-  }
-  for (const group of groups.values()) {
+  let rejected: string | null = null;
+  for (const group of groupedBySight(checks)) {
     const [first] = group;
     const { key, hit } = storedDecision(run, group);
     if (hit?.length === group.length) {
@@ -156,6 +169,7 @@ export async function decideAll(
         : { seen: materialFor(first, run.outcome) }),
     });
     calls.push(...decided.calls);
+    rejected ??= decided.rejected;
     if (decided.results.every((one) => one.score !== null)) {
       run.cache?.set(key, { decision: decided.results });
     }
@@ -163,7 +177,7 @@ export async function decideAll(
       results.set(check, decided.results[at] as DecisionResult);
     }
   }
-  return { results, calls };
+  return { results, calls, rejected };
 }
 
 /**
@@ -171,16 +185,22 @@ export async function decideAll(
  * @param ask - Sends a prompt to the judge.
  * @param run - The prompt the agent got, what the run left behind, and how the judge is reached.
  * @param check - The judge check.
- * @returns The check with its score, reason and, when it had several votes, each ballot; every reply it took; and how
- *   many votes the cache answered.
+ * @returns The check with its score, reason, the models that answered and, when it had several votes, each ballot;
+ *   every reply it took; how many votes the cache answered; and why the provider would reject every other request
+ *   too, or null.
  */
 export async function judgedResult<
-  Reply extends Usage & { finalText: string; error: string | null },
+  Reply extends Usage & Answered & { finalText: string; model?: string },
 >(
   ask: (prompt: string, attachments: Attachment[]) => Promise<Reply>,
   run: Material & Via,
   check: JudgedCheck,
-): Promise<{ result: CheckResult; replies: Reply[]; hits: number }> {
+): Promise<{
+  result: CheckResult;
+  replies: Reply[];
+  hits: number;
+  rejected: string | null;
+}> {
   const attachments =
     run.images && check.sees?.includes("files")
       ? imagesOf(check.files ?? [], run.outcome.workspace)
@@ -212,10 +232,12 @@ export async function judgedResult<
   return {
     replies: verdict.replies,
     hits: verdict.hits ?? 0,
+    rejected: verdict.rejected ?? null,
     result: {
       ...check,
       score: verdict.score,
       reason: verdict.reason,
+      ...(verdict.models ? { judgedBy: verdict.models } : {}),
       ...(verdict.ballots ? { ballots: verdict.ballots } : {}),
     },
   };

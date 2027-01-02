@@ -114,7 +114,7 @@ export interface Config {
   judgeApi?: string;
   /** The base URL of the judge API. Default: the provider's own. */
   judgeUrl?: string;
-  /** The variable that holds the judge API's key. Default: ANTHROPIC_API_KEY. */
+  /** The variable that holds the judge API's key. Default: SKILL_EVALS_JUDGE_API_KEY when it is set, else ANTHROPIC_API_KEY. */
   judgeKeyVar?: string;
   /** The seconds one judge request may take, a positive integer. Default: 120. */
   judgeTimeout?: number;

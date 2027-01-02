@@ -20,7 +20,7 @@ export const EXIT_MEANINGS: Record<keyof typeof EXIT, string> = {
   usage:
     "A wrong command line, case file, config file or subject, or an unsupported platform. One line on standard error, before any run. `validate` also exits 2 when it finds a problem.",
   invalid:
-    "More of the planned runs are invalid than `--max-invalid` allows (default: any), a case has no valid run at all whatever `--max-invalid` says, or a subject directory changed while the command ran.",
+    "More of the planned runs are invalid than `--max-invalid` allows (default: any), a case has no valid run at all whatever `--max-invalid` says, a subject directory changed while the command ran, or the judge or the decision model rejected a request that it would reject for every run, such as a bad key, no credit or an unknown model: no further run was started.",
   partial:
     "`--max-cost` or `--max-duration` stopped the command. Runs that never ran are not invalid. Continue with `--resume`.",
   error:
@@ -136,7 +136,7 @@ export function overBudget(results: Exiting, maxInvalid: number): boolean {
  * @param results - What `evaluate` wrote to `results.json`; see `Exiting`.
  * @param maxInvalid - The share of the planned runs that may be invalid, from 0 to 1. Default: 0.
  * @returns 130 for an interrupt, 5 when a run threw, 4 when a limit stopped the command, 3 when a subject directory
- *   changed, the invalid runs are above `maxInvalid`, or a case has no valid run at all (a suite with no score is never
+ *   changed, the judge or the decision model rejects every request, the invalid runs are above `maxInvalid`, or a case has no valid run at all (a suite with no score is never
  *   a pass), 1 when a pass bar is missed, else 0. A usage error never reaches here: the command line raises it first.
  * @throws {UsageError} When `maxInvalid` is not a number from 0 to 1, or the results lack run counts.
  */
@@ -151,6 +151,7 @@ export function exitCodeOf(results: Exiting, maxInvalid = 0): ExitCode {
   if (reason === "error") applying.push(EXIT.error);
   if (reason === "budget" || reason === "duration") applying.push(EXIT.partial);
   if (
+    reason === "rejected" ||
     results.sourceChanged.length > 0 ||
     hasUnscoredCase(results) ||
     overBudget(results, maxInvalid)

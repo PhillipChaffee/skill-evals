@@ -19,6 +19,10 @@ export interface Canned {
   usage?: Record<string, number>;
   /** The whole body, in place of the Messages API shape. */
   body?: string;
+  /** The model the reply names. Default: the model that was asked. */
+  model?: string;
+  /** Headers besides the content type. An error says `retry-after: 0` by default, so that no test waits. */
+  headers?: Record<string, string>;
   /** Never answers, so the client's time limit ends the request. */
   hang?: boolean;
 }
@@ -67,27 +71,36 @@ export const refusal = (category?: string): Canned => ({
  * Builds a canned error response.
  * @param status - The HTTP status.
  * @param message - The API's error message.
+ * @param more - What else the response holds.
+ * @param more.type - The `error.type` of the body. Default: "api_error".
+ * @param more.headers - Response headers, such as `retry-after`.
  * @returns The canned response.
  */
-export const failure = (status: number, message: string): Canned => ({
+export const failure = (
+  status: number,
+  message: string,
+  more: { type?: string; headers?: Record<string, string> } = {},
+): Canned => ({
   status,
+  ...(more.headers ? { headers: more.headers } : {}),
   body: JSON.stringify({
     type: "error",
-    error: { type: "api_error", message },
+    error: { type: more.type ?? "api_error", message },
   }),
 });
 
 /**
  * Writes a canned response in the shape of the Messages API.
  * @param canned - What to answer.
+ * @param asked - The model of the request.
  * @returns The body.
  */
-function messageOf(canned: Canned): string {
+function messageOf(canned: Canned, asked: string): string {
   return JSON.stringify({
     id: "msg_test",
     type: "message",
     role: "assistant",
-    model: "test-model",
+    model: canned.model ?? asked,
     content: [
       { type: "thinking", thinking: "Let me weigh it.", signature: "x" },
       ...(canned.text === undefined
@@ -105,11 +118,14 @@ function messageOf(canned: Canned): string {
 /**
  * Starts a local HTTP server that speaks the Messages API, and stops it when the test ends. No test reaches the
  * internet: it points `judgeUrl` here.
- * @param script - What to answer, one entry for each request in order; the last entry repeats.
- * @returns The base URL of the server, and every request it received.
+ * @param script - What to answer, one entry for each message in order; the last entry repeats.
+ * @param lookup - What to answer to every request for a model, which a command sends before its first run. Default:
+ *   the model exists.
+ * @returns The base URL of the server, and every message it received.
  */
 export async function judgeServer(
   script: Canned[],
+  lookup: Canned = { body: "{}" },
 ): Promise<{ url: string; received: Received[] }> {
   const received: Received[] = [];
   const server = http.createServer((request, response) => {
@@ -117,18 +133,28 @@ export async function judgeServer(
     request.setEncoding("utf8");
     request.on("data", (chunk: string) => (text += chunk));
     request.on("end", () => {
+      const answer = (canned: Canned, asked: string): void => {
+        if (canned.hang) return;
+        response.writeHead(canned.status ?? OK, {
+          "Content-Type": "application/json",
+          ...(canned.status === undefined ? {} : { "retry-after": "0" }),
+          ...canned.headers,
+        });
+        response.end(canned.body ?? messageOf(canned, asked));
+      };
+      if (request.method === "GET") {
+        answer(lookup, "");
+        return;
+      }
       const canned = script[Math.min(received.length, script.length - 1)];
+      const body = JSON.parse(text) as Received["body"];
       received.push({
         method: request.method,
         url: request.url,
         headers: request.headers,
-        body: JSON.parse(text) as Received["body"],
+        body,
       });
-      if (canned?.hang) return;
-      response.writeHead(canned?.status ?? OK, {
-        "Content-Type": "application/json",
-      });
-      response.end(canned?.body ?? messageOf(canned ?? {}));
+      answer(canned ?? {}, body.model);
     });
   });
   await new Promise<void>((resolve) => {

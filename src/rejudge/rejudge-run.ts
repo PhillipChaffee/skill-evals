@@ -11,7 +11,12 @@ import { HARNESSES } from "../harnesses/index.js";
 import type { Located } from "../harnesses/index.js";
 import type { Harness } from "../harnesses/shared.js";
 import type { JudgeApi } from "../judge/judge-api.js";
-import { judgeHarnessOf, judgeSetup } from "../judge/judge-config.js";
+import {
+  DEFAULT_JUDGE_URL,
+  judgeHarnessOf,
+  judgeSetup,
+} from "../judge/judge-config.js";
+import { publicUrl } from "../http.js";
 import { QUESTION_CHECKS } from "../question.js";
 import { requireJudge } from "./rejudge-judge.js";
 import type { Plan } from "./rejudge-plan.js";
@@ -37,6 +42,7 @@ export interface Rescored {
     model: string | null;
     via: "api" | "harness";
     harness: string | null;
+    url?: string;
   };
   /** Whether the skill checks were scored under `--lenient`. */
   lenient: boolean;
@@ -95,6 +101,30 @@ function recordedJudge(results: Results): Recorded {
     harness:
       named?.[1] === "the harness under test" ? null : (named?.[1] ?? null),
     model: modelOf(named?.[2]),
+  };
+}
+
+/**
+ * Keeps the judge API of the earlier command when this one names none, but lets only the cache answer for it: the
+ * judge's key would go to a URL that the results directory names, and that directory may come from someone else.
+ * @param judgeApi - The judge API of this command; null for a harness judge, which has no URL.
+ * @param recorded - The URL in the earlier results; absent for a harness judge, and in results from before it was kept.
+ * @param given - `--judge-url` or the config's `judgeUrl`.
+ * @returns The judge API to use.
+ */
+function atRecordedUrl(
+  judgeApi: JudgeApi | null,
+  recorded: string | undefined,
+  given: string | undefined,
+): JudgeApi | null {
+  if (judgeApi === null || given !== undefined || recorded === undefined) {
+    return judgeApi;
+  }
+  if (recorded === DEFAULT_JUDGE_URL) return judgeApi;
+  return {
+    ...judgeApi,
+    url: recorded,
+    cacheOnly: `the judge cache lacks an answer, and the earlier command asked the judge at ${recorded}: pass --judge-url ${recorded} to send the judge's key there again, or --judge-url ${DEFAULT_JUDGE_URL} to ask the provider`,
   };
 }
 
@@ -165,7 +195,7 @@ function judgingOf(source: Source, cases: Case[], options: Merged): Judging {
   const decided = decisionModelOf(source, options);
   if (decided !== undefined) deciding.decisionModel = decided;
   return {
-    judgeApi,
+    judgeApi: atRecordedUrl(judgeApi, recorded.url, options.judgeUrl),
     judgeModel,
     judgeHarness: resolveNamedJudge(hasJudged, judging),
     decision: decisionFor(cases, deciding),
@@ -192,6 +222,7 @@ const lenientOf = (source: Source, options: Merged): boolean =>
  * @param how.judges - Pre-resolved judge harness binaries keyed by harness id.
  * @param how.source - The earlier command's directory and results.
  * @param how.options - The options after the config file was applied.
+ * @param how.onRejected - Told why a provider rejects every request.
  * @returns The new record.
  * @throws {UsageError} When the run's files are not usable.
  */
@@ -202,6 +233,7 @@ function rescoreOne(
     judges: Map<string, Located>;
     source: Source;
     options: Merged;
+    onRejected: (reason: string) => void;
   },
 ): Promise<RunRecord> {
   const { judging } = how;
@@ -221,6 +253,7 @@ function rescoreOne(
       isolated: how.source.results.meta.isolated,
       pass: how.options.env,
       cache: run.cache,
+      onRejected: how.onRejected,
     },
   });
 }
@@ -236,6 +269,7 @@ function rescoreOne(
  * @param how.judges - Pre-resolved judge harness binaries keyed by harness id.
  * @param how.source - The earlier command's directory and results.
  * @param how.options - The options after the config file was applied.
+ * @param how.onRejected - Told why a provider rejects every request.
  * @returns The record to keep and what was not re-scored in it.
  */
 async function rescoreKept(
@@ -245,6 +279,7 @@ async function rescoreKept(
     judges: Map<string, Located>;
     source: Source;
     options: Merged;
+    onRejected: (reason: string) => void;
   },
 ): Promise<{ record: RunRecord; notes: string[] }> {
   const name = runName(run.record);
@@ -286,14 +321,51 @@ const recordedBeforeQuestions = (record: RunRecord, caseDef: Case): boolean =>
   allChecks(caseDef).some((check) => QUESTION_CHECKS.has(check.type));
 
 /**
+ * Says who scored the judged checks of the new results.
+ * @param source - The earlier command's results.
+ * @param cases - The cases that are re-scored.
+ * @param judging - Who judges now.
+ * @returns The judge of this command; the earlier command's when no case that was re-scored has a judge check.
+ */
+function judgeNow(
+  source: Source,
+  cases: Case[],
+  judging: Judging,
+): Rescored["judge"] {
+  const { judgeApi, judgeHarness, judgeModel } = judging;
+  if (!cases.some((one) => one.checks.some(isJudged))) {
+    return { label: source.results.judge, ...recordedJudge(source.results) };
+  }
+  return {
+    label: judgeText({ judgeApi, judgeHarness, judgeModel }),
+    model: judgeModel ?? null,
+    via: judgeApi ? "api" : "harness",
+    harness: judgeHarness?.harness.id ?? null,
+    ...(judgeApi ? { url: publicUrl(judgeApi.url) } : {}),
+  };
+}
+
+/**
+ * Ends the command once a provider rejects every request, since no run that is left could be scored either.
+ * @param rejected - Why; null while none does.
+ * @throws {UsageError} With the reason.
+ */
+function requireAccepted(rejected: string | null): void {
+  if (rejected === null) return;
+  throw new UsageError(
+    `no run can be scored, so no result was written: ${rejected}`,
+  );
+}
+
+/**
  * Re-scores every run that the plan says to re-score, one after the other. No harness of the agent is started; a judge
  * harness starts only for a judged check whose answer the cache does not hold.
  * @param source - The earlier command's directory and results.
  * @param plan - What to do with each run.
  * @param options - The options after the config file was applied.
  * @returns The records, who judged, and what was not re-scored.
- * @throws {UsageError} When a judged check needs a judge harness that is not installed, or the judge API or the decision
- *   model is not set up.
+ * @throws {UsageError} When a judged check needs a judge harness that is not installed, the judge API or the decision
+ *   model is not set up, or one of them rejects a request that it would reject for every run.
  */
 export async function rescoreAll(
   source: Source,
@@ -308,6 +380,10 @@ export async function rescoreAll(
   const notes: string[] = [];
   const keyless = new Set<string>();
   let warnedQuestion = false;
+  let rejected: string | null = null;
+  const onRejected = (reason: string): void => {
+    rejected ??= reason;
+  };
   for (const [index, record] of source.results.records.entries()) {
     const verdict = plan.verdicts[index];
     if (verdict?.kind !== "rescore") {
@@ -331,25 +407,16 @@ export async function rescoreAll(
     const slot = scopedCache(cache, slotName(key, record.subject));
     const done = await rescoreKept(
       { record, caseDef: verdict.caseDef, cache: slot },
-      { judging, judges, source, options },
+      { judging, judges, source, options, onRejected },
     );
+    requireAccepted(rejected);
     records.push(done.record);
     notes.push(...done.notes);
   }
-  const { judgeApi, judgeHarness, judgeModel } = judging;
-  const asked = cases.some((one) => one.checks.some(isJudged));
-  const earlier = recordedJudge(source.results);
   return {
     records,
     notes,
     lenient: lenientOf(source, options),
-    judge: asked
-      ? {
-          label: judgeText({ judgeApi, judgeHarness, judgeModel }),
-          model: judgeModel ?? null,
-          via: judgeApi ? "api" : "harness",
-          harness: judgeHarness?.harness.id ?? null,
-        }
-      : { label: source.results.judge, ...earlier },
+    judge: judgeNow(source, cases, judging),
   };
 }

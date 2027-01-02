@@ -5,6 +5,7 @@ import { requireBlindRun } from "./blinding/blinding-runtime.js";
 import { DEFAULT_BLINDING_WORDS } from "./blinding/blinding.js";
 import type { Partition } from "./applicability.js";
 import { requireTar } from "./archive.js";
+import { warnBilledKey } from "./billing.js";
 import { partitionApplicable } from "./applicability.js";
 import type { Case } from "./cases/cases.js";
 import type { CaseLocations } from "./skill-cases.js";
@@ -34,6 +35,7 @@ import type { SandboxCapability } from "./os-sandbox.js";
 import { requireSandbox } from "./os-sandbox.js";
 import { requireExposable } from "./sandbox-masks.js";
 import {
+  OWN_KEY_VAR,
   judgeHarnessOf,
   judgeSetup,
   requireHarnessModels,
@@ -206,9 +208,9 @@ export function prepare(
     selection,
     decision,
   });
-  const limits = requireLimits(options, spending);
   const parts = partitionApplicable(selection.chosen, cases, settings);
   requireHarnessModels(parts.ran, options.model, judging);
+  warnBilledKey(selection.chosen, OWN_KEY_VAR);
   const context: Context = {
     options,
     decision,
@@ -221,7 +223,7 @@ export function prepare(
     shared: same,
     barSubject,
     ...settings,
-    limits,
+    limits: requireLimits(options, spending),
     projectRoot: project.root,
     blindingWords,
     resumed,

@@ -1,19 +1,28 @@
 // The one module that knows Baseten's System One API: its URL, its key variable, and its field names.
 // Written from https://docs.baseten.co/reference/inference-api/system-one and
 // https://docs.baseten.co/inference/model-apis/decision-models.
+import { ProviderError } from "./attempts.js";
 import type {
   DecisionQuestion,
   DecisionReply,
   DecisionRequest,
   DecisionService,
 } from "./decision.js";
-import { joinUrl, post, shown } from "./http.js";
+import { joinUrl, send, shown } from "./http.js";
 import { UsageError } from "./scope.js";
+import { STATUS } from "./status.js";
 
 const DEFAULT_URL = "https://inference.baseten.co";
 const ENDPOINT = "/v1/systemone";
 const KEY_VARIABLE = "BASETEN_API_KEY";
 const DEFAULT_TIMEOUT_MS = 60_000;
+// A bad key, no credit, no permission, and a wrong model or endpoint: every request of the command gets the same.
+const REJECTED = new Set<number>([
+  STATUS.unauthorized,
+  STATUS.paymentRequired,
+  STATUS.forbidden,
+  STATUS.notFound,
+]);
 
 /** How to reach the decision model. */
 interface Connection {
@@ -122,7 +131,7 @@ export function connect(connection: Connection): DecisionService {
         toWire(asked),
       ]),
     );
-    const { ok, status, text } = await post(endpoint, {
+    const { ok, status, text, busy } = await send(endpoint, {
       headers: {
         Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
@@ -132,8 +141,10 @@ export function connect(connection: Connection): DecisionService {
       secret: key,
     });
     if (!ok) {
-      throw new Error(
+      throw new ProviderError(
         `${endpoint} answered HTTP ${String(status)}: ${shown(text, key)}`,
+        REJECTED.has(status),
+        busy,
       );
     }
     try {

@@ -199,6 +199,9 @@ async function judgedSlot(
       reason: `not judged, because ${run.because}`,
     };
   }
+  if (scored.rejected !== null) {
+    return { ...check, ...skipped(`not judged, because ${scored.rejected}`) };
+  }
   const reason = skippedFor(run.plan);
   if (reason !== null) {
     scored.skipped = true;
@@ -208,6 +211,8 @@ async function judgedSlot(
   const judged = await judgedResult(ask, { task, outcome, ...via }, check);
   scored.replies.push(...judged.replies);
   scored.hits += judged.hits;
+  scored.rejected = judged.rejected;
+  if (judged.rejected !== null) run.plan.onRejected?.(judged.rejected);
   return judged.result;
 }
 
@@ -255,7 +260,7 @@ async function decideChecks(
   decisions: DecisionCheck[],
 ) {
   if (!plan.decision || decisions.length === 0) return null;
-  return decideAll(
+  const decided = await decideAll(
     {
       model: plan.decision.model,
       ...run,
@@ -264,6 +269,8 @@ async function decideChecks(
     },
     decisions,
   );
+  if (decided.rejected !== null) plan.onRejected?.(decided.rejected);
+  return decided;
 }
 
 /** What the checks of a run besides its commands got. */
@@ -272,7 +279,16 @@ interface Scored {
   hits: number;
   /** True when a judged or decision check was left unasked because a limit was reached. */
   skipped: boolean;
+  /** Why the judge would reject every other request too; null while it has not. */
+  rejected: string | null;
 }
+
+const nothingScored = (): Scored => ({
+  replies: [],
+  hits: 0,
+  skipped: false,
+  rejected: null,
+});
 
 /**
  * Scores every check of a case for one run.
@@ -312,7 +328,7 @@ export async function scoreChecks(
   const { judgeable, because } = pre;
   const problems: string[] = [];
   const { ask, via } = judgeOf(plan, problems);
-  const scored: Scored = { replies: [], hits: 0, skipped: false };
+  const scored = nothingScored();
   // One request carries every decision check of the case.
   const decisions = asked.filter(isDecision);
   const early = judgeable && decisions.length ? skippedFor(plan) : null;

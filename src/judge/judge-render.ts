@@ -5,12 +5,15 @@ import { filesNamed } from "../checks/tree.js";
 import { GLOB_LIMIT } from "../glob.js";
 import type { TranscriptEvent } from "../harnesses/shared.js";
 import type { Attachment } from "./judge-api.js";
+import { markFor } from "./fence.js";
 import { forRecord } from "../transcript.js";
 
 /** The size each tool output is cut to when a rendering does not fit. */
 const OUTPUT_CHARS = 400;
 /** The size each file is cut to. */
 const FILE_CHARS = 20_000;
+/** The size of all files together, which keeps the prompt within what a judge model can read. */
+const FILES_CHARS = 400_000;
 /** How much of a file is looked at for a NUL byte. */
 const SNIFF_BYTES = 8192;
 const UTF8_MAX_BYTES = 4;
@@ -24,18 +27,6 @@ export interface Seen {
   transcript?: string;
   files?: string;
 }
-
-/**
- * Wraps text in a tag, the way every prompt to a model does.
- * @param tag - The tag's name.
- * @param text - What goes between the tags.
- * @returns The opening tag, the text and the closing tag, as three lines.
- */
-export const tagged = (tag: string, text: string): string[] => [
-  `<${tag}>`,
-  text,
-  `</${tag}>`,
-];
 
 /**
  * Keeps an event on one line.
@@ -181,18 +172,15 @@ function dropped(
  * @param relative - The file's relative path.
  * @param real - The file's real path.
  * @param attached - The paths of the images that are sent with the prompt.
- * @returns The `<file>` block: the text cut to 20,000 characters, or the name and why it is not shown.
+ * @returns The file's text, cut to 20,000 characters and on lines of its own, or why it is not shown.
  */
-function fileBlock(
+function fileBody(
   relative: string,
   real: string,
   attached: Set<string>,
 ): string {
-  const named = (why: string): string =>
-    `<file path="${relative}">not shown (${why})</file>`;
-  if (attached.has(relative)) {
-    return `<file path="${relative}">attached as an image</file>`;
-  }
+  const named = (why: string): string => `not shown (${why})`;
+  if (attached.has(relative)) return "attached as an image";
   if (IMAGE.test(relative)) return named("image");
   // A character is at most four bytes, so this much holds the first 20,000 characters.
   const size = fs.statSync(real).size;
@@ -209,7 +197,7 @@ function fileBlock(
     text.length > FILE_CHARS || size > bytes.length
       ? `${text.slice(0, FILE_CHARS)}\n[… cut at ${String(FILE_CHARS)} characters …]`
       : text;
-  return `<file path="${relative}">\n${body}\n</file>`;
+  return `\n${body}\n`;
 }
 
 /**
@@ -238,11 +226,29 @@ export function renderFiles(
       notes.add(`[… ${dir} cannot be listed …]`);
     }
   }
-  const shown =
-    files.length === 0
-      ? [`No file matches: ${globs.join(", ")}`]
-      : files.map(([relative, real]) => fileBlock(relative, real, sent));
-  return [...shown, ...notes].join("\n");
+  if (files.length === 0) {
+    return [`No file matches: ${globs.join(", ")}`, ...notes].join("\n");
+  }
+  const shown: [string, string][] = [];
+  let chars = 0;
+  for (const [relative, real] of files) {
+    const body = fileBody(relative, real, sent);
+    chars += body.length;
+    if (chars > FILES_CHARS) {
+      notes.add(
+        `[… ${String(files.length - shown.length)} of ${String(files.length)} files not shown: together the files are over ${String(FILES_CHARS)} characters …]`,
+      );
+      break;
+    }
+    shown.push([relative, body]);
+  }
+  const mark = markFor(["file"], shown.flat());
+  // A path is written as a JSON string, so that a quote or a line break in a name cannot end the tag.
+  const blocks = shown.map(
+    ([relative, body]) =>
+      `<file${mark} path=${JSON.stringify(relative)}>${body}</file${mark}>`,
+  );
+  return [...blocks, ...notes].join("\n");
 }
 
 /**

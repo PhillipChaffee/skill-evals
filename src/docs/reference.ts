@@ -188,7 +188,7 @@ const flagsOf = (key: string): Flag[] =>
 
 // Keys that no flag sets.
 const CONFIG_ONLY: Record<string, string> = {
-  judgeKeyVar: `The variable that holds the key of the judge API. The agent under test never gets it, unless it is one of that harness's own login variables. Default: ${code("ANTHROPIC_API_KEY")}.`,
+  judgeKeyVar: `The variable that holds the key of the judge API. The agent under test never gets it, unless it is one of that harness's own login variables. Default: ${code("SKILL_EVALS_JUDGE_API_KEY")} when it is set, which no agent ever gets, else ${code("ANTHROPIC_API_KEY")}, which Claude Code also uses and bills.`,
   judgeTimeout: `The seconds one request to the judge API may take. A positive integer. A timeout counts as a failed attempt. Default: 120.`,
   judgeFallbacks: `Ask the judge API to fall back when the model refuses: the ${code("anthropic-beta")} header and ${code('fallbacks: "default"')} in the request. Set it to ${code("false")} for a proxy that rejects them. Default: ${code("true")}.`,
   maxJudgedWeightShare: `The share of a case's total check weight, from 0 to 1, that ${code("judge")} and ${code("decision")} checks may carry before ${code("validate")} warns. Default: 0.5.`,

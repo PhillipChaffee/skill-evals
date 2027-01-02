@@ -10,11 +10,13 @@ import { NO_DISPATCH, joinText, toolCall } from "./harnesses/shared.js";
 import { shownHook } from "./harnesses/hook.js";
 import { MAIN_AGENT } from "./agents.js";
 
-/** The default cut of `forRecord`: the most bytes of one `text` or `output`. */
+/** The default cut of `forRecord`: the most bytes that are kept of one `text` or `output`. */
 const RECORD_CAP_BYTES = 20_000;
 const CONTINUATION_MASK = 0xc0;
 const CONTINUATION = 0x80;
 const INDENT = 2;
+// A cut text keeps its two ends.
+const ENDS = 2;
 
 /** An event as an adapter states it: what it saw, and none of what is derived. */
 export type EventInput = Pick<TranscriptEvent, "role" | "type"> &
@@ -183,25 +185,29 @@ export function writeTranscript(
 }
 
 /**
- * Cuts text to at most a number of bytes without splitting a character.
+ * Cuts the middle out of a text without splitting a character, since the end of an output often holds its result.
  * @param text - What to cut.
  * @param cap - The most bytes to keep.
- * @returns The start of the text.
+ * @returns The start and the end of the text, with a mark between them that says how much is left out.
  */
 function cut(text: string, cap: number): string {
   const bytes = Buffer.from(text);
-  let end = cap;
-  while (end > 0 && ((bytes[end] ?? 0) & CONTINUATION_MASK) === CONTINUATION) {
-    end -= 1;
-  }
-  return bytes.subarray(0, end).toString();
+  const inside = (at: number): boolean =>
+    ((bytes[at] ?? 0) & CONTINUATION_MASK) === CONTINUATION;
+  const half = Math.floor(cap / ENDS);
+  let head = half;
+  while (head > 0 && inside(head)) head -= 1;
+  let tail = bytes.length - half;
+  while (inside(tail)) tail += 1;
+  return `${bytes.subarray(0, head).toString()}[… ${String(tail - head)} bytes cut …]${bytes.subarray(tail).toString()}`;
 }
 
 /**
- * Makes the copy of a transcript that goes to the judge and the records.
+ * Makes the copy of a transcript that a judge is shown.
  * @param events - The run's events.
  * @param capBytes - The most bytes of one `text` or `output`.
- * @returns The events, each long `text` or `output` cut, with `truncated: true`. `bytes` keeps the original size.
+ * @returns The events, each long `text` or `output` cut in the middle, where a mark says so, with `truncated: true`.
+ *   `bytes` keeps the original size.
  */
 export function forRecord(
   events: TranscriptEvent[],

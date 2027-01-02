@@ -16,6 +16,8 @@ const evaluation = (more: Record<string, unknown>) =>
     reps: 1,
     cases: [],
     records: [],
+    caseMeta: {},
+    meta: {},
     skippedChecks: [],
     notApplicable: [],
     notRun: [],
@@ -53,9 +55,9 @@ test("the retried-runs total has a lower bound when some failed attempts reporte
   const attempts = (costs: (number | null)[]) =>
     costs.map((costUsd) => ({ error: "e", costUsd, durationMs: 1000 }));
   const lines = (costs: (number | null)[]) =>
-    noteSections(evaluation({ records: [{ attempts: attempts(costs) }] })).join(
-      "\n",
-    );
+    noteSections(
+      evaluation({ records: [{ attempts: attempts(costs), checks: [] }] }),
+    ).join("\n");
   expect(lines([0.5, 0.25])).toContain("in total");
   expect(lines([0.5, 0.25])).toContain(", $0.7500 in total");
   expect(lines([0.5, null])).toContain(", ≥$0.5000 in total");

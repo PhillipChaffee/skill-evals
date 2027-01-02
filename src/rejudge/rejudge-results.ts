@@ -43,6 +43,7 @@ export interface Basis {
     model: string | null;
     via: "api" | "harness";
     harness: string | null;
+    url?: string;
   };
   /** Whether the skill checks were scored under `--lenient`. */
   lenient: boolean;
@@ -140,6 +141,7 @@ const metaOf = (basis: Basis): Results["meta"] => ({
     via: basis.judge.via,
     harness: basis.judge.harness,
     model: basis.judge.model,
+    ...(basis.judge.url === undefined ? {} : { url: basis.judge.url }),
   },
   caseHashes: Object.fromEntries(
     Object.entries(basis.source.meta.caseHashes).map(([harness, hashes]) => [
@@ -193,7 +195,7 @@ const finishedOf = (
  * Sums up a re-judged command: the earlier command's suites, comparison, bars and lists, over the new records.
  * @param basis - The earlier results, the records, and the cases that were re-scored.
  * @returns The results, the cases in report order, and the cases each harness ran. A case that is not re-scored has the
- *   stand-in that `stubCase` makes. When the earlier command stopped at a limit and nothing is left unrun, the new
+ *   stand-in that `stubCase` makes. When the earlier command stopped at a limit or at a judge that rejected every request, and nothing is left unrun, the new
  *   results are not partial: the runs that had their judged checks skipped are finished.
  */
 export function rejudged(basis: Basis): {
@@ -222,7 +224,9 @@ export function rejudged(basis: Basis): {
   const results = summarize(finished);
   const stopped = source.partial?.reason;
   const done =
-    (stopped === "budget" || stopped === "duration") &&
+    (stopped === "budget" ||
+      stopped === "duration" ||
+      stopped === "rejected") &&
     results.notRun.length === 0;
   return {
     results: done ? summarize({ ...finished, partial: null }) : results,

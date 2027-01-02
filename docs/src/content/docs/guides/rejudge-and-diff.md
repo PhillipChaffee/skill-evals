@@ -39,15 +39,15 @@ npx skill-evals rejudge results --case greet/morning
 
 `rejudge` reads the current cases and the saved transcripts. It leaves `results.json` and `results.jsonl` in place and writes `results.rejudged.json`. It prints a Markdown report.
 
-| Option                                            | Effect                                                                     |
-| ------------------------------------------------- | -------------------------------------------------------------------------- |
-| `--case <globs>`                                  | Score only matching cases again. Keep the other records.                   |
-| `--out reviewed`                                  | Write `results.json`, `summary.json`, and reports to a separate directory. |
-| `--judge-model`, `--judge-api`, `--judge-harness` | Change the judge. This can require new calls.                              |
+| Option                                                           | Effect                                                                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `--case <globs>`                                                 | Score only matching cases again. Keep the other records.                   |
+| `--out reviewed`                                                 | Write `results.json`, `summary.json`, and reports to a separate directory. |
+| `--judge-model`, `--judge-api`, `--judge-url`, `--judge-harness` | Change the judge. This can require new calls.                              |
 
 Keep the original directory. The new reports still use its transcripts and archives. You cannot resume the new directory. Choose an output directory outside the original, with no `results.json` or `results.jsonl`.
 
-`rejudge` uses the original judge by default. It starts a judge only when `judge-cache.jsonl` has no answer. It can add entries to this cache. If you use a custom API endpoint, set `judgeUrl` again.
+`rejudge` uses the original judge by default. It starts a judge only when `judge-cache.jsonl` has no answer. It can add entries to this cache. If the earlier command used a custom API endpoint and the judge must be asked again, `rejudge` stops and names the `--judge-url` to pass: your key goes to that URL, and a results directory may come from someone else.
 
 The original `meta` supplies `lenient`, `isolated`, and the decision model. If the record lacks the decision model, the configuration supplies it. Results from 0.0.1 lack `meta`. Run those cases again.
 

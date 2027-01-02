@@ -23,14 +23,16 @@ const STOPS = {
 
 /**
  * Words why a command stopped before the end.
- * @param evaluation - What the command made; its `partial` is set.
- * @returns One line: the limit that was reached, how many runs finished, and how to continue.
+ * @param evaluation - What the command made.
+ * @returns One line: the limit that was reached, how many runs finished, and how to continue; null for a stop that was
+ *   already explained when it happened.
  */
 function stoppedMessage(
   evaluation: Pick<Evaluation, "partial" | "records" | "outDir">,
-): string {
-  const limit =
-    evaluation.partial?.reason === "budget" ? "--max-cost" : "--max-duration";
+): string | null {
+  const reason = evaluation.partial?.reason;
+  if (reason === undefined || reason === "rejected") return null;
+  const limit = reason === "budget" ? "--max-cost" : "--max-duration";
   return `skill-evals: stopped at ${limit} after ${String(evaluation.records.length)} finished runs; continue with --resume ${evaluation.outDir}`;
 }
 
@@ -78,7 +80,8 @@ export async function execute(
       `skill-evals: ${sourceChangedMessage(evaluation.sourceChanged)}`,
     );
   }
-  if (evaluation.partial !== null) console.error(stoppedMessage(evaluation));
+  const stopped = stoppedMessage(evaluation);
+  if (stopped !== null) console.error(stopped);
   return evaluation;
 }
 

@@ -67,6 +67,6 @@ A skill-tool call whose tool result was an error is not resolved, on a harness t
 
 ## Size and bad bytes
 
-The copy of the transcript that is handed to a judge cuts any single `text` or `output` longer than 20,000 bytes. A cut event has `truncated: true` and keeps its original `bytes`. The file on disk is never cut.
+The copy of the transcript that is handed to a judge cuts the middle out of any single `text` or `output` longer than 20,000 bytes. It keeps the first and the last 10,000 bytes, with a mark between them that says how many bytes were cut. A cut event has `truncated: true` and keeps its original `bytes`. The file on disk is never cut.
 
 The output of a harness is decoded as UTF-8 with replacement, so a tool that prints invalid bytes never makes a run fail. Each invalid byte sequence becomes one U+FFFD character, which is three bytes in UTF-8, so a truncated sequence such as `E2 82` is one replacement character. `bytes` counts the text as it was decoded, not the raw bytes the tool wrote.

@@ -98,7 +98,7 @@ ${code("transcript_matches")}, ${code("transcript_lacks")}, ${code("tool_output_
 
 ## Size and bad bytes
 
-The copy of the transcript that is handed to a judge cuts any single ${code("text")} or ${code("output")} longer than 20,000 bytes. A cut event has ${code("truncated: true")} and keeps its original ${code("bytes")}. The file on disk is never cut.
+The copy of the transcript that is handed to a judge cuts the middle out of any single ${code("text")} or ${code("output")} longer than 20,000 bytes. It keeps the first and the last 10,000 bytes, with a mark between them that says how many bytes were cut. A cut event has ${code("truncated: true")} and keeps its original ${code("bytes")}. The file on disk is never cut.
 
 The output of a harness is decoded as UTF-8 with replacement, so a tool that prints invalid bytes never makes a run fail. Each invalid byte sequence becomes one U+FFFD character, which is three bytes in UTF-8, so a truncated sequence such as ${code("E2 82")} is one replacement character. ${code("bytes")} counts the text as it was decoded, not the raw bytes the tool wrote.
 `,

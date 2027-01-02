@@ -34,6 +34,11 @@ export interface Harness extends HistoryAdapter {
   canaries?: (env: NodeJS.ProcessEnv) => { path: string; json?: string[] }[];
   /** Variables of the user's environment that carry the harness's login or choose its provider; they reach it by name. */
   authEnv: string[];
+  /**
+   * The API key that the harness uses, and bills, even when a subscription login is there, and the variable that can
+   * carry that login besides `authFiles`. Absent: the harness has no such pair.
+   */
+  keyOverLogin?: { key: string; login: string };
   /** Variables that no process of the harness gets, whatever the config's `env` says, because they change where it looks. */
   scrubEnv?: string[];
   /** What the adapter can observe or do, each proven by a parser test on a stream. A case that needs more is not applicable. */

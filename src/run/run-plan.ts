@@ -30,6 +30,8 @@ export type CheckResult = Check & {
   score: number | null;
   /** The judge's reason, or why there is no score. */
   reason?: string;
+  /** The models that gave the verdict, as the judge API names them in its replies: another one than the model that was asked when the server fell back. Absent for a judge that is a harness session, and from earlier records. */
+  judgedBy?: string[];
   /** For a judge check with `votes` above 1: what each vote gave. A vote with no usable answer has a null score. */
   ballots?: { score: number | null; reason: string }[];
   /** For a decision check, the probability the model gave each allowed answer. */
@@ -102,6 +104,11 @@ export interface RunPlan extends RunSettings {
    * score, the run is invalid and carries `skippedGraders`. Absent: never.
    */
   breached?: ((pendingUsd: number) => StopReason | null) | undefined;
+  /**
+   * Told why the judge or the decision model rejected a request that it would reject for every run, such as a bad key or
+   * no credit. The command then starts no further run.
+   */
+  onRejected?: ((reason: string) => void) | undefined;
 }
 
 /** The part of a run's plan that scoring its checks reads. */
@@ -117,6 +124,7 @@ export type ScoringPlan = Pick<
   | "pass"
   | "cache"
   | "breached"
+  | "onRejected"
 > &
   // What the judge's sandbox is made from, under `--sandbox`; a rescore has none.
   Partial<

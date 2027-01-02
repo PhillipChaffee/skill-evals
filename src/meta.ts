@@ -51,12 +51,13 @@ export interface RunMeta {
   sandbox?: SandboxCapability;
   /**
    * How the judged checks were scored: through the API or a harness session, which harness (null: the harness under
-   * test), and which model. Absent from earlier results, which say it in `results.json`'s `judge` text.
+   * test), which model, and the base URL of the API without any login in it (absent for a harness session). Absent from earlier results, which say it in `results.json`'s `judge` text.
    */
   judge?: {
     via: "api" | "harness";
     harness: string | null;
     model: string | null;
+    url?: string;
   };
 }
 

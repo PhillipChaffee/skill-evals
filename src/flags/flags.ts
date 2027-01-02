@@ -1,4 +1,5 @@
 import { readDecimal } from "../decimal.js";
+import { DEFAULT_API_MODEL } from "../judge/judge-api.js";
 import type { Options } from "../usage.js";
 import { SAFETY_FLAGS } from "./flags-safety.js";
 import { SELECT_FLAGS } from "./flags-select.js";
@@ -153,7 +154,7 @@ export const FLAGS = {
     as: "judgeModel",
     value: "id",
     description: "The model that scores judged checks.",
-    default: "the value of --model",
+    default: `the value of --model; ${DEFAULT_API_MODEL} with --judge-api`,
     defaultIn: { rejudge: "the judge model of the earlier command" },
   },
   "judge-api": {
@@ -167,7 +168,8 @@ export const FLAGS = {
   "judge-url": {
     as: "judgeUrl",
     value: "url",
-    description: "The base URL of the judge API.",
+    description:
+      "The base URL of the judge API. It gets the judge's key. rejudge asks for it when the earlier command used another one than the default.",
     default: "the provider's own",
   },
   "decision-model": {

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { requireJudgeReady } from "./judge/judge-config.js";
 import { dirsOf, rootsOf } from "./cases/case-roots.js";
 import { CONFIG_FILE } from "./project.js";
 import type { CaseMeta } from "./cases/case-meta.js";
@@ -67,7 +68,7 @@ export interface EvaluateOptions extends SelectionOptions {
   judgeApi?: string | undefined;
   /** The base URL of the judge API. Default: the provider's own. */
   judgeUrl?: string | undefined;
-  /** The variable that holds the judge API's key. Default: `ANTHROPIC_API_KEY`. */
+  /** The variable that holds the judge API's key. Default: `SKILL_EVALS_JUDGE_API_KEY` when it is set, which only the judge gets, else `ANTHROPIC_API_KEY`. */
   judgeKeyVar?: string | undefined;
   /** The seconds one judge request may take, a positive integer. Default: 120. */
   judgeTimeout?: number | undefined;
@@ -216,11 +217,13 @@ export interface Results {
   /**
    * Set while the command runs: `results.json` is then a snapshot, rewritten at most every 10 seconds, and `reason` is
    * "running". The last write of a command that stopped early has its reason: "error" when a run threw, "budget" at
-   * `maxCost`, "duration" at `maxDuration` (both exit 4), "interrupted" on a signal (exit 130). A command that
-   * ran to the end has null. A run in flight at "budget" or "duration" may carry `skippedGraders`; `--resume` repeats it.
+   * `maxCost`, "duration" at `maxDuration` (both exit 4), "interrupted" on a signal (exit 130), and
+   * "rejected" when the judge or the decision model rejected a request that it would reject for every run (exit 3). A
+   * command that ran to the end has null. A run in flight at "budget" or "duration" may carry `skippedGraders`; `--resume` repeats it.
    */
   partial: {
-    reason: "running" | "error" | "budget" | "duration" | "interrupted";
+    reason:
+      "running" | "error" | "budget" | "duration" | "interrupted" | "rejected";
   } | null;
   /**
    * The runs of the plan that did not run, in plan order: those that were never started because the command stopped,
@@ -380,6 +383,10 @@ export async function evaluate(given: EvaluateOptions): Promise<Evaluation> {
   const subjects: Subject[] = [];
   try {
     resolveAll(prepared, subjects);
+    await requireJudgeReady(
+      prepared.context.judgeApi,
+      Object.values(prepared.context.parts.ran).flat(),
+    );
     const { results, outDir } = await runSuite(prepared, subjects, {
       onRun,
       onFinal,

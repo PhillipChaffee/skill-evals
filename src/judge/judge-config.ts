@@ -6,12 +6,16 @@ import { selectHarnesses } from "../harnesses/index.js";
 import { judgeModelOf } from "./judge-warning.js";
 import { isJudged } from "../checks/index.js";
 import type { JudgeApi } from "./judge-api.js";
+import { judgeFault } from "./judge-api.js";
 import type { Config } from "../project.js";
 import { MS_PER_SECOND, requireSeconds } from "../seconds.js";
 import { UsageError } from "../scope.js";
 
-const DEFAULT_URL = "https://api.anthropic.com";
-const DEFAULT_KEY_VAR = "ANTHROPIC_API_KEY";
+/** The judge API when no `judgeUrl` is set. */
+export const DEFAULT_JUDGE_URL = "https://api.anthropic.com";
+// The judge's own variable, which no harness ever gets, and the one that it shares with the agent.
+export const OWN_KEY_VAR = "SKILL_EVALS_JUDGE_API_KEY";
+const SHARED_KEY_VAR = "ANTHROPIC_API_KEY";
 const DEFAULT_TIMEOUT_SECONDS = 120;
 
 /**
@@ -31,7 +35,9 @@ function judgeApiFor(
   const {
     judgeApi: kind,
     judgeTimeout: seconds = DEFAULT_TIMEOUT_SECONDS,
-    judgeKeyVar: keyVar = DEFAULT_KEY_VAR,
+    judgeKeyVar: keyVar = process.env[OWN_KEY_VAR]
+      ? OWN_KEY_VAR
+      : SHARED_KEY_VAR,
   } = options;
   if (kind === undefined) return null;
   if (kind !== "anthropic") {
@@ -46,10 +52,10 @@ function judgeApiFor(
   if (!cases.some((one) => one.checks.some(isJudged))) return null;
   if (!process.env[keyVar]) {
     throw new UsageError(
-      `a case has a judge check, but the judge API key is not set: set ${keyVar}`,
+      `a case has a judge check, but the judge API key is not set: set ${keyVar}${keyVar === SHARED_KEY_VAR ? `, or ${OWN_KEY_VAR} for a key that only the judge gets` : ""}`,
     );
   }
-  const url = options.judgeUrl ?? DEFAULT_URL;
+  const url = options.judgeUrl ?? DEFAULT_JUDGE_URL;
   if (!URL.canParse(url)) {
     throw new UsageError(`the judge URL is not a URL: ${url}`);
   }
@@ -62,6 +68,30 @@ function judgeApiFor(
     fallbacks: options.judgeFallbacks ?? true,
     env: process.env,
   };
+}
+
+/**
+ * Asks the judge API, before any agent run is paid for, whether it takes the key and knows every judge model.
+ * @param judgeApi - The judge API; null when the judge is a harness session.
+ * @param cases - The cases that run; a case's own `judgeModel` is asked about too.
+ * @throws {UsageError} When every request to the judge would fail.
+ */
+export async function requireJudgeReady(
+  judgeApi: JudgeApi | null,
+  cases: Case[],
+): Promise<void> {
+  if (judgeApi === null) return;
+  const models = new Set(
+    cases
+      .filter((one) => one.checks.some(isJudged))
+      .map((one) => one.judgeModel ?? judgeApi.model),
+  );
+  for (const model of models) {
+    const fault = await judgeFault({ ...judgeApi, model });
+    if (fault !== null) {
+      throw new UsageError(`the judge cannot be used: ${fault}`);
+    }
+  }
 }
 
 /**

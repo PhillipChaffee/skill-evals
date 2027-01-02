@@ -18,7 +18,7 @@ export const EXAMPLE_CONFIG: Record<
   judgeModel: "<model-id>",
   judgeApi: "anthropic",
   judgeUrl: "<base-url>",
-  judgeKeyVar: "ANTHROPIC_API_KEY",
+  judgeKeyVar: "SKILL_EVALS_JUDGE_API_KEY",
   judgeTimeout: 120,
   judgeFallbacks: true,
   decisionModel: "<decision-model-id>",

@@ -30,8 +30,8 @@ export interface Summary {
   invalid: number;
   /** How many pairs of harness and case were not applicable. */
   notApplicable: number;
-  /** Why the command stopped early: "budget", "duration", "interrupted" or "error"; null for a command that ran to the end. */
-  partial: "budget" | "duration" | "interrupted" | "error" | null;
+  /** Why the command stopped early: "budget", "duration", "interrupted", "rejected" or "error"; null for a command that ran to the end. */
+  partial: "budget" | "duration" | "interrupted" | "rejected" | "error" | null;
   /** The cost of every run, judge, decision and failed attempt that reported one; null when none did. */
   costUsd: number | null;
   /** The time of every run and failed attempt, added up. Runs in parallel overlap, so it is not wall time. */

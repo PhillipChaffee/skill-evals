@@ -11,6 +11,8 @@ import { EXIT, exitCodeOf } from "./exit-codes.js";
 import { FORMATS } from "./report/formats.js";
 import type { Located } from "./harnesses/index.js";
 import type { JudgeApi } from "./judge/judge-api.js";
+import { DEFAULT_JUDGE_URL } from "./judge/judge-config.js";
+import { publicUrl } from "./http.js";
 import type { RunMeta } from "./meta.js";
 import { harnessVersions, runMetaOf } from "./meta.js";
 import { NOISE_FILE } from "./noise.js";
@@ -96,13 +98,18 @@ const applicableIds = (parts: Partition): Record<string, string[]> =>
 /**
  * Says in words who scores the judged checks.
  * @param finished - The runs and what they were made with.
- * @returns The harness or API, and its model.
+ * @returns The harness or API, its host when it is not the provider's own, and its model.
  */
 export function judgeText(
   finished: Pick<Finished, "judgeApi" | "judgeHarness" | "judgeModel">,
 ): string {
+  const host = finished.judgeApi && new URL(finished.judgeApi.url).host;
+  const elsewhere =
+    host === null || host === new URL(DEFAULT_JUDGE_URL).host
+      ? ""
+      : ` at ${host}`;
   const who = finished.judgeApi
-    ? `the ${finished.judgeApi.kind} API`
+    ? `the ${finished.judgeApi.kind} API${elsewhere}`
     : (finished.judgeHarness?.harness.id ?? "the harness under test");
   return `${who}, model ${finished.judgeModel ?? "the harness default"}`;
 }
@@ -209,6 +216,7 @@ export async function metaOfCommand(
         ? null
         : (context.judgeHarness?.harness.id ?? null),
       model: context.judgeModel ?? null,
+      ...(context.judgeApi ? { url: publicUrl(context.judgeApi.url) } : {}),
     },
   });
 }
@@ -250,7 +258,7 @@ export function finalWrite(
   > & { subjects: Subject[] },
   ran: {
     records: RunRecord[];
-    stopped: StopReason | null;
+    stopped: StopReason | "rejected" | null;
     after: (results: Results, exit: ExitCode) => void;
   },
 ): Results {
